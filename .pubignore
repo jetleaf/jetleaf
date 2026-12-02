@@ -6,6 +6,7 @@
 pubspec.lock
 
 # Workspace child packages (published independently)
+# publish-package.sh strips these exact lines for child-package publishes.
 libraries/
 packages/
 
@@ -13,7 +14,9 @@ packages/
 publishable.md
 
 # Monorepo tooling and sample applications
-builder/
+# Anchor this to the root: an unanchored `builder/` also excluded
+# libraries/jetleaf_tools/lib/src/builder/ from the published archive.
+/builder/
 sample_projects/
 tool/
 roadmap/

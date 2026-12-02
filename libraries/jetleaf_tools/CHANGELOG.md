@@ -1,3 +1,15 @@
+## 1.1.2
+
+### Fixed
+
+- **Published archive completeness**: `1.1.1` still omitted `lib/src/builder/` because the monorepo root `.pubignore` used an unanchored `builder/` rule that matched the nested tool source directory. The rule is now anchored to the repository root, so this release publishes the full `lib/src/builder/` tree (`runtime_builder.dart`, `runtime_manifest.dart`, `reachability.dart`, `build_arg.dart`) and `jl build` works from a fresh install. No API changes.
+
+## 1.1.1
+
+### Fixed
+
+- **Published archive completeness**: The `1.1.0` artifact published to pub.dev was missing the entire `lib/src/builder/` directory (`reachability.dart`, `runtime_builder.dart`, `runtime_manifest.dart`) and related types, so `dart run jetleaf_tools:jl build` failed in fresh projects with missing-file and undefined-type errors. That release still excluded the nested directory; `1.1.2` is the corrected republish.
+
 ## 1.1.0
 
 ### Added & Improvements

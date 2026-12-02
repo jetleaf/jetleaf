@@ -12,6 +12,6 @@
 
 ### Changed
 
-- **Dependency Bump**: `jetleaf_tools: ^1.1.0`.
+- **Dependency Bump**: `jetleaf_tools: ^1.1.2`.
 
 ---

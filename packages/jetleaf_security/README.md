@@ -36,7 +36,7 @@ dependencies:
   jetleaf_security: ^1.0.0
 
 dev_dependencies:
-  jetleaf_tools: ^1.1.0
+  jetleaf_tools: ^1.1.2
 ```
 
 Import only the barrels you need:

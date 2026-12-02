@@ -646,7 +646,7 @@ void main() {
    * dev_dependencies:
    *   test: ^1.20.0
    *   lints: ^2.0.0
-   *   jetleaf_tools: ^1.1.0
+   *   jetleaf_tools: ^1.1.2
    * ```
    *
    * @param {ProjectConfig} config - The project configuration containing metadata,

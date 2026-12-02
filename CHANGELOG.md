@@ -21,7 +21,7 @@
 - **Named optional parameters on `JetleafApplication.run`**: Changed `JetleafApplication.run` signature from positional optional `[scanConfiguration, aotRegistrar]` to named optional `{scanConfiguration, aotRegistrar}`.
 - **Compile-time terminology refresh**: "dart:mirrors" / "mirror(-free)" → "runtime reflection" throughout the framework.
 - **README/Documents**: Updated to the unified `_jetleaf/main/registry.g.dart` and `_jetleaf/test/registry.g.dart` layout; legacy `_jetleaf/aot_registry.g.dart` / `_jetleaf/proxies/` paths removed; wording refreshed.
-- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetleaf_data: ^2.1.0`, `jetson: ^2.1.0`, `jtl: ^2.1.0`, `jetson` collection adapters, and `jetleaf_tools: ^1.1.0`.
+- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetleaf_data: ^2.1.0`, `jetson: ^2.1.0`, `jtl: ^2.1.0`, `jetson` collection adapters, and `jetleaf_tools: ^1.1.2`.
 
 ---
 

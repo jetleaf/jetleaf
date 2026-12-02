@@ -60,7 +60,7 @@ Add `jetleaf` and its core dependencies to your `pubspec.yaml`:
 dependencies:
   jetleaf: ^2.1.0
   jetleaf_core: ^2.1.0
-  jetleaf_tools: ^1.1.0
+  jetleaf_tools: ^1.1.2
 ```
 
 Fetch dependencies using `dart pub get`:
@@ -326,7 +326,7 @@ Jetleaf provides a modular suite of official extensions:
 | Package | Version | Description |
 |:---|:---:|:---|
 | [`jetleaf_core`](https://pub.dev/packages/jetleaf_core) | `^2.1.0` | Unified runtime engine: IoC, environments, properties, logging, and type conversions. |
-| [`jetleaf_tools`](https://pub.dev/packages/jetleaf_tools) | `^1.1.0` | Developer tooling CLI (`jl`), static AST scanner, resident compiler daemon, and AOT generator. |
+| [`jetleaf_tools`](https://pub.dev/packages/jetleaf_tools) | `^1.1.2` | Developer tooling CLI (`jl`), static AST scanner, resident compiler daemon, and AOT generator. |
 | [`jetleaf_data`](https://pub.dev/packages/jetleaf_data) | `^2.1.0` | Enterprise persistence layer: repositories, query derivation, PostgreSQL/MySQL/SQLite/MongoDB dialects, migrations, and auto-DDL. |
 | [`jetleaf_web`](https://pub.dev/packages/jetleaf_web) | `^2.1.0` | High-throughput HTTP server, REST controllers, route mapping, and middleware pipeline. |
 | [`jetleaf_resource`](https://pub.dev/packages/jetleaf_resource) | `^2.1.0` | Multi-source resource loading (`file:`, `classpath:`, `asset:`), caching, and profile assets. |
