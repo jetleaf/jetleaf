@@ -1,3 +1,9 @@
+## [1.1.1]
+
+### Changed
+
+- **Dependency bump**: `jetson: ^2.1.1` — fixes response serialization failures (`Incomplete JSON` / `HttpMessageNotWritableException`) caused by nullable fields and a shared-generator state leak.
+
 ## [1.1.0]
 
 ### Fixed
@@ -10,7 +16,7 @@
 
 ### Changed
 
-- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetson: ^2.1.0`.
+- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetson: ^2.1.1`.
 
 ---
 

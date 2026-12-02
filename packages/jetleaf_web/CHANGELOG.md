@@ -1,3 +1,9 @@
+## [2.1.1]
+
+### Changed
+
+- **Dependency bump**: `jetson: ^2.1.1` — fixes response serialization failures (`Incomplete JSON` / `HttpMessageNotWritableException`) caused by nullable fields and a shared-generator state leak.
+
 ## [2.1.0]
 
 ### Added
@@ -14,7 +20,7 @@
 - **Test AOT registry**: Warm test VMs now import `lib/_jetleaf/test/registry.g.dart` as a package root (`package:jetleaf_web/_jetleaf/test/registry.g.dart`) — previously `package:jetleaf_web/_jetleaf/aot_registry.g.dart`.
 - **Component-scan scope filters**: Registrar-based scan now honours `@ComponentScan(includeFilters: [FilterType.ANNOTATION])` scopes for handler mapping resolution.
 - **`handler_test.dart`**: Jetson-constructed request DTO tests updated to reflect null-field round-trip preservation.
-- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetson: ^2.1.0`, `jtl: ^2.1.0`.
+- **Dependency Bumps**: `jetleaf_core: ^2.1.0`, `jetson: ^2.1.1`, `jtl: ^2.1.0`.
 
 ### Fixed
 

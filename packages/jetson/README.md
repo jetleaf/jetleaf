@@ -26,7 +26,7 @@ Flexible and extensible JSON serialization/deserialization library inspired by J
 
 ```yaml
 dependencies:
-  jetson: ^2.1.0
+  jetson: ^2.1.1
 ```
 
 ### Basic Serialization/Deserialization

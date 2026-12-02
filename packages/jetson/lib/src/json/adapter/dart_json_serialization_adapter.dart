@@ -270,6 +270,16 @@ final class DartJsonSerializationAdapter extends JsonSerializationAdapter<Object
         // Determine final JSON field name
         final jsonFieldName = jsonField?.name ?? namingStrategy.toJsonName(fieldName);
 
+        // A typed serializer (e.g. StringSerializer) cannot accept null.
+        // WRITE_NULL_MAP_VALUES means we must emit a literal null instead of
+        // skipping the field — and an aborted write here leaves the shared
+        // generator with unclosed contexts.
+        if (fieldValue == null) {
+          generator.writeFieldName(jsonFieldName);
+          generator.writeNull();
+          continue;
+        }
+
         // Handle field-level converter
         if (field.getDirectAnnotation<JsonConverter>() case final converterAnn?) {
           final converterInstance = converterAnn.converter;

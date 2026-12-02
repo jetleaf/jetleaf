@@ -1,6 +1,6 @@
 name: jetleaf_security
 description: Comprehensive security framework for Jetleaf providing authentication, authorization, JWT, OAuth2/OIDC, CSRF, CORS, rate limiting, and password hashing.
-version: 1.0.0
+version: 1.0.1
 homepage: https://jetleaf.hapnium.com
 
 environment:
@@ -14,7 +14,7 @@ dependencies:
   pointycastle: ^4.0.0
   http: ^1.2.0
   jetleaf_core: ^2.1.0
-  jetleaf_web: ^2.1.0
+  jetleaf_web: ^2.1.1
 
 dev_dependencies:
   test: ^1.29.0

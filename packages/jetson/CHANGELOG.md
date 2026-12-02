@@ -1,3 +1,10 @@
+## [2.1.1]
+
+### Fixed
+
+- **Shared generator state leak**: `JetsonObjectMapper.writeValueAsJson` now resets the shared `StringJsonGenerator` before and after every write. A serialization that aborted mid-structure used to leave unclosed object/array contexts behind, causing later HTTP responses to fail with `ObjectGeneratorException: Incomplete JSON: N unclosed structure(s)` and `HttpMessageNotWritableException` (500).
+- **Nullable fields with typed serializers**: `DartJsonSerializationAdapter` now emits a literal `null` for null field values instead of passing `null` into a typed serializer (e.g. `StringSerializer`), which previously threw `type 'Null' is not a subtype of type 'String'`. This was the initial abort that dirtied the generator.
+
 ## [2.1.0]
 
 ### Added

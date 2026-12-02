@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+### Changed
+
+- **Dependency bump**: `jetleaf_web: ^2.1.1`, which updates `jetson: ^2.1.1` to fix response serialization failures (`Incomplete JSON` / `HttpMessageNotWritableException`).
+
 ## 1.0.0
 
 Initial stable release of **Jetleaf Security**—bringing Spring-inspired authentication, authorization, session management, and cryptographic security primitives to the Jetleaf framework.

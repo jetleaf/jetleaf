@@ -26,7 +26,7 @@ Add `jetleaf_actuator` to your `pubspec.yaml`:
 ```yaml
 dependencies:
   jetleaf_core: ^2.1.0
-  jetleaf_actuator: ^1.1.0
+  jetleaf_actuator: ^1.1.1
 ```
 
 ---

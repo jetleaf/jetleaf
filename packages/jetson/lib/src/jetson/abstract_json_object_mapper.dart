@@ -412,12 +412,17 @@ abstract class AbstractJsonObjectMapper implements JsonObjectMapper {
     final generator = getJsonGenerator();
 
     return synchronized(generator, () {
-      getJsonSerializationContext().serialize(value, generator);
-      final result = generator.toString();
-
+      // The generator is shared across writes. A previous write that aborted
+      // mid-structure can leave unclosed contexts behind, which would poison
+      // every later response with "Incomplete JSON" errors. Always start clean.
       generator.close();
 
-      return result;
+      try {
+        getJsonSerializationContext().serialize(value, generator);
+        return generator.toString();
+      } finally {
+        generator.close();
+      }
     });
   }
 }
