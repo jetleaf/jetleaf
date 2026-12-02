@@ -31,7 +31,7 @@ Dart zone instead of a thread-local.
 
 ```yaml
 dependencies:
-  jetleaf: ^2.1.0
+  jetleaf: ^2.1.1
   jetleaf_web: ^2.1.0
   jetleaf_security: ^1.0.0
 

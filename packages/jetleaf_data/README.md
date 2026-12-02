@@ -27,7 +27,7 @@ Jetleaf persistence layer.
 
 ```yaml
 dependencies:
-  jetleaf: ^2.1.0
+  jetleaf: ^2.1.1
   jetleaf_core: ^2.1.0
   jetleaf_data: ^2.1.0
 ```

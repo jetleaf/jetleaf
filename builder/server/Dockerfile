@@ -20,7 +20,7 @@ RUN sed -i '/^resolution: workspace$/d' pubspec.yaml
 # 2. Compile the entrypoint to a native executable. The registrar is imported
 #    by lib/builder.dart, so the binary survives tree-shaking.
 RUN dart run jetleaf_tools:jl build
-RUN dart compile exe lib/builder.dart -o build/builder.exe
+RUN mkdir -p build && dart compile exe lib/builder.dart -o build/builder.exe
 
 # --------------------------------------------------------------------------
 # Stage 2: Runtime (no SDK toolchain needed to run the compiled binary)

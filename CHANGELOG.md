@@ -1,3 +1,9 @@
+## [2.1.1]
+
+### Changed
+
+- **Dependency bump**: `jetleaf_tools: ^1.1.2` (the `1.1.0`/`1.1.1` published archives omitted `lib/src/builder/`, breaking `jl build` in fresh projects). No framework API changes.
+
 ## [2.1.0]
 
 ### Added
