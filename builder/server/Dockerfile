@@ -1,50 +1,35 @@
 # --------------------------------------------------------------------------
-# Stage 1: Build stage
+# Stage 1: AOT build
 # --------------------------------------------------------------------------
-FROM dart:3.9.0-sdk AS build
+FROM dart:3.13-sdk AS build
 
-# Set working directory
 WORKDIR /app
 
-# Copy pubspec files first for caching
-COPY pubspec.* ./
-
-# Get dependencies
+# Resolve dependencies first so Docker can cache this layer.
+COPY pubspec.yaml ./
 RUN dart pub get
 
-# Copy the rest of the source code
 COPY . .
 
-# Environment variables for non-interactive build (optional)
-# Can be overridden at docker run/build time
-ENV JL_PATH_FOLDER=build/
-ENV JL_EXEC_NAME=builder
-ENV JL_BUILD_EXCLUDE=""
-ENV JL_BUILD_INCLUDE=""
-ENV JL_BUILD_NO_INTERACT=true
-
-# Run Jetleaf build
-# Use --no-interact if JL_BUILD_NO_INTERACT is true
-RUN if [ "$JL_BUILD_NO_INTERACT" = "true" ]; then \
-  dart run jetleaf_cli:jl build --no-interact; \
-else \
-  dart run jetleaf_cli:jl build; \
-fi
+# 1. Generate the AOT registry, proxies and runtime manifest under lib/_jetleaf/.
+# 2. Compile the entrypoint to a native executable. The registrar is imported
+#    by lib/builder.dart, so the binary survives tree-shaking.
+RUN dart run jetleaf_tools:jl build
+RUN dart compile exe lib/builder.dart -o build/builder.exe
 
 # --------------------------------------------------------------------------
-# Stage 2: Runtime stage (smaller image)
+# Stage 2: Runtime (no SDK toolchain needed to run the compiled binary)
 # --------------------------------------------------------------------------
-FROM dart:3.9.0-sdk AS runtime
+FROM dart:3.13-sdk AS runtime
 
-# Set working directory
 WORKDIR /app
 
-# Copy compiled build artifacts from build stage
-COPY --from=build /app/build ./build
-COPY --from=build /app/pubspec.* ./
+# Keep resources and package metadata available to the compiled application.
+COPY --from=build /app/ ./
 
-# Expose the default port (change if needed)
+ENV SERVER_HOST=0.0.0.0
+ENV SERVER_PORT=8080
+
 EXPOSE 8080
 
-# Entrypoint: run the compiled Jetleaf builder
-CMD ["dart", "run", "build/builder.dill"]
+CMD ["./build/builder.exe"]

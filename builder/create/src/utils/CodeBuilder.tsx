@@ -386,39 +386,40 @@ analyzer:
    * });
    */
   static buildDockerFile(config: ProjectConfig): string {
-    const sdk = CodeBuilder.concreteSdk(config.version.dartSdk);
+    // The toolchain SDK may be stricter than the application SDK.
+    const sdk = CodeBuilder.concreteSdk(CodeBuilder.resolveSdkConstraint(config));
 
     return `
 # --------------------------------------------------------------------------
-# Stage 1: Build stage
+# Stage 1: AOT build
 # --------------------------------------------------------------------------
 FROM dart:${sdk}-sdk AS build
 
 WORKDIR /app
 
-# Copy pubspec files first for caching
-COPY pubspec.* ./
+COPY pubspec.yaml ./
 RUN dart pub get
 
-# Copy the rest of the source code
 COPY . .
 
-# Generate the AOT registry and compile the kernel bundle
+# Generate the AOT registry and proxies under lib/_jetleaf/.
 RUN dart run jetleaf_tools:jl build
 
 # --------------------------------------------------------------------------
-# Stage 2: Runtime stage
+# Stage 2: Runtime
 # --------------------------------------------------------------------------
 FROM dart:${sdk}-sdk AS runtime
 
 WORKDIR /app
 
 COPY --from=build /app/ ./
-RUN dart pub get
+
+ENV SERVER_HOST=0.0.0.0
+ENV SERVER_PORT=8080
 
 EXPOSE 8080
 
-CMD ["dart", "run", "build/app.dill"]
+CMD ["dart", "run", "lib/main.dart"]
     `.trimStart().trimEnd()
   }
 
@@ -869,7 +870,7 @@ void main() {
     sb.writeln();
 
     sb.writeln('**Key Directories:**');
-    sb.writeln('- `lib/` - Application source code');
+    sb.writeln('- `lib/` - Application source code (services, controllers, config, events)');
     sb.writeln('- `resources/` - Configuration files');
     sb.writeln('- `test/` - Unit and integration tests');
     sb.writeln();
@@ -969,7 +970,7 @@ void main() {
     // Jetleaf 2.1 gotchas
     sb.writeln('## Jetleaf 2.1.0 Gotchas');
     sb.writeln();
-    sb.writeln('- **Dev vs production bootstrap**: `dart run` during development binds the development runtime automatically. Production/AOT builds must pass `aotRegistrar: registerGeneratedArtifacts` from `package:' + config.projectId + '/_jetleaf/main.dart` to `JetleafApplication.run(...)`; otherwise startup fails fast.');
+    sb.writeln('- **Dev vs production bootstrap**: `dart run lib/main.dart` binds the development runtime automatically. Run `jl build` first to generate `lib/_jetleaf/` (the AOT registry and proxies) before deploying.');
     sb.writeln('- **Generated AOT files**: `jl build` produces `lib/_jetleaf/` (gitignored). Keep `lib/_jetleaf/proxies/**` in analysis.');
     sb.writeln('- **Annotation-driven AOP** requires pod-managed, non-final classes and `Future`/`void` members. Plain helpers use the programmatic `RetryExecutor`.');
     sb.writeln('- **Cron** is 6-field (`sec min hour dom mon dow`); `@Scheduled` has no `initialDelay`.');
@@ -1545,7 +1546,7 @@ void main() {
     // Jetleaf 2.1 gotchas
     sb.writeln('## Jetleaf 2.1.0 Gotchas');
     sb.writeln();
-    sb.writeln('- Development `dart run` binds the development runtime automatically. Production/AOT builds must pass `aotRegistrar: registerGeneratedArtifacts` from `package:' + config.projectId + '/_jetleaf/main.dart`.');
+    sb.writeln('- Development `dart run lib/main.dart` binds the development runtime automatically. Run `jl build` to generate `lib/_jetleaf/` before deploying.');
     sb.writeln('- `@ConfigurationProperty` binds exact camelCase leaf keys; `@Value` placeholders use `#{key:default}`.');
     sb.writeln('- `@Scheduled` has no `initialDelay`; cron is 6-field (`sec min hour dom mon dow`).');
     sb.writeln('- `jetson` serializes to `snake_case` and strips empty lists/maps/nulls; request-body validation is application-level.');
@@ -1641,6 +1642,89 @@ void main() {
    *
    * @returns {string} A string containing Dart source code for a Jetleaf data example.
    */
+  /** Typed configuration bound from `resources/application.*` with exact leaf keys. */
+  static buildConfigProperties(): string {
+    return `
+import 'package:jetleaf/jetleaf.dart';
+
+/// Binds app.name, app.maxRequests and app.featureEnabled from configuration.
+/// Leaf keys are exact camelCase field names — not kebab-case.
+@ConfigurationProperty(prefix: 'app')
+class AppProperties {
+  String name = 'demo';
+  int maxRequests = 100;
+  bool featureEnabled = true;
+
+  @Value('#{server.port:8080}')
+  int port = 8080;
+}`.trimStart().trimEnd();
+  }
+
+  /** Event + listener pair showing decoupled in-process messaging. */
+  static buildDomainEvents(projectId: string): string {
+    return `
+import 'package:jetleaf/jetleaf.dart';
+
+/// Published by services; listeners run independently of the publisher.
+final class DomainEvent extends ApplicationEvent {
+  final String topic;
+  final Map<String, dynamic> payload;
+
+  DomainEvent(this.topic, this.payload) : super(Object());
+
+  @override
+  String getPackageName() => '${projectId}';
+}
+
+@Service()
+class DomainEventListener {
+  @EventListener()
+  Future<void> onDomainEvent(DomainEvent event) async {
+    // Audit, notify or aggregate without coupling back to the publisher.
+    print('Event: \${event.topic} at \${DateTime.now().toIso8601String()}');
+  }
+}`.trimStart().trimEnd();
+  }
+
+  /** RFC 7807-style problem details via a REST advice. */
+  static buildExceptionAdvice(): string {
+    return `
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+class ApiException implements Exception {
+  final HttpStatus status;
+  final String title;
+  final String detail;
+
+  const ApiException(this.status, this.title, this.detail);
+}
+
+@RestControllerAdvice()
+class ApiExceptionAdvice {
+  @ExceptionHandler(ApiException)
+  ResponseBody<Map<String, dynamic>> handleApiException(ApiException error) {
+    return ResponseBody.of(error.status, {
+      'type': 'about:blank',
+      'title': error.title,
+      'status': error.status.getCode(),
+      'detail': error.detail,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+
+  @ExceptionHandler(ArgumentError)
+  ResponseBody<Map<String, dynamic>> handleBadRequest(ArgumentError error) {
+    return ResponseBody.of(HttpStatus.BAD_REQUEST, {
+      'type': 'about:blank',
+      'title': 'Bad Request',
+      'status': 400,
+      'detail': '\${error.message}',
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+  }
+}`.trimStart().trimEnd();
+  }
+
   static buildDataExample(): string {
     return `
 import 'package:jetleaf_data/annotation.dart';
@@ -1694,35 +1778,88 @@ class UserRepository extends CrudRepository<User, String> {}`.trimStart().trimEn
    */
   static buildCommonExample(): string {
     return `
-/// Common infrastructure classes used across the application
+/// Common infrastructure classes used across the application.
+/// These deliberately stay framework-agnostic so CLI and web projects share them.
+
 class User {
+  final String id;
   final String name;
   final String email;
   final int? age;
   final String? password;
-  
-  User({
+
+  const User({
+    required this.id,
     required this.name,
     required this.email,
     this.age,
     this.password,
   });
+
+  factory User.fromJson(Map<String, dynamic> json) => User(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        email: json['email'] as String,
+        age: json['age'] as int?,
+        password: json['password'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'email': email,
+        if (age != null) 'age': age,
+      };
+
+  User copyWith({String? name, String? email, int? age}) => User(
+        id: id,
+        name: name ?? this.name,
+        email: email ?? this.email,
+        age: age ?? this.age,
+        password: password,
+      );
 }
 
 class Store {
   final String id;
   final String name;
-  
-  Store({required this.id, required this.name});
+  final String? description;
+
+  const Store({required this.id, required this.name, this.description});
+
+  factory Store.fromJson(Map<String, dynamic> json) => Store(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        description: json['description'] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        if (description != null) 'description': description,
+      };
 }
 
-/// Common response wrapper
+/// Standard response envelope for API endpoints.
 class ApiResponse<T> {
   final bool success;
   final String message;
   final T? data;
-  
-  ApiResponse({required this.success, required this.message, this.data});
+  final DateTime timestamp;
+
+  ApiResponse({
+    required this.success,
+    required this.message,
+    this.data,
+    DateTime? timestamp,
+  }) : timestamp = timestamp ?? DateTime.now();
+
+  Map<String, dynamic> toJson() => {
+        'success': success,
+        'message': message,
+        'timestamp': timestamp.toIso8601String(),
+        if (data != null) 'data': data,
+      };
 }`.trimStart().trimEnd();
   }
 
@@ -2087,16 +2224,35 @@ import '../core/common_infrastructure.dart';
 
 @RestController('/stores')
 class StoreController {
+  /// GET /stores?limit=20 — query parameters are converted by Jetleaf.
+  @GetMapping()
+  Future<ResponseBody<List<Store>>> listStores(
+    @RequestParam(value: 'limit', required: false, defaultValue: '20') int limit,
+  ) async {
+    final stores = List.generate(
+      limit,
+      (index) => Store(id: '\$index', name: 'Store \${index + 1}'),
+    );
+    return ResponseBody.ok(stores);
+  }
+
   @GetMapping(path: '/{id}')
-  Future<ResponseBody<Store>> getStore(@PathVariable() String id) async {
+  Future<ResponseBody<Store>> getStore(@PathVariable(value: 'id') String id) async {
     final store = Store(id: id, name: 'Example Store');
     return ResponseBody.of(HttpStatus.OK, store);
   }
-  
+
   @PostMapping()
   Future<ResponseBody<Store>> createStore(@RequestBody() Store store) async {
-    // Save store logic here
-    return ResponseBody.ok(store);
+    // Persist the store via your repository here.
+    return ResponseBody.of(HttpStatus.CREATED, store);
+  }
+
+  @DeleteMapping(path: '/{id}')
+  Future<ResponseBody<Map<String, dynamic>>> deleteStore(
+    @PathVariable(value: 'id') String id,
+  ) async {
+    return ResponseBody.ok({'deleted': id, 'at': DateTime.now().toIso8601String()});
   }
 }`.trimStart().trimEnd();
   }

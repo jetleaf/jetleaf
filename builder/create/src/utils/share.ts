@@ -75,19 +75,13 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /**
- * Builds a real `jl` command for the current configuration.
+ * Builds a real command for the current configuration.
  *
- * `jl create` does not exist in Jetleaf 2.1 — the supported workflow is
- * `jl build` followed by `jl run`. CLI-only projects must opt out of web
- * auto-detection explicitly.
+ * `jl create` does not exist in Jetleaf 2.1. Generate the AOT registry with
+ * `jl build`, then run the source entrypoint (dev runtime binds the registrar).
  */
-export function buildCliCommand(config: ProjectConfig): string {
-    const hasWeb = config.selectedPackages.some(pkg => pkg.id === 'jetleaf_web');
-    const command = ['jl', 'build', '&&', 'jl', 'run', 'lib/main.dart'];
-
-    if (!hasWeb) command.push('--', '--jetleaf.application.type=none');
-
-    return command.join(' ');
+export function buildCliCommand(_config: ProjectConfig): string {
+    return 'jl build && dart run lib/main.dart';
 }
 
 /**

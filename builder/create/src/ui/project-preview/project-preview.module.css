@@ -325,6 +325,16 @@
   font-size: 12px;
 }
 
+.editorPlain {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--code-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .editorEmpty {
   padding: 24px;
   color: var(--code-muted);

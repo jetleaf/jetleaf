@@ -197,6 +197,10 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number, ena
  *   The Shiki theme to apply for highlighting. Defaults to `'vitesse-dark'`.
  *   You can pass any theme supported by Shiki.
  *
+ * @param key {string}  
+ *   Optional identity of the document. Include it when two different files can
+ *   have identical code, so switching files still re-highlights correctly.
+ *
  * ## Behavior
  * - The hook asynchronously transforms the `code` into HTML using `Shiki`.
  * - It updates the returned value whenever `code`, `lang`, or `theme` changes.
@@ -213,19 +217,32 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number, ena
  * return <pre dangerouslySetInnerHTML={{ __html: highlightedCode }} />;
  * ```
  */
-export function useShiki(code: string, lang: string = 'dart', theme: string = 'vitesse-dark'): string {
+export function useShiki(
+    code: string,
+    lang: string = 'dart',
+    theme: string = 'vitesse-dark',
+    key?: string,
+): string {
     const [html, setHtml] = useState<string>('')
 
     useEffect(() => {
+        let cancelled = false
+        setHtml('')
+
         async function run() {
-            const highlighted = await codeToHtml(code, {
-                lang,
-                theme
-            })
-            setHtml(highlighted)
+            try {
+                const highlighted = await codeToHtml(code, { lang, theme })
+                if (!cancelled) setHtml(highlighted)
+            } catch (error) {
+                // Shiki may not know every language/theme combination. Keep the
+                // caller's plain-text fallback instead of stale highlighted HTML.
+                console.error('Shiki highlighting failed:', error)
+            }
         }
         run()
-    }, [code, lang, theme])
+
+        return () => { cancelled = true }
+    }, [code, lang, theme, key])
 
     return html
 }

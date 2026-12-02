@@ -718,8 +718,25 @@ export default class ProjectConfig {
       ])
     )
 
+    libStructure.push(
+      folder('config', [
+        file('app_properties.dart', CodeBuilder.buildConfigProperties())
+      ])
+    )
+
+    libStructure.push(
+      folder('events', [
+        file('domain_events.dart', CodeBuilder.buildDomainEvents(this.projectId || 'project_name'))
+      ])
+    )
+
     // Add example files for each enabled package
     if (this.showWeb) {
+      libStructure.push(
+        folder('advice', [
+          file('api_exception_advice.dart', CodeBuilder.buildExceptionAdvice())
+        ])
+      );
       libStructure.push(
         folder('controllers', [
           file('store_controller.dart', CodeBuilder.buildStoreController())

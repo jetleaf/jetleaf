@@ -72,6 +72,7 @@ export default function ProjectPreview({ config, isOpen, onClose }: ProjectPrevi
         selectedFile?.content || '',
         resolveLang(),
         isDark ? 'vitesse-dark' : 'github-light',
+        selectedFile ? `${selectedFile.type}:${selectedFile.name}` : undefined,
     );
 
     // Folders start expanded (`expandedFolders[path] ?? true`), so the first
@@ -243,9 +244,11 @@ export default function ProjectPreview({ config, isOpen, onClose }: ProjectPrevi
                         </div>
 
                         <div className={styles.editor}>
-                            {selectedFile
-                                ? <div dangerouslySetInnerHTML={{ __html: highlightedCode }} />
-                                : <div className={styles.editorEmpty}>Select a file in the explorer to preview its contents.</div>}
+                            {!selectedFile
+                                ? <div className={styles.editorEmpty}>Select a file in the explorer to preview its contents.</div>
+                                : highlightedCode
+                                    ? <div dangerouslySetInnerHTML={{ __html: highlightedCode }} />
+                                    : <pre className={styles.editorPlain}>{selectedFile.content ?? ''}</pre>}
                         </div>
                     </div>
                 </div>
