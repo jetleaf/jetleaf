@@ -7,7 +7,7 @@ export default class Constants {
     static readonly BASE_API: string = import.meta.env.VITE_BASE_API_URL;
 
     /** LocalStorage key for caching the package marketplace data */
-    static readonly PACKAGES_CACHE_KEY: string = 'packageMarketplaceCache';
+    static readonly PACKAGES_CACHE_KEY: string = 'packageMarketplaceCacheV2';
 
     /** LocalStorage key for caching the jetleaf package data */
     static readonly MAIN_CACHE_KEY: string = 'jetleaf_version_cache';
@@ -25,7 +25,7 @@ export default class Constants {
     static readonly SERVER_PORT: number = 8080;
 
     /** Default server host used for local development or web module */
-    static readonly SERVER_HOST: string = "localhost";
+    static readonly SERVER_HOST: string = "0.0.0.0";
 
     /** Environment variable name for server port (used in `.env` or configs) */
     static readonly SERVER_PORT_NAME: string = "SERVER_PORT";

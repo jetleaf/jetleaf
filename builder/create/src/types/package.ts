@@ -71,12 +71,22 @@ export default class Package {
    * @example
    * const pkg = Package.fromApi(pubDevData);
    */
+  /**
+   * Normalizes display copy coming from the API. The Jetleaf Data package
+   * historically shipped a `"JetLeaf"` capitalization typo in its description.
+   */
+  private static normalizeDescription(description: string): string {
+    return (description || '').replace(/JetLeaf/g, 'Jetleaf');
+  }
+
   static fromApi(data: PubDevPackage, category: string): Package {
+    const description = Package.normalizeDescription(data.latest.pubspec.description);
+
     return new Package(
       data.name,
       Package.formatName(data.name),
-      data.latest.pubspec.description,
-      data.latest.pubspec.description,
+      description,
+      description,
       data.latest.version,
       data.latest.pubspec.repository,
       Object.keys(data.latest.pubspec.dependencies ?? {}),
@@ -103,8 +113,8 @@ export default class Package {
     return new Package(
       json.id,
       json.name,
-      json.description,
-      json.shortDescription,
+      Package.normalizeDescription(json.description),
+      Package.normalizeDescription(json.shortDescription),
       json.version,
       json.repository,
       json.dependencies,

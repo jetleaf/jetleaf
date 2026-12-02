@@ -1,0 +1,245 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.title {
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sectionTitle {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.ghostButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 555px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.ghostButton:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.packageList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.packageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+  transition: border-color 150ms ease;
+}
+
+.packageRow:hover {
+  border-color: var(--primary-border);
+}
+
+.packageInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.packageName {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.packageVersion {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.cliBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 999px;
+  background: var(--code-bg);
+}
+
+.cliIcon {
+  flex-shrink: 0;
+  color: var(--text-subtle);
+}
+
+.cliBar code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  color: var(--primary);
+  font-size: 11px;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.cliBar code::-webkit-scrollbar {
+  display: none;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 555px;
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.copyButton:hover {
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.tree {
+  max-height: 256px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--code-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.treeRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--code-text);
+}
+
+.treeRow svg {
+  flex-shrink: 0;
+  color: var(--code-muted);
+}
+
+.treeLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.buttonRow {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.previewButton,
+.generateButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.previewButton {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.previewButton:hover:not(:disabled) {
+  border-color: var(--primary-border);
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+
+.generateButton {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+
+.generateButton:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.previewButton:disabled,
+.generateButton:disabled {
+  border-color: transparent;
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+}
+
+.buttonHints {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.error {
+  margin-top: 4px;
+  color: var(--danger);
+  font-size: 11px;
+  text-align: center;
+}

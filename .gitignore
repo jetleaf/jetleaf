@@ -48,3 +48,5 @@
 **/.jetleaf/
 **/Jetleaf
 **/_jetleaf/test/
+# Node dependencies (never commit)
+**/node_modules/

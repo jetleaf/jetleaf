@@ -1,5 +1,6 @@
+import semver from 'semver';
 import Constants from './Constants'
-import StringBuffer from "../components/StringBuffer";
+import StringBuffer from "./StringBuffer";
 import ProjectConfig, { ProjectStructure, ResourceFileExtension } from "../types/project_config";
 
 /**
@@ -148,33 +149,35 @@ interface IntroductionToJetleafBuildOptions {
  */
 export default class CodeBuilder {
   static buildCiWorkflow(config: ProjectConfig): string {
+    const sdk = CodeBuilder.concreteSdk(config.version.dartSdk);
+
     return `
 name: CI
 
 on:
-    push:
+  push:
     branches: [ main ]
-    pull_request:
+  pull_request:
     branches: [ main ]
 
 jobs:
-    test:
+  test:
     runs-on: ubuntu-latest
-    
+
     steps:
-    - uses: actions/checkout@v3
-    
-    - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
         with:
-        sdk: ${config.version.dartSdk}
-    
-    - name: Install dependencies
+          sdk: ${sdk}
+
+      - name: Install dependencies
         run: dart pub get
-    
-    - name: Analyze
+
+      - name: Analyze
         run: dart analyze
-    
-    - name: Run tests
+
+      - name: Run tests
         run: dart test
     `.trimStart().trimEnd()
   }
@@ -219,20 +222,27 @@ jobs:
 
 include: package:lints/recommended.yaml
 analyzer:
+  exclude:
+    - "lib/_jetleaf/**"
+    - ".jetleaf/**"
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   errors:
+    invalid_annotation_target: ignore
     constant_identifier_names: ignore
     library_private_types_in_public_api: ignore
     non_constant_identifier_names: ignore
+
+# Generated AOT registries are reproduced by \`jl build\` and are excluded above.
+# Keep \`lib/_jetleaf/proxies/**\` in analysis when you generate proxies.
 
 # Uncomment the following section to specify additional rules.
 
 # linter:
 #   rules:
 #     - camel_case_types
-
-# analyzer:
-#   exclude:
-#     - path/to/excluded/files/**
 
 # For more information about the core and recommended set of lints, see
 # https://dart.dev/go/core-lints
@@ -308,6 +318,21 @@ analyzer:
           sb.writeln(`server.host=\${${Constants.SERVER_HOST_NAME}}`);
         }
         break;
+
+      case ResourceFileExtension.JSON: {
+        const values: Record<string, string> = {
+          'application.name': config.projectId,
+          'jetleaf.application.name': className,
+        };
+
+        if (showWeb) {
+          values['server.port'] = `\${${Constants.SERVER_PORT_NAME}}`;
+          values['server.host'] = `\${${Constants.SERVER_HOST_NAME}}`;
+        }
+
+        sb.write(JSON.stringify(values, null, 2));
+        break;
+      }
     }
 
     return sb.toString();
@@ -361,57 +386,39 @@ analyzer:
    * });
    */
   static buildDockerFile(config: ProjectConfig): string {
+    const sdk = CodeBuilder.concreteSdk(config.version.dartSdk);
+
     return `
 # --------------------------------------------------------------------------
 # Stage 1: Build stage
 # --------------------------------------------------------------------------
-FROM dart:${config.version.dartSdk}-sdk AS build
+FROM dart:${sdk}-sdk AS build
 
-# Set working directory
 WORKDIR /app
 
 # Copy pubspec files first for caching
 COPY pubspec.* ./
-
-# Get dependencies
 RUN dart pub get
 
 # Copy the rest of the source code
 COPY . .
 
-# Environment variables for non-interactive build (optional)
-# Can be overridden at docker run/build time
-ENV JL_PATH_FOLDER=build/
-ENV JL_EXEC_NAME=${config.projectId}
-ENV JL_BUILD_EXCLUDE=""
-ENV JL_BUILD_INCLUDE=""
-ENV JL_BUILD_NO_INTERACT=true
-
-# Run Jetleaf build
-# Use --no-interact if JL_BUILD_NO_INTERACT is true
-RUN if [ "$JL_BUILD_NO_INTERACT" = "true" ]; then
-    dart run jetleaf_cli:jl build --no-interact;
-else
-    dart run jetleaf_cli:jl build;
-fi
+# Generate the AOT registry and compile the kernel bundle
+RUN dart run jetleaf_tools:jl build
 
 # --------------------------------------------------------------------------
-# Stage 2: Runtime stage (smaller image)
+# Stage 2: Runtime stage
 # --------------------------------------------------------------------------
-FROM dart:${config.version.dartSdk}-sdk AS runtime
+FROM dart:${sdk}-sdk AS runtime
 
-# Set working directory
 WORKDIR /app
 
-# Copy compiled build artifacts from build stage
-COPY --from=build /app/build ./build
-COPY --from=build /app/pubspec.* ./
+COPY --from=build /app/ ./
+RUN dart pub get
 
-# Expose the default port (change if needed)
 EXPOSE 8080
 
-# Entrypoint: run the compiled Jetleaf ${config.projectId}
-CMD ["dart", "run", "build/${config.projectId}.dill"]
+CMD ["dart", "run", "build/app.dill"]
     `.trimStart().trimEnd()
   }
 
@@ -426,7 +433,7 @@ CMD ["dart", "run", "build/${config.projectId}.dill"]
    * 2. Adds a comment identifying the project for clarity.
    * 3. Defines default server environment variables:
    *    - `SERVER_PORT` — default `8080`
-   *    - `SERVER_HOST` — default `0.0.0.0`
+   *    - `SERVER_HOST` — default `0.0.0.0` (binds all interfaces, including containers)
    *
    * --- Output ---
    * - Returns a string suitable for writing directly to a `.env` file.
@@ -486,6 +493,10 @@ CMD ["dart", "run", "build/${config.projectId}.dill"]
 .dart_tool/
 .packages
 build/
+
+# Jetleaf AOT/cache artifacts (reproduced by jl build)
+.jetleaf/
+lib/_jetleaf/
 # If you're building an application, you may want to check-in your pubspec.lock
 pubspec.lock
 
@@ -547,6 +558,20 @@ pubspec.lock
    * class MyApp {}
    * ```
    */
+  /** Minimal test placeholder so `dart test` and CI have a valid test tree. */
+  static buildPlaceholderTest(projectId: string): string {
+    return `
+import 'package:test/test.dart';
+
+void main() {
+  group('${projectId}', () {
+    test('placeholder', () {
+      expect(true, isTrue);
+    });
+  });
+}`.trimStart().trimEnd();
+  }
+
   static buildMainDart(options: MainBuildOptions): string {
     const { className, showResource = false, showScheduling = false } = options;
     const sb = new StringBuffer();
@@ -620,7 +645,7 @@ pubspec.lock
    * dev_dependencies:
    *   test: ^1.20.0
    *   lints: ^2.0.0
-   *   jetleaf_cli: ^1.0.0
+   *   jetleaf_tools: ^1.1.0
    * ```
    *
    * @param {ProjectConfig} config - The project configuration containing metadata,
@@ -638,7 +663,7 @@ pubspec.lock
 
     // Environment
     sb.writeln(`environment:`);
-    sb.writeln(`  sdk: '${CodeBuilder.getVersion(config.version.dartSdk)}'`);
+    sb.writeln(`  sdk: '${CodeBuilder.resolveSdkConstraint(config)}'`);
     sb.writeln(); // blank line before dependencies
 
     // Dependencies
@@ -699,6 +724,32 @@ pubspec.lock
    */
   private static getVersion(version: string): string {
     return !version.startsWith("^") ? `^${version}` : version;
+  }
+
+  /** Strips version-constraint syntax for Docker base images and CI setup. */
+  private static concreteSdk(constraint: string): string {
+    return constraint.replace(/^[\^~>=<\s]+/, '').split(' ')[0] || '3.9.0';
+  }
+
+  /**
+   * Uses the stricter of the app SDK and the Jetleaf tooling SDK so that
+   * `dart pub get` succeeds when the tool is a dev dependency.
+   */
+  private static resolveSdkConstraint(config: ProjectConfig): string {
+    const appConstraint = CodeBuilder.getVersion(config.version.dartSdk);
+    const toolConstraint = config.devtool?.latest.pubspec.environment?.sdk;
+
+    if (!toolConstraint) return appConstraint;
+
+    try {
+      const appMinimum = semver.minVersion(appConstraint)?.version ?? appConstraint;
+      const toolMinimum = semver.minVersion(toolConstraint)?.version ?? toolConstraint;
+      return semver.gt(toolMinimum, appMinimum)
+        ? CodeBuilder.getVersion(CodeBuilder.concreteSdk(toolConstraint))
+        : appConstraint;
+    } catch {
+      return appConstraint;
+    }
   }
 
   /**
@@ -774,35 +825,39 @@ pubspec.lock
     sb.writeln('jl dev');
     sb.writeln('```');
     sb.writeln();
+    sb.writeln('In a second shell:');
+    sb.writeln('```bash');
+    sb.writeln('jl run lib/main.dart');
+    sb.writeln('```');
+    sb.writeln();
     sb.writeln('#### Standard Dart Run');
     sb.writeln('```bash');
-    sb.writeln('dart run');
+    sb.writeln('dart run lib/main.dart');
     sb.writeln('```');
     sb.writeln();
-    sb.writeln(`The server will start on http://${host}:${port}`);
+    sb.writeln(showWeb
+      ? `Web requests bind to http://${host}:${port} (override with SERVER_PORT / SERVER_HOST).`
+      : 'This is a headless application; no HTTP server is started.');
     sb.writeln();
 
-    sb.writeln('### Making Classes Interceptable');
+    sb.writeln('### Annotation-Driven AOP');
     sb.writeln();
-    sb.writeln('For AOP functionality, make your classes interceptable:');
+    sb.writeln('Jetleaf 2.1 implements `@Retryable`, `@Cacheable`, `@RateLimit` and `@Monitor` through generated `$$JLInterfaced$$` proxies. Apply them to pod-managed classes (for example `@Service()` / `@Component()`), keep classes non-final/non-abstract, and make intercepted members return `Future` or `void`.');
     sb.writeln();
-    sb.writeln('**Option 1: Generate Proxies**');
     sb.writeln('```bash');
-    sb.writeln('jl proxy');
+    sb.writeln('jl build     # emits proxies and the AOT registry');
+    sb.writeln('jl proxy     # proxies only, for quick iteration');
     sb.writeln('```');
-    sb.writeln('> Note: Classes must not be final, base, or abstract, and methods must return `Future`.');
     sb.writeln();
-    sb.writeln('**Option 2: Use Interceptable Mixin**');
     sb.writeln('```dart');
-    sb.writeln('class MyService with Interceptable {');
-    sb.writeln('  Future<String> myMethod() async {');
-    sb.writeln('    return when(() async {');
-    sb.writeln('      // Your method logic here');
-    sb.writeln('      return "result";');
-    sb.writeln('    });');
-    sb.writeln('  }');
+    sb.writeln('@Service()');
+    sb.writeln('class MyService {');
+    sb.writeln('  @Retryable(maxAttempts: 3)');
+    sb.writeln('  Future<String> myMethod() async => "result";');
     sb.writeln('}');
     sb.writeln('```');
+    sb.writeln();
+    sb.writeln('Plain helper classes are not proxied; use the programmatic `RetryExecutor` there. See `GUIDE_TO_JETLEAF.md` for the full pattern.');
     sb.writeln();
 
     // Project structure
@@ -879,12 +934,12 @@ pubspec.lock
     sb.writeln();
     sb.writeln('1. [Official Documentation](https://jetleaf.hapnium.com/docs)');
     sb.writeln('2. [GitHub Repository](https://github.com/jetleaf/jetleaf)');
-    sb.writeln('3. [Complete Guide](./JETLEAF_GUIDE.md) (generated in config project)');
+    sb.writeln('3. [Complete Guide](./GUIDE_TO_JETLEAF.md)');
     sb.writeln();
 
     sb.writeln('### Key Concepts');
     sb.writeln('- **Dependency Injection**: `@Service`, `@Component`, `@Autowired`');
-    sb.writeln('- **Configuration**: `application.yaml`, `@Configuration`, `@Value`');
+    sb.writeln(`- **Configuration**: \`resources/application.${config.resourceFileExtension}\`, \`@Configuration\`, \`@Value('#{key:default}')\``);
     sb.writeln('- **Lifecycle**: `@PostConstruct`, `@PreDestroy`');
     sb.writeln('- **Profiles**: `@Profile`, environment-specific configuration');
     sb.writeln();
@@ -895,26 +950,39 @@ pubspec.lock
       sb.writeln();
       sb.writeln('Configuration can be customized via:');
       sb.writeln();
-      sb.writeln('1. **Environment Variables**:');
+      sb.writeln('1. **Environment Variables** (`.env` / shell):');
       sb.writeln('   ```bash');
-      sb.writeln(`   export port=${port}`);
-      sb.writeln(`   export host=${host}`);
+      sb.writeln(`   export SERVER_PORT=${port}`);
+      sb.writeln(`   export SERVER_HOST=${host}`);
       sb.writeln('   ```');
       sb.writeln();
       sb.writeln('2. **Command Line Arguments**:');
       sb.writeln('   ```bash');
-      sb.writeln(`   dart run -- --jetleaf.profiles.active=production`);
+      sb.writeln(`   dart run lib/main.dart --jetleaf.profiles.active=production`);
       sb.writeln('   ```');
+      sb.writeln('   With `jl run`, put flags after `--`: `jl run lib/main.dart -- --jetleaf.profiles.active=production`.');
       sb.writeln();
       sb.writeln('3. **Configuration Files**: See `resources/` directory');
       sb.writeln();
     }
 
+    // Jetleaf 2.1 gotchas
+    sb.writeln('## Jetleaf 2.1.0 Gotchas');
+    sb.writeln();
+    sb.writeln('- **Dev vs production bootstrap**: `dart run` during development binds the development runtime automatically. Production/AOT builds must pass `aotRegistrar: registerGeneratedArtifacts` from `package:' + config.projectId + '/_jetleaf/main.dart` to `JetleafApplication.run(...)`; otherwise startup fails fast.');
+    sb.writeln('- **Generated AOT files**: `jl build` produces `lib/_jetleaf/` (gitignored). Keep `lib/_jetleaf/proxies/**` in analysis.');
+    sb.writeln('- **Annotation-driven AOP** requires pod-managed, non-final classes and `Future`/`void` members. Plain helpers use the programmatic `RetryExecutor`.');
+    sb.writeln('- **Cron** is 6-field (`sec min hour dom mon dow`); `@Scheduled` has no `initialDelay`.');
+    sb.writeln('- **Typed configuration**: `@ConfigurationProperty(prefix: \'app\')` binds exact camelCase leaf keys (`maxRequests`, not `max-requests`); `@Value` uses `#{key:default}`.');
+    sb.writeln('- **JSON wire format**: `jetson` emits `snake_case` and drops empty lists/maps/nulls. Decode defensively.');
+    sb.writeln('- **Validation** of request bodies is application-level; the web layer does not validate `@RequestBody` automatically.');
+    sb.writeln('- There is no `jetleaf_security` yet; bearer-token checks are userland. There are no request/session pod scopes.');
+    sb.writeln();
+
     // License
     sb.writeln(`## License`);
     sb.writeln();
-    sb.writeln(`${config.projectName} is MIT licensed.`);
-    sb.writeln('Jetleaf framework is also MIT licensed.');
+    sb.writeln(`Choose the license for ${config.projectName}. The Jetleaf framework itself is BSD 2-Clause licensed.`);
 
     return sb.toString();
   }
@@ -1055,7 +1123,7 @@ pubspec.lock
       { title: 'Retry Mechanism', enabled: showRetry },
       { title: 'Rate Limiting', enabled: showResource },
       { title: 'Data Access', enabled: showData },
-      { title: 'Monitoring', enabled: showMonitor },
+      { title: 'Monitoring', enabled: showMonitor && showWeb },
     ];
 
     // Table of Contents
@@ -1105,27 +1173,31 @@ pubspec.lock
     sb.writeln(`## ${currentSection}. Configuration Management`);
     currentSection++;
     sb.writeln();
-    sb.writeln('### YAML Configuration (`resources/application.yaml`)');
+    sb.writeln(`### Configuration (\`resources/application.${config.resourceFileExtension}\`)`);
     sb.writeln('```yaml');
-    sb.writeln('application:');
-    sb.writeln(`  name: ${config.projectId}`);
-    sb.writeln('');
-    sb.writeln('jetleaf:');
-    sb.writeln('  application:');
-    sb.writeln(`    name: ${className}`);
+    sb.writeln('application.name: demo_app');
+    sb.writeln(`jetleaf.application.name: ${className}`);
+    sb.writeln();
+    sb.writeln('server.port: 8080');
     sb.writeln('```');
+    sb.writeln();
+    sb.writeln('Base files cascade with `application-<profile>.yaml`; activate with `--jetleaf.profiles.active=dev`. Keep leaf keys in exact camelCase when binding typed properties.');
     sb.writeln();
     sb.writeln('### Configuration Classes');
     sb.writeln('```dart');
+    sb.writeln('@ConfigurationProperty(prefix: \'app\')');
+    sb.writeln('class AppProperties {');
+    sb.writeln('  String name = \'demo\';');
+    sb.writeln('  int maxRequests = 100; // app.maxRequests — not max-requests');
+    sb.writeln('}');
+    sb.writeln();
     sb.writeln('@Configuration()');
     sb.writeln('class AppConfig {');
-    sb.writeln('  @Pod()  // Creates a managed pod');
+    sb.writeln('  @Pod()');
     sb.writeln('  DatabaseConfig databaseConfig(');
     sb.writeln('    @Value(\'#{database.host:localhost}\') String host,');
     sb.writeln('    @Value(\'#{database.port:5432}\') int port');
-    sb.writeln('  ) {');
-    sb.writeln('    return DatabaseConfig(host: host, port: port);');
-    sb.writeln('  }');
+    sb.writeln('  ) => DatabaseConfig(host: host, port: port);');
     sb.writeln('}');
     sb.writeln('```');
     sb.writeln();
@@ -1146,8 +1218,8 @@ pubspec.lock
       sb.writeln('  ');
       sb.writeln('  UserController(this.userService);');
       sb.writeln('  ');
-      sb.writeln('  @GetMapping("/{id}")');
-      sb.writeln('  Future<ResponseBody<User>> getUser(@PathVariable() String id) async {');
+      sb.writeln('  @GetMapping(path: \'/{id}\')');
+      sb.writeln('  Future<ResponseBody<User>> getUser(@PathVariable(value: \'id\') String id) async {');
       sb.writeln('    final user = await userService.getUser(id);');
       sb.writeln('    return ResponseBody.of(HttpStatus.OK, user);');
       sb.writeln('  }');
@@ -1155,7 +1227,7 @@ pubspec.lock
       sb.writeln('  @PostMapping()');
       sb.writeln('  Future<ResponseBody<User>> createUser(@RequestBody() User user) async {');
       sb.writeln('    final created = await userService.create(user);');
-      sb.writeln('    return ResponseBody.created(\'/users/\${created.id}\', created);');
+      sb.writeln('    return ResponseBody.of(HttpStatus.CREATED, created);');
       sb.writeln('  }');
       sb.writeln('}');
       sb.writeln('```');
@@ -1168,8 +1240,8 @@ pubspec.lock
       sb.writeln(')');
       sb.writeln('Future<ResponseBody<Store>> createStore(');
       sb.writeln('  @RequestBody() Store store,');
-      sb.writeln('  @RequestPart("logo") MultipartFile? logo,');
-      sb.writeln('  @RequestPart("document") Part? document,');
+      sb.writeln('  @RequestPart(value: \'logo\') MultipartFile? logo,');
+      sb.writeln('  @RequestPart(value: \'document\') Part? document,');
       sb.writeln(') async {');
       sb.writeln('  // Handle both JSON body and multipart files');
       sb.writeln('  final created = store.copyWith(logo: logo, document: document);');
@@ -1224,8 +1296,8 @@ pubspec.lock
       sb.writeln('    print(\'Running cleanup task at \${DateTime.now()}\');');
       sb.writeln('  }');
       sb.writeln('  ');
-      sb.writeln('  // Run every minute using cron syntax');
-      sb.writeln('  @Scheduled(type: CronType.EVERY_MINUTE)');
+      sb.writeln('  // Run every minute (6 fields: sec min hour dom mon dow)');
+      sb.writeln('  @Cron(expression: \'0 * * * * *\')');
       sb.writeln('  Future<void> reportTask() async {');
       sb.writeln('    print(\'Generating report at \${DateTime.now()}\');');
       sb.writeln('  }');
@@ -1268,40 +1340,28 @@ pubspec.lock
       sb.writeln(`## ${currentSection}. Caching`);
       currentSection++;
       sb.writeln();
-      sb.writeln('### Cache Annotations with Interceptable');
+      sb.writeln('### Cache Annotations');
       sb.writeln('```dart');
       sb.writeln('import \'package:jetleaf/jetleaf.dart\';');
       sb.writeln('import \'package:jetleaf_resource/jetleaf_resource.dart\';');
       sb.writeln();
       sb.writeln('@Service()');
-      sb.writeln('final class CacheService with Interceptable {');
-      sb.writeln('  // Cache result for 5 minutes');
-      sb.writeln('  @Cacheable({"users"}, ttl: Duration(minutes: 5))');
-      sb.writeln('  Future<User> getUser(String email) async => when(() async {');
-      sb.writeln('    print("Fetching from database: $email");');
-      sb.writeln('    // Expensive database call');
+      sb.writeln('class CacheService {');
+      sb.writeln('  @Cacheable({\'users\'}, ttl: Duration(minutes: 5))');
+      sb.writeln('  Future<User> getUser(String email) async {');
       sb.writeln('    await Future.delayed(Duration(milliseconds: 200));');
-      sb.writeln('    return User(email: email, name: "Cached User");');
-      sb.writeln('  }, this, \'getUser\', ExecutableArgument.positional([email]));');
-      sb.writeln('  ');
-      sb.writeln('  // Update cache after execution');
-      sb.writeln('  @CachePut({"users"}, ttl: Duration(minutes: 2))');
-      sb.writeln('  Future<User> addUser(User user) async => when(() async {');
-      sb.writeln('    print("Adding user to database: \${user.email}");');
-      sb.writeln('    // Add to database');
-      sb.writeln('    await Future.delayed(Duration(milliseconds: 100));');
-      sb.writeln('    return user;');
-      sb.writeln('  }, this, \'addUser\', ExecutableArgument.positional([user.email]));');
-      sb.writeln('  ');
-      sb.writeln('  // Remove from cache');
-      sb.writeln('  @CacheEvict({"users"}, beforeInvocation: true)');
-      sb.writeln('  Future<void> removeUser(User user) async => when(() async {');
-      sb.writeln('    print("Removing user: \${user.email}");');
-      sb.writeln('    // Remove from database');
-      sb.writeln('    await Future.delayed(Duration(milliseconds: 50));');
-      sb.writeln('  }, this, \'removeUser\', ExecutableArgument.positional([user.email]));');
+      sb.writeln('    return User(email: email, name: \'Cached User\');');
+      sb.writeln('  }');
+      sb.writeln();
+      sb.writeln('  @CachePut({\'users\'}, ttl: Duration(minutes: 2))');
+      sb.writeln('  Future<User> addUser(User user) async => user;');
+      sb.writeln();
+      sb.writeln('  @CacheEvict({\'users\'}, beforeInvocation: true)');
+      sb.writeln('  Future<void> removeUser(User user) async {}');
       sb.writeln('}');
       sb.writeln('```');
+      sb.writeln();
+      sb.writeln('These annotations are applied by generated proxies, so run `jl build` (or `jl proxy`) and keep the class non-final and pod-managed.');
       sb.writeln();
     }
 
@@ -1391,31 +1451,19 @@ pubspec.lock
       sb.writeln('import \'package:jetleaf_resource/jetleaf_resource.dart\';');
       sb.writeln();
       sb.writeln('@Service()');
-      sb.writeln('final class RateLimitService with Interceptable {');
-      sb.writeln('  // 5 requests per minute');
-      sb.writeln('  @RateLimit({"userRegistration"}, limit: 5, window: Duration(minutes: 1))');
-      sb.writeln('  Future<User> registerUser(User user) async => when(() async {');
-      sb.writeln('    print("Registering user: \${user.email}");');
-      sb.writeln('    await Future.delayed(Duration(milliseconds: 100));');
-      sb.writeln('    return user;');
-      sb.writeln('  }, this, \'registerUser\', ExecutableArgument.positional([user.email]));');
-      sb.writeln('  ');
-      sb.writeln('  // Custom key generator based on IP');
+      sb.writeln('class RateLimitService {');
+      sb.writeln('  @RateLimit({\'registration\'}, limit: 5, window: Duration(minutes: 1))');
+      sb.writeln('  Future<User> registerUser(User user) async => user;');
+      sb.writeln();
       sb.writeln('  @RateLimit(');
-      sb.writeln('    {"loginAttempts"}, ');
-      sb.writeln('    limit: 10, ');
+      sb.writeln('    {\'loginAttempts\'},');
+      sb.writeln('    limit: 10,');
       sb.writeln('    window: Duration(hours: 1),');
       sb.writeln('    keyGenerator: \'ipBasedKeyGenerator\'');
       sb.writeln('  )');
-      sb.writeln('  Future<LoginResponse> login(');
-      sb.writeln('    String email, ');
-      sb.writeln('    String password, ');
-      sb.writeln('    String ipAddress');
-      sb.writeln('  ) async => when(() async {');
-      sb.writeln('    print("Login attempt for: $email from IP: $ipAddress");');
-      sb.writeln('    // Authentication logic');
+      sb.writeln('  Future<LoginResponse> login(String email, String password, String ipAddress) async {');
       sb.writeln('    return LoginResponse.success(user: User(email: email));');
-      sb.writeln('  }, this, \'login\', ExecutableArgument.positional([email, password, ipAddress]));');
+      sb.writeln('  }');
       sb.writeln('}');
       sb.writeln('```');
       sb.writeln();
@@ -1479,7 +1527,7 @@ pubspec.lock
       sb.writeln('  ');
       sb.writeln('  PerformanceController(this._monitoringService);');
       sb.writeln('  ');
-      sb.writeln('  @GetMapping("/{name}")');
+      sb.writeln('  @GetMapping(path: \'/{name}\')');
       sb.writeln('  Future<ResponseBody<Performance>> getPerformance(');
       sb.writeln('    @PathVariable() String name');
       sb.writeln('  ) async {');
@@ -1493,6 +1541,16 @@ pubspec.lock
       sb.writeln('```');
       sb.writeln();
     }
+
+    // Jetleaf 2.1 gotchas
+    sb.writeln('## Jetleaf 2.1.0 Gotchas');
+    sb.writeln();
+    sb.writeln('- Development `dart run` binds the development runtime automatically. Production/AOT builds must pass `aotRegistrar: registerGeneratedArtifacts` from `package:' + config.projectId + '/_jetleaf/main.dart`.');
+    sb.writeln('- `@ConfigurationProperty` binds exact camelCase leaf keys; `@Value` placeholders use `#{key:default}`.');
+    sb.writeln('- `@Scheduled` has no `initialDelay`; cron is 6-field (`sec min hour dom mon dow`).');
+    sb.writeln('- `jetson` serializes to `snake_case` and strips empty lists/maps/nulls; request-body validation is application-level.');
+    sb.writeln('- Only SINGLETON/PROTOTYPE pod scopes exist; there is no `jetleaf_security` yet.');
+    sb.writeln();
 
     // Best Practices (always shown, no number)
     sb.writeln('## Best Practices');
@@ -1516,17 +1574,16 @@ pubspec.lock
     sb.writeln('```');
     sb.writeln();
 
-    sb.writeln('### 2. Make Classes Interceptable for AOP');
+    sb.writeln('### 2. Keep AOP Targets Pod-Managed');
     sb.writeln('```dart');
     sb.writeln('@Service()');
-    sb.writeln('final class MyService with Interceptable {');
-    sb.writeln('  @RateLimit({"api"})');
-    sb.writeln('  Future<String> apiCall() async => when(() async {');
-    sb.writeln('    // Your logic here');
-    sb.writeln('    return "result";');
-    sb.writeln('  }, this, \'apiCall\');');
+    sb.writeln('class ApiService {');
+    sb.writeln('  @RateLimit({\'api\'})');
+    sb.writeln('  Future<String> apiCall() async => \'result\';');
     sb.writeln('}');
     sb.writeln('```');
+    sb.writeln();
+    sb.writeln('`jl build` emits proxies for stereotype-annotated classes in this package. Keep classes non-final/non-abstract and intercepted members returning `Future` or `void`; plain helper classes are not proxied.');
     sb.writeln();
 
     sb.writeln('### 3. Organize by Feature');
@@ -1799,13 +1856,13 @@ import 'package:jetleaf_resource/jetleaf_resource.dart';
 import '../core/common_infrastructure.dart';
 
 @Service()
-final class CacheService with Interceptable {
+class CacheService {
   @Cacheable({'users'}, ttl: Duration(minutes: 5))
-  Future<User> getUser(String email) async => when(() async {
+  Future<User> getUser(String email) async {
     print('Fetching user: \$email from database');
     await Future.delayed(Duration(milliseconds: 100));
     return User(name: 'Cached User', email: email);
-  }, this, 'getUser', ExecutableArgument.positional([email]));
+  }
 }`.trimStart().trimEnd();
   }
 
@@ -1834,12 +1891,12 @@ import 'package:jetleaf_resource/jetleaf_resource.dart';
 import '../core/common_infrastructure.dart';
 
 @Service()
-final class RateLimitService with Interceptable {
+class RateLimitService {
   @RateLimit({'api'}, limit: 10, window: Duration(minutes: 1))
-  Future<User> getUser(String email) async => when(() async {
+  Future<User> getUser(String email) async {
     print('Rate limited getUser for: \$email');
     return User(name: 'Rate Limited User', email: email);
-  }, this, 'getUser', ExecutableArgument.positional([email]));
+  }
 }`.trimStart().trimEnd();
   }
 
@@ -1919,7 +1976,7 @@ class RetryService {
    *      - Executes every 30 seconds.
    *      - Logs execution timestamp.
    *    - `cleanupTask()` method:
-   *      - Decorated with `@Scheduled(type: CronType.EVERY_MINUTE)`.
+   *      - Decorated with `@Cron(expression: '0 * * * * *')`.
    *      - Executes once per minute based on cron type.
    *      - Logs execution timestamp.
    *
@@ -1941,7 +1998,7 @@ class ScheduledTasks {
     print('Periodic task executed at \${DateTime.now()}');
   }
   
-  @Scheduled(type: CronType.EVERY_MINUTE)
+  @Cron(expression: '0 * * * * *')
   Future<void> cleanupTask() async {
     print('Cleanup task executed at \${DateTime.now()}');
   }
@@ -2018,7 +2075,7 @@ class ValidationService {
    *    - `createStore(Store store)` method:
    *      - Handles POST requests at `/stores`.
    *      - Uses `@RequestBody()` to map incoming JSON to a `Store` object.
-   *      - Returns a `ResponseBody.created()` with the new resource URI.
+   *      - Returns a `ResponseBody.of(HttpStatus.OK, store)` response.
    *
    * @returns {string} Dart code string defining a sample store controller.
    */

@@ -30,6 +30,12 @@ export enum ResourceFileExtension {
    * with Java-based tooling.
    */
   PROPERTIES = "properties",
+
+  /**
+   * JavaScript Object Notation (`.json`).
+   * Useful for toolchains that consume configuration as structured data.
+   */
+  JSON = "json",
 }
 
 const SERVER_HOST = "localhost"
@@ -370,7 +376,8 @@ export default class ProjectConfig {
    * Creates a new ProjectConfig instance with default values.
    * 
    * Default values:
-   * - `projectName`, `description`, `projectId`: empty strings
+   * - `projectName` and `projectId`: `demo_app` (so the CTA is usable immediately)
+   * - `description`: `A new Jetleaf project`
    * - `dartSdkVersion`: '3.2.0'
    * - `jetleafVersion`: '2.5.0'
    * - `includeExamples`: true
@@ -386,9 +393,9 @@ export default class ProjectConfig {
    */
   static default(): ProjectConfig {
     return new ProjectConfig(
-      '',
+      'demo_app',
       'A new Jetleaf project',
-      '',
+      'demo_app',
       false,
       true,
       false,
@@ -800,6 +807,11 @@ export default class ProjectConfig {
       ] : []),
       folder('lib', libChildren),
       folder('resources', resourcesChildren),
+      folder('test', [
+        folder('unit', [
+          file('placeholder_test.dart', CodeBuilder.buildPlaceholderTest(this.projectId || 'project_name'))
+        ])
+      ]),
       ...(this.showWeb ? [file('.env', CodeBuilder.buildEnv({ config: this, showWeb: this.showWeb }))] : []),
       ...(this.addGitIgnore ? [file('.gitignore', CodeBuilder.buildGitIgnore())] : []),
       ...(this.addAnalysisOptions ? [file('analysis_options.yaml', CodeBuilder.buildAnalysis())] : []),

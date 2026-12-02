@@ -1,5 +1,3 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import semver from 'semver';
 import Package from '../types/package';
 import { JSX } from "react";
@@ -42,17 +40,6 @@ export interface ConflictWarning {
  * All methods are static; no instance of `Utils` is required.
  */
 export default class Utils {
-    /**
-     * Combines multiple Tailwind CSS class strings or conditional classes
-     * into a single string, intelligently merging conflicting Tailwind classes.
-     *
-     * @param inputs - List of class values (strings, arrays, or objects)
-     * @returns Merged class string
-     */
-    static cn(...inputs: ClassValue[]): string {
-        return twMerge(clsx(inputs));
-    }
-
     /**
      * Formats a number into a human-readable string with shorthand notation.
      *
@@ -242,14 +229,14 @@ export default class Utils {
      * when rendering the project structure tree.
      */
     static FILE_ICONS: Record<string, JSX.Element> = {
-        '.dart': <Code className="w-4 h-4 flex-shrink-0 text-blue-400" />,
-        '.yaml': <FileText className="w-4 h-4 flex-shrink-0 text-green-400" />,
-        '.yml': <FileText className="w-4 h-4 flex-shrink-0 text-green-400" />,
-        '.md': <FileText className="w-4 h-4 flex-shrink-0 text-gray-300" />,
-        '.gitignore': <FileText className="w-4 h-4 flex-shrink-0 text-gray-400" />,
-        'Dockerfile': <Terminal className="w-4 h-4 flex-shrink-0 text-orange-400" />,
-        'pubspec.yaml': <FileText className="w-4 h-4 flex-shrink-0 text-green-400" />,
-        'ci.yml': <FileText className="w-4 h-4 flex-shrink-0 text-yellow-400" />
+        '.dart': <Code size={16} />,
+        '.yaml': <FileText size={16} />,
+        '.yml': <FileText size={16} />,
+        '.md': <FileText size={16} />,
+        '.gitignore': <FileText size={16} />,
+        'Dockerfile': <Terminal size={16} />,
+        'pubspec.yaml': <FileText size={16} />,
+        'ci.yml': <FileText size={16} />
     };
 
     /**

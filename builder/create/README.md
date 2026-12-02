@@ -9,7 +9,7 @@
 ## 🔎 Overview
 
 - Purpose: Let users configure, preview, and export a new Jetleaf project from the browser. It includes a package marketplace view, project configuration UI, preview pane, and code export functionality.
-- Stack: **Vite**, **React (TSX)**, **TypeScript**, **Tailwind-friendly CSS**, and several Radix UI primitives.
+- Stack: **Vite**, **React (TSX)**, **TypeScript**, **CSS Modules** (one stylesheet per section), and several Radix UI primitives.
 
 ---
 
@@ -31,9 +31,11 @@
 - `public/` — static assets served by Vite.
 - `src/` — application source code
   - `main.tsx` — app bootstrap
-  - `ui/` — higher-level pages and screens
-  - `components/` — shared UI primitives (buttons, inputs, select, dialog, scroll-area, etc.)
-  - `styles/` — global CSS and tailwind-like utilities
+  - `ui/` — one folder per section, each with its component and `*.module.css`
+    (app, header, project-configuration, package-marketplace, project-summary,
+    project-preview, package-information, history)
+  - `components/` — shared primitives, also folder-per-component with their own CSS modules
+  - `styles/global.css` — design tokens, resets and cross-cutting rules
   - `types/` — domain models (`package.ts`, `project_config.ts`, `pubspec.ts`, ...)
   - `utils/` — helpers: `CodeBuilder.tsx`, `Utility.tsx`, hooks and constants
 - `vite.config.ts` — Vite configuration

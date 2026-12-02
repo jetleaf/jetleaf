@@ -1,0 +1,223 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.title {
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.fieldLabel {
+  margin-bottom: 8px;
+}
+
+.error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.versionList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.versionChip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  text-align: left;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+
+.versionChip:hover {
+  border-color: var(--primary-border);
+}
+
+.versionChipSelected {
+  border: 1.5px solid var(--primary);
+  background: var(--primary-tint);
+}
+
+.versionValue {
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sdkValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.dartIcon {
+  width: 12px;
+  height: 12px;
+  color: var(--text-muted);
+}
+
+.skeletonChip {
+  pointer-events: none;
+  animation: jl-pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonBar {
+  width: 48px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.skeletonBarWide {
+  width: 64px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.divider {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.sectionTitle {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.checkChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.checkChip:hover {
+  border-color: var(--primary-border);
+  color: var(--text);
+}
+
+.checkChipChecked {
+  border-color: var(--primary-border);
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+
+.checkBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: #fff;
+}
+
+.checkChipChecked .checkBox {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.segmented {
+  display: flex;
+  width: 100%;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-alt);
+}
+
+.segment {
+  flex: 1;
+  height: 28px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.segment:hover {
+  color: var(--text);
+}
+
+.segmentActive {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.errorBox {
+  padding: 12px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+.errorHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.errorText {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.retryButton {
+  margin-top: 8px;
+  padding: 4px 9px;
+  border: 1px solid var(--danger);
+  border-radius: 5px;
+  color: var(--danger);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.retryButton:hover {
+  background: var(--danger-tint);
+}

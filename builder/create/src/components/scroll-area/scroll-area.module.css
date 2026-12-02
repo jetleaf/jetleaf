@@ -1,0 +1,43 @@
+.root {
+  position: relative;
+  overflow: hidden;
+}
+
+.viewport {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  outline: none;
+}
+
+.scrollbar {
+  display: flex;
+  touch-action: none;
+  user-select: none;
+  padding: 2px;
+  transition: background 150ms ease;
+}
+
+.scrollbar:hover {
+  background: var(--surface-hover);
+}
+
+.vertical {
+  width: 8px;
+  height: 100%;
+  border-left: 1px solid transparent;
+}
+
+.horizontal {
+  width: 100%;
+  height: 8px;
+  flex-direction: column;
+  border-top: 1px solid transparent;
+}
+
+.thumb {
+  position: relative;
+  flex: 1;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
