@@ -6,10 +6,15 @@ FROM dart:3.13-sdk AS build
 WORKDIR /app
 
 # Resolve dependencies first so Docker can cache this layer.
+# The build context is this directory only, so the workspace marker is removed
+# for the container build; the repo's local workspace setup stays untouched.
 COPY pubspec.yaml ./
-RUN dart pub get
+RUN sed -i '/^resolution: workspace$/d' pubspec.yaml && dart pub get
 
 COPY . .
+
+# Keep the standalone resolution marker after the full source copy too.
+RUN sed -i '/^resolution: workspace$/d' pubspec.yaml
 
 # 1. Generate the AOT registry, proxies and runtime manifest under lib/_jetleaf/.
 # 2. Compile the entrypoint to a native executable. The registrar is imported
