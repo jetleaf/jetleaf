@@ -35,6 +35,12 @@ COPY --from=build /app/ ./
 ENV SERVER_HOST=0.0.0.0
 ENV SERVER_PORT=8080
 
+# Inject Firebase credentials at runtime (never bake them into the image):
+#   FIREBASE_PROJECT_ID=<project id>
+#   FIREBASE_SERVICE_ACCOUNT_JSON=<service account JSON>
+# GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json is also supported
+# as a fallback when a mounted secret file is preferred.
+
 EXPOSE 8080
 
 CMD ["./build/builder.exe"]

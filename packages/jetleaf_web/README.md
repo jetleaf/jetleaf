@@ -30,7 +30,7 @@ Add `jetleaf_web` to your `pubspec.yaml`:
 ```yaml
 dependencies:
   jetleaf_core: ^2.1.0
-  jetleaf_web: ^2.1.1
+  jetleaf_web: ^2.1.2
   jetson: ^2.1.1
 ```
 

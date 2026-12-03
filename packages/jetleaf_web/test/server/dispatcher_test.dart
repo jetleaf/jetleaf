@@ -621,7 +621,7 @@ void main() {
       expect(result, equals(MediaType.APPLICATION_JSON));
     });
 
-    test('returns first accept header when no supported type matches', () async {
+    test('returns null when no supported type matches the accept header', () async {
       final request = FakeServerHttpRequest();
       request.getHeaders().add('accept', 'image/png');
 
@@ -631,8 +631,9 @@ void main() {
         [MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN],
       );
 
-      expect(result, isNotNull);
-      expect(result!.getMimeType(), 'image/png');
+      // The resolver falls back to JSON; an unsupported accepted type must
+      // never be returned as a producible media type.
+      expect(result, isNull);
     });
 
     test('handles multiple accept headers', () async {

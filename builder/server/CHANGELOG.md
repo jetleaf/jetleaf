@@ -1,3 +1,10 @@
+## [1.2.0]
+
+### Changed
+
+- **Statistics storage moved from Supabase to Cloud Firestore**: `/api/metric` and `/api/metric/update` now read/write the `generated` collection in Firestore via a Dart-VM REST client authenticated with a Firebase service account. Supabase dependency and configuration removed.
+- Added `FIREBASE_PROJECT_ID` and either `GOOGLE_APPLICATION_CREDENTIALS` or `FIREBASE_SERVICE_ACCOUNT_JSON` as required runtime configuration.
+
 ## Unreleased
 
 ### Documentation

@@ -1,6 +1,7 @@
 import 'package:jetleaf/core.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
-import 'package:supabase/supabase.dart';
+
+import 'metric/metric_statistics.dart';
 
 /// {@template metric}
 /// Represents the metrics of generated items within the Jetleaf framework.
@@ -128,7 +129,7 @@ final class Generated {
     );
   }
 
-  /// Copy model to a table design for supabase.
+  /// Flattens the model into Firestore field values.
   @JsonOutput()
   Map<String, Object> tabled() => {
     "name": name,
@@ -201,26 +202,27 @@ abstract interface class MetricService {
   Future<ResponseBody<Metric>> fetch();
 }
 
-const String GENERATED_TABLE = "generated";
-
 @Service()
 @Primary()
 final class MetricImplementation implements MetricService {
-  final SupabaseClient _client;
+  final MetricStatistics _stats;
 
-  const MetricImplementation(this._client);
+  const MetricImplementation(this._stats);
 
   @override
   Future<ResponseBody<Metric>> fetch() async {
-    final result = await _client.from(GENERATED_TABLE).select();
+    final result = await _stats.fetch();
     return ResponseBody.ok(_get(result));
   }
 
-  Metric _get(List<Map<String, dynamic>> result) => Metric(result.length, result.map((data) => Generated.fromJson(data)).toList());
+  Metric _get(List<Map<String, dynamic>> result) => Metric(
+    result.length,
+    result.map((data) => Generated.fromJson(data)).toList(),
+  );
 
   @override
   Future<ResponseBody<Metric>> update(Generated generated) async {
-    await _client.from(GENERATED_TABLE).insert(generated.tabled());
+    await _stats.add(generated.tabled());
     return fetch();
   }
 }

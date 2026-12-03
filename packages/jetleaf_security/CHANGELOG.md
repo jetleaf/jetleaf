@@ -1,10 +1,16 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+
+- **Dependency bump**: Bumped `jetleaf_web: ^2.1.2` alignment release.
+
 ## 1.0.1
 
 ### Changed
 
-- **Dependency bump**: `jetleaf_web: ^2.1.1`, which updates `jetson: ^2.1.1` to fix response serialization failures (`Incomplete JSON` / `HttpMessageNotWritableException`).
+- **Dependency bump**: `jetleaf_web: ^2.1.2`, which updates `jetson: ^2.1.1` to fix response serialization failures (`Incomplete JSON` / `HttpMessageNotWritableException`).
 
 ## 1.0.0
 

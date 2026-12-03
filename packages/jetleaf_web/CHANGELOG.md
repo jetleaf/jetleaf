@@ -1,3 +1,9 @@
+## [2.1.2]
+
+### Fixed
+
+- **Browser Accept header no longer causes 500 on REST endpoints**: `ResponseBodyReturnValueHandler` now advertises only JSON media types, and `AcceptHeaderNegotiationStrategy` returns `null` when no producible type matches instead of inventing one from the `Accept` header. Browsers and `curl` now both get JSON from `@RestController` endpoints, and error responses fall back to JSON instead of the HTML error page.
+
 ## [2.1.1]
 
 ### Changed

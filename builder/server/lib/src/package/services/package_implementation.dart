@@ -64,6 +64,10 @@ class PackageImplementation implements PackageService {
   /// The HTTP client used to perform requests to the Pub API.
   final RestClient _client;
 
+  /// Comma-free JSON map of group name to package names, injected from env.
+  @Value('#{PACKAGES}')
+  late String packagesJson;
+
   /// {@macro jetleaf_package_implementation}
   PackageImplementation(this._client);
 
@@ -88,7 +92,7 @@ class PackageImplementation implements PackageService {
   @override
   Future<ResponseBody<List<PackageGroup>>> getPackages() async {
     // Define groups and which package names belong to each
-    final groups = (jsonDecode(Env<String>("PACKAGES").value()) as Map).map((key, value) => MapEntry(key as String, List<String>.from(value)));
+    final groups = (jsonDecode(packagesJson) as Map).map((key, value) => MapEntry(key as String, List<String>.from(value)));
     final packageGroups = <PackageGroup>[];
 
     // Iterate over each group

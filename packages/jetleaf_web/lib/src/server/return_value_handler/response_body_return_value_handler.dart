@@ -104,12 +104,12 @@ final class ResponseBodyReturnValueHandler implements ReturnValueHandler {
   List<Object?> equalizedProperties() => [ResponseBodyReturnValueHandler];
 
   @override
+  // A REST ResponseBody is JSON data. Advertising HTML, XML, YAML or plain text
+  // lets a browser's Accept header pick an incompatible converter and turn a
+  // normal response into a 500. HTML views belong to PageViewReturnValueHandler.
   List<MediaType> getSupportedMediaTypes() => [
     MediaType.APPLICATION_JSON,
-    MediaType.APPLICATION_XML,
-    MediaType.APPLICATION_YAML,
-    MediaType.TEXT_PLAIN,
-    MediaType.TEXT_HTML,
+    MediaType('application', 'vnd.api+json'),
   ];
 
   @override

@@ -1,6 +1,6 @@
 # 🔐 Jetleaf Security — Authentication, Authorization & JWT
 
-[![pub package](https://img.shields.io/badge/version-1.0.0-blue)](https://pub.dev/packages/jetleaf_security)
+[![pub package](https://img.shields.io/badge/version-1.0.2-blue)](https://pub.dev/packages/jetleaf_security)
 [![License: Jetleaf](https://img.shields.io/badge/license-Jetleaf-green)](#license)
 [![Dart SDK](https://img.shields.io/badge/sdk-%3E%3D3.9.0-blue)](https://dart.dev)
 
@@ -32,8 +32,8 @@ Dart zone instead of a thread-local.
 ```yaml
 dependencies:
   jetleaf: ^2.1.1
-  jetleaf_web: ^2.1.1
-  jetleaf_security: ^1.0.0
+  jetleaf_web: ^2.1.2
+  jetleaf_security: ^1.0.2
 
 dev_dependencies:
   jetleaf_tools: ^1.1.2

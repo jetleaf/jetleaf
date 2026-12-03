@@ -110,7 +110,10 @@ final class AcceptHeaderNegotiationStrategy implements ContentNegotiationStrateg
       }
     }
 
-    // Fallback: return first supported media type
-    return acceptHeaders.first;
+    // No compatible producible type: do not invent one from the Accept header.
+    // Returning an unsupported type (e.g. text/html) makes converters fail and
+    // turns a normal REST response into a 500 HTML error page. The resolver
+    // falls back to JSON when null is returned.
+    return null;
   }
 }

@@ -1,7 +1,7 @@
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
-import 'package:supabase/supabase.dart';
+import 'src/metric/metric_statistics.dart';
 import '_jetleaf/main.dart';
 
 Future<void> main(List<String> args) async {
@@ -23,16 +23,10 @@ final class BuilderApplication {
   const BuilderApplication();
 
   @Pod()
-  CorsConfiguration corsConfiguration() {
-    final valueString = Env<String>("ALLOWED_ORIGINS").value();
-    final values = valueString.split(", ");
-    return CorsConfiguration(allowedOrigins: values);
+  CorsConfiguration corsConfiguration(@Value('#{ALLOWED_ORIGINS}') String allowedOrigins) {
+    return CorsConfiguration(allowedOrigins: allowedOrigins.split(", "));
   }
 
   @Pod()
-  SupabaseClient supabaseClient() {
-    final supabaseUrl = Env<String>("SUPABASE_URL").value();
-    final supabaseKey = Env<String>("SUPABASE_KEY").value();
-    return SupabaseClient(supabaseUrl, supabaseKey);
-  }
+  MetricStatistics firestoreStats() => FirestoreStatistics();
 }
