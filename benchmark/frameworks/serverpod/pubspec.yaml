@@ -1,0 +1,8 @@
+name: serverpod_benchmark
+publish_to: none
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  serverpod: ^3.0.0
+  postgres: ^3.4.0

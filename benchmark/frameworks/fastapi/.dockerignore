@@ -1,0 +1,6 @@
+.dart_tool
+.git
+build
+node_modules
+dist
+target

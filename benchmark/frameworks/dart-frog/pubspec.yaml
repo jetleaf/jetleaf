@@ -1,0 +1,9 @@
+name: dart_frog_benchmark
+publish_to: none
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  dart_frog: ^1.2.0
+  postgres: ^3.4.0
+

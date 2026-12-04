@@ -1,0 +1,20 @@
+apiServer:
+  port: 8080
+  publicHost: localhost
+  publicPort: 8080
+  publicScheme: http
+
+webServer:
+  port: 8080
+  publicHost: localhost
+  publicPort: 8080
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 5432
+  name: benchdb
+  user: bench
+  requireSsl: false
+
+maxRequestSize: 524288

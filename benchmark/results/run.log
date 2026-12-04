@@ -1,0 +1,41 @@
+=== Benchmark preflight ===
+Starting PostgreSQL...
+ Container jetleaf-benchmarks-postgres  Starting
+ Container jetleaf-benchmarks-postgres  Started
+grep: /proc/cpuinfo: No such file or directory
+/bin/sh: free: command not found
+/bin/sh: free: command not found
+
+=== Benchmarking jetleaf ===
+Building image...
+Measuring cold start...
+ Container jetleaf-benchmarks-postgres  Running
+ Container jetleaf-benchmarks-jetleaf  Creating
+ Container jetleaf-benchmarks-jetleaf  Created
+ Container jetleaf-benchmarks-postgres  Waiting
+ Container jetleaf-benchmarks-postgres  Healthy
+ Container jetleaf-benchmarks-jetleaf  Starting
+ Container jetleaf-benchmarks-jetleaf  Started
+./run-benchmarks.sh: line 88: 17963709883N: value too great for base (error token is "17963709883N")
+Cold start failed for jetleaf; skipping
+
+=== Benchmarking go-gin ===
+Building image...
+Dockerfile:8
+
+--------------------
+
+   6 |     RUN go mod tidy && CGO_ENABLED=0 GOOS=linux go build -o /server .
+
+   7 |     
+
+   8 | >>> FROM alpine:3.20
+
+   9 |     RUN apk add --no-cache ca-certificates
+
+  10 |     COPY --from=build /server /server
+
+--------------------
+
+failed to solve: alpine:3.20: failed to resolve source metadata for docker.io/library/alpine:3.20: failed to do request: Head "https://registry-1.docker.io/v2/library/alpine/manifests/3.20": dialing registry-1.docker.io:443 container via direct connection because Docker Desktop has no HTTPS proxy: connecting to registry-1.docker.io:443: dial tcp [2600:1f18:2148:bc01:9c0a:1177:3c2:82a2]:443: connect: no route to host
+

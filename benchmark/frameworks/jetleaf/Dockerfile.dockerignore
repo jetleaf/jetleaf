@@ -1,0 +1,11 @@
+# Dockerfile-specific ignore (applies even though the context is the parent
+# Jetleaf directory). Keep only source needed for pub get + AOT build.
+**/.dart_tool/
+**/.jetleaf/
+**/.git/
+**/build/
+**/lib/_jetleaf/
+**/.pub-cache/
+**/example/build/
+roadmap/
+results/

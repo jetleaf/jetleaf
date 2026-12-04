@@ -1,0 +1,8 @@
+server.host: 0.0.0.0
+server.port: 8080
+
+# The benchmark seeds its own schema from db/init.sql.
+jetleaf.data.ddl-auto: none
+
+# No access logs or debug logging during measurement.
+logging.enabled: false

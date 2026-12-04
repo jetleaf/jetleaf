@@ -1,0 +1,10 @@
+results/raw/*
+!results/raw/.gitkeep
+results/charts/*
+!results/charts/.gitkeep
+results/SUMMARY.md
+results/environment.json
+.env
+**/.dart_tool/
+**/.jetleaf/
+**/pubspec.lock

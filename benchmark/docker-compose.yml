@@ -1,0 +1,260 @@
+# Shared Postgres plus one isolated framework profile at a time.
+# Every framework container has identical CPU/memory limits and an identical
+# port mapping, so only one profile may be active during a measurement.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: jetleaf-benchmarks-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bench}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-benchpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-benchdb}
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bench} -d ${POSTGRES_DB:-benchdb}"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: "no"
+
+  jetleaf:
+    profiles: ["jetleaf"]
+    build: ./frameworks/jetleaf
+    image: jetleaf-benchmarks-jetleaf:latest
+    container_name: jetleaf-benchmarks-jetleaf
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  serverpod:
+    profiles: ["serverpod"]
+    build: ./frameworks/serverpod
+    image: jetleaf-benchmarks-serverpod:latest
+    container_name: jetleaf-benchmarks-serverpod
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  dart-frog:
+    profiles: ["dart-frog"]
+    build: ./frameworks/dart-frog
+    image: jetleaf-benchmarks-dart-frog:latest
+    container_name: jetleaf-benchmarks-dart-frog
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  spring-boot-jvm:
+    profiles: ["spring-boot-jvm"]
+    build: ./frameworks/spring-boot-jvm
+    image: jetleaf-benchmarks-spring-boot-jvm:latest
+    container_name: jetleaf-benchmarks-spring-boot-jvm
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-benchdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-bench}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-benchpassword}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 20
+      SPRING_JPA_PROPERTIES_HIBERNATE_JDBC_BATCH_SIZE: 0
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  spring-boot-native:
+    profiles: ["spring-boot-native"]
+    build: ./frameworks/spring-boot-native
+    image: jetleaf-benchmarks-spring-boot-native:latest
+    container_name: jetleaf-benchmarks-spring-boot-native
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-benchdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-bench}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-benchpassword}
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  nestjs-node:
+    profiles: ["nestjs-node"]
+    build: ./frameworks/nestjs-node
+    image: jetleaf-benchmarks-nestjs-node:latest
+    container_name: jetleaf-benchmarks-nestjs-node
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  nestjs-bun:
+    profiles: ["nestjs-bun"]
+    build: ./frameworks/nestjs-bun
+    image: jetleaf-benchmarks-nestjs-bun:latest
+    container_name: jetleaf-benchmarks-nestjs-bun
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  aspnet-core:
+    profiles: ["aspnet-core"]
+    build: ./frameworks/aspnet-core
+    image: jetleaf-benchmarks-aspnet-core:latest
+    container_name: jetleaf-benchmarks-aspnet-core
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-benchdb};Username=${POSTGRES_USER:-bench};Password=${POSTGRES_PASSWORD:-benchpassword};Maximum Pool Size=20;
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  go-gin:
+    profiles: ["go-gin"]
+    build: ./frameworks/go-gin
+    image: jetleaf-benchmarks-go-gin:latest
+    container_name: jetleaf-benchmarks-go-gin
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"
+
+  fastapi:
+    profiles: ["fastapi"]
+    build: ./frameworks/fastapi
+    image: jetleaf-benchmarks-fastapi:latest
+    container_name: jetleaf-benchmarks-fastapi
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-benchdb}
+      DB_USER: ${POSTGRES_USER:-bench}
+      DB_PASS: ${POSTGRES_PASSWORD:-benchpassword}
+      DB_POOL_MAX: 20
+      WEB_CONCURRENCY: 2
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRAMEWORK_CPUS:-2.0}"
+          memory: ${FRAMEWORK_MEMORY:-1G}
+    restart: "no"

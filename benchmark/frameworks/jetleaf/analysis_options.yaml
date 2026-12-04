@@ -1,0 +1,13 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - 'lib/_jetleaf/**'
+    - '.jetleaf/**'
+  errors:
+    # Generated AOT artifacts intentionally use loose typing.
+    invalid_annotation_target: ignore
+
+linter:
+  rules:
+    prefer_const_constructors: false

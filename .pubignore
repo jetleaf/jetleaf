@@ -21,6 +21,7 @@ sample_projects/
 tool/
 roadmap/
 marketing/
+benchmark/
 
 # Build artifacts (ignore build outputs but keep build folders in lib/)
 **/build/

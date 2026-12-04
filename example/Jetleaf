@@ -1,0 +1,50 @@
+{
+    "schemaVersion": 1,
+    "format": "jetleaf-project",
+    "project": {
+        "name": "example",
+        "rootPath": "/Users/mac/Documents/Jetleaf Framework/jetleaf/example",
+        "createdAt": null,
+        "updatedAt": "2026-09-30T21:29:00.178966Z"
+    },
+    "toolchain": {
+        "jetleafVersion": "1.0.0",
+        "cliVersion": "1.0.0",
+        "buildVersion": "1.0.0",
+        "coreVersion": "1.0.0",
+        "dartVersion": "3.13.4 (stable) (Tue Sep 15 01:01:15 2026 -0700) on \"macos_x64\""
+    },
+    "entrypoints": {
+        "application": {
+            "filePath": "lib/main.dart",
+            "library": "package:example/main.dart",
+            "mainClass": "ExampleApplication"
+        },
+        "tests": []
+    },
+    "runtime": {
+        "mode": "compatibility",
+        "manifestPath": ".jetleaf/project/runtime.json",
+        "cachePath": ".jetleaf/cache/main"
+    },
+    "context": {
+        "applicationClass": "ExampleApplication",
+        "starterAnnotation": "JetleafApplicationStarter",
+        "enabledFeatures": [],
+        "componentScanPackages": [],
+        "configurationClasses": [],
+        "autoConfigurations": []
+    },
+    "generated": {
+        "directory": ".jetleaf/generated",
+        "proxyDirectory": ".jetleaf/proxy",
+        "buildDirectory": ".jetleaf/build"
+    },
+    "status": {
+        "initialized": true,
+        "warmed": true,
+        "lastInit": "2026-09-30T21:29:00.178966Z",
+        "lastBuild": null,
+        "lastError": null
+    }
+}
