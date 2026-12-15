@@ -31,12 +31,12 @@ Dart zone instead of a thread-local.
 
 ```yaml
 dependencies:
-  jetleaf: ^2.1.1
+  jetleaf: ^2.1.2
   jetleaf_web: ^2.1.2
   jetleaf_security: ^1.0.2
 
 dev_dependencies:
-  jetleaf_tools: ^1.1.2
+  jetleaf_tools: ^1.1.3
 ```
 
 Import only the barrels you need:

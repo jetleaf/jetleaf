@@ -1,3 +1,9 @@
+## [2.1.2]
+
+### Changed
+
+- **Dependency bump**: `jetleaf_tools: ^1.1.3`. The tooling release keeps Jetleaf package sources in the AOT reachability graph even when an application does not import them, fixing web boot for newly generated projects. No framework API changes.
+
 ## [2.1.1]
 
 ### Changed

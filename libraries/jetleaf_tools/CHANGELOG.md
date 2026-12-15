@@ -1,3 +1,9 @@
+## 1.1.3
+
+### Fixed
+
+- **AOT reachability for Jetleaf packages**: sources owned by `jetleaf`, `jetleaf_*`, `jetson` and `jtl` are now always reachable during `jl build`, regardless of whether application code imports them. Framework infrastructure selected dynamically at runtime (for example `ServerWebApplicationContext` and auto-configuration pods) is no longer pruned from the generated registry, so freshly generated projects boot without requiring a manual `jetleaf_web` import. Unrelated packages still follow normal import-based pruning.
+
 ## 1.1.2
 
 ### Fixed

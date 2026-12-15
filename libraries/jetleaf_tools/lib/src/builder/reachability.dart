@@ -35,7 +35,22 @@ final class ReachabilityResult {
 /// Project `lib/` and `bin/` files remain roots because Jetleaf can discover
 /// them from configuration. Dependency declarations are pruned only when
 /// their source library is not reachable through the Dart import graph.
+///
+/// Sources owned by Jetleaf packages are an exception: `jetleaf`,
+/// `jetleaf_*`, `jetson` and `jtl` are always roots regardless of imports.
+/// The framework selects classes such as `ServerWebApplicationContext` and
+/// auto-configuration pods dynamically, so they have no static import for the
+/// graph to follow. Pruning them produces an AOT registry that cannot boot.
 final class ReachabilityAnalyzer {
+  /// Returns whether [packageName] belongs to the Jetleaf ecosystem.
+  ///
+  /// Matches the root `jetleaf` package, the `jetleaf_` family, and the
+  /// `jetson` / `jtl` companion packages.
+  static bool isJetleafPackage(String packageName) => packageName == 'jetleaf' ||
+    packageName.startsWith('jetleaf_') ||
+    packageName == 'jetson' ||
+    packageName == 'jtl';
+
   final Directory projectRoot;
   final DiscoveredFiles files;
 
@@ -59,6 +74,19 @@ final class ReachabilityAnalyzer {
       if (relative.startsWith('lib${p.separator}') ||
           relative.startsWith('bin${p.separator}') ||
           (includeTests && relative.startsWith('test${p.separator}'))) {
+        roots.add(file);
+      }
+    }
+
+    // Jetleaf's own packages contribute framework infrastructure that is
+    // selected dynamically at runtime (contexts, auto-configuration pods,
+    // filters). Nothing in user code necessarily imports them, so seed them
+    // as roots by package name instead of relying on the import graph.
+    final rootPaths = roots.map((file) => p.normalize(file.absolute.path)).toSet();
+    for (final file in all) {
+      final path = p.normalize(file.absolute.path);
+      final packageName = files.packageNames[path];
+      if (packageName != null && isJetleafPackage(packageName) && rootPaths.add(path)) {
         roots.add(file);
       }
     }

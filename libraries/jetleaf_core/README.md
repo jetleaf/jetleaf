@@ -70,7 +70,7 @@ dependencies:
   jetleaf_core: ^2.1.0
 
 dev_dependencies:
-  jetleaf_tools: ^1.1.2
+  jetleaf_tools: ^1.1.3
 ```
 
 Fetch dependencies:
