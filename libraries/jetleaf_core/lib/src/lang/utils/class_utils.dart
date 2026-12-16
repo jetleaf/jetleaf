@@ -61,6 +61,28 @@ import 'reflection_utils.dart';
 /// - **Ordered results**: Returns hierarchy in a logical traversal order
 /// {@endtemplate}
 final class ClassUtils {
+  /// Dart core error types that may be synthesized by the AOT runtime without
+  /// full superclass metadata.
+  ///
+  /// Checking the actual [Type] keeps this accurate for synthetic declarations,
+  /// where reflective assignability cannot see the superclass chain.
+  static const Set<Type> _coreErrorTypes = {
+    Error,
+    Exception,
+    AssertionError,
+    ArgumentError,
+    RangeError,
+    IndexError,
+    StateError,
+    TypeError,
+    NoSuchMethodError,
+    ConcurrentModificationError,
+    UnimplementedError,
+    UnsupportedError,
+    StackOverflowError,
+    OutOfMemoryError,
+  };
+
   /// {@macro class_utils}
   ClassUtils._() {
     _ensureInitialized();
@@ -743,9 +765,13 @@ final class ClassUtils {
     _ensureInitialized();
 
     if (object is Class) {
-      return Class<Throwable>(null, PackageNames.LANG).isAssignableFrom(object) ||
-          Class<Exception>(null, PackageNames.DART).isAssignableFrom(object) ||
-          Class<Error>(null, PackageNames.DART).isAssignableFrom(object);
+      if (_coreErrorTypes.contains(object.getType())) {
+        return true;
+      }
+
+      return Class<Throwable>(null, PackageNames.LANG).isAssignableFrom(object)
+        || Class<Exception>(null, PackageNames.DART).isAssignableFrom(object)
+        || Class<Error>(null, PackageNames.DART).isAssignableFrom(object);
     }
 
     final clazz = object.getClass();

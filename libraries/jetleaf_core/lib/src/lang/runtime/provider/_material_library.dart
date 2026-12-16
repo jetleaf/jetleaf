@@ -223,6 +223,41 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
     'StringSink': 'dart:core/string_sink.dart',
     'BigInt': 'dart:core/bigint.dart',
     'Comparable': 'dart:core/comparable.dart',
+    'Error': 'dart:core/error.dart',
+    'Exception': 'dart:core/exception.dart',
+    'AssertionError': 'dart:core/assertion_error.dart',
+    'ArgumentError': 'dart:core/argument_error.dart',
+    'RangeError': 'dart:core/range_error.dart',
+    'IndexError': 'dart:core/index_error.dart',
+    'StateError': 'dart:core/state_error.dart',
+    'TypeError': 'dart:core/type_error.dart',
+    'NoSuchMethodError': 'dart:core/no_such_method_error.dart',
+    'ConcurrentModificationError': 'dart:core/concurrent_modification_error.dart',
+    'UnimplementedError': 'dart:core/unimplemented_error.dart',
+    'UnsupportedError': 'dart:core/unsupported_error.dart',
+    'StackOverflowError': 'dart:core/stack_overflow_error.dart',
+    'OutOfMemoryError': 'dart:core/out_of_memory_error.dart',
+  };
+
+  /// Superclass links for synthesized core errors.
+  ///
+  /// A synthetic declaration has no source AST, so without these links
+  /// `StateError` cannot be recognized as an [Error] by reflective assignability.
+  static const Map<Type, Type> _coreErrorSuperClasses = {
+    Error: Object,
+    Exception: Object,
+    AssertionError: Error,
+    ArgumentError: Error,
+    RangeError: ArgumentError,
+    IndexError: RangeError,
+    StateError: Error,
+    TypeError: Error,
+    NoSuchMethodError: Error,
+    ConcurrentModificationError: Error,
+    UnimplementedError: Error,
+    UnsupportedError: Error,
+    StackOverflowError: Error,
+    OutOfMemoryError: Error,
   };
 
   ClassDeclaration _synthesizeClassDeclaration(Type type, String typeString) {
@@ -246,15 +281,32 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
       isPublic: true,
       isSynthetic: true,
     );
+    
+    LinkDeclaration? superClass;
+    final superType = _coreErrorSuperClasses[type];
+    if (superType != null) {
+      final superName = superType.toString();
+      superClass = StandardLinkDeclaration(
+        name: superName,
+        type: superType,
+        pointerType: superType,
+        qualifiedName: 'dart:core.$superName',
+        isPublic: true,
+        isSynthetic: true,
+      );
+    }
+
     final decl = StandardClassDeclaration(
       name: simpleName,
       type: type,
       library: syntheticLib,
       isPublic: true,
       isSynthetic: true,
+      superClass: superClass,
       qualifiedName: typeString.contains(':')
         ? typeString
-        : (simpleName == 'Object' ||
+        : (coreLibrary != null ||
+            simpleName == 'Object' ||
             simpleName == 'String' ||
             simpleName == 'int' ||
             simpleName == 'double' ||
