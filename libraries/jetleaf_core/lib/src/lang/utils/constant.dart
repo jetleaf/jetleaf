@@ -251,6 +251,13 @@ __/\__     | | ___| |_| | ___  __ _ / _| |  ___| __ __ _ _ __ ___   _____      _
   /// File name of the annotations registry part file.
   static const String REGISTRY_ANNOTATIONS_FILE_NAME = 'registry_annotations.g.dart';
 
+  /// File name of the Dart SDK throwable hierarchy registry part file.
+  ///
+  /// Generated alongside the master [REGISTRY_FILE_NAME] by the AOT tooling
+  /// and declares the SDK `Error` / `Exception` hierarchy metadata used when
+  /// runtime synthesis needs to reconstruct SDK declarations.
+  static const String REGISTRY_SDK_TYPES_FILE_NAME = 'registry_sdk_types.g.dart';
+
   /// Generated top-level registrar function name for main (production) builds.
   static const String REGISTER_GENERATED_ARTIFACTS_FN_NAME = 'registerGeneratedArtifacts';
 
@@ -274,6 +281,16 @@ __/\__     | | ___| |_| | ___  __ _ / _| |  ___| __ __ _ _ __ ___   _____      _
   /// from the Dart SDK and to exclude or treat them differently from user or
   /// third-party packages.
   static const String DART_PACKAGE_NAME = "dart-sdk";
+
+  /// Package URI prefix used for runtime-synthesized declarations.
+  ///
+  /// When a declaration cannot be resolved from scanned sources (for example
+  /// an external interface referenced through erased AOT metadata, or an
+  /// unknown simple class name), runtime reflection synthesizes a placeholder
+  /// whose library URI is rooted under this package namespace, such as
+  /// `package:synthetic/User.dart`. Generators use the same prefix to recognize
+  /// synthetic declarations and exclude them from further code generation.
+  static const String SYNTHETIC_PACKAGE = 'package:synthetic';
 }
 
 /// {@template package_names}

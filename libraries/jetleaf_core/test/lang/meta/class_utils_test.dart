@@ -20,6 +20,7 @@ void main() {
         StackOverflowError,
         OutOfMemoryError,
         AssertionError,
+        FormatException,
         Error,
         Exception,
       ]) {

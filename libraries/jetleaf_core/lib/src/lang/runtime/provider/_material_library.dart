@@ -196,8 +196,8 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   /// Real `dart:core` library files, kept in sync with the Dart SDK.
   /// Synthetic declarations for these intrinsic types should report their
-  /// actual SDK source locations instead of the generic `package:synthetic`
-  /// URI.
+  /// actual SDK source locations instead of the generic
+  /// [Constant.SYNTHETIC_PACKAGE] URI.
   static const Map<String, String> _dartCoreLibraries = {
     'Object': 'dart:core/object.dart',
     'String': 'dart:core/string.dart',
@@ -223,53 +223,42 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
     'StringSink': 'dart:core/string_sink.dart',
     'BigInt': 'dart:core/bigint.dart',
     'Comparable': 'dart:core/comparable.dart',
-    'Error': 'dart:core/error.dart',
-    'Exception': 'dart:core/exception.dart',
-    'AssertionError': 'dart:core/assertion_error.dart',
-    'ArgumentError': 'dart:core/argument_error.dart',
-    'RangeError': 'dart:core/range_error.dart',
-    'IndexError': 'dart:core/index_error.dart',
-    'StateError': 'dart:core/state_error.dart',
-    'TypeError': 'dart:core/type_error.dart',
-    'NoSuchMethodError': 'dart:core/no_such_method_error.dart',
-    'ConcurrentModificationError': 'dart:core/concurrent_modification_error.dart',
-    'UnimplementedError': 'dart:core/unimplemented_error.dart',
-    'UnsupportedError': 'dart:core/unsupported_error.dart',
-    'StackOverflowError': 'dart:core/stack_overflow_error.dart',
-    'OutOfMemoryError': 'dart:core/out_of_memory_error.dart',
   };
 
-  /// Superclass links for synthesized core errors.
-  ///
-  /// A synthetic declaration has no source AST, so without these links
-  /// `StateError` cannot be recognized as an [Error] by reflective assignability.
-  static const Map<Type, Type> _coreErrorSuperClasses = {
-    Error: Object,
-    Exception: Object,
-    AssertionError: Error,
-    ArgumentError: Error,
-    RangeError: ArgumentError,
-    IndexError: RangeError,
-    StateError: Error,
-    TypeError: Error,
-    NoSuchMethodError: Error,
-    ConcurrentModificationError: Error,
-    UnimplementedError: Error,
-    UnsupportedError: Error,
-    StackOverflowError: Error,
-    OutOfMemoryError: Error,
-  };
+  /// Builds a link declaration for a synthesized supertype/interfaces entry.
+  LinkDeclaration _synthesizeTypeLink(Type type) {
+    final name = type.toString();
+    final registered = MaterializedLibrary.qualifiedNameOfType(type);
+    final qualifiedName = registered ?? ((_dartCoreLibraries.containsKey(name) || name == 'Object')
+      ? 'dart:core.$name'
+      : '${Constant.SYNTHETIC_PACKAGE}/$name.dart.$name'
+    );
+    
+    return StandardLinkDeclaration(
+      name: name,
+      type: type,
+      pointerType: type,
+      qualifiedName: qualifiedName,
+      isPublic: true,
+      isSynthetic: true,
+    );
+  }
 
   ClassDeclaration _synthesizeClassDeclaration(Type type, String typeString) {
     final simpleName = typeString.contains('.') ? typeString.split('.').last : typeString;
+    final registeredQualifiedName = MaterializedLibrary.qualifiedNameOfType(type);
     final coreLibrary = _dartCoreLibraries[simpleName];
-    final libUri = coreLibrary ?? 'package:synthetic/$simpleName.dart';
+    final dartQualifiedPrefix = registeredQualifiedName != null && registeredQualifiedName.startsWith('dart:')
+        ? registeredQualifiedName.substring(0, registeredQualifiedName.lastIndexOf('.'))
+        : null;
+    final libUri = coreLibrary ?? (dartQualifiedPrefix != null ? '$dartQualifiedPrefix/$simpleName.dart' : '${Constant.SYNTHETIC_PACKAGE}/$simpleName.dart');
+    final packageName = coreLibrary != null ? 'dart:core' : (dartQualifiedPrefix ?? 'synthetic');
     final pkg = MaterialPackage(
-      name: coreLibrary == null ? 'synthetic' : 'dart:core',
+      name: packageName,
       version: '0.0.0',
       isRootPackage: false,
       filePath: '',
-      rootUri: coreLibrary == null ? 'package:synthetic/' : 'dart:core',
+      rootUri: coreLibrary != null ? 'dart:core' : (dartQualifiedPrefix ?? '${Constant.SYNTHETIC_PACKAGE}/'),
       jetleafDependencies: [],
       dependencies: [],
       devDependencies: [],
@@ -277,24 +266,20 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
     final syntheticLib = StandardLibraryDeclaration(
       uri: libUri,
       parentPackage: pkg,
-      name: coreLibrary == null ? 'synthetic' : 'dart:core',
+      name: packageName,
       isPublic: true,
       isSynthetic: true,
     );
-    
-    LinkDeclaration? superClass;
-    final superType = _coreErrorSuperClasses[type];
-    if (superType != null) {
-      final superName = superType.toString();
-      superClass = StandardLinkDeclaration(
-        name: superName,
-        type: superType,
-        pointerType: superType,
-        qualifiedName: 'dart:core.$superName',
-        isPublic: true,
-        isSynthetic: true,
-      );
-    }
+
+    // Supertypes and interfaces come from the generated SDK hierarchy registry
+    // (`MaterializedLibrary.registerTypeHierarchy`), never from a hard-coded
+    // list of core error classes.
+    final superType = MaterializedLibrary.superClassOfType(type);
+    final superClass = superType == null ? null : _synthesizeTypeLink(superType);
+    final interfaces = MaterializedLibrary
+      .interfacesOfType(type)
+      .map(_synthesizeTypeLink)
+      .toList(growable: false);
 
     final decl = StandardClassDeclaration(
       name: simpleName,
@@ -303,9 +288,10 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
       isPublic: true,
       isSynthetic: true,
       superClass: superClass,
+      interfaces: interfaces,
       qualifiedName: typeString.contains(':')
         ? typeString
-        : (coreLibrary != null ||
+        : (registeredQualifiedName ?? (coreLibrary != null ||
             simpleName == 'Object' ||
             simpleName == 'String' ||
             simpleName == 'int' ||
@@ -317,7 +303,8 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
             simpleName == 'Enum' ||
             simpleName == 'dynamic'
             ? 'dart:core.$simpleName'
-            : 'package:synthetic/$simpleName.dart.$simpleName'),
+            : '${Constant.SYNTHETIC_PACKAGE}/$simpleName.dart.$simpleName')
+          ),
     );
     final resolvedType = decl.getType();
     if (resolvedType != Object || simpleName == 'Object') {

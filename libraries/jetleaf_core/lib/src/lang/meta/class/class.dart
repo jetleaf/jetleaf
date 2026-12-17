@@ -13,6 +13,7 @@ import '../../garbage_collector/garbage_collector.dart';
 import '../../helpers/equals_and_hash_code.dart';
 import '../../helpers/qualified_name.dart';
 import '../../runtime/provider/runtime_provider.dart';
+import '../../utils/constant.dart' show Constant;
 import '../../utils/generic_type_parser.dart';
 import '../../utils/lang_utils.dart';
 import '../annotation/annotation.dart';

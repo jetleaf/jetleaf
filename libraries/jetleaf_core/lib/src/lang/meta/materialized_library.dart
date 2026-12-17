@@ -377,6 +377,118 @@ final class MaterializedLibrary {
     'dart:typed_data.Float64List': const StandardTypeReifier<Float64List>(),
   };
 
+  /// Direct superclass links for synthesized declarations, keyed by runtime [Type].
+  ///
+  /// Populated by [registerTypeHierarchy] from generated SDK hierarchy metadata.
+  /// Each entry stores only the **direct** superclass of [Type]; transitive
+  /// ancestors are reached by following each registered type's own entry.
+  static final Map<Type, Type> _registeredSuperClasses = {};
+
+  /// Direct interfaces for synthesized declarations, keyed by runtime [Type].
+  ///
+  /// Populated by [registerTypeHierarchy] from generated SDK hierarchy metadata.
+  /// Each entry stores only the **direct** interfaces implemented by the type,
+  /// in declaration order, mirroring the class's `implements` / `with` clauses.
+  static final Map<Type, List<Type>> _registeredInterfaces = {};
+
+  /// Qualified declaration names for synthesized types, keyed by runtime [Type].
+  ///
+  /// Populated by [registerTypeHierarchy] so runtime synthesis can report the
+  /// owning SDK library (for example `dart:core.StateError`) instead of a
+  /// placeholder `package:synthetic/...` qualified name.
+  static final Map<Type, String> _registeredQualifiedNames = {};
+
+  /// Registers hierarchy metadata for [type] when it has no scanned source
+  /// declaration.
+  ///
+  /// This is used for declarations that never appear in scanned sources, such
+  /// as Dart SDK `Error` and `Exception` classes generated into the AOT
+  /// registry by Jetleaf tooling. The runtime synthesizes a declaration for
+  /// these types on demand, and the metadata recorded here lets that
+  /// synthesized declaration participate in reflective hierarchy checks such
+  /// as `Class.isAssignableFrom` and `Class.isSubclassOf`.
+  ///
+  /// - [type] is the runtime [Type] token serving as the registry key.
+  /// - [qualifiedName] is the declaration's qualified name in
+  ///   `dart:library.ClassName` form (for example `dart:core.StateError` or
+  ///   `dart:io.FileSystemException`).
+  /// - [superClass] is the direct superclass token, when the declaration
+  ///   extends another class. `null` leaves the superclass unset.
+  /// - [interfaces] is the list of direct interface or mixin tokens. An empty
+  ///   list leaves the interfaces unset.
+  ///
+  /// Calling this method again for the same [type] replaces its qualified
+  /// name, adds or replaces the superclass when [superClass] is non-null, and
+  /// replaces the interfaces when [interfaces] is non-empty. Registering a
+  /// type does not automatically register [superClass] or [interfaces]; their
+  /// own hierarchy metadata should be registered separately.
+  ///
+  /// Example:
+  /// ```dart
+  /// MaterializedLibrary.registerTypeHierarchy(
+  ///   StateError,
+  ///   'dart:core.StateError',
+  ///   superClass: Error,
+  /// );
+  /// ```
+  static void registerTypeHierarchy(Type type, String qualifiedName, {
+    Type? superClass,
+    List<Type> interfaces = const [],
+  }) {
+    _registeredQualifiedNames[type] = qualifiedName;
+    if (superClass != null) {
+      _registeredSuperClasses[type] = superClass;
+    }
+    if (interfaces.isNotEmpty) {
+      _registeredInterfaces[type] = List<Type>.unmodifiable(interfaces);
+    }
+  }
+
+  /// Returns the direct superclass registered for the synthesized [type].
+  ///
+  /// Lookups are keyed by exact runtime [Type] identity. The returned token is
+  /// the superclass passed to [registerTypeHierarchy] for [type], or `null`
+  /// when [type] has no registered superclass — including when its hierarchy
+  /// was never registered or its declaration extends no class.
+  ///
+  /// This does not walk the superclass chain; callers that need transitive
+  /// ancestors resolve each returned type's own declaration recursively.
+  ///
+  /// Example:
+  /// ```dart
+  /// MaterializedLibrary.superClassOfType(StateError); // Error
+  /// ```
+  static Type? superClassOfType(Type type) => _registeredSuperClasses[type];
+
+  /// Returns the direct interfaces registered for the synthesized [type].
+  ///
+  /// Lookups are keyed by exact runtime [Type] identity. The returned list
+  /// contains the interface and mixin tokens passed to [registerTypeHierarchy]
+  /// for [type], in registration order. It is unmodifiable, and an empty
+  /// constant list is returned when [type] has no registered interfaces or its
+  /// hierarchy was never registered.
+  ///
+  /// This returns only direct interfaces; inherited interfaces are obtained by
+  /// resolving each returned type's own registered interfaces.
+  ///
+  /// Example:
+  /// ```dart
+  /// MaterializedLibrary.interfacesOfType(FormatException); // [Exception]
+  /// ```
+  static List<Type> interfacesOfType(Type type) => _registeredInterfaces[type] ?? const [];
+
+  /// Returns the qualified name registered for the synthesized [type].
+  ///
+  /// Lookups are keyed by exact runtime [Type] identity. The returned string
+  /// uses the `dart:library.ClassName` form supplied to
+  /// [registerTypeHierarchy] (for example `dart:core.StateError`), or `null`
+  /// when [type] has no registered qualified name.
+  ///
+  /// Runtime synthesis uses this value to assign the declaration's owning
+  /// library and qualified name so SDK types are distinguishable from
+  /// placeholder declarations rooted under `package:synthetic/`.
+  static String? qualifiedNameOfType(Type type) => _registeredQualifiedNames[type];
+
   /// Registers [type] under [name] and, when supplied, [qualifiedName].
   ///
   /// When invoked with an explicit type argument `registerType<MyClass>(...)`,

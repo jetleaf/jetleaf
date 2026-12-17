@@ -4,6 +4,11 @@ Jetleaf is a Dart workspace: a root package (`jetleaf`) plus independently
 published packages under `libraries/` and `packages/`. Each package has its own
 version, tag, and pub.dev page.
 
+Track unpublished changes per package, release order, and outstanding changelog
+or version work in `RELEASE_TRACKER.md` (excluded from published archives by
+`.pubignore`). Update that file as changes are made and check off entries as
+packages are published.
+
 ## Package requirements
 
 Every publishable directory must contain:

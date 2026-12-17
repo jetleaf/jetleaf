@@ -123,8 +123,16 @@ final class StandardTypeReifier<T> implements TypeReifier {
       return entries;
     }
     return nullableValue
-        ? <K, T?>{for (final entry in entries.entries) entry.key as K: entry.value as T?}
-        : <K, T>{for (final entry in entries.entries) entry.key as K: entry.value as T};
+      ? <K, T?>{
+        for (final entry in entries.entries) ...{
+          entry.key as K: entry.value as T?
+        }
+      }
+      : <K, T>{
+        for (final entry in entries.entries) ...{
+          entry.key as K: entry.value as T
+        }
+      };
   }
 
   @override

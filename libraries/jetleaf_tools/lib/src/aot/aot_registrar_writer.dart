@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../cache/jetleaf_paths.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'aot_annotation_registry_writer.dart';
+import 'aot_sdk_type_registry_writer.dart';
 import 'aot_constructor_registry_writer.dart';
 import 'aot_field_registry_writer.dart';
 import 'aot_method_registry_writer.dart';
@@ -34,6 +35,7 @@ import 'aot_type_registry_writer.dart';
 /// lib/_jetleaf/
 /// ├── registry.g.dart                    <-- Master library file (orchestrator & SPI)
 /// ├── registry_annotations.g.dart       <-- Annotation instance deserializer & factory
+/// ├── registry_sdk_types.g.dart         <-- Dart SDK throwable hierarchy metadata
 /// ├── <current_package>/
 /// │   ├── registry_pods.g.dart          <-- Direct IoC pod definitions & suppliers
 /// │   ├── registry_types.g.dart         <-- Class type tokens & qualified name mapping
@@ -59,9 +61,10 @@ import 'aot_type_registry_writer.dart';
 /// [_initAotRuntime()]                             [Register Pods]
 ///        │                                                 │
 ///        ├─► Register Types (Tokens & Names)               ├─► Register Pod Definitions
-///        ├─► Register Constructors (Tear-offs & Closures)  ├─► Bind Instance Suppliers
-///        ├─► Register Field Getters/Setters                ├─► Wire Init Hooks (@PostConstruct)
-///        ├─► Register Method Invokers                      └─► Wire Destroy Hooks (@PreDestroy)
+///        ├─► Register SDK Throwable Hierarchies           ├─► Bind Instance Suppliers
+///        ├─► Register Constructors (Tear-offs & Closures)  ├─► Wire Init Hooks (@PostConstruct)
+///        ├─► Register Field Getters/Setters                └─► Wire Destroy Hooks (@PreDestroy)
+///        ├─► Register Method Invokers
 ///        └─► Register Annotation Factories
 /// ```
 ///
@@ -92,6 +95,9 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
   /// Specialized sub-writer for registering runtime class type tokens.
   final AotTypeRegistryWriter _typeWriter;
 
+  /// Specialized sub-writer for registering Dart SDK throwable hierarchies.
+  final AotSdkTypeRegistryWriter _sdkTypeWriter;
+
   /// Specialized sub-writer for registering constructor factories.
   final AotConstructorRegistryWriter _constructorWriter;
 
@@ -110,6 +116,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     required this.packageName,
     this._podWriter = const AotPodRegistryWriter(),
     this._typeWriter = const AotTypeRegistryWriter(),
+    this._sdkTypeWriter = const AotSdkTypeRegistryWriter(),
     this._constructorWriter = const AotConstructorRegistryWriter(),
     this._fieldWriter = const AotFieldRegistryWriter(),
     this._methodWriter = const AotMethodRegistryWriter(),
@@ -125,6 +132,8 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
   /// 3. **Package Partitioning**: Segregates components by their originating package name.
   /// 4. **Sub-Registry Generation**: Invokes [_podWriter], [_typeWriter], [_constructorWriter],
   ///    [_fieldWriter], [_methodWriter], and [_annotationWriter] to output package-scoped `part` files.
+  ///    Also invokes [_sdkTypeWriter] to emit the shared SDK throwable hierarchy part and its
+  ///    required SDK library imports.
   /// 5. **Master File Assembly**: Emits the master registry under
   ///    `lib/_jetleaf/main/registry.g.dart` (or `lib/_jetleaf/test/registry.g.dart`
   ///    for `[forTests]`), exposing the runtime registration entry point and
@@ -162,7 +171,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
           !_testFileUsesAotRegistry(libraryUri, testFileUsesRegistryCache)) {
         continue;
       }
-      if (libraryUri.isNotEmpty && !libraryUri.startsWith('dart:') && !libraryUri.startsWith('package:synthetic') && !libraryUri.endsWith('.g.dart') && !libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
+      if (libraryUri.isNotEmpty && !libraryUri.startsWith('dart:') && !libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) && !libraryUri.endsWith('.g.dart') && !libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
         if (!libraryAliases.containsKey(libraryUri)) {
           libraryAliases[libraryUri] = 'p${libraryAliases.length}';
         }
@@ -350,11 +359,21 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     final annotationFn = await _annotationWriter.write(generatedRootDir: generatedRootDir);
     partPaths.add(Constant.REGISTRY_ANNOTATIONS_FILE_NAME);
 
+    final sdkResult = await _sdkTypeWriter.write(generatedRootDir: generatedRootDir);
+    if (sdkResult != null) {
+      partPaths.add(sdkResult.partPath);
+    }
+
     // 3. Write master library file `lib/_jetleaf/<main|test>/registry.g.dart`
     final buffer = StringBuffer();
     writeGeneratedHeader(buffer, 'AOT Master Registry for [$packageName]');
     for (final imp in baseImports) {
       buffer.writeln(imp);
+    }
+    if (sdkResult != null) {
+      for (final imp in sdkResult.importLines) {
+        buffer.writeln(imp);
+      }
     }
     for (final entry in libraryAliases.entries) {
       buffer.writeln("import '${entry.key}' as ${entry.value};");
@@ -392,6 +411,9 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     buffer.writeln('void _initRuntime([bool force = false]) {');
     buffer.writeln('  if (_runtimeInitialized && !force) return;');
     buffer.writeln('  _runtimeInitialized = true;');
+    if (sdkResult != null) {
+      buffer.writeln('  ${sdkResult.functionName}();');
+    }
     for (final fn in typeFns) {
       buffer.writeln('  $fn();');
     }
