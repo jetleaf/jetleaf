@@ -129,6 +129,7 @@ const config: Config = {
             { label: 'Testing', to: '/guides/guide/testing' },
             { label: 'Build a CLI tool', to: '/guides/guide/cli-tool' },
             { label: 'Share code with Flutter', to: '/guides/guide/flutter-sharing' },
+            { label: 'Scheduling tasks', to: '/guides/guide/scheduling-tasks' },
           ],
         },
         {

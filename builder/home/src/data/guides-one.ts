@@ -48,6 +48,35 @@ final uri = (context as ServerWebApplicationContext)
         note:
           'Tests need the generated metadata. Run `jl build --test` before `dart test`, or use `jl dev` and `jl test --all`.',
       },
+      {
+        id: 'http',
+        title: 'Assert over HTTP',
+        body: [
+          'Once the context is up, call the endpoint like a client would and assert the status, headers and body.',
+        ],
+        code: {
+          filename: 'test/article_api_test.dart',
+          code: `final client = HttpClient();
+final request = await client.getUrl(uri.resolve('/api/articles'));
+final response = await request.close();
+
+expect(response.statusCode, 200);`,
+        },
+      },
+      {
+        id: 'ci',
+        title: 'In CI',
+        body: [
+          'Generate test metadata, then run the suite with the production compiler.',
+        ],
+        code: {
+          filename: 'terminal',
+          language: 'bash',
+          code: `jl build --test
+dart test`,
+        },
+        note: 'If you use `jl test`, start `jl dev` first.',
+      },
     ],
     seeAlso: [{ label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' }],
   },
@@ -114,6 +143,24 @@ dart compile exe bin/main.dart -o build/my_tool
 ./build/my_tool --help`,
         },
       },
+      {
+        id: 'args',
+        title: 'Read the arguments',
+        body: [
+          'The runner receives the arguments after the executable name. Validate them before doing work and fail with a useful message.',
+        ],
+        code: {
+          filename: 'lib/report_service.dart',
+          code: `Future<void> generate(List<String> args) async {
+  if (args.isEmpty) {
+    throw ArgumentError('Usage: my_tool <file> [--dry-run]');
+  }
+
+  final dryRun = args.contains('--dry-run');
+  // ...
+}`,
+        },
+      },
     ],
     seeAlso: [{ label: 'Tooling', to: '/tooling' }],
   },
@@ -170,6 +217,13 @@ class UserRepository extends JetleafRepository<User, String> {
 }`,
         },
       },
+      {
+        id: 'client',
+        title: 'Bring a client',
+        body: [
+          'The dialect renders SQL; the client executes it. Register a DatabaseClient or ConnectionPool from the driver you use, such as a package client for PostgreSQL, MySQL or SQLite. Jetleaf does not ship one.',
+        ],
+      },
     ],
     seeAlso: [{ label: 'Dialects', to: '/data' }],
   },
@@ -222,6 +276,13 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         },
         note:
           'Both features need generated metadata. Run `jl build` after adding or changing the annotations.',
+      },
+      {
+        id: 'storage',
+        title: 'Use shared storage in production',
+        body: [
+          'The default cache and rate-limit storage live in the process. With more than one instance, back them with a shared store such as Redis through the configurer hooks.',
+        ],
       },
     ],
     seeAlso: [{ label: 'Resource reference', to: '/docs/ecosystem/resource' }],
@@ -329,6 +390,20 @@ class AppProperties {
         note:
           "Inject single values with `@Value('#{app.name:Jetleaf}')` when a whole class is overkill.",
       },
+      {
+        id: 'testing',
+        title: 'Override in tests',
+        body: [
+          'Command-line arguments have the highest precedence, so a test can override any property without a new file.',
+        ],
+        code: {
+          filename: 'test/config_test.dart',
+          code: `final context = await app.create([
+  '--server.port=0',
+  '--app.page-size=5',
+]);`,
+        },
+      },
     ],
     seeAlso: [{ label: 'Platform overview', to: '/platform' }],
   },
@@ -367,13 +442,6 @@ class AppProperties {
         note:
           '`@RestController` serializes its return value instead. Choose the controller type by what the client expects.',
       },
-      {
-        id: 'filters',
-        title: 'Filters and escaping',
-        body: [
-          'JTL supports filters registered on its filter registry. Register your own formatter if the built-in set is not enough.',
-        ],
-      },
     ],
     seeAlso: [{ label: 'Web', to: '/web' }],
   },
@@ -408,23 +476,98 @@ class DirectoryClient {
 }`,
         },
       },
-      {
-        id: 'config',
-        title: 'Timeouts and defaults',
-        body: [
-          '`RestConfig` controls connection timeout, idle timeout, user agent and the maximum connections per host. Register your own `RestClient` pod if the defaults are wrong for the service.',
-        ],
-      },
-      {
-        id: 'errors',
-        title: 'Handle non-2xx responses',
-        body: [
-          'Do not assume a successful response. Map the status and the body to a domain exception, and decide whether the call is retryable.',
-        ],
-        note:
-          'For transient failures, put `@Retryable` on the service method, not on the HTTP client.',
-      },
     ],
     seeAlso: [{ label: 'Web', to: '/web' }],
+  },
+  {
+    slug: 'scheduling-tasks',
+    title: 'Scheduling tasks',
+    desc: 'Enable scheduling and run a method every five seconds with @Scheduled.',
+    tags: ['Scheduling'],
+    time: '15m',
+    level: 'Beginner',
+    sections: [
+      {
+        id: 'build',
+        title: 'What you will build',
+        body: [
+          'An application that prints the current time every five seconds with `@Scheduled`. It runs as a CLI application, so no web server is involved.',
+        ],
+      },
+      {
+        id: 'enable',
+        title: 'Enable scheduling',
+        body: [
+          'Scheduling is not on by default. Annotate the application class with `@EnableScheduling()`. The scheduler starts with the context, in a web service or a CLI app alike.',
+        ],
+        code: {
+          filename: 'bin/main.dart',
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_scheduling/jetleaf_scheduling.dart';
+
+@EnableScheduling()
+@JetleafApplicationStarter()
+class SchedulingApplication {}
+
+void main(List<String> args) async {
+  await JetleafApplication.run(SchedulingApplication(), args);
+}`,
+        },
+      },
+      {
+        id: 'task',
+        title: 'Create a scheduled task',
+        body: [
+          'Add a service with one method annotated with `@Scheduled`. The method can be synchronous or return a `Future`.',
+        ],
+        code: {
+          filename: 'lib/scheduled_tasks.dart',
+          code: `@Service()
+class ScheduledTasks {
+  final Log _log = LogFactory.getLog('scheduled-tasks');
+
+  @Scheduled(fixedRate: Duration(seconds: 5))
+  void reportCurrentTime() {
+    _log.info('The time is now \${DateTime.now().toIso8601String()}');
+  }
+}`,
+        },
+        note:
+          'Exactly one of `fixedRate`, `fixedDelay`, `cron` or `type` must be set. Add `zone` when a cron expression should use a specific IANA timezone.',
+      },
+      {
+        id: 'run',
+        title: 'Run the application',
+        body: ['Run the entry point directly, or use the resident manager.'],
+        code: {
+          filename: 'terminal',
+          language: 'bash',
+          code: `jl dev
+jl run bin/main.dart
+
+# or without the resident manager
+dart run bin/main.dart`,
+        },
+      },
+      {
+        id: 'triggers',
+        title: 'Choose a trigger',
+        body: ['The annotation accepts the same options as the scheduler.'],
+        table: {
+          head: ['Option', 'Meaning'],
+          rows: [
+            ['fixedRate', 'Interval between the start of one run and the start of the next.'],
+            ['fixedDelay', 'Interval after the previous run finishes.'],
+            ['cron', 'Six-field cron expression: second, minute, hour, day, month, weekday.'],
+            ['type', 'A predefined CronType such as hourly or daily.'],
+            ['zone', 'IANA timezone used to evaluate the schedule.'],
+          ],
+        },
+      },
+    ],
+    seeAlso: [
+      { label: 'Scheduling reference', to: '/docs/ecosystem/scheduling' },
+      { label: 'Retry', to: '/docs/ecosystem/retry' },
+    ],
   },
 ];
