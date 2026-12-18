@@ -85,91 +85,15 @@ void main(List<String> args) async {
 }
 `;
 
-const capabilities = [
-  {
-    title: 'Container and configuration',
-    to: '/docs/core-concepts/ioc-container',
-    items: [
-      'Pods with singleton and prototype scopes',
-      'Constructor, field and factory-method injection',
-      'Qualifiers, @Primary, @Lazy and @Order',
-      'Profiles, @ConfigurationProperty and @Value',
-      'Layered environment and command-line overrides',
-    ],
-  },
-  {
-    title: 'Application lifecycle',
-    to: '/docs/core-concepts/lifecycle',
-    items: [
-      '@PostConstruct, @PreDestroy and @Cleanup',
-      'InitializingPod and DisposablePod',
-      'Application events and typed listeners',
-      'ApplicationRunner, CommandLineRunner and exit codes',
-      'Graceful shutdown on SIGINT and SIGTERM',
-    ],
-  },
-  {
-    title: 'HTTP and views',
-    to: '/docs/web/overview',
-    items: [
-      '@RestController, @Controller and mapping annotations',
-      'Path, query, header, cookie, body, part and matrix binding',
-      'ResponseBody, status codes and content negotiation',
-      'Filters, interceptors, CORS and CSRF',
-      'Controller advice and exception resolvers',
-      'JTL templates, WebView and Renderable views',
-      'RestClient for outbound calls',
-    ],
-  },
-  {
-    title: 'Persistence',
-    to: '/docs/data/overview',
-    items: [
-      'Entity mapping, relationships and auditing fields',
-      'Repositories, paging and sorting',
-      'Derived queries, JQL and native @Query',
-      '@Transactional with propagation and isolation',
-      'Versioned migrations and ddl-auto modes',
-      'PostgreSQL, MySQL, SQLite and MongoDB dialects',
-    ],
-  },
-  {
-    title: 'Security',
-    to: '/docs/ecosystem/security',
-    items: [
-      'Authentication providers and ProviderManager',
-      'Filter chains with per-URL authorization',
-      'JWT (HMAC), OAuth2 resource server and JWK sets',
-      'Method security with @PreAuthorize and friends',
-      'Argon2id, BCrypt and PBKDF2 password encoders',
-      'Session policies, CSRF, CORS and auth events',
-    ],
-  },
-  {
-    title: 'Ecosystem',
-    to: '/docs/ecosystem',
-    items: [
-      'Validation constraints and custom validators',
-      'Scheduling with cron, fixed rate and fixed delay',
-      'Retry with backoff and @Recover fallbacks',
-      'Caching and fixed-window rate limiting',
-      'Jetson JSON, XML and YAML mapping',
-      'JTL server-rendered templates',
-      'Actuator performance and memory monitoring',
-    ],
-  },
-  {
-    title: 'Tooling',
-    to: '/docs/getting-started/cli',
-    items: [
-      'jl build for AOT registries, proxies and manifests',
-      'jl dev resident VM for fast reloads',
-      'jl run and jl test inside warm VMs',
-      'jl proxy, jl daemon, jl status and jl stop',
-      'Project Builder scaffolding in the browser',
-    ],
-  },
-];
+const contextCode = `
+final context = await JetleafApplication.run(MyApplication(), args);
+
+final reports = await context!.getPod<ReportService>('reportService');
+await reports.generate();
+
+print(context.getDefinitionNames().length); // registered pods
+await context.close();
+`;
 
 const packageLinks = [
   ['jetleaf', '/docs/intro'],
@@ -335,27 +259,57 @@ function AppTypeShowcase() {
   );
 }
 
-function Capabilities() {
+function ApplicationContext() {
+  const responsibilities = [
+    ['Pods', 'Defines, creates, wires, scopes and destroys every managed object.'],
+    ['Environment', 'Profiles, property sources, conversion, @Value and @ConfigurationProperty.'],
+    ['Events', 'Publishes application events and dispatches them to typed listeners.'],
+    ['Lifecycle', 'Runs @PostConstruct, runners, @PreDestroy and graceful shutdown.'],
+    ['Resources', 'Loads assets and holds the generated type metadata.'],
+    ['Web attachment', 'Starts and stops the HTTP server when ApplicationType is WEB.'],
+  ];
+
   return (
     <section className={`jl-section ${styles.capSection}`}>
       <div className="jl-container">
-        <span className="jl-eyebrow">What is inside</span>
-        <h2 className="jl-section-title">
-          The whole framework, not a router with extras.
-        </h2>
-        <div className={styles.capGrid}>
-          {capabilities.map((group) => (
-            <div key={group.title} className={styles.capItem}>
-              <h3>
-                <Link to={group.to}>{group.title}</Link>
-              </h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className={styles.contextGrid}>
+          <div>
+            <span className="jl-eyebrow">Runtime</span>
+            <h2 className="jl-section-title">
+              Everything runs through one ApplicationContext.
+            </h2>
+            <p className="jl-section-subtitle">
+              It is the object Jetleaf builds at startup. The context holds the
+              pod factory, the environment, the event bus, the lifecycle
+              processor and the resource loader. When <code>ApplicationType</code>{' '}
+              is <code>WEB</code>, it also owns the HTTP server. A CLI app uses
+              the same context without one.
+            </p>
+            <p className="jl-section-subtitle">
+              Pods are created and wired inside it. Profiles and properties come
+              from its environment. Events, lifecycle hooks and shutdown are
+              driven by it. Most code should use constructor injection, but at
+              the edges you can retrieve pods, publish events, inspect
+              definitions and close the context.
+            </p>
+            <ul className={styles.contextList}>
+              {responsibilities.map(([title, body]) => (
+                <li key={title}>
+                  <strong>{title}</strong>
+                  {body}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <CodeWindow code={contextCode} filename="bin/main.dart" />
+            <p className={styles.contextNote}>
+              <code>JetleafApplication.run</code> returns a{' '}
+              <code>ConfigurableApplicationContext</code>. In a web app it is a{' '}
+              <code>ServerWebApplicationContext</code>, which exposes{' '}
+              <code>getWebServer()</code>.
+            </p>
+          </div>
         </div>
       </div>
     </section>
@@ -533,7 +487,7 @@ export default function Home() {
       </Head>
       <Hero />
       <AppTypeShowcase />
-      <Capabilities />
+      <ApplicationContext />
       <QuickStart />
       <AotNote />
       <Packages />

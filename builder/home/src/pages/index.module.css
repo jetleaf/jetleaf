@@ -935,6 +935,47 @@
   background: var(--jl-brand);
 }
 
+/* ApplicationContext */
+
+.contextGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+}
+
+.contextList {
+  list-style: none;
+  padding: 0;
+  margin: 1.6rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.5rem;
+}
+
+.contextList li {
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--jl-brand);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--jl-text-muted);
+}
+
+.contextList strong {
+  display: block;
+  font-family: var(--jl-font-display-family);
+  font-weight: 600;
+  color: var(--jl-text);
+  margin-bottom: 0.1rem;
+}
+
+.contextNote {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--jl-text-muted);
+}
+
 /* Packages */
 
 .packageHead {
@@ -1085,7 +1126,7 @@
 @media (max-width: 900px) {
   .quickGrid,
   .aotGrid,
-  .capGrid {
+  .contextGrid {
     grid-template-columns: 1fr;
     gap: 2.25rem;
   }
@@ -1135,7 +1176,8 @@
 
   .featureGrid,
   .packageGrid,
-  .docsGrid {
+  .docsGrid,
+  .contextList {
     grid-template-columns: 1fr;
   }
 
