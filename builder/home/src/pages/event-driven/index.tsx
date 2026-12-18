@@ -43,6 +43,26 @@ class OrderNotifications {
 }
 `;
 
+
+const orderCode = `
+@Service()
+@Order(10)
+class AuditListener {
+  @EventListener()
+  void onOrder(OrderPlacedEvent event) {
+    // runs first
+  }
+}
+
+@Service()
+class LifecycleObserver {
+  @EventListener(EventType<ContextClosedEvent>())
+  void onClosed(ContextClosedEvent event) {
+    print('Closing: \${event.getSource()}');
+  }
+}
+`;
+
 const trace = [
   { kind: 'call', text: "bus.addApplicationListener(listener: auditListener)" },
   { kind: 'note', text: "_listeners.add(auditListener)" },
@@ -129,6 +149,29 @@ function EventFlow() {
   );
 }
 
+
+
+function LifecycleArt() {
+  const events = [
+    'ContextSetupEvent',
+    'ContextRefreshedEvent',
+    'ContextStartedEvent',
+    'ContextStoppedEvent',
+    'ContextClosedEvent',
+  ];
+
+  return (
+    <div className={styles.lifecycleArt}>
+      {events.map((event) => (
+        <div key={event} className={styles.lifecycleRow}>
+          <span className={styles.lifecycleDot} />
+          <span>{event}</span>
+        </div>
+      ))}
+      <div className={styles.lifecycleFail}>ContextFailedEvent</div>
+    </div>
+  );
+}
 
 function CapabilityIcon({ kind }: { kind: string }) {
   const paths: Record<string, React.ReactNode> = {
@@ -283,6 +326,7 @@ export default function EventDriven() {
               </li>
             </ul>
           </div>
+          <div className={styles.busVisuals}>
           <div className={styles.trace}>
             <div className={styles.traceBar}>
               <span className={`${styles.traceDot} ${styles.traceDotRed}`} />
@@ -310,6 +354,8 @@ export default function EventDriven() {
               ))}
             </div>
           </div>
+          <OrderArt />
+          </div>
         </div>
       </div>
 
@@ -322,8 +368,9 @@ export default function EventDriven() {
             <code>ContextClosedEvent</code> arrive through the same mechanism,
             so reacting to startup or shutdown needs no special API.
           </p>
+          <LifecycleArt />
         </div>
-        <OrderArt />
+        <CodeWindow code={orderCode} filename="lib/listeners.dart" />
       </div>
 
       <div className={styles.lastSection}>
