@@ -2,11 +2,13 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import MarketingPage from '@site/src/components/MarketingPage';
-import { allPackages, descriptionOf, displayName } from '@site/src/data/packages';
+import { descriptionOf, displayName, flattenGroups } from '@site/src/data/packages';
+import { usePackageGroups } from '@site/src/data/usePackages';
 import styles from './styles.module.css';
 
 export default function Packages() {
   const logoUrl = useBaseUrl('/img/logo.png');
+  const packages = flattenGroups(usePackageGroups());
 
   return (
     <MarketingPage
@@ -16,7 +18,7 @@ export default function Packages() {
       lead="From configuration to security, there is a Jetleaf package to help you build it. Start small and use just what you need. Jetleaf is modular by design."
     >
       <div className={styles.toolbar}>
-        <span className={styles.count}>{allPackages.length} packages</span>
+        <span className={styles.count}>{packages.length} packages</span>
         <div className={styles.toolbarLinks}>
           <a href="https://pub.dev/packages?q=jetleaf">pub.dev</a>
           <a href="https://github.com/jetleaf/jetleaf">GitHub</a>
@@ -24,7 +26,7 @@ export default function Packages() {
       </div>
 
       <div className={styles.grid}>
-        {allPackages.map((pkg) => (
+        {packages.map((pkg) => (
           <Link
             key={pkg.name}
             to={`/packages/${pkg.name}`}

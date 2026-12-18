@@ -38,9 +38,16 @@ export const packageGroups: PackageGroup[] = groups.map((group) => ({
   group: group.group.replace(/\s*packages$/i, ''),
 }));
 
-export const allPackages: JetleafPackage[] = packageGroups.flatMap((group) =>
-  group.packages.map((pkg) => ({ ...pkg, group: group.group })),
-);
+export function flattenGroups(groups: PackageGroup[]): JetleafPackage[] {
+  return groups.flatMap((group) =>
+    group.packages.map((pkg) => ({
+      ...pkg,
+      group: group.group.replace(/\s*packages$/i, ''),
+    })),
+  );
+}
+
+export const allPackages: JetleafPackage[] = flattenGroups(packageGroups);
 
 export function getPackage(name: string): JetleafPackage | undefined {
   return allPackages.find((pkg) => pkg.name === name);

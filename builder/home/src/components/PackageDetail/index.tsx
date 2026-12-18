@@ -4,12 +4,13 @@ import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import Layout from '@theme/Layout';
 import {
-  allPackages,
   descriptionOf,
   displayName,
   docsFor,
+  flattenGroups,
   getPackage,
 } from '@site/src/data/packages';
+import { usePackageGroups } from '@site/src/data/usePackages';
 import styles from './styles.module.css';
 
 function formatDate(value: string): string {
@@ -19,7 +20,8 @@ function formatDate(value: string): string {
 export default function PackageDetail({ packageName }: { packageName: string }) {
   const logoUrl = useBaseUrl('/img/logo.png');
   const [active, setActive] = useState('Overview');
-  const pkg = getPackage(packageName);
+  const packages = flattenGroups(usePackageGroups());
+  const pkg = packages.find((item) => item.name === packageName) ?? getPackage(packageName);
 
   if (!pkg) {
     return (
@@ -53,7 +55,7 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             All packages
           </Link>
           <ul className={styles.navList}>
-            {allPackages.map((item) => (
+            {packages.map((item) => (
               <li key={item.name}>
                 <Link
                   to={`/packages/${item.name}`}

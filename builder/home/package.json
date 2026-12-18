@@ -13,7 +13,10 @@
     "serve": "docusaurus serve",
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "sync-packages": "node scripts/sync-packages.mjs",
+    "prestart": "npm run sync-packages",
+    "prebuild": "npm run sync-packages"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
