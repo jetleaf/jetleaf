@@ -545,51 +545,98 @@ class AppProperties {
   {
     slug: 'jtl-views',
     title: 'Server-rendered pages with JTL',
-    desc: 'Return HTML from a Jetleaf controller with the Jetleaf Template Language.',
+    desc: 'Build a page from a controller through a PageView to a JTL template, with the template, the controller and the escaping rules.',
     tags: ['Web', 'Templates'],
     time: '35m',
     level: 'Intermediate',
     sections: [
       {
-        id: 'template',
-        title: 'Write the template',
+        id: 'build',
+        title: 'What you will build',
         body: [
-          'JTL uses double braces for values, {{#if}} for conditionals and {{#each}} for loops. Inside a loop, @index, @first and @last are available.',
-          'Keep templates presentational. If a template needs a decision, compute it in the controller and pass the result.',
+          'A page at `/articles` that lists the latest articles. A controller fetches them, a PageView names the template and passes the model, and a JTL template renders the HTML.',
+          'Templates live under `resources/templates` in this example. The template path in PageView is what the engine resolves.',
+        ],
+      },
+      {
+        id: 'template',
+        title: 'The template',
+        body: [
+          '`{{ value }}` interpolates and HTML-escapes. `{{#each list}}` loops and `{{#if flag}}` branches. Inside a loop, `@index`, `@first` and `@last` are available.',
+          'Keep templates presentational. Compute decisions in the controller and pass the result.',
         ],
         code: {
-          filename: 'templates/articles.jtl',
+          filename: 'resources/templates/articles.jtl',
           language: 'html',
-          code: `<h1>{{title}}</h1>
-
-<ul>
+          code: `<!DOCTYPE html>
+<html>
+<head><title>{{title}}</title></head>
+<body>
+  <h1>{{title}}</h1>
+  <ul>
   {{#each articles}}
-    <li><a href="/articles/{{slug}}">{{title}}</a></li>
+    <li><a href="/articles/{{id}}">{{title}}</a></li>
   {{/each}}
-</ul>`,
+  </ul>
+</body>
+</html>`,
         },
       },
       {
-        id: 'data',
-        title: 'Pass the data',
-        body: [
-          'The model you give the view is a map of names to values. Keep it flat, and let the template do presentation only.',
-        ],
-      },
-      {
         id: 'controller',
-        title: 'Return a view',
+        title: 'The controller',
         body: [
-          'Use @Controller for handlers that return views, and @WebView(route, ignoreContextPath, method) to map the route. Return a view name or a renderable value.',
-          '@RestController serializes its return value instead. Choose the controller type by what the client expects.',
+          '`@Controller` marks a view-returning handler. PageView takes the template path, and addAttribute fills the model.',
+          'Use `@RestController` when the client expects serialized data instead. Choose the controller type by the response, not by habit.',
         ],
+        code: {
+          filename: 'lib/article_controller.dart',
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@Controller()
+class ArticleController {
+  final ArticleService _articles;
+
+  ArticleController(this._articles);
+
+  @GetMapping(path: '/articles')
+  Future<PageView> list() async {
+    final articles = await _articles.latest(limit: 5);
+    return PageView('templates/articles')
+      ..addAttribute('title', 'Articles')
+      ..addAttribute('articles', articles);
+  }
+}`,
+        },
       },
       {
-        id: 'escaping',
-        title: 'Escaping and filters',
+        id: 'webview',
+        title: 'Or map a view class',
         body: [
-          'HTML output is escaped by default. When you intentionally render markup, be sure it comes from a trusted source.',
-          'JTL supports filters registered on its filter registry. Register your own formatter if the built-in set is not enough.',
+          'A `@WebView` class owns its route. Extend RenderableWebView when the page is backed by a template, or RenderableView when you want to return HTML directly.',
+          'The route is mapped with GET by default. Pass the method as the third argument for anything else.',
+        ],
+        code: {
+          filename: 'lib/forgot_password_view.dart',
+          code: `@WebView('/forgot-password/{email}')
+final class ForgotPasswordView extends RenderableWebView {
+  @override
+  Future<PageView> render(ViewContext context) async {
+    final email = context.getPathVariable('email') ?? '';
+    return PageView('templates/forgot-password')
+      ..addAttribute('email', email);
+  }
+}`,
+        },
+      },
+      {
+        id: 'security',
+        title: 'Escaping, filters and assets',
+        body: [
+          'Values are HTML-escaped by default. Do not bypass that for untrusted input.',
+          'Filters transform values, for example `{{ price | currency }}`. Register custom filters on the template engine.',
+          'Static CSS and images are served from your resources or a reverse proxy, not through a view.',
         ],
       },
     ],
