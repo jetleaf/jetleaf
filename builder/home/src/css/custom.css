@@ -864,6 +864,10 @@ html[data-theme='dark'] .navbar__search [class*='dropdownMenu'] {
   box-shadow: none;
 }
 
+[class*="navbar-sidebar"] {
+  z-index: 999;
+}
+
 @media (max-width: 996px) {
   .navbar__item.navbar__link {
     font-size: 0.9rem;

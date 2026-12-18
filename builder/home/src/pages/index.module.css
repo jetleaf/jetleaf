@@ -4,7 +4,7 @@
 .hero {
   position: relative;
   overflow: hidden;
-  padding: 5rem 0 5.5rem;
+  padding: 10rem 0;
   color: var(--jl-color-primary);
   background: var(--jl-color-accent);
   border-bottom: 1px solid var(--jl-color-primary);
