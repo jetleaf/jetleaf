@@ -25,6 +25,7 @@ export type Guide = {
   tags: string[];
   time: string;
   level: string;
+  needs?: string[];
   sections: GuideSection[];
   seeAlso: Array<{ label: string; to: string }>;
 };

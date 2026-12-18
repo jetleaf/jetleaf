@@ -8,6 +8,7 @@ export const guidesOne: Guide[] = [
     tags: ['Testing'],
     time: '40m',
     level: 'Intermediate',
+    needs: ['Dart 3.9+', 'A Jetleaf application', 'jetleaf_tools', 'package:test'],
     sections: [
       {
         id: 'build',
@@ -121,6 +122,7 @@ dart test`,
     tags: ['CLI'],
     time: '25m',
     level: 'Beginner',
+    needs: ['Dart 3.9+', 'jetleaf', 'jetleaf_tools'],
     sections: [
       {
         id: 'entry',
@@ -219,6 +221,7 @@ dart compile exe bin/main.dart -o build/my_tool
     tags: ['Data'],
     time: '35m',
     level: 'Intermediate',
+    needs: ['jetleaf', 'jetleaf_data', 'A database and its Dart driver'],
     sections: [
       {
         id: 'pods',
@@ -300,6 +303,7 @@ Future<User> register(String email) async {
     tags: ['Ecosystem'],
     time: '25m',
     level: 'Intermediate',
+    needs: ['jetleaf', 'jetleaf_resource'],
     sections: [
       {
         id: 'enable',
@@ -370,6 +374,7 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     tags: ['Dart', 'Flutter'],
     time: '25m',
     level: 'Beginner',
+    needs: ['Dart 3.9+', 'Flutter SDK', 'A Jetleaf API'],
     sections: [
       {
         id: 'layout',
@@ -450,6 +455,7 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     tags: ['Configuration'],
     time: '30m',
     level: 'Beginner',
+    needs: ['jetleaf'],
     sections: [
       {
         id: 'files',
@@ -524,6 +530,7 @@ class AppProperties {
     tags: ['Web', 'Templates'],
     time: '35m',
     level: 'Intermediate',
+    needs: ['jetleaf', 'jetleaf_web', 'jtl'],
     sections: [
       {
         id: 'template',
@@ -577,6 +584,7 @@ class AppProperties {
     tags: ['Web', 'Integration'],
     time: '20m',
     level: 'Intermediate',
+    needs: ['jetleaf', 'jetleaf_web', 'A reachable HTTP API'],
     sections: [
       {
         id: 'call',
@@ -634,6 +642,7 @@ class DirectoryClient {
     tags: ['Scheduling'],
     time: '20m',
     level: 'Beginner',
+    needs: ['Dart 3.9+', 'jetleaf', 'jetleaf_scheduling'],
     sections: [
       {
         id: 'build',

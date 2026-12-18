@@ -117,6 +117,16 @@ export default function GuideArticle({ slug }: { slug: string }) {
                 </li>
               ))}
             </ul>
+            {guide.needs && guide.needs.length > 0 && (
+              <>
+                <h2 className={styles.asideTitle}>What you need</h2>
+                <ul className={styles.needList}>
+                  {guide.needs.map((need) => (
+                    <li key={need}>{need}</li>
+                  ))}
+                </ul>
+              </>
+            )}
             <h2 className={styles.asideTitle}>Tags</h2>
             <ul className={styles.needList}>
               {guide.tags.map((tag) => (
