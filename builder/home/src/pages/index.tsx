@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
@@ -135,14 +135,62 @@ const showcase = {
 };
 
 const diagramNodes = [
-  { label: 'Pod factory', x: 90, y: 40 },
-  { label: 'Environment', x: 280, y: 24 },
-  { label: 'Event bus', x: 470, y: 40 },
-  { label: 'Lifecycle', x: 70, y: 170 },
-  { label: 'Resources', x: 490, y: 170 },
-  { label: 'Runners', x: 90, y: 300 },
-  { label: 'Exit codes', x: 470, y: 300 },
-  { label: 'Conversion', x: 280, y: 316 },
+  {
+    label: 'Pod factory',
+    x: 90,
+    y: 40,
+    desc: 'Creates, wires, scopes and destroys every managed object.',
+    to: '/docs/core-concepts/ioc-container',
+  },
+  {
+    label: 'Environment',
+    x: 280,
+    y: 24,
+    desc: 'Holds active profiles, property sources and type conversion.',
+    to: '/docs/core-concepts/configuration',
+  },
+  {
+    label: 'Event bus',
+    x: 470,
+    y: 40,
+    desc: 'Publishes application events to typed listeners and context events.',
+    to: '/docs/core-concepts/events',
+  },
+  {
+    label: 'Lifecycle',
+    x: 70,
+    y: 170,
+    desc: 'Runs initialization hooks, the processors and shutdown in order.',
+    to: '/docs/core-concepts/lifecycle',
+  },
+  {
+    label: 'Resources',
+    x: 490,
+    y: 170,
+    desc: 'Loads assets and the generated type metadata used at runtime.',
+    to: '/docs/core-concepts/aot',
+  },
+  {
+    label: 'Runners',
+    x: 90,
+    y: 300,
+    desc: 'ApplicationRunner and CommandLineRunner run after the context is ready.',
+    to: '/docs/core-concepts/lifecycle',
+  },
+  {
+    label: 'Exit codes',
+    x: 470,
+    y: 300,
+    desc: 'Collects ExitCodeGenerator results and returns the process exit code.',
+    to: '/docs/core-concepts/lifecycle',
+  },
+  {
+    label: 'Conversion',
+    x: 280,
+    y: 316,
+    desc: 'Converts property values and method arguments to their target types.',
+    to: '/docs/core-concepts/configuration',
+  },
 ];
 
 function useTypedCode(code: string) {
@@ -156,15 +204,28 @@ function useTypedCode(code: string) {
 
     setText('');
     let index = 0;
-    const timer = setInterval(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let restart: ReturnType<typeof setTimeout> | undefined;
+
+    const step = () => {
       index = Math.min(code.length, index + 3);
       setText(code.slice(0, index));
       if (index >= code.length) {
-        clearInterval(timer);
+        if (timer) clearInterval(timer);
+        restart = setTimeout(() => {
+          index = 0;
+          setText('');
+          timer = setInterval(step, 16);
+        }, 1600);
       }
-    }, 16);
+    };
 
-    return () => clearInterval(timer);
+    timer = setInterval(step, 16);
+
+    return () => {
+      if (timer) clearInterval(timer);
+      if (restart) clearTimeout(restart);
+    };
   }, [code]);
 
   return text;
@@ -240,22 +301,23 @@ function AppTypeShowcase() {
           </div>
         </div>
 
-        <article
-          key={active}
-          className={
-            active === 'web'
-              ? `${styles.showcasePanel} ${styles.showcasePanelWeb}`
-              : `${styles.showcasePanel} ${styles.showcasePanelCli}`
-          }
-        >
+        <article key={active} className={styles.showcasePanel}>
           <div className={styles.showcaseHead}>
             <span className={styles.showcaseLabel}>{current.label}</span>
-            <span className={styles.showcaseLive}>
-              <span className={styles.liveDot} /> live preview
-            </span>
           </div>
           <p className={styles.showcaseText}>{current.text}</p>
-          <CodeWindow code={typed} filename={current.filename} />
+          <div className={styles.showcaseCode}>
+            <div className={styles.showcaseCodeSizer} aria-hidden="true">
+              <CodeWindow code={current.code} filename={current.filename} />
+            </div>
+            <div className={styles.showcaseCodeLive}>
+              <CodeWindow
+                code={typed}
+                copyCode={current.code}
+                filename={current.filename}
+              />
+            </div>
+          </div>
           <ul className={styles.showcaseList}>
             {current.items.map((item) => (
               <li key={item}>{item}</li>
@@ -268,61 +330,103 @@ function AppTypeShowcase() {
 }
 
 function ContextDiagram() {
+  const [active, setActive] = useState<string | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cx = 280;
   const cy = 170;
 
+  const show = (label: string) => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+    setActive(label);
+  };
+
+  const hide = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setActive(null), 140);
+  };
+
+  const node = diagramNodes.find((item) => item.label === active) ?? null;
+
   return (
-    <svg
-      className={styles.diagram}
-      viewBox="0 0 560 360"
-      role="img"
-      aria-label="ApplicationContext manages pods, environment, events, lifecycle, resources, runners, exit codes and conversion"
-    >
-      {diagramNodes.map((node) => (
-        <line
-          key={node.label}
-          x1={cx}
-          y1={cy}
-          x2={node.x}
-          y2={node.y}
-          className={styles.diagramLine}
-        />
-      ))}
-      {diagramNodes.map((node) => (
-        <g key={node.label}>
-          <rect
-            x={node.x - 55}
-            y={node.y - 15}
-            width="110"
-            height="30"
-            className={styles.diagramNode}
-          />
-          <text
-            x={node.x}
-            y={node.y + 4}
-            textAnchor="middle"
-            className={styles.diagramText}
-          >
-            {node.label}
-          </text>
-        </g>
-      ))}
-      <rect
-        x={cx - 85}
-        y={cy - 30}
-        width="170"
-        height="60"
-        className={styles.diagramCore}
-      />
-      <text
-        x={cx}
-        y={cy + 5}
-        textAnchor="middle"
-        className={styles.diagramCoreText}
+    <div className={styles.diagramWrap}>
+      <svg
+        className={styles.diagram}
+        viewBox="0 0 560 360"
+        role="img"
+        aria-label="ApplicationContext manages pods, environment, events, lifecycle, resources, runners, exit codes and conversion"
       >
-        ApplicationContext
-      </text>
-    </svg>
+        {diagramNodes.map((item) => (
+          <line
+            key={item.label}
+            x1={cx}
+            y1={cy}
+            x2={item.x}
+            y2={item.y}
+            className={styles.diagramLine}
+          />
+        ))}
+        {diagramNodes.map((item) => (
+          <g
+            key={item.label}
+            tabIndex={0}
+            aria-label={item.label}
+            onMouseEnter={() => show(item.label)}
+            onMouseLeave={hide}
+            onFocus={() => show(item.label)}
+            onBlur={hide}
+          >
+            <rect
+              x={item.x - 55}
+              y={item.y - 15}
+              width="110"
+              height="30"
+              className={styles.diagramNode}
+            />
+            <text
+              x={item.x}
+              y={item.y + 4}
+              textAnchor="middle"
+              className={styles.diagramText}
+            >
+              {item.label}
+            </text>
+          </g>
+        ))}
+        <rect
+          x={cx - 85}
+          y={cy - 30}
+          width="170"
+          height="60"
+          className={styles.diagramCore}
+        />
+        <text
+          x={cx}
+          y={cy + 5}
+          textAnchor="middle"
+          className={styles.diagramCoreText}
+        >
+          ApplicationContext
+        </text>
+      </svg>
+      {node && (
+        <div
+          className={`${styles.diagramInfo} ${node.y < 90 ? styles.diagramInfoBelow : ''}`}
+          style={{
+            left: `clamp(150px, ${(node.x / 560) * 100}%, calc(100% - 150px))`,
+            top: `${(node.y / 360) * 100}%`,
+          }}
+          onMouseEnter={() => show(node.label)}
+          onMouseLeave={hide}
+        >
+          <strong>{node.label}</strong>
+          <p>{node.desc}</p>
+          <Link to={node.to}>Learn more →</Link>
+        </div>
+      )}
+    </div>
   );
 }
 

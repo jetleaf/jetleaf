@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Highlight, Prism, themes } from 'prism-react-renderer';
 
 // prism-react-renderer ships the core Prism bundle without Dart.
@@ -17,6 +17,8 @@ type Props = {
   language?: string;
   filename?: string;
   showLineNumbers?: boolean;
+  /** Text to copy when it differs from what is displayed, such as a live preview. */
+  copyCode?: string;
 };
 
 export default function CodeWindow({
@@ -24,9 +26,21 @@ export default function CodeWindow({
   language = 'dart',
   filename,
   showLineNumbers = false,
+  copyCode,
 }: Props) {
-  // Code windows use MongoDB's dark code-block surface in both modes.
+  // Code windows use the dark code surface in both modes.
   const theme = themes.vsDark;
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText((copyCode ?? code).trim());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1400);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="jl-code-window">
@@ -35,6 +49,14 @@ export default function CodeWindow({
         <span className="jl-code-window__dot jl-code-window__dot--yellow" />
         <span className="jl-code-window__dot jl-code-window__dot--green" />
         {filename && <span className="jl-code-window__filename">{filename}</span>}
+        <button
+          type="button"
+          className="jl-code-window__copy"
+          onClick={copy}
+          aria-label="Copy code"
+        >
+          {copied ? 'Copied' : 'Copy'}
+        </button>
       </div>
       <Highlight theme={theme} code={code.trim()} language={language}>
         {({ className, style, tokens, getLineProps, getTokenProps }) => (

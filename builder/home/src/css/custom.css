@@ -984,6 +984,42 @@ details summary {
   min-width: 100%;
 }
 
+.jl-code-window__copy {
+  margin-left: auto;
+  border: 1px solid var(--jl-code-border);
+  border-radius: var(--jl-radius-none);
+  background: transparent;
+  color: var(--jl-code-muted);
+  font-family: var(--jl-font-mono);
+  font-size: 0.66rem;
+  line-height: 1.4;
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.jl-code-window__copy:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+/* Copy button on Markdown code blocks */
+.theme-code-block button[aria-label='Copy code to clipboard'] {
+  border-radius: var(--jl-radius-none) !important;
+  border: 1px solid var(--jl-border) !important;
+  background: var(--jl-canvas) !important;
+  color: var(--jl-text-muted) !important;
+  font-family: var(--jl-font-mono);
+  font-size: 0.66rem;
+  padding: 0.2rem 0.45rem;
+  opacity: 1 !important;
+}
+
+.theme-code-block button[aria-label='Copy code to clipboard']:hover {
+  color: var(--jl-text) !important;
+  border-color: var(--jl-text) !important;
+}
+
 .jl-code-window__lineno {
   flex-shrink: 0;
   width: 1.7rem;
