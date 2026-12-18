@@ -65,14 +65,15 @@ void main(List<String> args) async {
 }
 `;
 
-const contextCode = `
-final context = await JetleafApplication.run(MyApplication(), args);
+const aotCode = `
+MaterializedLibrary.registerNamedConstructor('GreeterService', ([args]) {
+  return GreeterService();
+});
 
-final reports = await context!.getPod<ReportService>('reportService');
-await reports.generate();
-
-print(context.getDefinitionNames().length); // registered pods
-await context.close();
+MaterializedLibrary.registerMethod('GreeterService.greet', (instance, args) {
+  final greeter = instance as GreeterService;
+  return greeter.greet(args.getPositionalArguments()[0] as String);
+});
 `;
 
 const docLinks = [
@@ -106,6 +107,17 @@ const docLinks = [
     desc: 'Build a blog API, add authentication, deploy it.',
     to: '/docs/guides/build-a-blog-api',
   },
+];
+
+const hubNodes = [
+  'Pod factory',
+  'Environment',
+  'Event bus',
+  'Lifecycle',
+  'Resources',
+  'HTTP server',
+  'Runners',
+  'Exit codes',
 ];
 
 function Hero() {
@@ -148,27 +160,17 @@ function Hero() {
 
 function AppTypeShowcase() {
   return (
-    <section className="jl-section">
+    <section className={styles.showcaseSection}>
       <div className="jl-container">
-        <span className="jl-eyebrow">CLI and WEB</span>
-        <h2 className="jl-section-title">
+        <h2 className={styles.showcaseHeading}>
           One framework. Two ways to run it.
         </h2>
-        <p className="jl-section-subtitle">
-          <code>ApplicationType</code> decides whether Jetleaf starts an HTTP
-          server or just runs your entry point. The container, configuration,
-          lifecycle and AOT build are the same on both sides.
-        </p>
-
-        <div className={styles.showcaseGrid}>
-          <article className={styles.showcasePanel}>
+        <div className={styles.showcaseSplit}>
+          <article className={`${styles.showcasePanel} ${styles.showcasePanelWeb}`}>
             <div className={styles.showcaseHead}>
-              <span className={`${styles.showcaseBadge} ${styles.showcaseBadgeWeb}`}>
-                WEB
-              </span>
+              <span className={styles.showcaseWord}>WEB</span>
               <span className={styles.showcaseLabel}>ApplicationType.WEB</span>
             </div>
-            <h3 className={styles.showcaseTitle}>Serve HTTP</h3>
             <p className={styles.showcaseText}>
               Controllers, filters, uploads, views and an outbound REST client
               on an embedded server.
@@ -181,14 +183,11 @@ function AppTypeShowcase() {
             </ul>
           </article>
 
-          <article className={styles.showcasePanel}>
+          <article className={`${styles.showcasePanel} ${styles.showcasePanelCli}`}>
             <div className={styles.showcaseHead}>
-              <span className={`${styles.showcaseBadge} ${styles.showcaseBadgeCli}`}>
-                CLI
-              </span>
+              <span className={styles.showcaseWord}>CLI</span>
               <span className={styles.showcaseLabel}>ApplicationType.NONE</span>
             </div>
-            <h3 className={styles.showcaseTitle}>Run and exit</h3>
             <p className={styles.showcaseText}>
               Runners receive parsed arguments, injected dependencies and a
               process exit code. No server is started.
@@ -201,19 +200,6 @@ function AppTypeShowcase() {
             </ul>
           </article>
         </div>
-
-        <div className={styles.showcaseStrip}>
-          {[
-            'Constructor injection',
-            'Profiles and configuration',
-            'Lifecycle hooks',
-            'Native executable',
-          ].map((item) => (
-            <span key={item} className={styles.stripChip}>
-              {item}
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );
@@ -221,25 +207,34 @@ function AppTypeShowcase() {
 
 function ApplicationContext() {
   return (
-    <section className={`jl-section ${styles.capSection}`}>
+    <section className={styles.contextSection}>
       <div className="jl-container">
-        <div className={styles.contextGrid}>
+        <div className={styles.contextLayout}>
           <div>
-            <span className="jl-eyebrow">Runtime</span>
-            <h2 className="jl-section-title">
-              Everything runs through one ApplicationContext.
+            <h2 className={styles.contextHeading}>
+              Everything runs through one context.
             </h2>
-            <p className="jl-section-subtitle">
-              It holds the pod factory, environment, event bus, lifecycle and
-              resource loader, and owns the HTTP server when ApplicationType is
-              WEB. Pods are wired inside it. Profiles, events, hooks and shutdown
-              are driven by it. Constructor injection covers most code; the
-              context itself is for entry points, runners, tests and integration
-              code.
+            <p className={styles.contextText}>
+              The ApplicationContext holds the pod factory, environment, event
+              bus, lifecycle and resources. It owns the HTTP server when
+              ApplicationType is WEB and runs your entry point when it is not.
+              Constructor injection covers most code; the context is for entry
+              points, runners, tests and integration code.
             </p>
+            <Link className={styles.contextLink} to="/docs/core-concepts/ioc-container">
+              The IoC container <ArrowRight size={15} />
+            </Link>
           </div>
-          <div>
-            <CodeWindow code={contextCode} filename="bin/main.dart" />
+          <div className={styles.hub} aria-label="What the ApplicationContext manages">
+            <div className={styles.hubGrid}>
+              {hubNodes.slice(0, 4).map((node) => (
+                <span key={node}>{node}</span>
+              ))}
+              <div className={styles.hubCore}>ApplicationContext</div>
+              {hubNodes.slice(4).map((node) => (
+                <span key={node}>{node}</span>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -249,12 +244,11 @@ function ApplicationContext() {
 
 function AotNote() {
   return (
-    <section className={`jl-section ${styles.aotSection}`}>
-      <div className="jl-container">
-        <div className={styles.aotProse}>
-          <span className="jl-eyebrow">AOT</span>
-          <h2 className="jl-section-title">Why there is no reflection</h2>
-          <p className="jl-section-subtitle">
+    <section className={styles.aotBand}>
+      <div className={`jl-container ${styles.aotBandInner}`}>
+        <div>
+          <h2 className={styles.aotHeading}>Why there is no reflection.</h2>
+          <p className={styles.aotText}>
             Dart native executables cannot use <code>dart:mirrors</code>, and
             reflection defeats tree-shaking. <code>jl build</code> reads your
             source with the Dart analyzer and writes ordinary Dart registries:
@@ -262,10 +256,11 @@ function AotNote() {
             Your app imports that code, so every reachable declaration stays in
             the binary.
           </p>
-          <Link className={styles.archLink} to="/docs/core-concepts/aot">
+          <Link className={styles.aotLink} to="/docs/core-concepts/aot">
             How AOT compilation works <ArrowRight size={15} />
           </Link>
         </div>
+        <CodeWindow code={aotCode} filename="lib/_jetleaf/main/registry.g.dart" />
       </div>
     </section>
   );
@@ -273,14 +268,25 @@ function AotNote() {
 
 function DocsIndex() {
   return (
-    <section className={`jl-section ${styles.docsSection}`}>
+    <section className={styles.docsSection}>
       <div className="jl-container">
-        <h2 className="jl-section-title">Documentation</h2>
-        <div className={styles.docsGrid}>
-          {docLinks.map((doc) => (
-            <Link key={doc.title} to={doc.to} className={styles.docsCard}>
-              <h3 className={styles.docsCardTitle}>{doc.title}</h3>
-              <p className={styles.docsCardDesc}>{doc.desc}</p>
+        <div className={styles.docsHead}>
+          <h2 className={styles.docsHeading}>Documentation</h2>
+          <Link to="/packages" className={styles.docsAll}>
+            All packages <ArrowRight size={14} />
+          </Link>
+        </div>
+        <div className={styles.docsList}>
+          {docLinks.map((doc, index) => (
+            <Link key={doc.title} to={doc.to} className={styles.docsRow}>
+              <span className={styles.docsIndex}>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span className={styles.docsRowMain}>
+                <span className={styles.docsRowTitle}>{doc.title}</span>
+                <span className={styles.docsRowDesc}>{doc.desc}</span>
+              </span>
+              <ArrowRight size={16} className={styles.docsArrow} />
             </Link>
           ))}
         </div>
@@ -301,7 +307,6 @@ function CtaBand() {
       </div>
       <div className={styles.ctaInner}>
         <div className={styles.ctaCopy}>
-          <span className={styles.ctaEyebrow}>Documentation</span>
           <h2>Start with the introduction.</h2>
           <p>It covers the runtime model, package layout and where to go next.</p>
         </div>
