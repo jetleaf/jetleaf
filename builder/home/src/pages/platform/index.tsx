@@ -1,81 +1,60 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
 import { ArrowRight } from 'lucide-react';
-import CodeWindow from '@site/src/components/CodeWindow';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import MarketingPage, {
   NextLinks,
   PageSection,
 } from '@site/src/components/MarketingPage';
 import styles from './index.module.css';
 
-const pillars = [
+type ArtKind = 'dart' | 'flexible' | 'productive' | 'fast' | 'secure' | 'supportive';
+
+const pillars: Array<{
+  title: string;
+  art: ArtKind;
+  body: string;
+  to: string;
+  link: string;
+}> = [
   {
     title: 'Jetleaf is Dart',
-    code: `Future<void> main(List<String> args) async {
-  final context = await JetleafApplication.run(App(), args);
-  await JetleafApplication.exit(context!, []);
-}`,
-    filename: 'bin/main.dart',
+    art: 'dart',
     body: 'Pure Dart, no separate runtime. Jetleaf runs on the Dart VM during development and compiles to a self-contained native executable for production. The same package works for a web service, a CLI tool or a worker. There is no JVM, no Node process and no FFI layer between your code and the framework.',
     to: '/docs/core-concepts/aot',
     link: 'How AOT compilation works',
   },
   {
     title: 'Jetleaf is flexible',
-    code: `@Service()
-class ReportService {
-  final RestClient _client;
-
-  ReportService(this._client);
-}`,
-    filename: 'lib/report_service.dart',
+    art: 'flexible',
     body: 'At its core are Inversion of Control and dependency injection. Around that core you add only what you need: web, data, security, validation, scheduling, retry, caching, templating or monitoring. The web layer is optional, so a CLI app never imports it. Ordinary Dart packages fit inside pods, so the framework does not fence you in.',
     to: '/docs/core-concepts/ioc-container',
     link: 'The IoC container',
   },
   {
     title: 'Jetleaf is productive',
-    code: `$ jl dev
-$ jl build`,
-    language: 'bash',
-    filename: 'terminal',
+    art: 'productive',
     body: 'One container, one lifecycle and one configuration model. ApplicationType is detected from what you import, the jl CLI generates metadata and runs a resident VM, and the Project Builder scaffolds a working app in the browser. Annotations become generated registries, so you do not hand-write factories or invokers.',
     to: '/docs/getting-started/cli',
     link: 'The jl CLI',
   },
   {
     title: 'Jetleaf is fast',
-    code: `MaterializedLibrary.registerNamedConstructor(
-  'GreeterService',
-  ([args]) => GreeterService(),
-);`,
-    filename: 'lib/_jetleaf/main/registry.g.dart',
+    art: 'fast',
     body: 'Metadata is generated at build time, so startup does no scanning. The tree-shaker keeps only what your entry point reaches, and dart compile exe produces a small self-contained binary. jl dev keeps a warm VM for fast reloads, and the production server has no build tools to load.',
     to: '/docs/core-concepts/aot',
     link: 'AOT compilation',
   },
   {
     title: 'Jetleaf is secure',
-    code: `final encoder = PasswordEncoderFactories
-    .createDelegatingPasswordEncoder();
-
-final hash = encoder.encode('secret');`,
-    filename: 'lib/security.dart',
+    art: 'secure',
     body: 'Dependencies are resolved and routes are registered before the application serves traffic, so wiring mistakes fail closed at startup. jetleaf_security adds authentication providers, JWT and OAuth2, filter chains, method security and modern password hashing. Passwords use Argon2id, BCrypt or PBKDF2 through a delegating encoder. Secrets come from the environment, not source.',
     to: '/docs/ecosystem/security',
     link: 'Security reference',
   },
   {
     title: 'Jetleaf is supportive',
-    code: `@JetleafTest()
-void main() {
-  test('boots', () async {
-    final context = await JetleafApplication(App())
-        .create(['--server.port=0']);
-    expect(context, isNotNull);
-  });
-}`,
-    filename: 'test/app_test.dart',
+    art: 'supportive',
     body: 'Every feature has a reference page and a guide, the source is on GitHub, and packages are published on pub.dev. The docs include a blog API tutorial, an authentication guide and a deployment guide. Questions and bug reports go to the issue tracker.',
     to: '/community',
     link: 'Community',
@@ -120,6 +99,81 @@ const areas = [
   },
 ];
 
+
+function PillarArt({ kind }: { kind: ArtKind }) {
+  const logoUrl = useBaseUrl('/img/logo.png');
+  const dartUrl = useBaseUrl('/img/dart.svg');
+
+  switch (kind) {
+    case 'dart':
+      return (
+        <div className={styles.art}>
+          <img src={logoUrl} alt="" className={styles.artLogo} />
+          <span className={styles.artOperator}>+</span>
+          <img src={dartUrl} alt="" className={styles.dartLogo} />
+        </div>
+      );
+    case 'flexible':
+      return (
+        <div className={styles.art}>
+          <div className={styles.blockGrid}>
+            {Array.from({ length: 9 }).map((_, index) => (
+              <span
+                key={index}
+                className={index === 4 ? styles.blockActive : styles.block}
+              />
+            ))}
+          </div>
+        </div>
+      );
+    case 'productive':
+      return (
+        <div className={styles.art}>
+          <span className={styles.artMonogram}>jl</span>
+          <span className={styles.artCheck}>✓</span>
+        </div>
+      );
+    case 'fast':
+      return (
+        <div className={styles.art}>
+          <svg viewBox="0 0 120 64" className={styles.chevrons} aria-hidden="true">
+            <path d="M10 8 L38 32 L10 56" />
+            <path d="M46 8 L74 32 L46 56" />
+            <path d="M82 8 L110 32 L82 56" />
+          </svg>
+        </div>
+      );
+    case 'secure':
+      return (
+        <div className={styles.art}>
+          <svg viewBox="0 0 64 72" className={styles.shield} aria-hidden="true">
+            <path
+              d="M32 2 L60 12 V36 C60 54 48 66 32 70 C16 66 4 54 4 36 V12 Z"
+              className={styles.shieldBody}
+            />
+            <circle cx="32" cy="30" r="7" className={styles.shieldKey} />
+            <rect x="29" y="34" width="6" height="14" className={styles.shieldKey} />
+          </svg>
+        </div>
+      );
+    case 'supportive':
+      return (
+        <div className={styles.art}>
+          <svg viewBox="0 0 120 90" className={styles.network} aria-hidden="true">
+            <line x1="22" y1="45" x2="60" y2="20" />
+            <line x1="22" y1="45" x2="60" y2="70" />
+            <line x1="60" y1="20" x2="98" y2="45" />
+            <line x1="60" y1="70" x2="98" y2="45" />
+            <circle cx="22" cy="45" r="8" />
+            <circle cx="60" cy="20" r="8" />
+            <circle cx="60" cy="70" r="8" />
+            <circle cx="98" cy="45" r="8" />
+          </svg>
+        </div>
+      );
+  }
+}
+
 export default function Platform() {
   return (
     <MarketingPage
@@ -140,11 +194,7 @@ export default function Platform() {
                   <h2 className={styles.pillarTitle}>{pillar.title}</h2>
                 </div>
                 <div className={styles.pillarCode}>
-                  <CodeWindow
-                    code={pillar.code}
-                    language={pillar.language}
-                    filename={pillar.filename}
-                  />
+                  <PillarArt kind={pillar.art} />
                 </div>
               </div>
               <div className={styles.pillarBody}>

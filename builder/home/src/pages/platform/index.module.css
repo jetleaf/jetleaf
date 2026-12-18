@@ -183,3 +183,121 @@
 .pillarCode {
   margin-top: 1rem;
 }
+
+/* Pillar artwork */
+
+.art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  overflow: hidden;
+  background: transparent;
+}
+
+.artLogo {
+  width: 56px;
+  height: 56px;
+}
+
+.artOperator {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--jl-text);
+}
+
+.blockGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 26px);
+  gap: 6px;
+}
+
+.block {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--jl-border-strong);
+}
+
+.blockActive {
+  width: 26px;
+  height: 26px;
+  background: var(--jl-brand);
+  border: 1px solid var(--jl-brand);
+  transform: rotate(12deg) scale(1.15);
+}
+
+.artMonogram {
+  font-family: var(--jl-font-display-family);
+  font-size: 4.6rem;
+  font-weight: 700;
+  letter-spacing: -0.07em;
+  line-height: 1;
+  color: var(--jl-text);
+}
+
+.artCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--jl-brand);
+  color: #0a0a0a;
+  font-size: 1.3rem;
+}
+
+.chevrons {
+  width: 150px;
+  height: auto;
+}
+
+.chevrons path {
+  fill: none;
+  stroke: var(--jl-primary);
+  stroke-width: 8;
+}
+
+.chevrons path:nth-child(2) {
+  opacity: 0.65;
+}
+
+.chevrons path:nth-child(3) {
+  opacity: 0.35;
+}
+
+.shield {
+  width: 80px;
+  height: auto;
+}
+
+.shieldBody {
+  fill: var(--jl-text);
+}
+
+.shieldKey {
+  fill: var(--jl-brand);
+}
+
+.network {
+  width: 150px;
+  height: auto;
+}
+
+.network line {
+  stroke: var(--jl-text);
+  stroke-width: 2;
+}
+
+.network circle {
+  fill: var(--jl-text);
+}
+
+
+.dartLogo {
+  width: 70px;
+  height: 70px;
+}
