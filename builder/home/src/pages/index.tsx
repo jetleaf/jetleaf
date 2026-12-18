@@ -90,26 +90,16 @@ const docLinks = [
 
 const showcase = {
   web: {
-    label: 'ApplicationType.WEB',
     filename: 'lib/main.dart',
-    text: 'Controllers, filters, uploads, views and an outbound REST client on an embedded server.',
     code: webShowcaseCode,
-    items: [
-      'REST controllers and mapping annotations',
-      'Request binding and content negotiation',
-      'JTL views and RestClient',
-    ],
+    title: 'A Dart framework for web services, built for ',
+    lead: 'REST controllers and mapping annotations, request binding and content negotiation, JTL views and an outbound RestClient on an embedded server. ',
   },
   cli: {
-    label: 'ApplicationType.NONE',
     filename: 'bin/main.dart',
-    text: 'Runners receive parsed arguments, injected dependencies and a process exit code. No server is started.',
     code: cliShowcaseCode,
-    items: [
-      'CommandLineRunner and ApplicationRunner',
-      'ExitCodeGenerator and process exit',
-      'Scheduled, retryable and data-backed jobs',
-    ],
+    title: 'A Dart framework for command-line tools, built for ',
+    lead: 'CommandLineRunner and ApplicationRunner, exit codes and process exit, scheduled and retryable jobs in the same container. ',
   },
 };
 
@@ -223,25 +213,14 @@ function Hero() {
         <div className={styles.heroCopy}>
           <div className={styles.heroBadge}>Jetleaf 2.x for Dart 3.9+</div>
           <h1 className={styles.heroTitle}>
-            A Dart application framework built for{' '}
+            {current.title}
             <span className={styles.heroAccent}>AOT</span>.
           </h1>
           <p className={styles.heroLead}>
-            Jetleaf gives Dart applications a container, configuration,
-            lifecycle and CLI runners, plus optional web, data and security
-            layers. Everything is resolved at build time, so your app compiles
-            to a native executable without <code>dart:mirrors</code>.
+            {current.lead}
+            Everything is resolved at build time, so your app compiles to a
+            native executable without <code>dart:mirrors</code>.
           </p>
-
-          <div key={active} className={styles.heroShowcase}>
-            <span className={styles.showcaseLabel}>{current.label}</span>
-            <p className={styles.showcaseText}>{current.text}</p>
-            <ul className={styles.showcaseList}>
-              {current.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
 
           <div className={styles.heroActions}>
             <Link className={styles.btnPrimary} to="/docs/getting-started/installation">
