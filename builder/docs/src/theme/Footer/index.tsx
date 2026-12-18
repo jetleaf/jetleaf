@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useThemeConfig } from '@docusaurus/theme-common';
 import styles from './styles.module.css';
@@ -18,6 +19,7 @@ type FooterColumn = {
 export default function Footer(): React.ReactElement | null {
   const { siteConfig } = useDocusaurusContext();
   const { footer } = useThemeConfig();
+  const logoUrl = useBaseUrl('/img/logo.png');
 
   if (!footer) {
     return null;
@@ -30,7 +32,14 @@ export default function Footer(): React.ReactElement | null {
       <div className={`jl-container ${styles.top}`}>
         <div className={styles.brand}>
           <Link to="/" className={styles.wordmark}>
-            Jetleaf<span className={styles.dot}>.</span>
+            <img
+              src={logoUrl}
+              alt="Jetleaf logo"
+              className={styles.logo}
+              width={40}
+              height={40}
+            />
+            <span>Jetleaf</span>
           </Link>
           <p className={styles.tagline}>{siteConfig.tagline}</p>
           <div className={styles.brandLinks}>

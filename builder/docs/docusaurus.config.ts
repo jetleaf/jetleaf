@@ -104,13 +104,26 @@ const config: Config = {
       },
       items: [
         {
-          to: '/docs/guides/build-a-blog-api',
-          label: 'Guides',
+          type: 'dropdown',
+          label: 'Why Jetleaf',
+          position: 'left',
+          items: [
+            { label: 'Overview', to: '/why-jetleaf' },
+            { label: 'Native by default', to: '/why-jetleaf/native' },
+            { label: 'HTTP APIs', to: '/why-jetleaf/web' },
+            { label: 'Data access', to: '/why-jetleaf/data' },
+            { label: 'Security', to: '/why-jetleaf/security' },
+            { label: 'Tooling', to: '/why-jetleaf/tooling' },
+          ],
+        },
+        {
+          to: '/packages',
+          label: 'Packages',
           position: 'left',
         },
         {
-          to: '/docs/ecosystem',
-          label: 'Ecosystem',
+          to: '/docs/guides/build-a-blog-api',
+          label: 'Guides',
           position: 'left',
         },
         {
@@ -164,6 +177,8 @@ const config: Config = {
         {
           title: 'Resources',
           items: [
+            { label: 'Why Jetleaf', to: '/why-jetleaf' },
+            { label: 'Packages', to: '/packages' },
             { label: 'Guides', to: '/docs/guides/build-a-blog-api' },
             { label: 'Annotation Reference', to: '/docs/reference/annotations' },
             { label: 'Release Notes', to: '/docs/release-notes' },
@@ -173,10 +188,10 @@ const config: Config = {
         {
           title: 'Community',
           items: [
+            { label: 'Community', to: '/community' },
             { label: 'GitHub', href: 'https://github.com/jetleaf/jetleaf' },
             { label: 'Issues', href: 'https://github.com/jetleaf/jetleaf/issues' },
             { label: 'pub.dev', href: 'https://pub.dev/packages/jetleaf' },
-            { label: 'Contributing', href: 'https://github.com/jetleaf/jetleaf/blob/main/CONTRIBUTING.md' },
           ],
         },
       ],

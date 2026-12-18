@@ -113,15 +113,50 @@
 }
 
 .btnPrimary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background: var(--jl-color-primary);
   color: var(--jl-color-on-primary);
   box-shadow: none;
 }
 
+.btnPrimary::after,
+.btnWhite::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(34, 197, 94, 0.45) 45%,
+    rgba(134, 239, 172, 0.6) 50%,
+    rgba(34, 197, 94, 0.45) 55%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
 .btnPrimary:hover {
-  background: #2a2a2a;
+  background: #16a34a;
   color: var(--jl-color-on-primary);
   text-decoration: none;
+}
+
+.btnPrimary:hover::after,
+.btnWhite:hover::after {
+  animation: jlButtonStream 700ms ease;
+}
+
+@keyframes jlButtonStream {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 
 .btnGhost {
@@ -698,6 +733,9 @@
 }
 
 .btnWhite {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background: var(--jl-color-primary);
   color: var(--jl-color-on-primary);
   padding: 0.85rem 1.5rem;
@@ -705,7 +743,7 @@
 }
 
 .btnWhite:hover {
-  background: #2a2a2a;
+  background: #16a34a;
   color: var(--jl-color-on-primary);
   text-decoration: none;
 }

@@ -13,7 +13,9 @@
 }
 
 .wordmark {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
   font-family: var(--jl-font-display-family);
   font-size: 2rem;
   font-weight: 600;
@@ -23,14 +25,18 @@
   text-decoration: none;
 }
 
+.logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+
 .wordmark:hover {
   color: var(--jl-text);
   text-decoration: none;
 }
 
-.dot {
-  color: var(--jl-brand);
-}
 
 .tagline {
   margin: 0.85rem 0 1.5rem;
