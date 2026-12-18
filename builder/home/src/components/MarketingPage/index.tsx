@@ -55,8 +55,18 @@ export function PageSection({
   );
 }
 
-export function CardGrid({ children }: { children: ReactNode }) {
-  return <div className={styles.grid}>{children}</div>;
+export function CardGrid({
+  children,
+  columns = 3,
+}: {
+  children: ReactNode;
+  columns?: 2 | 3;
+}) {
+  return (
+    <div className={columns === 2 ? `${styles.grid} ${styles.gridTwo}` : styles.grid}>
+      {children}
+    </div>
+  );
 }
 
 export function Card({

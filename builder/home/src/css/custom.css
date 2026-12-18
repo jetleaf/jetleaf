@@ -192,7 +192,7 @@ body {
  * ------------------------------------------------------------------------ */
 
 .navbar {
-  border-bottom: 1px solid var(--jl-border);
+  border-bottom: none;
 }
 
 .navbar__inner {
@@ -843,6 +843,10 @@ details summary {
   border-radius: var(--jl-radius-none) !important;
   box-shadow: var(--jl-shadow-sm) !important;
   margin-top: 6px;
+}
+
+[class*="dropdown__menu"] {
+  box-shadow: none !important;
 }
 
 @media (max-width: 996px) {
