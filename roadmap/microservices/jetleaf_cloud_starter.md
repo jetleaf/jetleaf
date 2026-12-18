@@ -3,7 +3,7 @@
 > **Umbrella Starter and Conditional Auto-Configuration for the Microservices Family**  
 > Status: Proposed Production Specification  
 > Package: `packages/jetleaf_cloud_starter`  
-> Depends on: The microservices family (optional dependencies)  
+> Depends on: Curated shipped microservices slices (note: Dart `pubspec.yaml` has no optional dependencies — split into targeted starters if avoiding transitive pulls matters)  
 > Architectural Benchmark: Spring Cloud Starter / Spring Boot auto-configuration
 
 ---
@@ -29,6 +29,7 @@
 ┌────────────────────────────────────────────────────────────────────────┐
 │                    STARTER AUTO-CONFIGURATION                          │
 │   @ConditionalOnProperty │ @ConditionalOnMissingPod │ @ConditionalOnClass │
+│   (all reused directly from `jetleaf_core`, not redefined here)           │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │
              ┌──────────────────────┼────────────────────────┐
@@ -57,7 +58,7 @@ packages/jetleaf_cloud_starter/
 ├── lib/
 │   ├── jetleaf_cloud_starter.dart
 │   └── src/
-│       ├── annotation/                 # @EnableCloud, @ConditionalOnClass
+│       ├── annotation/                 # @EnableCloud (reuse @ConditionalOn* from jetleaf_core)
 │       │   └── cloud_annotations.dart
 │       ├── autoconfigure/              # One configuration per slice
 │       │   ├── cloud_auto_configuration.dart
@@ -105,17 +106,9 @@ final class EnableCloud extends ReflectableAnnotation {
   @override
   Type get annotationType => EnableCloud;
 }
-
-@Target({TargetKind.method, TargetKind.classType})
-final class ConditionalOnClass extends ReflectableAnnotation {
-  final Type type; // resolved through the Pod registry, never through mirrors
-  const ConditionalOnClass(this.type);
-  @override
-  Type get annotationType => ConditionalOnClass;
-}
 ```
 
-`@ConditionalOnProperty` and `@ConditionalOnMissingPod` are provided by `jetleaf_core` and reused unchanged.
+`@ConditionalOnClass`, `@ConditionalOnProperty`, `@ConditionalOnPod`, and `@ConditionalOnMissingPod` are already provided by `jetleaf_core` (`libraries/jetleaf_core/lib/src/core/annotations/conditional.dart`) and reused unchanged; do not redefine them here.
 
 ### 3.2 Slice Enum and Configuration
 
@@ -231,7 +224,7 @@ final class ConditionEvaluator {
 final class OnPropertyCondition implements CloudSliceCondition {
 ```
 
-Under AOT there is no class loading, so `@ConditionalOnClass` is implemented as "a Pod assignable to this type exists". That is the same signal for every real use (a broker, a registry) and needs no mirrors.
+Under AOT there is no dynamic class loading, so when checking whether a capability is active, prefer `@ConditionalOnPod` (or `jetleaf_core`'s AOT-backed `@ConditionalOnClass`, which inspects the generated registry without mirrors).
 
 ### 5.2 Deterministic Ordering
 

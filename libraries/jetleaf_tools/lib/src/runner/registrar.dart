@@ -131,6 +131,7 @@ AotRegistrar? getBoundAotRegistrar({bool forTests = false}) {
 /// {@endtemplate}
 Directory resolveProjectRoot([Directory? explicitRoot]) {
   if (explicitRoot != null) return explicitRoot.absolute;
+
   final cwd = Directory.current.absolute;
   try {
     final scriptUri = Platform.script;
@@ -142,6 +143,7 @@ Directory resolveProjectRoot([Directory? explicitRoot]) {
           if (File(p.join(dir.path, Constant.PUBSPEC_YAML_FILE_NAME)).existsSync()) {
             return dir;
           }
+
           final parent = dir.parent;
           if (parent.path == dir.path) break;
           dir = parent;
@@ -149,6 +151,7 @@ Directory resolveProjectRoot([Directory? explicitRoot]) {
       }
     }
   } catch (_) {}
+
   return cwd;
 }
 
@@ -303,9 +306,7 @@ Future<bool> ensureDevelopmentRuntime({
 /// Scans `lib/`, `bin/`, and `resources/` (plus `test/` when [forTests] is
 /// `true`), ignoring generated files under `lib/_jetleaf/` and `*.g.dart` so
 /// build outputs do not self-trigger subsequent rebuilds.
-bool _hasSourceNewerThan(
-  Directory root,
-  DateTime baseline, {
+bool _hasSourceNewerThan(Directory root, DateTime baseline, {
   bool forTests = false,
 }) {
   final pubspec = File(p.join(root.path, Constant.PUBSPEC_YAML_FILE_NAME));
@@ -520,8 +521,8 @@ Future<void> _runBootstrappedChild({
   final shape = await _entryMainShapeFor(currentRootUri, root);
   final call = shape.takesArgs ? 'entry.main(args)' : 'entry.main()';
   final tail = shape.returnsVoid
-      ? '$call;'
-      : 'final result = $call;\n  if (result is Future) await result;';
+    ? '$call;'
+    : 'final result = $call;\n  if (result is Future) await result;';
 
   await bootstrapFile.writeAsString(
     "// ignore_for_file: unused_import, duplicate_import\n"
@@ -571,10 +572,7 @@ Future<void> _runBootstrappedChild({
 ///
 /// Falls back to `(takesArgs: true, returnsVoid: false)` if the source file
 /// cannot be located or parsed.
-Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(
-  String uriString,
-  Directory root,
-) async {
+Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(String uriString, Directory root) async {
   try {
     File? entryFile;
     if (uriString.startsWith('file:')) {
@@ -585,6 +583,7 @@ Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(
         entryFile = File(p.join(root.path, Constant.LIB, parts.skip(1).join(p.separator)));
       }
     }
+
     if (entryFile != null && entryFile.existsSync()) {
       final content = await entryFile.readAsString();
       final result = parseString(content: content, throwIfDiagnostics: false);
@@ -598,5 +597,6 @@ Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(
       }
     }
   } catch (_) {}
+  
   return (takesArgs: true, returnsVoid: false);
 }

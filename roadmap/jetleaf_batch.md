@@ -212,7 +212,8 @@ final class Step extends ReflectableAnnotation {
   final String name;
   final String? next;
   final String? on;
-  const Step(this.name, {this.next, this.on});
+  final bool allowStartIfComplete;
+  const Step(this.name, {this.next, this.on, this.allowStartIfComplete = false});
   @override
   Type get annotationType => Step;
 }
@@ -263,6 +264,7 @@ final class StepScope extends ReflectableAnnotation {
 
 @Target({TargetKind.method})
 final class Partitioner extends ReflectableAnnotation {
+  /// Number of partitions (supports literal digits or `#{...}` placeholders).
   final String gridSize;
   const Partitioner({this.gridSize = '4'});
   @override
@@ -287,6 +289,7 @@ enum BatchStatus {
 }
 
 final class ExitStatus {
+  static const ExitStatus executing = ExitStatus('EXECUTING');
   static const ExitStatus completed = ExitStatus('COMPLETED');
   static const ExitStatus failed = ExitStatus('FAILED');
   static const ExitStatus stopped = ExitStatus('STOPPED');
@@ -296,7 +299,7 @@ final class ExitStatus {
   final String? description;
   const ExitStatus(this.exitCode, [this.description]);
 
-  bool isRunning() => exitCode == 'RUNNING';
+  bool isRunning() => exitCode == 'EXECUTING' || exitCode == 'RUNNING';
   bool isSuccess() => exitCode == 'COMPLETED' || exitCode == 'NOOP';
 }
 ```
@@ -328,7 +331,11 @@ final class JobParameters {
 
 final class ExecutionContext {
   final Map<String, Object?> _values;
-  const ExecutionContext([this._values = const {}]);
+
+  /// Creates a mutable execution context seeded with an optional copy of [values].
+  /// (Do not default directly to `const {}`, which throws on [put].)
+  ExecutionContext([Map<String, Object?>? values])
+      : _values = values != null ? Map<String, Object?>.of(values) : <String, Object?>{};
 
   Object? get(String key) => _values[key];
   void put(String key, Object? value) => _values[key] = value;
@@ -354,7 +361,7 @@ abstract interface class JobDefinition {
 /// A step definition inside a job.
 abstract interface class StepDefinition {
   String getName();
-  Future<StepExecution> execute(StepExecution execution);
+  Future<StepExecution> execute(StepExecution execution, JobRepository repository);
 }
 
 /// A single attempt to run a job with a set of parameters.
@@ -365,12 +372,12 @@ final class JobInstance {
   const JobInstance({required this.id, required this.jobName, required this.jobKey});
 }
 
-/// One execution of a [JobInstance].
+/// One execution of a [JobInstance] (kept free of repository references so it
+/// stays a pure, serializable domain object).
 final class JobExecution {
   final int id;
   final JobInstance instance;
   final JobParameters parameters;
-  final JobRepository repository;
   BatchStatus status;
   ExitStatus exitStatus;
   DateTime startTime;
@@ -382,7 +389,6 @@ final class JobExecution {
     required this.id,
     required this.instance,
     required this.parameters,
-    required this.repository,
     required this.status,
     required this.exitStatus,
     required this.startTime,
@@ -461,8 +467,23 @@ abstract interface class JobOperator {
 ### 5.1 Item Contracts
 
 ```dart
+sealed class ReadResult<T> {
+  const ReadResult();
+}
+
+/// A value was read. This permits nullable domain values without using null
+/// as an end-of-input sentinel.
+final class ReadItem<T> extends ReadResult<T> {
+  final T value;
+  const ReadItem(this.value);
+}
+
+final class EndOfInput<T> extends ReadResult<T> {
+  const EndOfInput();
+}
+
 abstract interface class ItemReader<T> {
-  Future<T?> read();
+  Future<ReadResult<T>> read();
   Future<void> open(ExecutionContext context);
   Future<void> close();
   Future<void> update(ExecutionContext context);
@@ -490,7 +511,7 @@ final class ChunkStepDefinition<I, O> implements StepDefinition {
   final ItemWriter<O> writer;
   final int commitInterval;
   final SkipPolicy skipPolicy;
-  final RetryPolicy retryPolicy;
+  final BatchRetryPolicy retryPolicy;
 
   ChunkStepDefinition(
     this._name, {
@@ -499,23 +520,23 @@ final class ChunkStepDefinition<I, O> implements StepDefinition {
     this.processor,
     this.commitInterval = 100,
     this.skipPolicy = SkipPolicy.none,
-    this.retryPolicy = RetryPolicy.none,
+    this.retryPolicy = BatchRetryPolicy.none,
   });
 
   @override
   String getName() => _name;
 
   @override
-  Future<StepExecution> execute(StepExecution execution) async {
-    final repository = execution.jobExecution.repository;
+  Future<StepExecution> execute(StepExecution execution, JobRepository repository) async {
     final buffer = <O>[];
 
     await reader.open(execution.context);
 
     try {
       while (true) {
-        final item = await reader.read();
-        if (item == null) break;
+        final result = await reader.read();
+        if (result is EndOfInput<I>) break;
+        final item = (result as ReadItem<I>).value;
         execution.readCount++;
 
         final processed = processor == null ? item as O : await processor!.process(item);
@@ -561,37 +582,48 @@ final class ChunkStepDefinition<I, O> implements StepDefinition {
 }
 ```
 
-The real implementation wraps `_writeAndCommit` in a `@Transactional`-equivalent unit of work so the database write and the execution-context update commit atomically. That is the central correctness invariant of batch: **if the chunk committed, the context says so; if the context says so, the chunk committed.**
+The real implementation wraps `_writeAndCommit` in a transaction using `jetleaf_data`'s `PlatformTransactionManager` (`getTransaction` / `commit` / `rollback`, or a thin `TransactionTemplate` helper added on top of it — `jetleaf_data` does not ship a `TransactionTemplate` today), so the database write and the execution-context update commit atomically. That is the central correctness invariant for **transactional resources**: **if the chunk committed, the context says so; if the context says so, the chunk committed.** The reader cursor is advanced only inside that transaction.
+
+This is deliberately not an exactly-once promise. A crash after an external side effect (an HTTP call, file append, email, or broker publish) and before the transaction commits causes the chunk to be replayed. Such writers must be idempotent, use a stable item key, or record an outbox entry in the same transaction. The framework documents the guarantee as *at-least-once item processing with atomic state checkpointing*.
 
 ### 5.3 Skip and Retry
 
 ```dart
 abstract interface class SkipPolicy {
+  static const SkipPolicy none = _NoSkip();
+
+  factory SkipPolicy.limit(
+    int limit, {
+    List<Type> include = const [],
+    List<Type> exclude = const [],
+  }) =>
+      _LimitedSkipPolicy(limit, include.toSet(), exclude.toSet());
+
   bool shouldSkip(Object error, int skipCount);
 }
 
-abstract interface class RetryPolicy {
+/// Named `BatchRetryPolicy` to avoid colliding with `jetleaf_retry`'s
+/// `RetryPolicy` contract (an adapter bridges to `jetleaf_retry` where desired).
+abstract interface class BatchRetryPolicy {
+  static const BatchRetryPolicy none = _NoRetry();
+
+  factory BatchRetryPolicy.limit(
+    int limit, {
+    List<Type> include = const [],
+    List<Type> exclude = const [],
+  }) =>
+      _LimitedRetryPolicy(limit, include.toSet(), exclude.toSet());
+
   bool canRetry(Object error, int retryCount);
   Duration backoff(int retryCount);
-}
-
-final class SkipPolicy {
-  static const SkipPolicy none = _NoSkip();
-  factory SkipPolicy.limit(int limit, {List<Type> include = const [], List<Type> exclude = const []}) =>
-      _LimitedSkipPolicy(limit, include.toSet(), exclude.toSet());
-}
-
-final class RetryPolicy {
-  static const RetryPolicy none = _NoRetry();
-  factory RetryPolicy.limit(int limit, {List<Type> include = const [], List<Type> exclude = const []}) =>
-      _LimitedRetryPolicy(limit, include.toSet(), exclude.toSet());
 }
 ```
 
 Semantics:
 
-- On a chunk failure, retry the whole chunk up to `retryLimit` (items already processed are re-read from the reader's last committed position).
-- When retries are exhausted, apply the skip policy item by item: skipped items are counted and the rest of the chunk is retried.
+- The chunk loop retains the current chunk's raw input items (`List<I>`) in memory until the transaction commits (since `ItemReader` is forward-only and has no `seek`/`reset` method).
+- On a chunk failure, retry processing/writing the buffered chunk up to `retryLimit` with backoff.
+- When retries are exhausted, apply the skip policy item by item across the buffered chunk: skipped items are counted and the remaining items are written.
 - Skips are capped; exceeding the cap fails the step.
 - `rollbackFor`/`noRollbackFor` classify exceptions exactly as `jetleaf_data` does.
 - Listeners observe skip, retry and rollback events.
@@ -674,7 +706,7 @@ Sequences (or identity columns) are dialect-specific and generated by `jetleaf_d
 - `restart(executionId)` finds the last failed or stopped execution, copies its context, and resumes each step from its persisted context.
 - Steps that already completed are skipped unless `allowStartIfComplete` is set.
 - Restart is refused for `ABANDONED` executions and for successful ones.
-- The reader stores its offset/cursor; the writer is expected to be idempotent or the chunk boundary is the exactly-once unit.
+- The reader stores its offset/cursor; writers are expected to be idempotent. A chunk boundary is an atomic checkpoint for transactional resources, not an exactly-once boundary for external side effects.
 
 ### 6.3 Transaction Boundary
 
@@ -738,7 +770,7 @@ final class RemotePartitionHandler implements PartitionHandler { /* ... */ }
 
 Metrics: `batch.job.duration`, `batch.step.read`, `batch.step.write`, `batch.step.skip`, `batch.step.rollback`, `batch.job.failed` (counter), `batch.job.running` (gauge). A health indicator reports `DOWN` when a job has been stuck in `STARTED` beyond a threshold.
 
-### 8.2 Extensibility
+### 8.3 Extensibility
 
 Every extension point is a Pod, following the pattern established by `jetleaf_data`:
 
@@ -768,8 +800,8 @@ Conditional defaults (`@ConditionalOnMissingPod`) let users override the reposit
 2. **Chunk Engine Tests**: read/process/write counts, commit intervals, filtering by a null processor result, reader exhaustion, and context updates after each commit.
 3. **Skip/Retry Tests**: exception classification, skip limits, retry exhaustion, rollback on commit failure, and listeners firing in order.
 4. **Repository Tests**: the same suite runs against `InMemoryJobRepository` and `SqlJobRepository` on SQLite, PostgreSQL and MySQL; optimistic locking and context persistence are asserted.
-5. **Restart Tests**: fail after N chunks, restart, and assert that the reader resumes at the cursor, no item is processed twice, and counts aggregate correctly.
-6. **Transaction Boundary Tests**: simulate a crash between the write and the context update; after restart the chunk is reprocessed exactly once from the data's point of view.
+5. **Restart Tests**: fail after N chunks, restart, and assert that the reader resumes from the last committed cursor, counts aggregate correctly, and replayed items are safe with an idempotent writer.
+6. **Transaction Boundary Tests**: simulate crashes before and after commit. Verify that uncommitted work is replayed, committed work is not lost, and an idempotent database writer/outbox prevents duplicate externally visible effects.
 7. **Partition Tests**: partition contexts are disjoint, aggregate counts are correct, a failed partition is retried, and concurrency is bounded.
 8. **Reader/Writer Tests**: CSV/JSON/fixed-width round-trips, malformed rows, encoding, and repository paging.
 9. **CLI/Actuator Tests**: start, stop, restart and abandon through the runner and the endpoints; unauthorized access is rejected.

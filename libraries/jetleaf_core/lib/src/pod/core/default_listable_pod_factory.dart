@@ -83,13 +83,6 @@ class DefaultListablePodFactory extends AbstractAutowirePodFactory implements Co
   /// Default: `false` (configuration is mutable)
   /// {@endtemplate}
   bool _configurationFrozen = false;
-
-  /// True while Hot Reload is reconciling definitions.
-  ///
-  /// Lets the frozen factory accept definitions that the reload path has
-  /// explicitly removed and is re-registering from the freshly scanned
-  /// runtime, without opening registration to arbitrary runtime code.
-  bool _reloadRegistration = false;
   
   /// {@template default_listable_pod_factory.resolvable_dependencies}
   /// Registry of resolvable dependencies by type.
@@ -979,7 +972,7 @@ class DefaultListablePodFactory extends AbstractAutowirePodFactory implements Co
 
   @override
   Future<void> registerDefinition(String podName, PodDefinition podDefinition) async {
-    if (_configurationFrozen && !_reloadRegistration) {
+    if (_configurationFrozen) {
       throw PodDefinitionStoreException(
         name: podName,
         resourceDescription: podDefinition.description,
@@ -1269,32 +1262,6 @@ class DefaultListablePodFactory extends AbstractAutowirePodFactory implements Co
   /// - Registered [ReloadAwarePodProcessor]s are invoked for every active
   ///   singleton whose class is in [HotReloadDelta.getModifiedClasses].
   /// {@endtemplate}
-  /// Runs [action] with definition registration allowed while the factory
-  /// configuration is frozen.
-  ///
-  /// Only the Hot Reload reconciliation path uses this: it removes the
-  /// affected definitions first and re-registers them from the freshly
-  /// scanned runtime. The flag is always restored, including on failure.
-  Future<T> withReloadRegistration<T>(Future<T> Function() action) async {
-    final previous = _reloadRegistration;
-    _reloadRegistration = true;
-    try {
-      return await action();
-    } finally {
-      _reloadRegistration = previous;
-    }
-  }
-
-  /// Hot Reload support: names of pods currently depending on [name].
-  ///
-  /// Public view of the singleton registry's dependent-pod index for callers
-  /// outside the registry hierarchy (for example the application context,
-  /// which decides whether a change can be applied in place).
-  List<String> getDependentPodNames(String name) => getDependentPods(name);
-
-  /// Hot Reload support: destroys the singleton instance of [name], if any.
-  Future<void> destroyPodSingleton(String name) => destroySingleton(name);
-
   Future<void> refreshOnHotReload(HotReloadDelta delta) async {
     for (final removed in delta.getRemovedPodNames()) {
       await destroySingleton(removed);

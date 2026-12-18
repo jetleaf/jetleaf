@@ -176,15 +176,25 @@ String _classSignature(ClassDeclaration declaration) {
   for (final mixin in declaration.getMixins()) {
     buffer.write('|with:${mixin.getName()}');
   }
+  for (final annotation in declaration.getAnnotations()) {
+    buffer.write('|@${annotation.getName()}');
+  }
   for (final constructor in declaration.getConstructors()) {
     buffer.write('|ctor:${constructor.getName()}(');
     for (final param in constructor.getParameters()) {
-      buffer.write('${param.getLinkDeclaration().getName()}:${param.getName()},');
+      buffer.write('${param.getLinkDeclaration().getName()},');
     }
     buffer.write(')');
   }
   for (final field in declaration.getFields()) {
     buffer.write('|field:${field.getName()}:${field.getType()}');
+  }
+  for (final method in declaration.getMethods()) {
+    buffer.write('|method:${method.getName()}(');
+    for (final param in method.getParameters()) {
+      buffer.write('${param.getLinkDeclaration().getName()},');
+    }
+    buffer.write(')->${method.getReturnType().getName()}');
   }
   return buffer.toString();
 }
@@ -1299,10 +1309,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   }
 
   /// Sends a command to the resident generated entry stub.
-  Future<bool> _sendEntryCommand(
-    String key,
-    _LiveEntry live,
-    Map<String, Object?> command, {
+  Future<bool> _sendEntryCommand(String key, _LiveEntry live, Map<String, Object?> command, {
     required Duration timeout,
   }) async {
     final port = await live.commandPortReady.future.timeout(timeout);
@@ -1386,8 +1393,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   ///   `run_complete`, `run_error`) for control-channel streaming.
   ///
   /// **Returns:** when the run completes (or fails and is recorded).
-  Future<void> runEntry(
-    String file, {
+  Future<void> runEntry(String file, {
     List<String> args = const [],
     bool? forTests,
     void Function(Map<String, Object?> event)? emit,
@@ -1602,10 +1608,10 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     String? entry,
   }) async {
     final uris = changedUris.isEmpty
-        ? _live.keys
-            .map((k) => _rootUriFor(p.join(_root.path, k)).toString())
-            .toList()
-        : changedUris;
+      ? _live.keys
+        .map((k) => _rootUriFor(p.join(_root.path, k)).toString())
+        .toList()
+      : changedUris;
     final reloaded = <String>[];
     for (final candidate in _live.entries) {
       if (entry != null && entry.isNotEmpty && candidate.key != entry) continue;
@@ -1662,9 +1668,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       final libRoot = p.join(_root.path, 'lib');
       if (p.isWithin(libRoot, path)) {
         final relative = p.relative(path, from: libRoot);
-        result.add(
-          'package:${_resolvePackageName(_root)}/${relative.replaceAll(r'\', '/')}',
-        );
+        result.add('package:${_resolvePackageName(_root)}/${relative.replaceAll(r'\', '/')}');
       }
     }
     return result.toList();
@@ -1676,11 +1680,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// `HotReloadCoordinator`, so this does not depend on symbol resolution in
   /// an arbitrary root library. Best-effort: a parked VM without a live
   /// command server is simply logged and skipped.
-  Future<void> _notifyEntry(
-    String key,
-    _LiveEntry live,
-    Map<String, Object?> command,
-  ) async {
+  Future<void> _notifyEntry(String key, _LiveEntry live, Map<String, Object?> command) async {
     try {
       await _sendEntryCommand(
         key,
@@ -1731,8 +1731,8 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         return ReloadOutcome.failure('manager is busy');
       }
       final keys = _live.keys
-          .where((k) => req.entry == null || req.entry!.isEmpty || k == req.entry)
-          .toList();
+        .where((k) => req.entry == null || req.entry!.isEmpty || k == req.entry)
+        .toList();
       if (keys.isEmpty) {
         return ReloadOutcome.failure('no live entry: ${req.entry ?? ''}');
       }
@@ -1791,8 +1791,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// True when [path] is generated output that must never re-trigger a warm.
   bool _isGeneratedPath(String path) {
     final normalized = p.normalize(path);
-    return normalized.contains('/${Constant.WORKSPACE_DIR_NAME}/') ||
-        normalized.contains('/_jetleaf/');
+    return normalized.contains('/${Constant.WORKSPACE_DIR_NAME}/') || normalized.contains('/_jetleaf/');
   }
 
   /// Save-time update: queues [changedPaths], then replays the queue once the
@@ -1832,8 +1831,8 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// a method-body hot reload, so it reboots the isolate from a fresh dill.
   Future<void> _processChangeBatch(List<String> changedPaths) async {
     final displayPaths = changedPaths
-        .map((abs) => p.relative(abs, from: _root.path))
-        .toList();
+      .map((abs) => p.relative(abs, from: _root.path))
+      .toList();
 
     _log(
       'changed ${displayPaths.length} '
@@ -1856,14 +1855,10 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     final structural = _isStructuralChange(summary.signatures);
     _lastSignatures = summary.signatures;
 
-    // Prefer the in-place reload (it preserves state). The isolate reconciles
-    // pod definitions itself and rejects changes it cannot apply safely; a
-    // structural change that fails to reload falls back to a reboot.
-    final reloaded = await _reloadLiveEntries(
-      changedUris:
-          changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
-    );
-    if (structural && reloaded.length < _live.length) {
+    // A structural change cannot be applied by a method-body reload, and
+    // rebinding the generated dispatch tables in place is not reliable yet,
+    // so reboot the isolate from a freshly compiled dill.
+    if (structural) {
       final rebooted = await _rebootLiveEntries();
       _log(
         'structural change: rebooted ${rebooted.length} '
@@ -1874,6 +1869,10 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       }
       return;
     }
+
+    final reloaded = await _reloadLiveEntries(
+      changedUris: changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
+    );
     if (reloaded.isEmpty) {
       _log('updated, no vms reloaded');
     } else {

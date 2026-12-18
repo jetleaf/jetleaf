@@ -2,7 +2,7 @@
 
 > **Messaging, Discovery, Observability, Resiliency and Gateway Infrastructure for Dart**  
 > Status: Proposed Production Specification  
-> Package Family: `jetleaf_messaging`, `jetleaf_kafka`, `jetleaf_amqp`, `jetleaf_nats`, `jetleaf_redis_streams`, `jetleaf_pubsub`, `jetleaf_discovery`, `jetleaf_loadbalancer`, `jetleaf_tracing`, `jetleaf_resilience`, `jetleaf_config`, `jetleaf_gateway`, `jetleaf_outbox`, `jetleaf_saga`, `jetleaf_grpc`, `jetleaf_contract`, `jetleaf_cloud_starter`  
+> Package Family: `jetleaf_messaging`, `jetleaf_kafka`, `jetleaf_amqp`, `jetleaf_nats`, `jetleaf_redis_streams`, `jetleaf_pubsub`, `jetleaf_discovery`, `jetleaf_loadbalancer`, `jetleaf_service_client`, `jetleaf_tracing`, `jetleaf_resilience`, `jetleaf_config`, `jetleaf_gateway`, `jetleaf_outbox`, `jetleaf_saga`, `jetleaf_grpc`, `jetleaf_contract`, `jetleaf_cloud_starter`  
 > Author: Jetleaf Engineering  
 > Architectural Benchmark: Spring Cloud, Spring Cloud Stream, Micrometer Tracing / OpenTelemetry, Resilience4j, Consul / Eureka, gRPC
 
@@ -97,6 +97,7 @@ Rules:
 | `jetleaf_pubsub` | GCP Pub/Sub and AWS SQS/SNS adapters | `jetleaf_messaging` | P2 |
 | `jetleaf_discovery` | Registry contracts + Consul/Kubernetes/etcd | `jetleaf_core`, `jetleaf_web` | P0 |
 | `jetleaf_loadbalancer` | Instance selection + `RestClient` integration | `jetleaf_discovery`, `jetleaf_web` | P0 |
+| `jetleaf_service_client` | Declarative HTTP clients (`@ServiceClient`) | `jetleaf_web`, `jetleaf_core`, optional `jetleaf_loadbalancer` | P0 |
 | `jetleaf_tracing` | Trace context, spans, OTLP export, propagation | `jetleaf_core`, `jetleaf_web`, `jetleaf_actuator` | P0 |
 | `jetleaf_resilience` | Circuit breaker, bulkhead, time limiter, retry facade | `jetleaf_retry`, `jetleaf_resource`, `jetleaf_reactor` | P1 |
 | `jetleaf_config` | Config server and refreshing client | `jetleaf_core`, `jetleaf_web`, `jetleaf_security` | P1 |
@@ -166,6 +167,17 @@ abstract final class HeaderNames {
 }
 ```
 
+### 2.1 Interoperability and Trust Boundaries
+
+The distributed layer has two separate contracts which must not be conflated:
+
+1. **Portable envelope contract.** Header names are lower-case ASCII and values are limited to UTF-8 strings or bytes after codec conversion. A broker adapter never accepts the in-memory `Map<String, Object?>` as a native-header representation.
+2. **Trust contract.** `traceparent` and correlation identifiers may propagate across service boundaries. `authorization`, tenant identity, and arbitrary `jl_*` headers may only propagate through an explicit allow-list policy; a gateway or client must validate audience and expiry and must not blindly forward credentials to another origin.
+
+`jl_message_id` is generated once by the producer and immutable. Each redelivery adds transport-neutral attempt metadata (`jl_delivery_attempt`) without replacing the message ID. Reserved `jl_*` and tracing headers cannot be overwritten by application code after the envelope is sealed.
+
+Every public transport contract is versioned before an adapter ships: destination naming, content type, schema/version header, compatibility policy, maximum header/payload size, deadline/TTL mapping, and the documented outcome for an unsupported broker capability. This is the compatibility line that lets adapters remain thin rather than pretending Kafka, AMQP, SQS and NATS have identical semantics.
+
 ---
 
 ## 3. Messaging Core (`jetleaf_messaging`)
@@ -208,6 +220,9 @@ abstract interface class MessageConverter {
   Message<Object?> toMessage(Object payload, MessageHeaders headers);
 }
 
+/// Note: `Disposable` should be promoted to `jetleaf_core` (or replaced with
+/// `Closeable` / `DisposablePod`) so `jetleaf_messaging` and `jetleaf_tracing`
+/// do not depend on `jetleaf_reactor`.
 abstract interface class MessageListenerContainer implements Disposable {
   void start();
   void stop();
@@ -263,14 +278,26 @@ abstract interface class Acknowledgment {
 ### 3.4 Idempotency
 
 ```dart
+final class IdempotencyClaim {
+  final String key;
+  final bool isCompleted;
+  final bool isInProgress;
+  const IdempotencyClaim(this.key, {
+    this.isCompleted = false,
+    this.isInProgress = false,
+  });
+}
+
 abstract interface class IdempotencyStore {
-  /// Returns true if [key] was seen before.
-  Future<bool> contains(String key);
-  Future<void> remember(String key, {Duration? ttl});
+  /// Atomically acquires [key]. A claim is either newly acquired, already
+  /// completed, or currently being processed by another consumer.
+  Future<IdempotencyClaim> claim(String key, {Duration? ttl});
+  Future<void> complete(IdempotencyClaim claim);
+  Future<void> release(IdempotencyClaim claim);
 }
 ```
 
-In-memory (per isolate) and SQL-backed (shared) implementations are provided. The listener container can remember `jl_message_id` automatically before invoking the handler.
+The earlier `contains` then `remember` shape is intentionally avoided: it has a race between two consumers. The listener container claims before invoking the handler, completes only after the handler and acknowledgement succeed, and releases or expires a failed claim according to the redelivery policy. In-memory storage is test-only and per isolate; a production shared store must make `claim` atomic and retain completed keys for at least the broker's maximum redelivery window.
 
 ### 3.5 Broker Adapter SPI
 
@@ -399,17 +426,19 @@ final class ServiceInstance {
   Uri get uri => Uri(scheme: secure ? 'https' : 'http', host: host, port: port);
 }
 
+/// Read-only discovery lookup contract (ISP: registration lives on [ServiceRegistry]).
 abstract interface class DiscoveryClient {
   String get id;
   Future<List<ServiceInstance>> getInstances(String serviceId);
   Future<List<String>> getServices();
+}
+
+/// Lifecycle registration contract for advertising the current service instance.
+abstract interface class ServiceRegistry {
+  bool get isRegistered;
   Future<void> register(ServiceInstance instance);
   Future<void> deregister(ServiceInstance instance);
   Future<void> heartbeat(ServiceInstance instance);
-}
-
-abstract interface class ServiceRegistry implements DiscoveryClient {
-  bool get isRegistered;
 }
 ```
 
@@ -446,13 +475,13 @@ final class LeastConnectionsLoadBalancer implements LoadBalancer { /* per-isolat
 final class RandomLoadBalancer implements LoadBalancer { }
 ```
 
-Integration with the existing web client:
+Integration with the existing web client (`jetleaf_web`'s `RestClient` uses `.withInterceptors(...)` rather than a separate `.builder()`):
 
 ```dart
-final client = RestClient.builder()
-    .baseUrl(Uri.parse('lb://user-service'))
-    .interceptor(LoadBalancerInterceptor(discovery, loadBalancer))
-    .build();
+final client = restClient.withInterceptors([
+  LoadBalancerInterceptor(discovery, loadBalancer),
+]);
+final response = await client.get().url('lb://user-service/api/users').execute();
 ```
 
 The interceptor:
@@ -588,9 +617,9 @@ State is per isolate by default. A distributed breaker requires an external stat
 
 ---
 
-## 7. Centralized Configuration (`jetleaf_config`)
+## 9. Centralized Configuration (`jetleaf_config`)
 
-### 7.1 Config Server
+### 9.1 Config Server
 
 - REST endpoints: `GET /{application}/{profile}`, `GET /{application}/{profile}/{label}`.
 - Aggregates property sources from local files, Git, Vault or a database through pluggable `PropertySourceLocator`s.
@@ -609,7 +638,7 @@ State is per isolate by default. A distributed breaker requires an external stat
 }
 ```
 
-### 7.2 Config Client
+### 9.2 Config Client
 
 ```dart
 abstract interface class ConfigClient {
@@ -617,11 +646,18 @@ abstract interface class ConfigClient {
   Stream<List<RemotePropertySource>> watch();
 }
 
-final class RemotePropertySource implements PropertySource {
-  final String name;
+/// Extends `jetleaf_core`'s `abstract class PropertySource<Map<String, Object?>>`
+/// (which is an abstract class with a `(name, source)` constructor, not an interface).
+final class RemotePropertySource extends PropertySource<Map<String, Object?>> {
   final int priority;
-  final Map<String, Object?> values;
-  const RemotePropertySource({required this.name, required this.priority, required this.values});
+  RemotePropertySource({
+    required String name,
+    required this.priority,
+    required Map<String, Object?> values,
+  }) : super(name, Map.unmodifiable(values));
+
+  @override
+  Object? getProperty(String name) => getSource()[name];
 }
 ```
 
@@ -632,9 +668,9 @@ final class RemotePropertySource implements PropertySource {
 
 ---
 
-## 8. API Gateway (`jetleaf_gateway`)
+## 10. API Gateway (`jetleaf_gateway`)
 
-### 8.1 Route Model
+### 10.1 Route Model
 
 ```dart
 final class RouteDefinition {
@@ -662,13 +698,13 @@ abstract interface class GatewayFilter {
 }
 ```
 
-### 8.2 Built-In Predicates and Filters
+### 10.2 Built-In Predicates and Filters
 
 | Predicates | Filters |
 |---|---|
 | `Path`, `Method`, `Header`, `Query`, `Host`, `Weight`, `After`/`Before` | `StripPrefix`, `RewritePath`, `AddRequestHeader`, `AddResponseHeader`, `RemoveRequestHeader`, `Retry`, `CircuitBreaker`, `RateLimit`, `RequestSize`, `Auth`, `SetStatus` |
 
-### 8.3 Proxy Pipeline
+### 10.3 Proxy Pipeline
 
 ```
 client → route locator → predicate match → pre-filters
@@ -685,14 +721,14 @@ client → route locator → predicate match → pre-filters
 
 ---
 
-## 9. Reliable Events: Outbox and Saga
+## 11. Reliable Events: Outbox and Saga
 
-### 9.1 Transactional Outbox (`jetleaf_outbox`)
+### 11.1 Transactional Outbox (`jetleaf_outbox`)
 
 ```dart
 @Entity(tableName: 'jl_outbox')
 final class OutboxEvent {
-  @Id
+  @Id()
   final String id;
   final String destination;
   final String payload;
@@ -714,7 +750,7 @@ Flow:
 5. Ordering is per `aggregateKey` when the broker partitions by that key.
 6. Cleanup deletes published rows older than a retention window.
 
-### 9.2 Saga (`jetleaf_saga`)
+### 11.2 Saga (`jetleaf_saga`)
 
 ```dart
 final class SagaStep {
@@ -748,9 +784,9 @@ abstract interface class SagaRepository {
 
 ---
 
-## 10. gRPC and Contract Testing
+## 12. gRPC and Contract Testing
 
-### 10.1 gRPC (`jetleaf_grpc`)
+### 12.1 gRPC (`jetleaf_grpc`)
 
 - Server: listens on its own port (or h2c on the web server where supported), with interceptors bridging Pod resolution, auth, tracing and exception mapping.
 - Client: channel per isolate; stub factories are Pods; addresses come from discovery and load balancing.
@@ -758,7 +794,7 @@ abstract interface class SagaRepository {
 - Code generation stays with `protoc` + the Dart gRPC plugin; Jetleaf adds integration, not a new IDL.
 - Deadline propagation and metadata (trace, auth, tenant) travel in gRPC metadata.
 
-### 10.2 Contract Testing (`jetleaf_contract`)
+### 12.2 Contract Testing (`jetleaf_contract`)
 
 - **HTTP contracts**: provider defines method, path, request, response and state setup; consumer defines expectations. Verification runs against a provider (live or mock) in CI.
 - **Messaging contracts**: message payload schema, headers and destination.
@@ -768,7 +804,7 @@ abstract interface class SagaRepository {
 
 ---
 
-## 11. Extensibility: Overriding Built-In Implementations
+## 13. Extensibility: Overriding Built-In Implementations
 
 Every extension point is a Pod:
 
@@ -804,7 +840,7 @@ Conditional auto-configuration (`@ConditionalOnMissingPod`, as used by `jetleaf_
 
 ---
 
-## 12. Verification & Testing Strategy
+## 14. Verification & Testing Strategy
 
 1. **Messaging contract tests**: the in-memory transport and every broker adapter pass the same suite (send/receive, ack/nack, redelivery, dead letter, ordering per key, idempotent consumption).
 2. **Broker integration tests**: real Kafka/AMQP/Redis/NATS containers; tests skip with a clear message when Docker is unavailable.
@@ -827,17 +863,16 @@ Conditional auto-configuration (`@ConditionalOnMissingPod`, as used by `jetleaf_
 
 | Phase | Deliverable | Exit criteria |
 |---|---|---|
-| 0 | Shared headers, context model, test harness, broker client vetting | Broker choices and testcontainers strategy approved |
-| 1 | `jetleaf_messaging` core + in-memory transport | Contract suite green |
-| 2 | `jetleaf_kafka` adapter | Real-broker integration tests; ack/redelivery/DLQ proven |
-| 3 | `jetleaf_discovery` + `jetleaf_loadbalancer` | Consul/K8s registration and `lb://` HTTP calls work |
-| 4 | `jetleaf_tracing` | HTTP + messaging propagation; OTLP export; overhead measured |
-| 5 | `jetleaf_resilience` | Breaker/bulkhead/timeout tests; composition order documented |
-| 6 | `jetleaf_config` | Server + refreshing client with security |
-| 7 | `jetleaf_gateway` | Routing, filters, auth, rate limit, streaming proxy |
-| 8 | `jetleaf_outbox` + `jetleaf_saga` | Crash/restart and compensation scenarios pass |
-| 9 | `jetleaf_grpc` + `jetleaf_contract` | Interop and incompatible-contract detection |
-| 10 | `jetleaf_cloud_starter`, docs, benchmarks, release | Definition of done met |
+| 0 | Envelope/versioning contract, generated registries, test harness, one-client vetting | Compatibility rules, supported client, and container strategy approved |
+| 1 | `jetleaf_messaging` core + in-memory transport | Contract suite green; atomic idempotency semantics proven |
+| 2 | One production broker adapter (Kafka **or** AMQP) | Real-broker ack/redelivery/DLQ/headers proven; no second adapter yet |
+| 3 | `jetleaf_tracing` for HTTP + the selected broker | Propagation and bounded export proven; overhead measured |
+| 4 | `jetleaf_outbox` for the selected broker | Crash/restart and idempotent-consumer scenario passes |
+| 5 | `jetleaf_service_client` plus discovery/load balancing only when a real deployment needs it | `lb://` call, stale-instance and retry behaviour proven |
+| 6 | Resilience primitives integrated into that client | Breaker/bulkhead/timeout tests; composition order documented |
+| 7 | One optional edge capability: config client **or** minimal gateway | Threat model, security tests and operating model approved |
+| 8 | Additional adapters and advanced packages, one justified package at a time | Each clears its package contract and operational review |
+| 9 | `jetleaf_cloud_starter`, docs, benchmarks, release | Starter contains only proven slices; definition of done met |
 
 ## Appendix B: Risk Register
 
@@ -849,7 +884,7 @@ Conditional auto-configuration (`@ConditionalOnMissingPod`, as used by `jetleaf_
 | AOT and tree-shaking of listeners/codecs | Runtime failures | `jetleaf_tools` scanning, generated registries, reachability tests |
 | Blocking handlers starve the event loop | Latency | `jetleaf_reactor` isolate offload; bounded concurrency |
 | Distributed consistency is misunderstood | Data loss/duplicates | Outbox + saga + idempotent consumers; docs |
-| Scope creep across 16 packages | Never ships | Tiered delivery; starter last; one broker first |
+| Scope creep across 18 packages | Never ships | Tiered delivery; starter last; one broker first |
 | Security of the config server | Secret exposure | Authn/authz, encryption, redaction, audit tests |
 | Test infrastructure requires Docker | CI friction | In-memory transports for unit tests; integration tests gated |
 | Gateway duplicates a mesh | Maintenance burden | Position as app-level gateway; document when to use Envoy instead |

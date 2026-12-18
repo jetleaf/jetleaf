@@ -433,7 +433,7 @@ final class DefaultServiceClientInvocationHandler implements ServiceClientInvoca
 
   @override
   Future<Object?> invoke(ServiceClientMethodMetadata metadata, List<Object?> arguments) async {
-    final spec = restClient.request(metadata.httpMethod);
+    final spec = restClient.method(HttpMethod(metadata.httpMethod));
     final path = _expandPath(metadata, arguments);
 
     var hasBody = false;
@@ -510,7 +510,7 @@ final class DefaultServiceClientInvocationHandler implements ServiceClientInvoca
 ### 6.1 Base URI Resolution
 
 ```
-@Client.url (direct)
+@ServiceClient.url (direct)
     │ else
 jetleaf.service-client.clients.<name>.base-url
     │ else

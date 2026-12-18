@@ -289,7 +289,7 @@ jetleaf:
   messaging:
     nats:
       url: nats://localhost:4222
-      token: ${NATS_TOKEN}
+      token: #{NATS_TOKEN}
       delivery-mode: jetstream
       pending-messages-limit: 65536
       jetstream:

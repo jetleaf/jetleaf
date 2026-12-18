@@ -15,8 +15,8 @@
 - **Broker-Agnostic Contracts**: `Message<T>`, `MessageChannel<T>`, `MessagePublisher<T>`, `MessageHandler<T>` and `MessageConverter`.
 - **Declarative Listeners**: `@MessageListener` methods are discovered at build time by `jetleaf_tools` and bound to broker containers.
 - **Explicit Delivery Semantics**: at-least-once by default, with acknowledgement modes, dead letters and redelivery accounting.
-- **Idempotent Consumption**: a first-class `IdempotencyStore` so duplicate delivery is a solved problem, not a handler concern.
-- **Header Propagation**: trace, correlation, tenant and authorization metadata travel with every message.
+- **Idempotent Consumption**: an atomic idempotency claim protocol that suppresses duplicate delivery; handlers still own their business-side idempotency boundary.
+- **Header Propagation**: trace and correlation context travel by default; tenant and authorization metadata require an explicit trusted-destination policy.
 - **A Test Transport**: an in-memory broker lets applications and framework tests exercise the full contract without Docker.
 - **Enterprise Extensibility**: transports, converters, idempotency stores and listener containers are all replaceable through Jetleaf Pods.
 
@@ -151,7 +151,9 @@ final class Message<T> {
   Message<R> withPayload<R>(R payload) => Message<R>(payload, headers: headers);
 }
 
-/// Immutable, case-insensitive header map with typed accessors.
+/// Immutable logical headers. The wire representation is restricted to UTF-8
+/// strings and bytes by the adapter's HeaderCodec; arbitrary Dart objects
+/// must never cross a broker boundary as native headers.
 final class MessageHeaders {
   final Map<String, Object?> _values;
   const MessageHeaders(this._values);
@@ -170,6 +172,12 @@ final class MessageHeaders {
   Map<String, Object?> asMap() => Map.unmodifiable(_values);
 }
 ```
+
+Header names are normalized to lower-case ASCII. `jl_message_id`, tracing
+headers and delivery metadata are reserved: producer code creates the message
+ID once and application code cannot overwrite reserved values after sealing.
+Adapters enforce their documented header-size and value-type limits rather than
+silently dropping metadata.
 
 ### 3.2 Well-Known Headers
 
@@ -290,6 +298,21 @@ abstract interface class Acknowledgment {
   Future<void> nack({bool requeue = true});
 }
 
+final class IdempotencyClaim {
+  final String key;
+  final bool isCompleted;
+  final bool isInProgress;
+  const IdempotencyClaim(this.key, {this.isCompleted = false, this.isInProgress = false});
+}
+
+/// Implementations must acquire a key atomically. `contains` followed by
+/// `remember` is racy under concurrent consumers and is not an allowed SPI.
+abstract interface class IdempotencyStore {
+  Future<IdempotencyClaim> claim(String key, {Duration? ttl});
+  Future<void> complete(IdempotencyClaim claim);
+  Future<void> release(IdempotencyClaim claim);
+}
+
 /// A running consumer.
 abstract interface class MessageListenerContainer implements Disposable {
   void start();
@@ -356,16 +379,24 @@ The invoker resolves arguments in that order and rejects unsupported parameter t
 Future<void> onMessage(Message<Object?> message) async {
   final attempt = (message.headers.getInt(HeaderNames.attempt) ?? 0) + 1;
 
-  if (idempotencyEnabled && await idempotencyStore.contains(messageId(message))) {
+  final claim = idempotencyEnabled
+      ? await idempotencyStore.claim(messageId(message), ttl: idempotencyTtl)
+      : null;
+  if (claim?.isCompleted == true) {
     await acknowledgment.ack();
+    return;
+  }
+  if (claim?.isInProgress == true) {
+    await acknowledgment.nack(requeue: true);
     return;
   }
 
   try {
     await concurrencyLimiter.run(() => invoker.invoke(message));
-    await idempotencyStore.remember(messageId(message), ttl: idempotencyTtl);
+    if (claim != null) await idempotencyStore.complete(claim);
     await acknowledgment.ack();
   } catch (error, stackTrace) {
+    if (claim != null) await idempotencyStore.release(claim);
     if (attempt >= maxAttempts) {
       await deadLetter(message, error, stackTrace, attempt);
       await acknowledgment.ack(); // do not requeue forever
@@ -383,7 +414,7 @@ Future<void> onMessage(Message<Object?> message) async {
 1. `AckMode.auto` acknowledges after the handler returns; `manual` hands the `Acknowledgment` to the handler; `batch` acknowledges the last offset of a poll.
 2. A handler failure nacks with requeue until `maxAttempts`, then dead-letters.
 3. Poison messages are never retried forever; the attempt count is carried in `jl_attempt`.
-4. Idempotency is keyed by `jl_message_id` (or a business key) and remembered only after success.
+4. Idempotency is keyed by `jl_message_id` (or a business key) through an atomic claim/complete/release lifecycle. A claim must share the transaction with the business write when exactly-once effect is required; otherwise the documented guarantee remains at-least-once.
 5. Ordering is guaranteed per partition/key only.
 6. Prefetch/concurrency are bounded; a saturated limiter applies backpressure to the broker where supported.
 7. A handler that throws inside a `Flux` is treated like any async failure; the container awaits the future.

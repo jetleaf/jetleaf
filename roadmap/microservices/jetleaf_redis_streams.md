@@ -342,7 +342,7 @@ jetleaf:
       url: redis://localhost:6379
       stream: orders
       group: orders-service
-      consumer-name: ${HOSTNAME}
+      consumer-name: #{HOSTNAME}
       count: 100
       block: 2s
       claim-idle: 60s

@@ -320,13 +320,13 @@ jetleaf:
   config:
     client:
       uri: http://config-server:8888
-      application: ${jetleaf.application.name}
-      profile: ${jetleaf.profiles.active:default}
+      application: #{jetleaf.application.name}
+      profile: #{jetleaf.profiles.active:default}
       label: main
       fail-fast: true
       refresh-interval: 30s
-      username: ${CONFIG_USER}
-      password: ${CONFIG_PASSWORD}
+      username: #{CONFIG_USER}
+      password: #{CONFIG_PASSWORD}
 ```
 
 **Server**
@@ -347,7 +347,7 @@ jetleaf:
       security:
         users:
           - name: orders-service
-            password: ${ORDERS_CONFIG_PASSWORD}
+            password: #{ORDERS_CONFIG_PASSWORD}
             applications: [orders-service]
 ```
 

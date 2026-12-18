@@ -402,20 +402,14 @@ class AuditService {
         ],
         code: {
           filename: 'lib/_jetleaf/proxies/service/audit_service_audit_service.proxy.dart',
-          code: `final class \$\$JLInterfaced\$\$AuditService
-    with Interceptable
-    implements AuditService, ClassGettable<AuditService> {
+          code: `final class \$\$JLInterfaced\$\$AuditService with Interceptable implements AuditService, ClassGettable<AuditService> {
   final AuditService delegate;
 
-  late final Class<AuditService> _class = Class.fromQualifiedName(
-    'package:my_app/service/audit_service.dart.AuditService',
-  );
+  late final Class<AuditService> _class = Class.fromQualifiedName('package:my_app/service/audit_service.dart.AuditService');
 
   \$\$JLInterfaced\$\$AuditService(this.delegate);
 
-  static Class<AuditService> getRealClass() => Class.fromQualifiedName(
-        'package:my_app/service/audit_service.dart.AuditService',
-      );
+  static Class<AuditService> getRealClass() => Class.fromQualifiedName('package:my_app/service/audit_service.dart.AuditService');
 
   @override
   Future<int> record(AuditRequest request) async {

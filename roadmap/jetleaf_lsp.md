@@ -14,7 +14,7 @@
 
 `jetleaf_lsp` brings Spring Tools-level editor intelligence to the Jetleaf ecosystem. It is a Language Server Protocol implementation that understands Jetleaf conventions, not a generic Dart analyzer replacement:
 
-- **Configuration Injection Intelligence**: Complete property keys inside `@Value('${...}')`, including nested keys, profile-specific sources and defaults; hover the resolved value, source file and target type; warn on unknown keys and type mismatches; quick-fix a missing key into the right `application.yaml`.
+- **Configuration Injection Intelligence**: Complete property keys inside `@Value('#{...}')`, including nested keys, profile-specific sources and defaults; hover the resolved value, source file and target type; warn on unknown keys and type mismatches; quick-fix a missing key into the right `application.yaml`.
 - **Repository Method Intelligence**: Complete derived query methods while they are typed (`findBy`, entity property names, `And`/`Or`, type-aware condition keywords, `OrderBy`, `TopN`); validate the method name, parameter arity and return type against the entity model.
 - **Pod Graph Intelligence**: Complete pod names in `@Qualifier`, hover pod type/scope/order, diagnose missing or ambiguous candidates.
 - **Route Intelligence**: Complete mapping paths from controller base paths and existing segments; diagnose duplicate method+path mappings.
@@ -66,11 +66,11 @@ Three rules govern the architecture:
 ### 1.3 What Already Exists
 
 - `libraries/jetleaf_tools` already depends on `analyzer: ^14.7.0` and owns the static scanner and the `.jetleaf` binary cache.
-- `extensions/vscode` contributes only a runner panel (`jetleaf.runFile`, `jetleaf.testFile`, `jetleaf.startDev`, `jetleaf.showStatus`); it has no completion, hover or diagnostics.
-- `extensions/PLAN.md` anticipates an `analyzer-bridge.ts`, but nothing implements it.
-- `extensions/docs/jetleaf.schema.json` already describes the project `jetleaf` file and can be reused for config-file completion.
+- `../extensions/vscode` (sibling repository next to `jetleaf/`) contributes only a runner panel (`jetleaf.runFile`, `jetleaf.testFile`, `jetleaf.startDev`, `jetleaf.showStatus`); it has no completion, hover or diagnostics.
+- `../extensions/PLAN.md` anticipates an `analyzer-bridge.ts`, but nothing implements it.
+- `../extensions/docs/jetleaf.schema.json` already describes the project `jetleaf` file and can be reused for config-file completion.
 - `packages/jetleaf_data/lib/src/query/part_tree.dart` parses derived query method names at runtime.
-- `libraries/jetleaf_core/lib/src/env` models property sources, and `libraries/jetleaf_core/lib/src/utils/placeholder/placeholder_parser.dart` parses `${...}` placeholders.
+- `libraries/jetleaf_core/lib/src/env` models property sources, and `libraries/jetleaf_core/lib/src/utils/placeholder/placeholder_parser.dart` parses `#{...}` placeholders (via `SystemPropertyUtils.PLACEHOLDER_PREFIX = "#{"`, not Spring's `${...}`).
 - `libraries/jetleaf_core/lib/src/core/annotations/autowired.dart` declares `Value`.
 - `packages/jetleaf_web/lib/src/annotation/request_mapping.dart` declares the mapping annotations, and `request_parameter.dart` declares `PathVariable`.
 
@@ -173,7 +173,7 @@ packages/jetleaf_lsp/
         └── completion_latency_test.dart
 ```
 
-Register the package in the root `pubspec.yaml` workspace, and update `publishable.md` and `RELEASE_TRACKER.md`. The VS Code client lives under `extensions/` (§7).
+Register the package in the root `pubspec.yaml` workspace (note: `jetleaf_lsp` requires `environment.sdk: ^3.13.0` to match `jetleaf_tools` and `analyzer: ^14.7.0`), and update `publishable.md` and `RELEASE_TRACKER.md`. The VS Code client lives in the sibling `../extensions/` repository (§7).
 
 ---
 
@@ -187,7 +187,7 @@ The server advertises a deliberately narrow, high-value capability set:
 {
   "textDocumentSync": 2,
   "completionProvider": {
-    "triggerCharacters": ["{", ".", ":", "$", "B", "d"],
+    "triggerCharacters": ["{", ".", ":", "#", "B", "d"],
     "resolveProvider": true
   },
   "hoverProvider": true,
@@ -212,8 +212,8 @@ Explicitly excluded in v1: rename, formatting, semantic tokens, inlay hints, doc
 
 | Context at cursor | Completion | Hover | Diagnostics | Code Action | Definition |
 |---|---|---|---|---|---|
-| `@Value('${...}')` key segment | Property keys from every active source | Key, resolved value, source file, target type | Unknown key, type mismatch, shadowed key | Create property in `application.yaml`, add profile override, remove redundant default | Key → config declaration |
-| `@Value('${key:...}')` default segment | Type-aware default snippet | Target type and current default | Default incompatible with target type | Remove default | — |
+| `@Value('#{...}')` key segment | Property keys from every active source | Key, resolved value, source file, target type | Unknown key, type mismatch, shadowed key | Create property in `application.yaml`, add profile override, remove redundant default | Key → config declaration |
+| `@Value('#{key:...}')` default segment | Type-aware default snippet | Target type and current default | Default incompatible with target type | Remove default | — |
 | Repository method name | `PartTree` prefix grammar over entity properties | Parsed criteria, derived operation | Unknown property, invalid keyword, parameter arity, return type | Generate matching parameter list | — |
 | `@Qualifier('...')`, `@Pod('...')` | Pod names | Pod type, scope, order, declaring file | Missing pod, ambiguous injection | Remove qualifier, add `@Primary` | Pod name → pod declaration |
 | Mapping annotation path | Controller base path + segments + path variables | Resolved method + path | Duplicate method+path | — | Path → handler method |
@@ -246,6 +246,7 @@ enum JetleafDiagnosticCode {
 
   // Configuration files
   unknownJetleafProperty,
+  deprecatedProperty,
   invalidProjectConfiguration,
 }
 
@@ -385,10 +386,10 @@ The LSP's correctness depends on reusing the runtime's parsers rather than re-im
 
 ### 5.1 Placeholder Grammar
 
-`libraries/jetleaf_core/lib/src/utils/placeholder/placeholder_parser.dart` already understands `${key}`, `${key:default}` and nested placeholders. The LSP needs a cursor-oriented view, exposed from `jetleaf_core` rather than duplicated:
+`libraries/jetleaf_core/lib/src/utils/placeholder/placeholder_parser.dart` already understands `#{key}`, `#{key:default}` and nested placeholders (the default prefix in `SystemPropertyUtils.PLACEHOLDER_PREFIX` is `"#{"`; custom prefixes configured on `PropertyResolver` should also be respected). The LSP needs a cursor-oriented view, exposed from `jetleaf_core` rather than duplicated:
 
 ```dart
-/// Describes where [offset] sits inside a `${...}` expression.
+/// Describes where [offset] sits inside a placeholder expression (default `#{...}`).
 final class PlaceholderContext {
   final String keyPrefix;
   final String defaultPrefix;
@@ -471,16 +472,16 @@ abstract interface class PartTreeGrammar {
 }
 ```
 
-Grammar states:
+Grammar states (matching `packages/jetleaf_data/lib/src/query/part_tree.dart` exactly):
 
 ```
-[subject] [By] [property] [condition]
-    (And|Or [property] [condition])*
-    [OrderBy [property] (Asc|Desc)]?
-    (Top|First [number])?
+[subject] (All | [Distinct]? (Top|First [number]?)? [By [property] [condition]
+    (And|Or [property] [condition])*]?)
+    [OrderBy [property] (Asc|Desc) ([property] (Asc|Desc))*]?
 ```
 
-- Subjects: `find`, `read`, `get`, `query`, `search`, `count`, `exists`, `delete`, `remove`.
+- Subjects (`PartSubject`): `find`, `read`, `get`, `query`, `count`, `exists`, `delete`, `remove` (note: `search` is not in `PartSubject` today; add it to `jetleaf_data` first if desired).
+- `All` / `AllOrderBy...`, `Distinct`, and `Top`/`First [N]` appear **after** the subject and **before** `By`, not after `OrderBy`.
 - Conditions are filtered by property type: `True`/`False` only for booleans, `Before`/`After` for temporal types, `Like`/`Containing`/`StartingWith` for strings, `In`/`NotIn`/`Between` for collections and comparable types.
 - At every position the grammar reports exactly which tokens are legal, so completion and diagnostics are two views of the same function.
 
@@ -672,7 +673,7 @@ The catalog is a generated JSON asset, produced by `jetleaf_tools` from:
 - configuration classes extending `ConfigurationProperty` across the workspace and its dependencies;
 - the `JetleafProperty` constants in `jetleaf_core` (for example `JetleafProperty.SERVER_PORT`);
 - curated metadata (description, default, deprecation) for framework keys;
-- `extensions/docs/jetleaf.schema.json` for the project file.
+- `../extensions/docs/jetleaf.schema.json` for the project file.
 
 Generation is a build step. Hand-editing the catalog is forbidden so it cannot silently drift from the code.
 
@@ -699,11 +700,13 @@ Decision criteria:
 4. What is the latency cost per keystroke?
 5. How hard is packaging for VS Code, Neovim and IntelliJ?
 
-The deliverable is a one-page decision record at `roadmap/decisions/jetleaf_lsp_transport.md`, backed by a spike on the fixture project. **Recommended hypothesis:** Option A if completion is supported; otherwise Option C for VS Code, with Option B documented for other editors. The rest of this specification is valid under all three: only the process topology changes.
+The deliverable is a one-page decision record at `roadmap/decisions/jetleaf_lsp_transport.md`, backed by a spike on the fixture project. **Recommended hypothesis:** Option A only if the supported SDK API exposes the required hooks. Otherwise ship Option B as a narrowly scoped sidecar first: Jetleaf results are emitted only in Jetleaf-specific contexts and never attempt to replace Dart analysis. Option C is explicitly deferred; proxying and merging a fast-moving upstream server is a product of its own, not a fallback implementation detail.
+
+The Phase 0 spike must also prove position encoding (LSP UTF-16 positions versus Dart string offsets), workspace-folder handling, and ownership of diagnostics. These are protocol contracts, not editor polish: a wrong conversion corrupts edits and a sidecar must not publish diagnostics for rules already owned by Dart analysis.
 
 ### 7.2 VS Code Client
 
-A sibling extension (`jetleaf.language`) keeps the existing runner panel stable. It shares `extensions/shared` and reads the project `jetleaf` file like the current extensions.
+A sibling extension (`jetleaf.language`) keeps the existing runner panel stable. It shares `../extensions/shared` and reads the project `jetleaf` file like the current extensions.
 
 ```json
 {
@@ -804,14 +807,16 @@ final class TenantCompletionProvider implements CompletionProvider {
 ### 8.2 Custom Property Source
 
 ```dart
-abstract interface class PropertySource {
+/// LSP-specific property source contract (distinct from `jetleaf_core`'s
+/// `abstract class PropertySource<T>` to avoid name collisions).
+abstract interface class LspPropertySource {
   String get name;
   int get priority;
   Future<Iterable<PropertyEntry>> load(JetleafProject project);
 }
 
 @Component()
-final class VaultPropertySource implements PropertySource {
+final class VaultPropertySource implements LspPropertySource {
   final VaultClient vault;
 
   VaultPropertySource(this.vault);
@@ -858,7 +863,7 @@ final class DeprecatedPropertyDiagnostic implements DiagnosticProvider {
 
     return [
       Diagnostic(
-        code: JetleafDiagnosticCode.unknownJetleafProperty,
+        code: JetleafDiagnosticCode.deprecatedProperty,
         severity: JetleafSeverity.warning,
         message: 'Property "${metadata.name}" is deprecated.',
         range: context.placeholderRange,
@@ -902,15 +907,15 @@ final class LspProperties {
   final int debounceMs;
 
   LspProperties({
-    @Value('${jetleaf.lsp.enabled:true}') this.enabled = true,
-    @Value('${jetleaf.lsp.completion.property-keys:true}') this.propertyCompletion = true,
-    @Value('${jetleaf.lsp.completion.repository-methods:true}') this.repositoryMethodCompletion = true,
-    @Value('${jetleaf.lsp.completion.max-items:200}') this.maxCompletionItems = 200,
-    @Value('${jetleaf.lsp.diagnostics.unknown-property:warning}') this.unknownPropertySeverity = JetleafSeverity.warning,
-    @Value('${jetleaf.lsp.diagnostics.type-mismatch:warning}') this.typeMismatchSeverity = JetleafSeverity.warning,
-    @Value('${jetleaf.lsp.diagnostics.duplicate-route:error}') this.duplicateRouteSeverity = JetleafSeverity.error,
-    @Value('${jetleaf.lsp.index.include-dependencies:true}') this.includeDependencies = true,
-    @Value('${jetleaf.lsp.index.debounce-ms:150}') this.debounceMs = 150,
+    @Value('#{jetleaf.lsp.enabled:true}') this.enabled = true,
+    @Value('#{jetleaf.lsp.completion.property-keys:true}') this.propertyCompletion = true,
+    @Value('#{jetleaf.lsp.completion.repository-methods:true}') this.repositoryMethodCompletion = true,
+    @Value('#{jetleaf.lsp.completion.max-items:200}') this.maxCompletionItems = 200,
+    @Value('#{jetleaf.lsp.diagnostics.unknown-property:warning}') this.unknownPropertySeverity = JetleafSeverity.warning,
+    @Value('#{jetleaf.lsp.diagnostics.type-mismatch:warning}') this.typeMismatchSeverity = JetleafSeverity.warning,
+    @Value('#{jetleaf.lsp.diagnostics.duplicate-route:error}') this.duplicateRouteSeverity = JetleafSeverity.error,
+    @Value('#{jetleaf.lsp.index.include-dependencies:true}') this.includeDependencies = true,
+    @Value('#{jetleaf.lsp.index.debounce-ms:150}') this.debounceMs = 150,
   });
 }
 ```
@@ -924,10 +929,10 @@ final class LspProperties {
 3. **Grammar Parity Tests**: For a corpus of method names, `PartTreeGrammar.parsePartial` agrees with `PartTree.parse`; for placeholder strings, `PlaceholderCompletionSupport` agrees with the runtime resolver. This is the anti-drift gate.
 4. **Provider Tests**: Unknown property, type mismatch, invalid keyword, parameter arity, return-type mismatch, missing/ambiguous pod, duplicate route, unknown config key. Each diagnostic has a positive and a negative fixture.
 5. **Quick-Fix Tests**: Apply the code action, then assert the resulting file content and that the diagnostic disappears.
-4. **Cross-File Tests**: A property declared in a profile file completes in `@Value`; an entity field declared in another library completes in a repository method; a controller base path contributes to route completion.
-6. **Editor Smoke Tests**: The VS Code extension activates, starts the server, and receives one completion (integration test with `@vscode/test-electron`).
-7. **Performance Tests**: p95 completion latency on the fixture project fails CI when it exceeds the budget; memory is measured after a full index.
-8. **Leak and Lifecycle Tests**: After `shutdown`/`exit`, no timers, file watchers or analyzer contexts remain alive.
+6. **Cross-File Tests**: A property declared in a profile file completes in `@Value`; an entity field declared in another library completes in a repository method; a controller base path contributes to route completion.
+7. **Editor Smoke Tests**: The VS Code extension activates, starts the server, and receives one completion (integration test with `@vscode/test-electron`).
+8. **Performance Tests**: p95 completion latency on the fixture project fails CI when it exceeds the budget; memory is measured after a full index.
+9. **Leak and Lifecycle Tests**: After `shutdown`/`exit`, no timers, file watchers or analyzer contexts remain alive.
 
 ---
 
@@ -952,7 +957,7 @@ Phases 3 and 4 are the product wedge and ship first even if later phases slip.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Analysis-server plugin API cannot do completion | Architecture dead end | Phase 0 spike; fall back to composite LSP (Option C) |
+| Analysis-server plugin API cannot do completion | Delayed integration | Phase 0 spike; ship the Jetleaf-context sidecar (Option B); composite proxy remains a separately approved project |
 | Duplicate completion items alongside the Dart server | Bad UX | Prefer plugin/composite; if standalone, deduplicate and test item ordering |
 | Analyzer version drift (`jetleaf_tools` pins `^14.7.0`) | Build breaks | Pin the LSP to the same analyzer range as tools; upgrade together |
 | Index staleness after external edits | Wrong suggestions | Watch files; version index entries; expose a reindex command |
@@ -969,8 +974,8 @@ Phases 3 and 4 are the product wedge and ship first even if later phases slip.
 
 | Decision | Options | Recommendation |
 |---|---|---|
-| Transport | Plugin vs standalone vs composite | Decide after the Phase 0 spike; prefer plugin, fall back to composite |
-| Package location | `packages/jetleaf_lsp` vs `extensions/lsp` | `packages/jetleaf_lsp` for the server; client under `extensions/` |
+| Transport | Plugin vs standalone vs composite | Decide after the Phase 0 spike; Option A if SDK supports completion, otherwise Option B sidecar first (Option C deferred) |
+| Package location | `packages/jetleaf_lsp` vs `../extensions/lsp` | `packages/jetleaf_lsp` for the server; client in sibling `../extensions/` |
 | First editor | VS Code vs Neovim vs IntelliJ | VS Code (largest Jetleaf/Flutter audience) |
 | Extension shape | Extend existing `jetleaf` extension vs new `jetleaf.language` | New sibling extension for stability |
 | Property catalog | Generated asset vs checked-in Dart constant | Generated JSON asset by `jetleaf_tools` |

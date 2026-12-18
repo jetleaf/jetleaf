@@ -30,7 +30,6 @@ final class HotReloadDelta with EqualsAndHashCode {
   final Set<String> _modifiedPodNames;
   final Set<String> _removedPodNames;
   final Set<String> _modifiedAssetPaths;
-  final Set<String> _changedUris;
   final bool _structuralChange;
 
   /// {@macro hot_reload_delta}
@@ -40,14 +39,12 @@ final class HotReloadDelta with EqualsAndHashCode {
     Set<String> modifiedPodNames = const {},
     Set<String> removedPodNames = const {},
     Set<String> modifiedAssetPaths = const {},
-    Set<String> changedUris = const {},
     bool structuralChange = false,
   })  : _modifiedClasses = Set.unmodifiable(modifiedClasses),
         _addedPodNames = Set.unmodifiable(addedPodNames),
         _modifiedPodNames = Set.unmodifiable(modifiedPodNames),
         _removedPodNames = Set.unmodifiable(removedPodNames),
         _modifiedAssetPaths = Set.unmodifiable(modifiedAssetPaths),
-        _changedUris = Set.unmodifiable(changedUris),
         _structuralChange = structuralChange;
 
   /// Empty delta representing no detected changes.
@@ -71,10 +68,6 @@ final class HotReloadDelta with EqualsAndHashCode {
   /// modified in this reload cycle.
   Set<String> getModifiedAssetPaths() => _modifiedAssetPaths;
 
-  /// Returns the source URIs reported as changed (expanded to every form the
-  /// runtime can match: `org-dartlang-root`, `file` and `package`).
-  Set<String> getChangedUris() => _changedUris;
-
   /// Returns `true` if constructor signatures of singleton pods or class
   /// hierarchies changed in a way that requires re-instantiating affected pods
   /// or performing a full Hot Restart.
@@ -95,29 +88,8 @@ final class HotReloadDelta with EqualsAndHashCode {
     _modifiedPodNames,
     _removedPodNames,
     _modifiedAssetPaths,
-    _changedUris,
     _structuralChange,
   ];
-}
-
-/// Thrown when an in-place Hot Reload cannot be applied safely.
-///
-/// Currently raised when a pod that is about to be removed or replaced has
-/// dependents that are not themselves part of the change set: those
-/// singletons still hold injected references to the old instance, and
-/// re-injecting them is not supported yet. The tooling reacts by rebooting
-/// the entry isolate instead of running with a half-updated container.
-final class HotReloadRequiresRebootException extends Error {
-  /// Pod pairs (`dependent -> dependency`) that block an in-place reload.
-  final Set<String> blockers;
-
-  /// Creates the exception with the blocking dependency pairs.
-  HotReloadRequiresRebootException(this.blockers);
-
-  @override
-  String toString() =>
-      'HotReloadRequiresRebootException: in-place hot reload requires a '
-      'reboot (${blockers.join(', ')})';
 }
 
 /// {@template refreshable_pod}
@@ -207,23 +179,6 @@ final class HotReloadCoordinator {
   static final Set<Future<void> Function(HotReloadDelta)> _reloadHandlers = {};
   static final Set<Future<void> Function([HotReloadDelta?])> _restartHandlers = {};
 
-  /// Re-binds generated AOT dispatch tables from the reloaded registry.
-  ///
-  /// Set by the application bootstrap (which owns the generated registrar).
-  /// The coordinator only knows the hook, so `jetleaf_core` stays free of a
-  /// dependency on `jetleaf_tools`.
-  static Future<void> Function()? _artifactRebinder;
-
-  /// Registers (or clears) the AOT artifact re-binder.
-  static void setArtifactRebinder(Future<void> Function()? rebinder) {
-    _artifactRebinder = rebinder;
-  }
-
-  /// Re-binds generated AOT dispatch tables, when a re-binder is registered.
-  static Future<void> rebindArtifacts() async {
-    await _artifactRebinder?.call();
-  }
-
   /// Registers a context's [onReload] and [onRestart] callbacks.
   static void register({
     required Future<void> Function(HotReloadDelta delta) onReload,
@@ -287,7 +242,6 @@ final class HotReloadCoordinator {
     final delta = HotReloadDelta(
       modifiedClasses: modifiedClasses,
       modifiedAssetPaths: modifiedAssets,
-      changedUris: changedUris.toSet(),
     );
 
     for (final handler in _reloadHandlers.toList(growable: false)) {

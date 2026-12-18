@@ -2,6 +2,15 @@
 
 Canonical per-package specifications for Jetleaf's distributed-systems layer. The family overview and cross-cutting architecture live in [`../jetleaf_microservices.md`](../jetleaf_microservices.md); this folder contains one document per package.
 
+## Portfolio rule
+
+These are a portfolio, not a promise to build a platform all at once. The
+release wedge is `jetleaf_messaging` + one production adapter + tracing +
+outbox. Discovery, gateway, config server, additional brokers, saga, gRPC and
+contract testing are admitted only after a concrete Jetleaf deployment needs
+them and the preceding package has met its operational contract. A starter
+must depend only on slices that have shipped and passed that gate.
+
 ## Packages
 
 | Tier | Package | Document | Role |
@@ -31,7 +40,7 @@ Canonical per-package specifications for Jetleaf's distributed-systems layer. Th
 jetleaf_core
 ├── jetleaf_messaging ──► jetleaf_kafka / jetleaf_amqp / jetleaf_nats
 │                     └─► jetleaf_redis_streams / jetleaf_pubsub
-├── jetleaf_discovery ──► jetleaf_loadbalancer
+├── jetleaf_discovery ──► jetleaf_loadbalancer ──► jetleaf_service_client
 ├── jetleaf_tracing
 ├── jetleaf_resilience
 ├── jetleaf_config
@@ -47,7 +56,8 @@ jetleaf_core
 
 - Every package is a workspace member (`resolution: workspace`) in the root `pubspec.yaml`, with entries in `publishable.md` and `RELEASE_TRACKER.md`.
 - Every component is a Jetleaf Pod with lifecycle hooks and hot-reload awareness; defaults use `@ConditionalOnMissingPod` so applications can override them.
-- Every remote interaction propagates `traceparent`, `jl_correlation_id`, `jl_tenant_id` and `authorization` where applicable.
+- `traceparent` and `jl_correlation_id` propagate by default. Tenant and authorization metadata use an explicit allow-list/trusted-destination policy; credentials are never blindly forwarded across service boundaries.
+- The portable header format is lower-case ASCII names with UTF-8 string/byte values. Reserved `jl_*` headers are sealed after envelope creation; adapters document size limits and unsupported capabilities.
 - Isolates share no memory: shared state lives in the broker, database or Redis, and per-isolate state is documented.
 - Delivery defaults to at-least-once; consumers are idempotent. Exactly-once is claimed only where the broker supports it.
 - Broker and registry adapters are integration-tested against real services in containers; tests skip with a clear message when Docker is unavailable.

@@ -317,8 +317,8 @@ final class TraceContext {
 jetleaf:
   tracing:
     enabled: true
-    service-name: ${jetleaf.application.name}
-    service-version: ${APP_VERSION}
+    service-name: #{jetleaf.application.name}
+    service-version: #{APP_VERSION}
     sampling:
       probability: 1.0        # 0.0 - 1.0
       parent-based: true

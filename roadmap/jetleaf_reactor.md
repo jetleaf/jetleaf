@@ -192,7 +192,9 @@ abstract interface class Subscriber<T> {
 
 /// The demand and cancellation handle shared by a Publisher and Subscriber.
 abstract interface class Subscription {
-  /// Requests [n] more values. [n] <= 0 is a no-op; [Demand.unbounded] means no limit.
+  /// Requests [n] more values. A non-positive request is a protocol violation:
+  /// it terminates the subscription with an argument error. [Demand.unbounded]
+  /// means no limit.
   void request(int n);
 
   /// Cancels the subscription and releases upstream resources.
@@ -349,12 +351,17 @@ abstract class Flux<T> implements Publisher<T> {
   Flux<T> skip(int n);
   Flux<T> skipWhile(bool Function(T value) predicate);
 
-  // ── Combine ───────────────────────────────────────────────────────────
+  // ── Combining & Reduction ──────────────────────────────────────────────
   Flux<T> mergeWith(Publisher<T> other);
   Flux<T> concatWith(Publisher<T> other);
   Flux<T> startWith(T value);
-  Flux<(A, T)> zipWith<A>(Publisher<A> other);
-  Flux<T> combineLatest<A>(Publisher<A> other, T Function(A a, T b) combiner);
+  Flux<(T, A)> zipWith<A>(Publisher<A> other);
+  Flux<R> combineLatest<A, R>(Publisher<A> other, R Function(T a, A b) combiner);
+  Mono<R> reduce<R>(R initial, R Function(R accumulator, T value) reducer);
+
+  // ── Scheduling (in-isolate schedulers; see §6.3 for isolate offload) ──
+  Flux<T> subscribeOn(Scheduler scheduler);
+  Flux<T> publishOn(Scheduler scheduler);
 
   // ── Time ──────────────────────────────────────────────────────────────
   Flux<T> delay(Duration duration);
@@ -391,7 +398,9 @@ abstract class Flux<T> implements Publisher<T> {
   Future<void> forEach(void Function(T value) consumer);
   Future<T?> firstOrNull();
   Stream<T> toStream();
-  Disposable subscribe({
+  /// Callback convenience wrapper (distinct from `Publisher.subscribe(Subscriber<T>)`
+  /// because Dart does not support method overloading).
+  Disposable listen({
     void Function(T value)? onNext,
     void Function(Object error, StackTrace st)? onError,
     void Function()? onComplete,
@@ -401,9 +410,9 @@ abstract class Flux<T> implements Publisher<T> {
 /// A [Publisher] of 0..1 values.
 abstract class Mono<T> implements Publisher<T> {
   static Mono<T> just<T>(T value) => CallableMono<T>(() => value);
-  static Mono<T> empty<T>() => CallableMono<T>(() => null);
+  static Mono<T> empty<T>() => EmptyMono<T>();
   static Mono<T> error<T>(Object error, [StackTrace? stackTrace]) =>
-      CallableMono<T>.error(error, stackTrace);
+      ErrorMono<T>(error, stackTrace ?? StackTrace.current);
   static Mono<T> fromFuture<T>(Future<T> future) => FutureMono<T>(future);
   static Mono<T> fromCallable<T>(T Function() supplier) => CallableMono<T>(supplier);
   static Mono<T> fromStream<T>(Stream<T> stream) =>
@@ -412,7 +421,7 @@ abstract class Mono<T> implements Publisher<T> {
   static Mono<void> delay(Duration duration) =>
       Mono<void>.fromFuture(Future<void>.delayed(duration));
 
-  <R> Mono<R> map<R>(R Function(T value) mapper);
+  Mono<R> map<R>(R Function(T value) mapper);
   Mono<T> filter(bool Function(T value) predicate);
   Mono<R> flatMap<R>(Mono<R> Function(T value) mapper);
   Mono<T> defaultIfEmpty(T fallback);
@@ -421,8 +430,10 @@ abstract class Mono<T> implements Publisher<T> {
   Mono<T> doOnError(void Function(Object error, StackTrace st) callback);
   Mono<T> onErrorResume(Mono<T> Function(Object error, StackTrace st) fallback);
   Mono<T> retry([int maxAttempts = 3]);
+  Mono<T> subscribeOn(Scheduler scheduler);
+  Mono<T> publishOn(Scheduler scheduler);
   Future<T?> toFuture();
-  Disposable subscribe({
+  Disposable listen({
     void Function(T value)? onNext,
     void Function(Object error, StackTrace st)? onError,
     void Function()? onComplete,
@@ -437,24 +448,26 @@ abstract class Mono<T> implements Publisher<T> {
 A `Sink` is a hot `Publisher` plus its emitting side. Emission outcomes are explicit so a slow consumer is never silently ignored.
 
 ```dart
+/// Factory facade for hot sinks (top-level `ManySink` / `OneSink` are used
+/// because Dart does not support nested/dotted class declarations).
 abstract final class Sinks {
-  static Sinks.Many<T> many<T>({OverflowStrategy strategy = OverflowStrategy.error}) =>
+  static ManySink<T> many<T>({OverflowStrategy strategy = OverflowStrategy.error}) =>
       SinkMany<T>(strategy);
-  static Sinks.One<T> one<T>() => SinkOne<T>();
+  static OneSink<T> one<T>() => SinkOne<T>();
 }
 
 enum OverflowStrategy { error, drop, latest, buffer }
 
 enum EmissionResult { ok, overflow, failTerminated, failCancelled }
 
-abstract class Sinks.Many<T> {
+abstract interface class ManySink<T> {
   Flux<T> asFlux();
   EmissionResult emitNext(T value);
   EmissionResult emitError(Object error, StackTrace stackTrace);
   EmissionResult emitComplete();
 }
 
-abstract class Sinks.One<T> {
+abstract interface class OneSink<T> {
   Mono<T> asMono();
   EmissionResult emitValue(T value);
   EmissionResult emitError(Object error, StackTrace stackTrace);
@@ -545,7 +558,7 @@ extension FluxStreamExtensions<T> on Flux<T> {
 | Time | `delay`, `debounce`, `timeout`, `interval`, `timer` |
 | Error | `onErrorReturn`, `onErrorResume`, `onErrorMap`, `retry`, `retryWhen`, `repeat` |
 | Utility | `doOnNext`, `doOnError`, `doOnComplete`, `doOnSubscribe`, `doOnCancel`, `materialize`, `dematerialize`, `cache`, `share`, `publish`, `replay`, `defaultIfEmpty`, `switchIfEmpty` |
-| Terminal | `toFuture`, `toStream`, `collectList`, `collectMap`, `forEach`, `subscribe` |
+| Terminal | `toFuture`, `toStream`, `collectList`, `collectMap`, `reduce`, `forEach`, `listen`, `subscribe` |
 
 Composition examples:
 
@@ -584,7 +597,7 @@ final resilient = remoteInventory()
 Every operator is specified as a script of expected signals:
 
 ```dart
-StepVerifier.create(Flux.just(1, 2, 3).map((n) => n * 10))
+StepVerifier.create(Flux.fromIterable([1, 2, 3]).map((n) => n * 10))
     .expectNext(10)
     .expectNext(20)
     .expectNext(30)
@@ -647,11 +660,11 @@ A `Worker` guarantees that tasks it accepts run one at a time, in order. Operato
 | `Schedulers.timer()` | `Timer` / `Timer.periodic` | Delays, debounce, intervals, timeouts |
 | `Schedulers.virtualTime()` | Manual clock advanced by `StepVerifier` | Deterministic time-based tests |
 | `Schedulers.isolate()` | Bounded isolate worker pool | CPU-bound work and blocking calls |
-| `Schedulers.parallel()` | Facade over `isolate()` in v1 | Default for `subscribeOn` |
+| `Schedulers.parallel()` | Facade over bounded isolate-task dispatch in v1 | Used by explicit `Mono.fromIsolateTask`; it does not transfer arbitrary closures |
 
 `Schedulers` is a facade with settable defaults, not hidden mutable global state: `Schedulers.setDefault(Scheduler scheduler)` exists for applications and tests to override the facade explicitly.
 
-### 6.2 Isolate Worker Pool
+### 6.3 Isolate Worker Pool
 
 ```
 ┌──────────────────────┐      IsolateJob       ┌────────────────────────┐
@@ -665,19 +678,23 @@ A `Worker` guarantees that tasks it accepts run one at a time, in order. Operato
 The job envelope:
 
 ```dart
-typedef IsolateTask = Object? Function(Object? argument);
+/// A registered, top-level worker entry point. Arbitrary operator closures and
+/// Pods are never sent across an isolate boundary.
+final class IsolateTaskDescriptor {
+  final String taskId;
+  final Object? argument;
+  const IsolateTaskDescriptor({required this.taskId, this.argument});
+}
 
 final class IsolateJob {
   final int id;
-  final IsolateTask task;
-  final Object? argument;
+  final IsolateTaskDescriptor task;
   final SendPort replyPort;
   final bool cancellable;
 
   const IsolateJob({
     required this.id,
     required this.task,
-    required this.argument,
     required this.replyPort,
     this.cancellable = true,
   });
@@ -707,11 +724,14 @@ void isolateWorkerEntry(SendPort readyPort) {
   final inbox = ReceivePort();
   readyPort.send(inbox.sendPort);
 
-  inbox.listen((message) {
+  inbox.listen((message) async {
     if (message is! IsolateJob) return;
 
     try {
-      final value = message.task(message.argument);
+      final value = await IsolateTaskRegistry.invoke(
+        message.task.taskId,
+        message.task.argument,
+      );
       message.replyPort.send(IsolateSuccess(message.id, value));
     } catch (error, stackTrace) {
       message.replyPort.send(
@@ -724,13 +744,15 @@ void isolateWorkerEntry(SendPort readyPort) {
 
 Sendability rules, validated before a job is queued:
 
-1. `task` MUST be a top-level or static function tear-off.
-2. `argument` and the return value MUST be sendable (primitives, `String`, lists/maps of sendables, `SendPort`, `TransferableTypedData`, and plain objects of sendable fields).
-3. Closures capturing non-sendable state are rejected with `InvalidReactiveOperationException` and a pointer to this rule.
+1. A task is identified by an AOT-generated registry key whose implementation is a top-level/static entry point; a function object is never part of the message envelope.
+2. `argument` and the return value MUST use the documented isolate-safe codec (primitives, `String`, typed data, lists/maps of those values, or generated DTOs). The runtime validates/encodes them before dispatch.
+3. Closures, Pods, open resources and arbitrary Dart objects are rejected before queueing with `InvalidReactiveOperationException`.
 4. A worker isolate does **not** share the main isolate's Pod container. A task must receive everything it needs as arguments, or boot its own minimal context explicitly.
 5. Cancellation removes queued jobs; a running job is allowed to finish and its result is discarded.
 
-### 6.3 Virtual Time
+`subscribeOn(Schedulers.isolate())` is therefore not supported in v1: an arbitrary pipeline contains closures and cannot be moved safely to another isolate (only in-isolate schedulers such as `immediate`, `microtask`, `timer`, and `virtualTime` are valid arguments to `subscribeOn`/`publishOn`). CPU work is offloaded explicitly through `Mono.fromIsolateTask(IsolateTaskDescriptor(...))`. A future API may offer `subscribeOn` for a generated, isolate-safe pipeline, but must not imply that ordinary closures are transferable.
+
+### 6.4 Virtual Time
 
 `VirtualTimeScheduler` owns a logical clock:
 
@@ -738,7 +760,7 @@ Sendability rules, validated before a job is queued:
 final scheduler = VirtualTimeScheduler();
 final flux = Flux.interval(const Duration(seconds: 1)).take(3).subscribeOn(scheduler);
 final results = <int>[];
-flux.subscribe(onNext: results.add);
+flux.listen(onNext: results.add);
 
 scheduler.advanceTime(const Duration(seconds: 3));
 expect(results, [0, 1, 2]);
@@ -904,15 +926,15 @@ final class ReactorProperties {
   final int prefetch;
 
   ReactorProperties({
-    @Value('${jetleaf.reactor.enabled:true}') this.enabled = true,
-    @Value('${jetleaf.reactor.topology:single-listener}') this.topology = ReactorTopology.singleListener,
-    @Value('${jetleaf.reactor.worker-count:4}') this.workerCount = 4,
-    @Value('${jetleaf.reactor.queue-capacity:1024}') this.queueCapacity = 1024,
-    @Value('${jetleaf.reactor.max-in-flight:256}') this.maxInFlight = 256,
-    @Value('${jetleaf.reactor.rejection-policy:abort}') this.rejectionPolicy = RejectionPolicy.abort,
-    @Value('${jetleaf.reactor.worker-idle-timeout:60s}') this.workerIdleTimeout = const Duration(seconds: 60),
-    @Value('${jetleaf.reactor.shutdown-timeout:30s}') this.shutdownTimeout = const Duration(seconds: 30),
-    @Value('${jetleaf.reactor.scheduler.prefetch:32}') this.prefetch = 32,
+    @Value('#{jetleaf.reactor.enabled:true}') this.enabled = true,
+    @Value('#{jetleaf.reactor.topology:single-listener}') this.topology = ReactorTopology.singleListener,
+    @Value('#{jetleaf.reactor.worker-count:4}') this.workerCount = 4,
+    @Value('#{jetleaf.reactor.queue-capacity:1024}') this.queueCapacity = 1024,
+    @Value('#{jetleaf.reactor.max-in-flight:256}') this.maxInFlight = 256,
+    @Value('#{jetleaf.reactor.rejection-policy:abort}') this.rejectionPolicy = RejectionPolicy.abort,
+    @Value('#{jetleaf.reactor.worker-idle-timeout:60s}') this.workerIdleTimeout = const Duration(seconds: 60),
+    @Value('#{jetleaf.reactor.shutdown-timeout:30s}') this.shutdownTimeout = const Duration(seconds: 30),
+    @Value('#{jetleaf.reactor.scheduler.prefetch:32}') this.prefetch = 32,
   });
 }
 ```
@@ -931,7 +953,7 @@ final class ReactiveReturnValueHandler implements ReturnValueHandler {
   @override
   List<MediaType> getSupportedMediaTypes() => [
         MediaType.APPLICATION_JSON,
-        MediaType.TEXT_EVENT_STREAM,
+        MediaType('text', 'event-stream'), // add TEXT_EVENT_STREAM constant to jetleaf_web
         MediaType.APPLICATION_NDJSON,
       ];
 
@@ -951,7 +973,7 @@ final class ReactiveReturnValueHandler implements ReturnValueHandler {
       case Mono<Object?> mono:
         await _writeMono(mono, request, response);
       case null:
-        response.status = HttpStatus.NO_CONTENT;
+        response.setStatus(HttpStatus.NO_CONTENT);
       case _:
         throw InvalidReactiveOperationException(
           'ReactiveReturnValueHandler received a non-reactive value: ${returnValue.runtimeType}',
@@ -1135,7 +1157,7 @@ final class CsvStreamReturnValueHandler implements ReturnValueHandler {
   @override
   bool canHandle(Method? method, Object? returnValue, ServerHttpRequest request) =>
       returnValue is Flux<List<String>> &&
-      request.headers.getAccept().any((type) => type.includes(MediaType('text', 'csv')));
+      request.getHeaders().getAccept().any((type) => type.includes(MediaType('text', 'csv')));
 
   @override
   List<MediaType> getSupportedMediaTypes() => [MediaType('text', 'csv')];
@@ -1148,11 +1170,11 @@ final class CsvStreamReturnValueHandler implements ReturnValueHandler {
     ServerHttpResponse response,
     HandlerMethod? hm,
   ) async {
-    response.headers.setContentType(MediaType('text', 'csv'));
+    response.getHeaders().setContentType(MediaType('text', 'csv'));
+    final body = response.getBody();
     await for (final row in (returnValue as Flux<List<String>>).toStream()) {
-      response.write(row.join(','));
-      response.write('\n');
-      await response.flush();
+      await body.writeString('${row.join(',')}\n');
+      await body.flush();
     }
   }
 }
@@ -1201,7 +1223,7 @@ final class CsvStreamReturnValueHandler implements ReturnValueHandler {
 | Zone/context overhead | Latency regression | Explicit `Context` by default; `Zone` only at the web boundary; benchmark both |
 | Hot reload leaves subscriptions alive | Development-mode leaks | Registry disposes on `HotReloadEvent`; reload test in the tools suite |
 | Operator surface creep | Never ships | v1 catalogue is closed; new operators need a use case and tests |
-| Blocking code still blocks an isolate | Latency spikes | Admission control plus isolate offload; document `subscribeOn(Schedulers.isolate())` |
+| Blocking code still blocks an isolate | Latency spikes | Admission control plus explicit, registered isolate tasks; document the transfer boundary |
 
 ## Appendix C: Open Decisions
 
