@@ -1,0 +1,218 @@
+---
+title: Validation
+description: Declare constraints on DTO fields and method parameters with jetleaf_validation — built-in constraints, groups, @Valid, custom validators, and reports.
+---
+
+# Validation
+
+`jetleaf_validation` provides annotation-driven validation for request bodies, service method parameters, and arbitrary objects. Constraints are applied before the intercepted method executes; violations raise a `ConstraintViolationException` carrying a full `ValidationReport`.
+
+## Add and import
+
+```yaml title="pubspec.yaml"
+dependencies:
+  jetleaf: ^2.1.2
+  jetleaf_validation: ^2.1.2
+```
+
+```dart
+import 'package:jetleaf_validation/jetleaf_validation.dart';
+```
+
+`ValidationAutoConfiguration` registers the `ValidationFactory` pod and activates interception for `@Validated`, `@Valid`, and constraint annotations. Run `jl build` after changing annotations so generated metadata includes them.
+
+## Constraints
+
+| Annotation | Applies to | Passes when |
+| --- | --- | --- |
+| `@NotNull()` | Any nullable value | Value is not `null`. |
+| `@NotEmpty()` | `String`, `Iterable`, `Map` | Value is non-null and has at least one element or character. |
+| `@NotBlank()` | `String` | Value is non-null and contains non-whitespace characters. |
+| `@Email({pattern})` | `String` | Value is a valid email; `null` is ignored unless combined with `@NotNull`. |
+| `@Size({min, max})` | `String`, collections, maps | Length or element count is within the inclusive range. |
+| `@Min(value)` | `num` | Value is greater than or equal to `value`. |
+| `@Max(value)` | `num` | Value is less than or equal to `value`. |
+| `@Positive()` | `num` | Value is greater than `0`. |
+| `@Negative()` | `num` | Value is less than `0`. |
+| `@Pattern(regexp)` | `String` | Value matches the regular expression. |
+| `@InFuture()` | `DateTime` | Date is in the future. |
+| `@InPast()` | `DateTime` | Date is in the past. |
+
+Every constraint accepts `message:` to override its default message and `groups:` to assign validation groups:
+
+```dart
+class CreateUser {
+  @NotBlank()
+  String name;
+
+  @Email(message: 'Enter a valid work email')
+  String email;
+
+  @Size(min: 8, max: 72)
+  String password;
+
+  @Min(18)
+  int age;
+
+  @Pattern(r'^[a-z0-9-]+$', message: 'Username may only contain lowercase letters, digits, and dashes')
+  String username;
+
+  CreateUser({
+    required this.name,
+    required this.email,
+    required this.password,
+    required this.age,
+    required this.username,
+  });
+}
+```
+
+`null` values pass most constraints; combine `@NotNull()` with `@Email()` or `@Size()` when a field is mandatory. In web handlers, annotate the parameter with `@Validated()` to trigger validation before the method body runs.
+
+## Validating method parameters
+
+`@Validated` marks a method or parameter for interception:
+
+```dart
+@Service()
+class UserService {
+  @Validated()
+  Future<User> register(@Validated() CreateUser draft) async {
+    return _users.save(User()..name = draft.name..email = draft.email);
+  }
+
+  Future<void> updateEmail(
+    @Validated() @NotNull() String userId,
+    @Validated() @Email() String email,
+  ) async {
+    // runs only when both parameters satisfy their constraints
+  }
+}
+```
+
+- On a **method**, `@Validated()` validates parameters that carry constraints or `@Validated()`.
+- On a **parameter**, `@Validated()` triggers validation of that parameter.
+- No `@Validated()` is needed on a constraint annotation itself; constraints attach to a parameter or field.
+
+In `jetleaf_web`, request-body DTOs with constraints are validated during argument resolution. A violation raises `ConstraintViolationException`, which the default web exception handling maps to a client error; add an `@ExceptionHandler` in your `@RestControllerAdvice` to return a structured `422` or `400` payload.
+
+## Nested objects with `@Valid`
+
+By default validation does not recurse into nested objects. Annotate a field or parameter with `@Valid()` to cascade validation to the nested object's constraints:
+
+```dart
+class OrderRequest {
+  @Valid()
+  @NotNull()
+  ShippingAddress address;
+
+  @Size(min: 1)
+  List<OrderLine> lines;
+}
+
+class ShippingAddress {
+  @NotBlank()
+  String street;
+
+  @NotBlank()
+  String city;
+
+  @Pattern(r'^\d{5}$')
+  String postalCode;
+}
+```
+
+`@Valid` can take group types, for example `@Valid([ClassType<AdminGroup>()])`, to cascade with selected groups.
+
+## Validation groups
+
+Groups let one model carry different rules for different operations. Pass group classes to `@Validated` or set `groups:` on a constraint:
+
+```dart
+final class CreateGroup {}
+final class UpdateGroup {}
+
+class Account {
+  @NotNull(groups: [ClassType<CreateGroup>()])
+  @Validated()
+  String? id;
+
+  @NotBlank(groups: [ClassType<CreateGroup>(), ClassType<UpdateGroup>()])
+  String name;
+
+  @Email(groups: [ClassType<CreateGroup>()])
+  String email;
+
+  Account({this.id, required this.name, required this.email});
+}
+
+@Validated([ClassType<CreateGroup>()])
+Future<Account> create(@Validated([ClassType<CreateGroup>()]) Account draft) async {
+  return _accounts.save(draft);
+}
+```
+
+Constraints without explicit groups belong to `DefaultGroup`. When a validation call specifies groups, only constraints in those groups are evaluated.
+
+## Validation reports and exceptions
+
+`ValidationFactory` is the validator pod (`jetleaf.validation.factory`). You can validate programmatically:
+
+```dart
+final validator = ValidationFactory();
+final report = validator.validate(user, Class<User>(), {ClassType<CreateGroup>()});
+
+if (!report.isValid()) {
+  for (final violation in report.getViolations()) {
+    print('${violation.getPropertyPath()}: ${violation.getMessage()}');
+  }
+}
+
+final emailErrors = report.getViolationsForProperty('email');
+```
+
+When a `@Validated` method is intercepted, a failed report is thrown as `ConstraintViolationException` with the `report` property. In a service or advice handler:
+
+```dart
+try {
+  await _users.register(draft);
+} on ConstraintViolationException catch (e) {
+  final violations = e.report.getViolations();
+  // map to API error fields
+}
+```
+
+`Validator` also offers `validateProperty(target, targetClass, propertyName, [groups])`. To check a single value against one annotation, call its `ConstraintValidator.isValid`.
+
+## Custom constraints
+
+Define an annotation by extending `WhenValidating`, then implement a `ConstraintValidator<Annotation, ValueType>` and attach it with `@Constraint([...])`:
+
+```dart
+@Target({TargetKind.field, TargetKind.parameter})
+@Constraint([StrongPasswordConstraintValidator()])
+final class StrongPassword extends WhenValidating {
+  const StrongPassword({super.message = 'Password is too weak', super.groups, super.payloads});
+}
+
+final class StrongPasswordConstraintValidator
+    implements ConstraintValidator<StrongPassword, String> {
+  const StrongPasswordConstraintValidator();
+
+  @override
+  bool isValid(String? value, StrongPassword annotation, ValidationContext context) {
+    if (value == null || value.length < 12) return false;
+    return RegExp(r'[A-Z]').hasMatch(value) && RegExp(r'[0-9]').hasMatch(value);
+  }
+}
+```
+
+Use `@StrongPassword()` on fields or method parameters like any built-in constraint. Validators should be stateless and thread-safe. `message` supports property interpolation such as `{min}` and `{max}` through `getMessage(properties)`.
+
+`@Constraint` takes a list of validators. Built-in constraints and custom annotations can each carry multiple validators when one rule needs several checks.
+
+## Next steps
+
+- [Error handling](../web/error-handling.md)
+- [Jetson object mapping](./jetson.md)
+- [Security](./security.md)

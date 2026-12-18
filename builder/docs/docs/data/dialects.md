@@ -1,0 +1,184 @@
+---
+title: Dialects, clients, and pooling
+description: Choose a SQL or document dialect, implement DatabaseClient, and pool connections safely with DefaultConnectionPool.
+---
+
+# Dialects, clients, and pooling
+
+`jetleaf_data` runs queries through a small set of infrastructure contracts: a `DatabaseDialect` that renders engine-specific queries and DDL, a `DatabaseClient` that executes them, and a `ConnectionFactory`/pool that provides connections. Implementations are supplied by the application or by integration packages; the core data package stays engine-agnostic.
+
+## Dialect isolation
+
+Concrete dialects are exported from dedicated libraries so unrelated engines never enter your import namespace:
+
+```dart
+// PostgreSQL application
+import 'package:jetleaf_data/postgres.dart';
+
+// MySQL or MariaDB application
+import 'package:jetleaf_data/mysql.dart';
+
+// SQLite application
+import 'package:jetleaf_data/sqlite.dart';
+
+// MongoDB application
+import 'package:jetleaf_data/mongo.dart';
+```
+
+Each dialect library also exports `sql.dart` or `document.dart` for the relevant base contracts. Import `jetleaf_data.dart` for the engine-agnostic annotations, repositories, paging, transactions, and migrations.
+
+## Built-in dialects
+
+| Dialect class | Library | Placeholders | Identifiers | Auto increment | `RETURNING` |
+| --- | --- | --- | --- | --- | --- |
+| `PostgreSqlDialect` | `postgres.dart` | `$1, $2…` | `"users"` | `BIGSERIAL` | Yes |
+| `MySqlDialect` | `mysql.dart` | `?` | `` `users` `` | `BIGINT AUTO_INCREMENT` | No |
+| `SqliteDialect` | `sqlite.dart` | `?` | `"users"` | `INTEGER PRIMARY KEY AUTOINCREMENT` | Yes |
+| `MongoDialect` | `mongo.dart` | Document filters | Collection names | — | — |
+
+Each dialect also has a matching type mapper (`PostgresTypeMapper`, `MySqlTypeMapper`, `SqliteTypeMapper`, `MongoTypeMapper`) that maps Dart types to engine column or document types.
+
+Shared dialect contracts:
+
+- `DatabaseDialect` — base contract: `getName()`, `isRelational()`, identifier escaping, `renderQuery(QueryCriteria)`, DDL builders, and `getTypeMapper()`.
+- `SqlDialect` — relational-specific behavior, including placeholder style and `buildCreateTableQuery`, `buildCreateIndexQuery`, `buildDropTableQuery`, `buildAddColumnQuery`.
+- `DocumentDialect` — document query rendering and collection naming.
+
+## The dialect registry
+
+`DefaultDialectRegistry` is pre-configured with lazy factories under these names:
+
+| Names | Dialect |
+| --- | --- |
+| `postgresql`, `postgres` | `PostgreSqlDialect` |
+| `mysql`, `mariadb` | `MySqlDialect` |
+| `sqlite` | `SqliteDialect` |
+| `mongodb`, `mongo` | `MongoDialect` |
+
+Resolve a dialect by name or URL, or register your own:
+
+```dart
+final registry = DialectRegistry.instance; // shared registry
+
+final dialect = registry.getDialect('postgres');
+final byUrl = registry.getDialectForUrl('jdbc:postgresql://localhost/app');
+
+registry.register('cockroachdb', CockroachDbDialect.new);
+```
+
+When the `DefaultDialectRegistry` is constructed with `defaults()`, the built-in names are available. `DialectRegistry` pods registered in the application context are used by the repository factory. The default fallback dialect when none is configured is SQLite, the embedded zero-configuration option.
+
+## Implementing `DatabaseClient`
+
+A `DatabaseClient` is the execution boundary used by repositories, migrations, and transaction management. Implement it to adapt a driver such as `postgres`, `mysql_client`, `sqlite3`, or a MongoDB driver:
+
+```dart
+final class PgDatabaseClient extends DatabaseClient {
+  PgDatabaseClient(this._connection);
+
+  final Object _connection; // your driver's connection
+
+  @override
+  Future<QueryResult> query(String sql, {List<Object?> parameters = const []}) async {
+    final rows = await _runQuery(sql, parameters);
+    return QueryResult.fromRows(rows);
+  }
+
+  @override
+  Future<int> execute(String sql, {List<Object?> parameters = const []}) async {
+    final affected = await _runUpdate(sql, parameters);
+    return affected;
+  }
+
+  // Override beginTransaction, commitTransaction, rollbackTransaction,
+  // setReadOnly, and getLastInsertId when the driver supports them.
+}
+```
+
+| Member | Purpose |
+| --- | --- |
+| `query(sql, {parameters})` | Run a statement returning rows as a `QueryResult`. |
+| `execute(sql, {parameters})` | Run a mutation or DDL statement and return affected rows. |
+| `beginTransaction()`, `commitTransaction()`, `rollbackTransaction()` | Transaction control on the connection. |
+| `setReadOnly(bool)` | Request a read-only session where supported. |
+| `getLastInsertId()` / `lastInsertId()` | Last generated numeric key. |
+| `insertDocument`, `updateDocuments`, `deleteDocuments`, `findDocuments`, `countDocuments` | Document-store operations, defaulting to `UnsupportedOperationException`. |
+| `close()` | Release resources. |
+
+`QueryResult` wraps rows (each a `Map<String, Object?>`), affected rows, and total rows. Use `getRows()`, `getAffectedRows()`, `isEmpty()`, `isNotEmpty()`, `getLength()`, `getFirst()`, and `getSingle()`.
+
+## Connection pooling
+
+`DefaultConnectionPool` reuses `DatabaseClient` instances and bounds concurrency:
+
+```dart
+final pool = DefaultConnectionPool(
+  clientFactory: () async => PgDatabaseClient(await openConnection()),
+  configuration: const PoolConfiguration(
+    maxConnections: 20,
+    connectionTimeout: Duration(seconds: 10),
+    validateOnCheckout: true,
+    validationQuery: 'SELECT 1',
+  ),
+);
+```
+
+`PoolConfiguration` options:
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `maxConnections` | `10` | Maximum physical connections the pool opens. |
+| `connectionTimeout` | `30s` | Maximum wait for a connection before `CannotGetDatabaseConnectionException`. |
+| `validateOnCheckout` | `true` | Validate idle connections before handing them out. |
+| `validationQuery` | `SELECT 1` | Probe statement used for validation. |
+
+Behavior:
+
+- Checkouts beyond capacity wait up to `connectionTimeout`, then fail with `CannotGetDatabaseConnectionException`.
+- A `PooledConnection` delegates all client operations to its underlying connection.
+- When a lease returns to the pool, any uncommitted transaction is rolled back and idle connections are validated with `validationQuery` before reuse.
+- The pool implements `DisposablePod`, so it drains and closes connections when the application shuts down.
+
+Implementations can also provide their own `ConnectionFactory` or `ConnectionPool`. The pool is accepted anywhere a `DatabaseClient` or `ConnectionFactory` is expected.
+
+## Configuring data with `DataConfigurer`
+
+Register a `DataConfigurer` subclass as a pod to customize engine wiring at startup:
+
+```dart
+@Configuration()
+class DataSetup extends DataConfigurer {
+  @override
+  void configureDialects(DialectRegistry registry) {
+    registry.register('cockroachdb', CockroachDbDialect.new);
+  }
+
+  @override
+  void configureTypeConverters(TypeConverterRegistry registry) {
+    registry.register(const MoneyConverter());
+  }
+
+  @override
+  void configureEntityMetadata(EntityMetadataRegistry registry) {
+    // inspect or pre-register metadata
+  }
+
+  @override
+  void configureRepositoryContext(ConfigurableRepositoryContext context) {
+    // customize repository definitions
+  }
+}
+```
+
+## Choosing a dialect
+
+- Match the dialect to the engine your `DatabaseClient` talks to. The dialect renders SQL; the client executes it.
+- Use the dialect that matches the driver's placeholder style so generated SQL binds parameters correctly.
+- Import only the dialect library your application uses.
+- In tests, `SqliteDialect` over an in-memory driver gives fast, isolated persistence tests; production can target PostgreSQL or MySQL with the same repository code.
+
+## Next steps
+
+- [Migrations and schema management](./migrations.md)
+- [Queries](./queries.md)
+- [Data overview](./overview.md)

@@ -50,3 +50,4 @@
 **/_jetleaf/test/
 # Node dependencies (never commit)
 **/node_modules/
+.gstack/
