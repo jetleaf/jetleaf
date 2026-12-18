@@ -23,9 +23,7 @@ class MyApplication implements CommandLineRunner {
 }
 
 void main(List<String> args) async {
-  final app = JetleafApplication(MyApplication())
-    ..setApplicationType(ApplicationType.NONE);
-  final context = await app.create(args);
+  final context = await JetleafApplication.run(MyApplication(), args);
   await JetleafApplication.exit(context!, []);
 }
 `;
@@ -82,9 +80,7 @@ class JobApplication implements CommandLineRunner {
 }
 
 void main(List<String> args) async {
-  final app = JetleafApplication(JobApplication())
-    ..setApplicationType(ApplicationType.NONE);
-  final context = await app.create(args);
+  final context = await JetleafApplication.run(JobApplication(), args);
   await JetleafApplication.exit(context!, []);
 }
 `;

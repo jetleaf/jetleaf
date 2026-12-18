@@ -39,10 +39,12 @@ export default function Platform() {
       <PageSection title="Application types">
         <p>
           <code>JetleafApplication</code> decides what to start from
-          <code>ApplicationType</code>. <code>WEB</code> starts the embedded
-          HTTP server. <code>NONE</code>, named <code>CLI</code>, skips the
-          server and runs your runners, which is what a command-line tool,
-          worker or batch job needs.
+          <code>ApplicationType</code>. By default it detects{' '}
+          <code>WEB</code> when jetleaf_web is present and <code>NONE</code>{' '}
+          otherwise; <code>jetleaf.application.type</code> overrides it.{' '}
+          <code>WEB</code> starts the embedded HTTP server. <code>NONE</code>,
+          named <code>CLI</code>, skips the server and runs your runners, which
+          is what a command-line tool, worker or batch job needs.
         </p>
         <CardGrid>
           <Card title="Web" to="/platform/web">
