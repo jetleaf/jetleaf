@@ -5,11 +5,42 @@ import MarketingPage from '@site/src/components/MarketingPage';
 import styles from './styles.module.css';
 
 const stages = [
-  { title: 'Filters', detail: 'CORS, CSRF, security' },
-  { title: 'Dispatcher', detail: 'route + interceptors' },
-  { title: 'Binding', detail: '@PathVariable, @Body' },
-  { title: 'Controller', detail: 'returns a value' },
-  { title: 'Response', detail: 'JSON, view, bytes' },
+  { title: 'Filters', detail: 'security, CORS, CSRF' },
+  { title: 'Dispatcher', detail: 'finds the handler' },
+  { title: 'Binding', detail: 'reads the request' },
+  { title: 'Controller', detail: 'your method' },
+  { title: 'Response', detail: 'JSON, HTML, bytes' },
+];
+
+const chapters = [
+  {
+    word: 'Bind',
+    title: 'Every part of the request has a name.',
+    text: 'Path variables, query parameters, headers, cookies, bodies, multipart parts, matrix variables, session and request attributes. Parameters are bound by annotation, so the source is explicit and the types are checked.',
+    to: '/docs/web/request-handling',
+    link: 'Request handling',
+  },
+  {
+    word: 'Filter',
+    title: 'Everything around the handler is a filter or an interceptor.',
+    text: 'Filters wrap the whole request. Interceptors run before and after the handler. CORS, CSRF and the security chain plug into the same pipeline instead of living in a parallel stack.',
+    to: '/docs/web/middleware',
+    link: 'Middleware',
+  },
+  {
+    word: 'Respond',
+    title: 'Return a value and let the handler decide.',
+    text: 'A plain object is serialized. ResponseBody sets the status and headers. A view name or Renderable renders HTML. Content negotiation chooses between JSON, XML and YAML from what the client accepts.',
+    to: '/docs/web/responses',
+    link: 'Responses',
+  },
+  {
+    word: 'Recover',
+    title: 'One advice class for every error.',
+    text: 'RestControllerAdvice maps exceptions to responses in one place. The resolver chain falls back to built-in handlers when nothing matches, so a missing route and a thrown domain error both produce a defined response.',
+    to: '/docs/web/error-handling',
+    link: 'Error handling',
+  },
 ];
 
 function RequestFlow() {
@@ -91,7 +122,7 @@ function RequestFlow() {
         Exception resolvers
       </text>
       <text x="625" y="231" textAnchor="middle" className={styles.nodeDetail}>
-        @ExceptionHandler, built-ins
+        maps errors to responses
       </text>
     </svg>
   );
@@ -113,6 +144,24 @@ export default function Web() {
           Exceptions branch to the resolvers.
         </p>
         <RequestFlow />
+      </div>
+
+      <div className={styles.chapters}>
+        {chapters.map((chapter) => (
+          <div key={chapter.word} className={styles.chapter}>
+            <span className={styles.chapterWord}>{chapter.word}</span>
+            <div className={styles.chapterBody}>
+              <h2 className={styles.chapterHeading}>{chapter.title}</h2>
+              <p className={styles.chapterText}>{chapter.text}</p>
+              <Link className={styles.chapterLink} to={chapter.to}>
+                {chapter.link} <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.closing}>
         <div className={styles.actions}>
           <Link className={styles.primaryAction} to="/docs/web/overview">
             Web reference <ArrowRight size={15} />
