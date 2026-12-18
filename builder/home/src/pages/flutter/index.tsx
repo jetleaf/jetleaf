@@ -97,24 +97,37 @@ export default function DartAndFlutter() {
       lead="A Jetleaf API and a Flutter app are both Dart. Share the parts that are language, not platform: models, DTOs, validation, pure services and API contracts."
     >
       <div className={styles.section}>
-        <div className={styles.values}>
-          <div className={styles.value}>
-            <span className={styles.valueWord}>Shared</span>
-            <p className={styles.valueText}>
-              One package that neither the server nor the app owns.
+        <h2 className={styles.sectionHeading}>Where does it go?</h2>
+        <div className={styles.decision}>
+          <div className={styles.decisionStep}>
+            <p className={styles.decisionText}>
+              <span className={styles.decisionNumber}>01</span>
+              Imports Flutter, a widget or a plugin?
             </p>
+            <span className={styles.decisionOutcome}>
+              <span className={`${styles.outcomeDot} ${styles.outcomeApp}`} />
+              app/
+            </span>
           </div>
-          <div className={styles.value}>
-            <span className={styles.valueWord}>Typed</span>
-            <p className={styles.valueText}>
-              The analyzer checks both builds against the same model.
+          <div className={styles.decisionStep}>
+            <p className={styles.decisionText}>
+              <span className={styles.decisionNumber}>02</span>
+              Imports dart:io, a database or a Jetleaf package?
             </p>
+            <span className={styles.decisionOutcome}>
+              <span className={`${styles.outcomeDot} ${styles.outcomeServer}`} />
+              server/
+            </span>
           </div>
-          <div className={styles.value}>
-            <span className={styles.valueWord}>Portable</span>
-            <p className={styles.valueText}>
-              No dart:io, no widgets and no plugins in shared code.
+          <div className={styles.decisionStep}>
+            <p className={styles.decisionText}>
+              <span className={styles.decisionNumber}>03</span>
+              Needs neither?
             </p>
+            <span className={styles.decisionOutcome}>
+              <span className={`${styles.outcomeDot} ${styles.outcomeShared}`} />
+              shared/
+            </span>
           </div>
         </div>
       </div>

@@ -250,36 +250,75 @@
 }
 
 
-/* Value strip */
+/* Where does it go */
 
-.values {
+.decision {
+  margin-top: 1.25rem;
+  border-left: 1px solid var(--jl-border);
+}
+
+.decisionStep {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.1rem 0 1.1rem 1.5rem;
+  border-bottom: 1px solid var(--jl-border);
 }
 
-.value {
-  padding-top: 1rem;
-  border-top: 2px solid var(--jl-brand);
+.decisionStep::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  background: var(--jl-brand);
 }
 
-.valueWord {
-  display: block;
-  font-family: var(--jl-font-display-family);
-  font-size: clamp(1.6rem, 2.6vw, 2.1rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--jl-text);
-  margin-bottom: 0.65rem;
-}
-
-.valueText {
+.decisionText {
   margin: 0;
   font-family: var(--jl-font-prose-family);
-  font-size: 0.88rem;
-  line-height: 1.6;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--jl-text);
+}
+
+.decisionNumber {
+  margin-right: 0.5rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.66rem;
+  color: var(--jl-text-subtle);
+}
+
+.decisionOutcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.75rem;
   color: var(--jl-text-muted);
+  white-space: nowrap;
+}
+
+.outcomeDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.outcomeApp {
+  background: #42a5f5;
+}
+
+.outcomeServer {
+  background: var(--jl-brand);
+}
+
+.outcomeShared {
+  background: var(--jl-text);
 }
 
 /* Dart band */
@@ -292,7 +331,6 @@
   margin: 3rem 0;
   padding: 2.75rem;
   background: #0a0a0a;
-  border: 1px solid #1c2d38;
 }
 
 .dartLogos {
