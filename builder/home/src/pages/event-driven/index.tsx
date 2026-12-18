@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import CodeWindow from '@site/src/components/CodeWindow';
 import MarketingPage, {
   NextLinks,
@@ -86,18 +86,27 @@ function EventFlow() {
       role="img"
       aria-label="A publisher sends an event to the ApplicationEventBus, which delivers it to three listeners"
     >
-      <line x1="160" y1="150" x2="320" y2="150" className={styles.edge} />
+      <line
+        x1="160"
+        y1="150"
+        x2="320"
+        y2="150"
+        pathLength="100"
+        className={`${styles.edge} ${styles.edgeFlow}`}
+      />
       <text x="240" y="140" textAnchor="middle" className={styles.edgeLabel}>
         publishEvent
       </text>
-      {listeners.map((listener) => (
+      {listeners.map((listener, index) => (
         <line
           key={listener.label}
           x1="560"
           y1="150"
           x2="690"
           y2={listener.y}
-          className={styles.edge}
+          pathLength="100"
+          className={`${styles.edge} ${styles.edgeFlow}`}
+          style={{ animationDelay: `${1.1 + index * 0.7}s` }}
         />
       ))}
 
@@ -106,19 +115,20 @@ function EventFlow() {
         Publisher
       </text>
 
-      <rect x="320" y="120" width="240" height="60" className={styles.bus} />
+      <rect x="320" y="120" width="240" height="60" className={`${styles.bus} ${styles.busPulse}`} />
       <text x="440" y="155" textAnchor="middle" className={styles.busText}>
         ApplicationEventBus
       </text>
 
-      {listeners.map((listener) => (
+      {listeners.map((listener, index) => (
         <g key={listener.label}>
           <rect
             x="690"
             y={listener.y - 25}
             width="200"
             height="50"
-            className={styles.node}
+            className={`${styles.node} ${styles.listenerPulse}`}
+            style={{ animationDelay: `${1.1 + index * 0.7}s` }}
           />
           <text
             x="790"
@@ -137,50 +147,77 @@ function EventFlow() {
 
 
 
-const busListeners = [
-  { name: 'AuditListener', order: '10' },
-  { name: 'OrderProjection', order: '20' },
-  { name: 'OrderNotifications', order: '30' },
+
+const busSteps = [
+  {
+    label: 'Register',
+    title: 'Listeners join an ordered list.',
+    text: 'A listener instance is added directly. A pod name is resolved from the pod factory and mapped to that name, so the same listener is not registered twice by accident.',
+    code: "await bus.addApplicationListener(podName: 'orderProjection');",
+  },
+  {
+    label: 'Sort',
+    title: 'Order is applied after every change.',
+    text: 'Registration and removal both re-sort the list with AnnotationAwareOrderComparator. @Order and annotation metadata decide who runs first.',
+    code: 'AnnotationAwareOrderComparator.sort(_listeners);',
+  },
+  {
+    label: 'Match',
+    title: 'Each listener decides if it cares.',
+    text: 'When an event is published, the bus asks every listener supportsEventOf(event). The listener decides from the event type.',
+    code: 'if (listener.supportsEventOf(event)) { ... }',
+  },
+  {
+    label: 'Dispatch',
+    title: 'Matching listeners are awaited in order.',
+    text: 'Dispatch is sequential. One listener finishes before the next starts, and an exception propagates to the publisher.',
+    code: 'await listener.onApplicationEvent(event);',
+  },
 ];
 
-function BusStage() {
+function BusSteps() {
+  const [active, setActive] = useState(0);
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setTimeout(() => {
+      setActive((current) => (current + 1) % busSteps.length);
+    }, 3200);
+    return () => clearTimeout(timer);
+  }, [active, reduced]);
+
+  const step = busSteps[active];
+
   return (
-    <div className={styles.stage}>
-      <svg
-        className={styles.stageSvg}
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        <path d="M15 50 H38" pathLength="100" className={styles.stageLine} />
-        <path d="M62 50 C66 50 66 20 71 20" pathLength="100" className={styles.stageLine} />
-        <path d="M62 50 H71" pathLength="100" className={styles.stageLine} />
-        <path d="M62 50 C66 50 66 80 71 80" pathLength="100" className={styles.stageLine} />
-      </svg>
-
-      <div className={`${styles.stageNode} ${styles.publisher}`}>
-        <span className={styles.publisherDot} />
-        Publisher
+    <div className={styles.stepper}>
+      <div className={styles.stepperRail} role="tablist" aria-label="How the event bus works">
+        {busSteps.map((item, index) => (
+          <button
+            key={item.label}
+            type="button"
+            role="tab"
+            aria-selected={index === active}
+            className={
+              index === active ? `${styles.step} ${styles.stepActive}` : styles.step
+            }
+            onClick={() => setActive(index)}
+          >
+            <span className={styles.stepNumber}>
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className={styles.stepLabel}>{item.label}</span>
+            {index === active && <span className={styles.stepProgress} />}
+          </button>
+        ))}
       </div>
-
-      <div className={`${styles.stageNode} ${styles.busNode}`}>
-        <span className={styles.busRing} />
-        <span className={styles.busLabel}>ApplicationEventBus</span>
+      <div key={active} className={styles.stepPanel}>
+        <h3 className={styles.stepTitle}>{step.title}</h3>
+        <p className={styles.stepText}>{step.text}</p>
+        <code className={styles.stepCode}>{step.code}</code>
       </div>
-
-      {busListeners.map((listener, index) => (
-        <div
-          key={listener.name}
-          className={`${styles.stageNode} ${styles.listenerNode}`}
-          style={{
-            top: `${20 + index * 30}%`,
-            animationDelay: `${1.2 + index * 0.9}s`,
-          }}
-        >
-          <span className={styles.listenerOrder}>{listener.order}</span>
-          <span>{listener.name}</span>
-        </div>
-      ))}
     </div>
   );
 }
@@ -305,20 +342,13 @@ export default function EventDriven() {
 
       <div className={styles.stageSection}>
         <h2 className={styles.stageHeading}>
-          An event enters. The bus finds everyone who cares.
+          Four steps from publish to listener.
         </h2>
         <p className={styles.stageText}>
-          Listeners are registered, sorted, matched by type, then awaited in
-          order. The animation follows one event through that sequence.
+          The same sequence runs for every event. Pick a step to read it, or let
+          it play.
         </p>
-        <BusStage />
-        <div className={styles.stageSteps}>
-          {['Register', 'Sort', 'Match', 'Dispatch'].map((step) => (
-            <span key={step} className={styles.stageStep}>
-              {step}
-            </span>
-          ))}
-        </div>
+        <BusSteps />
       </div>
 
       <div className={styles.split}>
