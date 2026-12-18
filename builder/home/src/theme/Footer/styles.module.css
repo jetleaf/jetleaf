@@ -122,6 +122,20 @@
   color: var(--jl-text-subtle);
 }
 
+.email {
+  font-size: 0.78rem;
+  color: var(--jl-text-muted);
+  text-decoration: none;
+  border-bottom: 1px solid var(--jl-border-strong);
+  padding-bottom: 1px;
+}
+
+.email:hover {
+  color: var(--jl-text);
+  border-bottom-color: var(--jl-brand);
+  text-decoration: none;
+}
+
 .bottomRight {
   display: flex;
   align-items: center;

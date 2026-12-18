@@ -93,6 +93,9 @@ export default function Footer(): React.ReactElement | null {
       <div className={`jl-container ${styles.bottom}`}>
         <p>{footer.copyright}</p>
         <div className={styles.bottomRight}>
+          <a className={styles.email} href="mailto:jetleaf@hapnium.com">
+            jetleaf@hapnium.com
+          </a>
           <p className={styles.note}>Dart 3.9+ · No runtime reflection</p>
           <div className={styles.social} aria-label="Jetleaf on social media">
             {socials.map((social) => (
