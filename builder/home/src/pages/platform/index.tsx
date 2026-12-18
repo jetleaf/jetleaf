@@ -77,6 +77,11 @@ const areas = [
     desc: 'Short-lived function entries that reuse the container without starting a server.',
     to: '/serverless',
   },
+  {
+    title: 'Dart and Flutter',
+    desc: 'Share models, validation and pure Dart between the API and a Flutter app.',
+    to: '/flutter',
+  },
 ];
 
 

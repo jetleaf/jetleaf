@@ -1,0 +1,250 @@
+.section {
+  padding: 3.5rem 0;
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.sectionHeading {
+  font-family: var(--jl-font-display-family);
+  font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin: 0 0 0.85rem;
+  color: var(--jl-text);
+}
+
+.sectionText {
+  max-width: 64ch;
+  margin: 0;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--jl-text-muted);
+}
+
+/* Diagram */
+
+.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 1.5rem;
+}
+
+.hubLine {
+  stroke: var(--jl-border-strong);
+  stroke-width: 1;
+}
+
+.hubNode {
+  fill: var(--jl-canvas);
+  stroke: var(--jl-border);
+  stroke-width: 1;
+}
+
+.hubCore {
+  fill: var(--jl-brand);
+  stroke: var(--jl-brand);
+  stroke-width: 1;
+}
+
+.hubText {
+  fill: var(--jl-text);
+  font-family: var(--jl-font-display-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hubSub {
+  fill: var(--jl-text-muted);
+  font-family: var(--jl-font-mono);
+  font-size: 10.5px;
+}
+
+.hubCoreText {
+  fill: #0a0a0a;
+  font-family: var(--jl-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hubCoreSub {
+  fill: rgba(10, 10, 10, 0.72);
+}
+
+/* Share / keep apart */
+
+.shareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem;
+}
+
+.shareColumn {
+  padding-top: 1rem;
+  border-top: 2px solid var(--jl-brand);
+}
+
+.shareTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin: 0 0 0.9rem;
+  color: var(--jl-text);
+}
+
+.shareList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.shareList li {
+  position: relative;
+  padding-left: 1rem;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--jl-text-muted);
+}
+
+.shareList li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  background: var(--jl-brand);
+}
+
+/* Split sections */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: center;
+  padding: 3.5rem 0;
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.splitReverse > :first-child {
+  order: 2;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--jl-text);
+  text-decoration: none;
+  border-bottom: 2px solid var(--jl-brand);
+  padding-bottom: 2px;
+}
+
+.link:hover {
+  color: var(--jl-color-accent-deep);
+  text-decoration: none;
+}
+
+/* Rule */
+
+.ruleSection {
+  padding: 3rem 0;
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.ruleText {
+  max-width: 72ch;
+  margin: 0;
+  font-family: var(--jl-font-display-family);
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--jl-text);
+}
+
+/* Actions */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 2rem 0 0;
+}
+
+.primaryAction,
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1.35rem;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--jl-radius-none);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+
+.primaryAction {
+  background: var(--jl-color-primary);
+  color: var(--jl-color-on-primary);
+}
+
+.primaryAction:hover {
+  background: #2a2a2a;
+  color: var(--jl-color-on-primary);
+  text-decoration: none;
+}
+
+.secondaryAction {
+  border: 2px solid var(--jl-color-primary);
+  color: var(--jl-color-primary);
+  background: transparent;
+}
+
+.secondaryAction:hover {
+  background: var(--jl-surface);
+  color: var(--jl-color-primary);
+  text-decoration: none;
+}
+
+[data-theme='dark'] .primaryAction {
+  background: var(--jl-brand);
+  color: var(--jl-on-brand);
+}
+
+[data-theme='dark'] .primaryAction:hover {
+  background: #16a34a;
+  color: var(--jl-on-brand);
+}
+
+[data-theme='dark'] .secondaryAction {
+  border-color: var(--jl-brand);
+  color: var(--jl-brand);
+}
+
+@media (max-width: 900px) {
+  .shareGrid {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .splitReverse > :first-child {
+    order: 0;
+  }
+}

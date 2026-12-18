@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
@@ -18,6 +18,7 @@ function formatDate(value: string): string {
 
 export default function PackageDetail({ packageName }: { packageName: string }) {
   const logoUrl = useBaseUrl('/img/logo.png');
+  const [active, setActive] = useState('Overview');
   const pkg = getPackage(packageName);
 
   if (!pkg) {
@@ -95,14 +96,25 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             </div>
           </header>
 
-          <nav className={styles.tabs}>
-            <a href="#overview">Overview</a>
-            <a href="#learn">Learn</a>
-            <a href="#support">Support</a>
-            <a href="#versions">Versions</a>
+          <nav className={styles.tabs} role="tablist">
+            {['Overview', 'Learn', 'Support', 'Versions'].map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={active === tab}
+                className={
+                  active === tab ? `${styles.tab} ${styles.tabActive}` : styles.tab
+                }
+                onClick={() => setActive(tab)}
+              >
+                {tab}
+              </button>
+            ))}
           </nav>
 
-          <section id="overview" className={styles.section}>
+          {active === 'Overview' && (
+          <section className={styles.section}>
             <p className={styles.description}>{descriptionOf(pkg)}</p>
             <dl className={styles.meta}>
               <div>
@@ -137,7 +149,9 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             )}
           </section>
 
-          <section id="learn" className={styles.section}>
+          )}
+          {active === 'Learn' && (
+          <section className={styles.section}>
             <h2 className={styles.subheading}>Learn</h2>
             <ul className={styles.links}>
               <li>
@@ -156,7 +170,9 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             </ul>
           </section>
 
-          <section id="support" className={styles.section}>
+          )}
+          {active === 'Support' && (
+          <section className={styles.section}>
             <h2 className={styles.subheading}>Support</h2>
             <ul className={styles.links}>
               <li>
@@ -180,7 +196,9 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             </ul>
           </section>
 
-          <section id="versions" className={styles.section}>
+          )}
+          {active === 'Versions' && (
+          <section className={styles.section}>
             <h2 className={styles.subheading}>Versions</h2>
             <ul className={styles.versionList}>
               {versions.map((version) => (
@@ -200,6 +218,7 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
               </a>
             </p>
           </section>
+          )}
         </div>
       </main>
     </Layout>

@@ -112,6 +112,7 @@ const config: Config = {
             { label: 'Event-driven', to: '/event-driven' },
             { label: 'Web', to: '/web' },
             { label: 'Serverless', to: '/serverless' },
+            { label: 'Dart and Flutter', to: '/flutter' },
           ],
         },
         {
