@@ -2,7 +2,7 @@
   position: relative;
   overflow: hidden;
   padding: 4.5rem 0 3.5rem;
-  border-bottom: 1px solid var(--jl-border);
+  /* border-bottom: 1px solid var(--jl-border); */
   background: var(--jl-canvas);
 }
 
@@ -50,7 +50,7 @@
 
 .section {
   padding: 2.6rem 0;
-  border-bottom: 1px solid var(--jl-border);
+  /* border-bottom: 1px solid var(--jl-border); */
 }
 
 .section:last-child {

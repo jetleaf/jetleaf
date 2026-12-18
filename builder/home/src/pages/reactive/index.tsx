@@ -45,7 +45,7 @@ export default function Reactive() {
       docs={[
         { label: 'Web overview', to: '/docs/web/overview' },
         { label: 'REST client', to: '/docs/web/rest-client' },
-        { label: 'Platform: event-driven', to: '/platform/event-driven' },
+        { label: 'Platform: event-driven', to: '/event-driven' },
       ]}
     />
   );

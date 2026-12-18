@@ -50,7 +50,6 @@ export default function Cloud() {
       limits="There is no Spring Cloud Config, Eureka or Gateway equivalent in Jetleaf. Use the platform (Kubernetes DNS, Consul, etcd) and the packages above."
       docs={[
         { label: 'Deployment guide', to: '/docs/guides/deployment' },
-        { label: 'Platform: microservices', to: '/platform/microservices' },
         { label: 'Configuration', to: '/docs/core-concepts/configuration' },
       ]}
     />

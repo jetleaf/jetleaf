@@ -52,7 +52,7 @@ export default function Batch() {
       ]}
       limits="Jetleaf has no chunk-oriented batch framework with readers, writers and restart metadata like Spring Batch. You compose jobs from runners, repositories and the packages above."
       docs={[
-        { label: 'Tooling', to: '/platform/tooling' },
+        { label: 'Tooling', to: '/tooling' },
         { label: 'Scheduling', to: '/docs/ecosystem/scheduling' },
         { label: 'Retry', to: '/docs/ecosystem/retry' },
         { label: 'Transactions', to: '/docs/data/transactions' },

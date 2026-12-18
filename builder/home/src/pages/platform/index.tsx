@@ -84,44 +84,39 @@ void main() {
 
 const areas = [
   {
-    title: 'Microservices',
-    desc: 'Independently deployable services, with discovery, RPC and messaging from Dart packages.',
-    to: '/platform/microservices',
-  },
-  {
     title: 'Event-driven',
     desc: 'In-process application events, plus broker clients when events must survive a restart.',
-    to: '/platform/event-driven',
+    to: '/event-driven',
   },
   {
     title: 'Web',
     desc: 'Controllers, routing, request binding, responses, filters, uploads and error handling.',
-    to: '/platform/web',
+    to: '/web',
   },
   {
     title: 'Serverless',
     desc: 'Short-lived function entries that reuse the container without starting a server.',
-    to: '/platform/serverless',
+    to: '/serverless',
   },
   {
     title: 'Batch',
     desc: 'Finite data jobs with runners, exit codes, transactions, retries and scheduling.',
-    to: '/platform/batch',
+    to: '/batch',
   },
   {
     title: 'Reactive',
     desc: "What Dart's async model gives you, what reactive streams add, and where the line is.",
-    to: '/platform/reactive',
+    to: '/reactive',
   },
   {
     title: 'AI',
     desc: 'Model SDKs, vector stores and prompt endpoints wired through the container.',
-    to: '/platform/ai',
+    to: '/ai',
   },
   {
     title: 'Cloud',
     desc: 'External configuration, containers, provider SDKs and the twelve-factor basics.',
-    to: '/platform/cloud',
+    to: '/cloud',
   },
 ];
 

@@ -45,7 +45,7 @@ export default function Serverless() {
       limits="Cold starts and the per-request lifecycle belong to the platform. Do not start schedulers or long-lived connection pools inside a function, and do not assume the previous invocation's memory."
       docs={[
         { label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' },
-        { label: 'Cloud', to: '/platform/cloud' },
+        { label: 'Cloud', to: '/cloud' },
         { label: 'AOT compilation', to: '/docs/core-concepts/aot' },
       ]}
     />

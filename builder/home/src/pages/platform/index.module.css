@@ -14,7 +14,11 @@
 }
 
 .pillar:last-child {
-  border-bottom: 1px solid var(--jl-border);
+  border-bottom: none;
+}
+
+.pillar:first-child {
+  border-top: none;
 }
 
 .pillarHead {
