@@ -1,28 +1,11 @@
-# Dependencies
-node_modules/
-jspm_packages/
-bower_components/
-
-# Build output
-dist/
+# Docusaurus
+.docusaurus/
 build/
-out/
-target/
-tmp/
-temp/
+.cache/
+node_modules/
 
-# System files
-.DS_Store
-Thumbs.db
-
-# Logs & diagnostics
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-logs/
-*.log
+# Generated API reference (built from dartdoc output)
+static/api/
 
 # Environment variables
 .env
@@ -35,40 +18,10 @@ logs/
 *.swp
 *.swo
 
-# Coverage reports
-coverage/
-.nyc_output/
+# System files
+.DS_Store
+Thumbs.db
 
-# Cache
-.cache/
-.next/
-.nuxt/
-.svelte-kit/
-storybook-static/
-.temp/
-parcel-cache/
-.cache-loader/
-.pnpm-store/
-
-# TypeScript artifacts
-*.tsbuildinfo
-
-# Runtime data
-pids/
-*.pid
-*.seed
-*.pid.lock
-
-# Optional package managers
-.yarn/
-.pnp.*
-.pnpm-debug.log
-
-# Optional lock files (enable per workflow preference)
-package-lock.json
-yarn.lock
-pnpm-lock.yaml
-
-# Misc
-*.tgz
-*.orig
+# Logs
+*.log
+npm-debug.log*
