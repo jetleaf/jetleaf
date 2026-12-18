@@ -208,15 +208,15 @@ function useTypedCode(code: string) {
     let restart: ReturnType<typeof setTimeout> | undefined;
 
     const step = () => {
-      index = Math.min(code.length, index + 3);
+      index = Math.min(code.length, index + 1);
       setText(code.slice(0, index));
       if (index >= code.length) {
         if (timer) clearInterval(timer);
         restart = setTimeout(() => {
           index = 0;
           setText('');
-          timer = setInterval(step, 16);
-        }, 1600);
+          timer = setInterval(step, 12);
+        }, 1400);
       }
     };
 
@@ -301,11 +301,16 @@ function AppTypeShowcase() {
           </div>
         </div>
 
-        <article key={active} className={styles.showcasePanel}>
-          <div className={styles.showcaseHead}>
+        <div key={active} className={styles.showcaseStage}>
+          <div className={styles.showcaseIntro}>
             <span className={styles.showcaseLabel}>{current.label}</span>
+            <p className={styles.showcaseText}>{current.text}</p>
+            <ul className={styles.showcaseList}>
+              {current.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
           </div>
-          <p className={styles.showcaseText}>{current.text}</p>
           <div className={styles.showcaseCode}>
             <div className={styles.showcaseCodeSizer} aria-hidden="true">
               <CodeWindow code={current.code} filename={current.filename} />
@@ -318,12 +323,7 @@ function AppTypeShowcase() {
               />
             </div>
           </div>
-          <ul className={styles.showcaseList}>
-            {current.items.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-        </article>
+        </div>
       </div>
     </section>
   );

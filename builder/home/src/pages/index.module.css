@@ -1938,3 +1938,20 @@
   outline: 2px solid var(--jl-brand);
   outline-offset: 2px;
 }
+
+/* Showcase stage: subtitle block above code-only window */
+
+.showcaseStage {
+  animation: showcaseIn 0.35s ease both;
+}
+
+.showcaseIntro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 1.25rem;
+}
+
+.showcaseIntro .showcaseList {
+  margin-top: 0.25rem;
+}
