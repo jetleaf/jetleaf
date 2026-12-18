@@ -7,27 +7,6 @@ import CodeWindow from '@site/src/components/CodeWindow';
 import { ArrowRight } from 'lucide-react';
 import styles from './index.module.css';
 
-const heroCode = `
-import 'package:jetleaf/jetleaf.dart';
-
-@JetleafApplicationStarter()
-class MyApplication implements CommandLineRunner {
-  final ReportService _reports;
-
-  MyApplication(this._reports);
-
-  @override
-  Future<void> run(List<String> args) async {
-    await _reports.generate(args);
-  }
-}
-
-void main(List<String> args) async {
-  final context = await JetleafApplication.run(MyApplication(), args);
-  await JetleafApplication.exit(context!, []);
-}
-`;
-
 const webShowcaseCode = `
 @RestController('/jobs')
 class JobController {
@@ -232,6 +211,10 @@ function useTypedCode(code: string) {
 }
 
 function Hero() {
+  const [active, setActive] = useState<'web' | 'cli'>('web');
+  const current = showcase[active];
+  const typed = useTypedCode(current.code);
+
   return (
     <section className={styles.hero}>
       <div className={styles.heroGlowA} aria-hidden="true" />
@@ -249,6 +232,17 @@ function Hero() {
             layers. Everything is resolved at build time, so your app compiles
             to a native executable without <code>dart:mirrors</code>.
           </p>
+
+          <div key={active} className={styles.heroShowcase}>
+            <span className={styles.showcaseLabel}>{current.label}</span>
+            <p className={styles.showcaseText}>{current.text}</p>
+            <ul className={styles.showcaseList}>
+              {current.items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+
           <div className={styles.heroActions}>
             <Link className={styles.btnPrimary} to="/docs/getting-started/installation">
               Get started
@@ -259,29 +253,9 @@ function Hero() {
             </Link>
           </div>
         </div>
+
         <div className={styles.heroVisual}>
-          <div className={styles.heroCodeWrap}>
-            <CodeWindow code={heroCode} filename="bin/main.dart" />
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function AppTypeShowcase() {
-  const [active, setActive] = useState<'web' | 'cli'>('web');
-  const current = showcase[active];
-  const typed = useTypedCode(current.code);
-
-  return (
-    <section className={styles.showcaseSection}>
-      <div className="jl-container">
-        <div className={styles.showcaseTop}>
-          <h2 className={styles.showcaseHeading}>
-            One framework. Two ways to run it.
-          </h2>
-          <div className={styles.showcaseTabs} role="tablist" aria-label="Application types">
+          <div className={styles.heroTabs} role="tablist" aria-label="Application types">
             {(['web', 'cli'] as const).map((type) => (
               <button
                 key={type}
@@ -299,28 +273,18 @@ function AppTypeShowcase() {
               </button>
             ))}
           </div>
-        </div>
-
-        <div key={active} className={styles.showcaseStage}>
-          <div className={styles.showcaseIntro}>
-            <span className={styles.showcaseLabel}>{current.label}</span>
-            <p className={styles.showcaseText}>{current.text}</p>
-            <ul className={styles.showcaseList}>
-              {current.items.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-          <div className={styles.showcaseCode}>
-            <div className={styles.showcaseCodeSizer} aria-hidden="true">
-              <CodeWindow code={current.code} filename={current.filename} />
-            </div>
-            <div className={styles.showcaseCodeLive}>
-              <CodeWindow
-                code={typed}
-                copyCode={current.code}
-                filename={current.filename}
-              />
+          <div className={styles.heroCodeWrap}>
+            <div className={styles.showcaseCode}>
+              <div className={styles.showcaseCodeSizer} aria-hidden="true">
+                <CodeWindow code={current.code} filename={current.filename} />
+              </div>
+              <div className={styles.showcaseCodeLive}>
+                <CodeWindow
+                  code={typed}
+                  copyCode={current.code}
+                  filename={current.filename}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -543,7 +507,6 @@ export default function Home() {
         <meta name="description" content={siteConfig.tagline} />
       </Head>
       <Hero />
-      <AppTypeShowcase />
       <ApplicationContext />
       <AotNote />
       <CtaBand />
