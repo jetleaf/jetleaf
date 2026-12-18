@@ -762,6 +762,223 @@
   text-decoration: none;
 }
 
+/* CLI and WEB showcase */
+
+.showcaseGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 2.4rem;
+}
+
+.showcasePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  border: 1px solid var(--jl-border);
+  background: var(--jl-canvas);
+}
+
+.showcaseHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.showcaseBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.showcaseBadgeWeb {
+  background: var(--jl-brand);
+  color: var(--jl-on-brand);
+}
+
+.showcaseBadgeCli {
+  background: var(--jl-text);
+  color: var(--jl-canvas);
+}
+
+.showcaseLabel {
+  font-family: var(--jl-font-mono);
+  font-size: 0.7rem;
+  color: var(--jl-text-subtle);
+}
+
+.showcaseTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--jl-text);
+}
+
+.showcaseText {
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--jl-text-muted);
+  margin: 0;
+}
+
+.showcaseList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.showcaseList li {
+  position: relative;
+  padding-left: 0.9rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--jl-text-muted);
+}
+
+.showcaseList li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  background: var(--jl-brand);
+}
+
+.showcaseStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.stripChip {
+  font-family: var(--jl-font-mono);
+  font-size: 0.72rem;
+  padding: 0.32rem 0.55rem;
+  border: 1px solid var(--jl-border);
+  color: var(--jl-text-muted);
+}
+
+/* Capabilities */
+
+.capSection {
+  background: var(--jl-surface);
+  border-top: 1px solid var(--jl-border);
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.capGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 2.5rem;
+  margin-top: 1.5rem;
+}
+
+.capItem {
+  padding: 1.4rem 0;
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.capItem h3 {
+  font-family: var(--jl-font-display-family);
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 0.6rem;
+}
+
+.capItem h3 a {
+  color: var(--jl-text);
+  text-decoration: none;
+}
+
+.capItem h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--jl-brand);
+}
+
+.capItem ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.capItem li {
+  position: relative;
+  padding-left: 0.9rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--jl-text-muted);
+}
+
+.capItem li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 5px;
+  height: 5px;
+  background: var(--jl-brand);
+}
+
+/* Packages */
+
+.packageHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.packageStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.75rem;
+}
+
+.packageChip {
+  font-family: var(--jl-font-mono);
+  font-size: 0.78rem;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--jl-border);
+  color: var(--jl-text-muted);
+  text-decoration: none;
+  background: var(--jl-canvas);
+}
+
+.packageChip:hover {
+  border-color: var(--jl-color-primary);
+  color: var(--jl-text);
+  text-decoration: none;
+}
+
+/* AOT and docs sections */
+
+.aotSection {
+  background: var(--jl-surface);
+  border-top: 1px solid var(--jl-border);
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.docsSection {
+  border-top: 1px solid var(--jl-border);
+}
+
 /* Documentation index */
 
 .docsGrid {
@@ -859,16 +1076,22 @@
   .docsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .showcaseGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 900px) {
   .quickGrid,
-  .aotGrid {
+  .aotGrid,
+  .capGrid {
     grid-template-columns: 1fr;
     gap: 2.25rem;
   }
 
-  .archHeader {
+  .archHeader,
+  .packageHead {
     flex-direction: column;
     align-items: flex-start;
     gap: 1rem;

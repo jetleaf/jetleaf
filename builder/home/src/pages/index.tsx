@@ -4,7 +4,7 @@ import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import CodeWindow from '@site/src/components/CodeWindow';
-import { ArrowRight, Terminal } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import styles from './index.module.css';
 
 const heroCode = `
@@ -32,6 +32,7 @@ void main(List<String> args) async {
 
 const quickStartCode = `
 import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
 
 @RestController('/hello')
 class HelloController {
@@ -48,6 +49,147 @@ void main(List<String> args) async {
   await JetleafApplication.run(MyApplication(), args);
 }
 `;
+
+const webShowcaseCode = `
+@RestController('/jobs')
+class JobController {
+  final JobService _jobs;
+
+  JobController(this._jobs);
+
+  @GetMapping(path: '/{id}')
+  Future<Job> get(@PathVariable(value: 'id') String id) {
+    return _jobs.findById(id);
+  }
+}
+
+void main(List<String> args) async {
+  await JetleafApplication.run(JobApplication(), args);
+}
+`;
+
+const cliShowcaseCode = `
+@JetleafApplicationStarter()
+class JobApplication implements CommandLineRunner {
+  final JobService _jobs;
+
+  JobApplication(this._jobs);
+
+  @override
+  Future<void> run(List<String> args) async {
+    await _jobs.runPending(args);
+  }
+}
+
+void main(List<String> args) async {
+  final app = JetleafApplication(JobApplication())
+    ..setApplicationType(ApplicationType.NONE);
+  final context = await app.create(args);
+  await JetleafApplication.exit(context!, []);
+}
+`;
+
+const capabilities = [
+  {
+    title: 'Container and configuration',
+    to: '/docs/core-concepts/ioc-container',
+    items: [
+      'Pods with singleton and prototype scopes',
+      'Constructor, field and factory-method injection',
+      'Qualifiers, @Primary, @Lazy and @Order',
+      'Profiles, @ConfigurationProperty and @Value',
+      'Layered environment and command-line overrides',
+    ],
+  },
+  {
+    title: 'Application lifecycle',
+    to: '/docs/core-concepts/lifecycle',
+    items: [
+      '@PostConstruct, @PreDestroy and @Cleanup',
+      'InitializingPod and DisposablePod',
+      'Application events and typed listeners',
+      'ApplicationRunner, CommandLineRunner and exit codes',
+      'Graceful shutdown on SIGINT and SIGTERM',
+    ],
+  },
+  {
+    title: 'HTTP and views',
+    to: '/docs/web/overview',
+    items: [
+      '@RestController, @Controller and mapping annotations',
+      'Path, query, header, cookie, body, part and matrix binding',
+      'ResponseBody, status codes and content negotiation',
+      'Filters, interceptors, CORS and CSRF',
+      'Controller advice and exception resolvers',
+      'JTL templates, WebView and Renderable views',
+      'RestClient for outbound calls',
+    ],
+  },
+  {
+    title: 'Persistence',
+    to: '/docs/data/overview',
+    items: [
+      'Entity mapping, relationships and auditing fields',
+      'Repositories, paging and sorting',
+      'Derived queries, JQL and native @Query',
+      '@Transactional with propagation and isolation',
+      'Versioned migrations and ddl-auto modes',
+      'PostgreSQL, MySQL, SQLite and MongoDB dialects',
+    ],
+  },
+  {
+    title: 'Security',
+    to: '/docs/ecosystem/security',
+    items: [
+      'Authentication providers and ProviderManager',
+      'Filter chains with per-URL authorization',
+      'JWT (HMAC), OAuth2 resource server and JWK sets',
+      'Method security with @PreAuthorize and friends',
+      'Argon2id, BCrypt and PBKDF2 password encoders',
+      'Session policies, CSRF, CORS and auth events',
+    ],
+  },
+  {
+    title: 'Ecosystem',
+    to: '/docs/ecosystem',
+    items: [
+      'Validation constraints and custom validators',
+      'Scheduling with cron, fixed rate and fixed delay',
+      'Retry with backoff and @Recover fallbacks',
+      'Caching and fixed-window rate limiting',
+      'Jetson JSON, XML and YAML mapping',
+      'JTL server-rendered templates',
+      'Actuator performance and memory monitoring',
+    ],
+  },
+  {
+    title: 'Tooling',
+    to: '/docs/getting-started/cli',
+    items: [
+      'jl build for AOT registries, proxies and manifests',
+      'jl dev resident VM for fast reloads',
+      'jl run and jl test inside warm VMs',
+      'jl proxy, jl daemon, jl status and jl stop',
+      'Project Builder scaffolding in the browser',
+    ],
+  },
+];
+
+const packageLinks = [
+  ['jetleaf', '/docs/intro'],
+  ['jetleaf_core', '/docs/core-concepts/ioc-container'],
+  ['jetleaf_web', '/docs/web/overview'],
+  ['jetleaf_data', '/docs/data/overview'],
+  ['jetleaf_security', '/docs/ecosystem/security'],
+  ['jetleaf_scheduling', '/docs/ecosystem/scheduling'],
+  ['jetleaf_retry', '/docs/ecosystem/retry'],
+  ['jetleaf_validation', '/docs/ecosystem/validation'],
+  ['jetson', '/docs/ecosystem/jetson'],
+  ['jtl', '/docs/ecosystem/jtl'],
+  ['jetleaf_resource', '/docs/ecosystem/resource'],
+  ['jetleaf_actuator', '/docs/ecosystem/actuator'],
+  ['jetleaf_tools', '/docs/getting-started/cli'],
+];
 
 const docLinks = [
   {
@@ -105,14 +247,14 @@ function Hero() {
               Get started
               <ArrowRight size={17} />
             </Link>
-            <Link className={styles.btnGhost} to="/docs/guides/build-a-blog-api">
-              Build a blog API
+            <Link className={styles.btnGhost} to="/platform">
+              Explore the platform
             </Link>
           </div>
         </div>
         <div className={styles.heroVisual}>
           <div className={styles.heroCodeWrap}>
-            <CodeWindow code={heroCode} filename="lib/task_controller.dart" />
+            <CodeWindow code={heroCode} filename="bin/main.dart" />
           </div>
         </div>
       </div>
@@ -120,17 +262,103 @@ function Hero() {
   );
 }
 
-function DocsIndex() {
+function AppTypeShowcase() {
   return (
     <section className="jl-section">
       <div className="jl-container">
-        <h2 className="jl-section-title">Documentation</h2>
-        <div className={styles.docsGrid}>
-          {docLinks.map((doc) => (
-            <Link key={doc.title} to={doc.to} className={styles.docsCard}>
-              <h3 className={styles.docsCardTitle}>{doc.title}</h3>
-              <p className={styles.docsCardDesc}>{doc.desc}</p>
-            </Link>
+        <span className="jl-eyebrow">CLI and WEB</span>
+        <h2 className="jl-section-title">
+          One framework. Two ways to run it.
+        </h2>
+        <p className="jl-section-subtitle">
+          <code>ApplicationType</code> decides whether Jetleaf starts an HTTP
+          server or just runs your entry point. The container, configuration,
+          lifecycle and AOT build are the same on both sides.
+        </p>
+
+        <div className={styles.showcaseGrid}>
+          <article className={styles.showcasePanel}>
+            <div className={styles.showcaseHead}>
+              <span className={`${styles.showcaseBadge} ${styles.showcaseBadgeWeb}`}>
+                WEB
+              </span>
+              <span className={styles.showcaseLabel}>ApplicationType.WEB</span>
+            </div>
+            <h3 className={styles.showcaseTitle}>Serve HTTP</h3>
+            <p className={styles.showcaseText}>
+              Controllers, filters, uploads, views and an outbound REST client
+              on an embedded server.
+            </p>
+            <CodeWindow code={webShowcaseCode} filename="lib/main.dart" />
+            <ul className={styles.showcaseList}>
+              <li>REST controllers and mapping annotations</li>
+              <li>Request binding and content negotiation</li>
+              <li>JTL views and RestClient</li>
+              <li>Error advice and CORS/CSRF filters</li>
+            </ul>
+          </article>
+
+          <article className={styles.showcasePanel}>
+            <div className={styles.showcaseHead}>
+              <span className={`${styles.showcaseBadge} ${styles.showcaseBadgeCli}`}>
+                CLI
+              </span>
+              <span className={styles.showcaseLabel}>ApplicationType.NONE</span>
+            </div>
+            <h3 className={styles.showcaseTitle}>Run and exit</h3>
+            <p className={styles.showcaseText}>
+              Runners receive parsed arguments, injected dependencies and a
+              process exit code. No server is started.
+            </p>
+            <CodeWindow code={cliShowcaseCode} filename="bin/main.dart" />
+            <ul className={styles.showcaseList}>
+              <li>CommandLineRunner and ApplicationRunner</li>
+              <li>ExitCodeGenerator and process exit</li>
+              <li>Scheduled, retryable and data-backed jobs</li>
+              <li>Graceful shutdown hooks</li>
+            </ul>
+          </article>
+        </div>
+
+        <div className={styles.showcaseStrip}>
+          {[
+            'Constructor injection',
+            'Profiles and configuration',
+            'Application events',
+            'Lifecycle hooks',
+            'Generated AOT registries',
+            'Native executable',
+          ].map((item) => (
+            <span key={item} className={styles.stripChip}>
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Capabilities() {
+  return (
+    <section className={`jl-section ${styles.capSection}`}>
+      <div className="jl-container">
+        <span className="jl-eyebrow">What is inside</span>
+        <h2 className="jl-section-title">
+          The whole framework, not a router with extras.
+        </h2>
+        <div className={styles.capGrid}>
+          {capabilities.map((group) => (
+            <div key={group.title} className={styles.capItem}>
+              <h3>
+                <Link to={group.to}>{group.title}</Link>
+              </h3>
+              <ul>
+                {group.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       </div>
@@ -140,17 +368,23 @@ function DocsIndex() {
 
 function QuickStart() {
   return (
-    <section className={`jl-section ${styles.archSection}`}>
+    <section className="jl-section">
       <div className="jl-container">
         <div className={styles.quickGrid}>
           <div>
-            <h2 className="jl-section-title">Run it locally</h2>
+            <span className="jl-eyebrow">Quick start</span>
+            <h2 className="jl-section-title">Run it locally.</h2>
             <p className="jl-section-subtitle">
               Add the packages, generate the build metadata, and start the app.
+              This example is a small web service; the same commands run a CLI
+              app with <code>ApplicationType.NONE</code>.
             </p>
             <div className={styles.quickLinks}>
               <Link className={styles.btnPrimary} to="/docs/getting-started/cli">
                 jl CLI reference <ArrowRight size={16} />
+              </Link>
+              <Link className={styles.btnGhost} to="/docs/getting-started/first-application">
+                First application guide
               </Link>
             </div>
           </div>
@@ -180,10 +414,11 @@ function QuickStart() {
 
 function AotNote() {
   return (
-    <section className="jl-section">
+    <section className={`jl-section ${styles.aotSection}`}>
       <div className="jl-container">
         <div className={styles.aotGrid}>
           <div>
+            <span className="jl-eyebrow">AOT</span>
             <h2 className="jl-section-title">Why there is no reflection</h2>
             <p className="jl-section-subtitle">
               Dart native executables cannot use <code>dart:mirrors</code>, and
@@ -214,6 +449,49 @@ function AotNote() {
               self-contained binary.
             </li>
           </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Packages() {
+  return (
+    <section className="jl-section">
+      <div className="jl-container">
+        <div className={styles.packageHead}>
+          <div>
+            <span className="jl-eyebrow">Packages</span>
+            <h2 className="jl-section-title">Thirteen packages, one model.</h2>
+          </div>
+          <Link className={styles.archLink} to="/packages">
+            All packages <ArrowRight size={15} />
+          </Link>
+        </div>
+        <div className={styles.packageStrip}>
+          {packageLinks.map(([name, to]) => (
+            <Link key={name} to={to} className={styles.packageChip}>
+              {name}
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DocsIndex() {
+  return (
+    <section className={`jl-section ${styles.docsSection}`}>
+      <div className="jl-container">
+        <h2 className="jl-section-title">Documentation</h2>
+        <div className={styles.docsGrid}>
+          {docLinks.map((doc) => (
+            <Link key={doc.title} to={doc.to} className={styles.docsCard}>
+              <h3 className={styles.docsCardTitle}>{doc.title}</h3>
+              <p className={styles.docsCardDesc}>{doc.desc}</p>
+            </Link>
+          ))}
         </div>
       </div>
     </section>
@@ -258,9 +536,12 @@ export default function Home() {
         <meta name="description" content={siteConfig.tagline} />
       </Head>
       <Hero />
-      <DocsIndex />
+      <AppTypeShowcase />
+      <Capabilities />
       <QuickStart />
       <AotNote />
+      <Packages />
+      <DocsIndex />
       <CtaBand />
     </Layout>
   );
