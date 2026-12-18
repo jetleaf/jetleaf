@@ -1,129 +1,60 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
-import MarketingPage, {
-  Card,
-  CardGrid,
-  PageSection,
-} from '@site/src/components/MarketingPage';
-
-function PackageLinks({ docs, pub }: { docs: string; pub: string }) {
-  return (
-    <p>
-      <Link to={docs}>Docs</Link>
-      {' · '}
-      <a href={`https://pub.dev/packages/${pub}`}>pub.dev</a>
-    </p>
-  );
-}
+import useBaseUrl from '@docusaurus/useBaseUrl';
+import MarketingPage from '@site/src/components/MarketingPage';
+import { allPackages, descriptionOf, displayName } from '@site/src/data/packages';
+import styles from './styles.module.css';
 
 export default function Packages() {
+  const logoUrl = useBaseUrl('/img/logo.png');
+
   return (
     <MarketingPage
       title="Packages"
-      description="Every Jetleaf package, what it does, and where to read the documentation."
-      heading="One container, thirteen packages."
-      lead="The core runtime is small. Web, data, security and the rest are separate packages, so an application only pays for what it imports."
+      description="Every Jetleaf package with its current version, grouped by what it does."
+      heading="Packages"
+      lead="From configuration to security, there is a Jetleaf package to help you build it. Start small and use just what you need. Jetleaf is modular by design."
     >
-      <PageSection title="Core">
-        <CardGrid>
-          <Card title="jetleaf">
-            <p>
-              The bundle most applications depend on: application entry point,
-              lifecycle, logging, configuration and re-exports.
-            </p>
-            <PackageLinks docs="/docs/intro" pub="jetleaf" />
-          </Card>
-          <Card title="jetleaf_core">
-            <p>
-              IoC container, pods, environment and properties, events, type
-              system and conversion.
-            </p>
-            <PackageLinks
-              docs="/docs/core-concepts/ioc-container"
-              pub="jetleaf_core"
-            />
-          </Card>
-        </CardGrid>
-      </PageSection>
+      <div className={styles.toolbar}>
+        <span className={styles.count}>{allPackages.length} packages</span>
+        <div className={styles.toolbarLinks}>
+          <a href="https://pub.dev/packages?q=jetleaf">pub.dev</a>
+          <a href="https://github.com/jetleaf/jetleaf">GitHub</a>
+        </div>
+      </div>
 
-      <PageSection title="Web and data">
-        <CardGrid>
-          <Card title="jetleaf_web">
-            <p>
-              HTTP server, REST controllers, routing, content negotiation,
-              multipart, CORS, CSRF and exception advice.
-            </p>
-            <PackageLinks docs="/docs/web/overview" pub="jetleaf_web" />
-          </Card>
-          <Card title="jetleaf_data">
-            <p>
-              Entities, repositories, query derivation, paging, transactions,
-              migrations and isolated SQL and document dialects.
-            </p>
-            <PackageLinks docs="/docs/data/overview" pub="jetleaf_data" />
-          </Card>
-        </CardGrid>
-      </PageSection>
-
-      <PageSection title="Ecosystem">
-        <CardGrid>
-          <Card title="jetson">
-            <p>JSON, XML and YAML object mapping with naming strategies.</p>
-            <PackageLinks docs="/docs/ecosystem/jetson" pub="jetson" />
-          </Card>
-          <Card title="jtl">
-            <p>Jetleaf Template Language for server-rendered HTML.</p>
-            <PackageLinks docs="/docs/ecosystem/jtl" pub="jtl" />
-          </Card>
-          <Card title="jetleaf_security">
-            <p>
-              Authentication, JWT and OAuth2, filter chains, method security
-              and password hashing.
-            </p>
-            <PackageLinks docs="/docs/ecosystem/security" pub="jetleaf_security" />
-          </Card>
-          <Card title="jetleaf_validation">
-            <p>Constraint annotations and executable validators.</p>
-            <PackageLinks
-              docs="/docs/ecosystem/validation"
-              pub="jetleaf_validation"
+      <div className={styles.grid}>
+        {allPackages.map((pkg) => (
+          <Link
+            key={pkg.name}
+            to={`/packages/${pkg.name}`}
+            className={styles.card}
+          >
+            <img
+              src={logoUrl}
+              alt=""
+              className={styles.logo}
+              width={44}
+              height={44}
             />
-          </Card>
-          <Card title="jetleaf_scheduling">
-            <p>Cron, fixed-rate and fixed-delay scheduled tasks.</p>
-            <PackageLinks
-              docs="/docs/ecosystem/scheduling"
-              pub="jetleaf_scheduling"
-            />
-          </Card>
-          <Card title="jetleaf_retry">
-            <p>Declarative retries, backoff policies and recovery methods.</p>
-            <PackageLinks docs="/docs/ecosystem/retry" pub="jetleaf_retry" />
-          </Card>
-          <Card title="jetleaf_resource">
-            <p>Caching, cache eviction and rate limiting.</p>
-            <PackageLinks docs="/docs/ecosystem/resource" pub="jetleaf_resource" />
-          </Card>
-          <Card title="jetleaf_actuator">
-            <p>
-              Performance records, memory readings and monitoring reports.
-            </p>
-            <PackageLinks docs="/docs/ecosystem/actuator" pub="jetleaf_actuator" />
-          </Card>
-        </CardGrid>
-      </PageSection>
-
-      <PageSection title="Tooling">
-        <CardGrid>
-          <Card title="jetleaf_tools">
-            <p>
-              The jl CLI: static scanner, resident VM manager, AOT registry and
-              proxy generation.
-            </p>
-            <PackageLinks docs="/docs/getting-started/cli" pub="jetleaf_tools" />
-          </Card>
-        </CardGrid>
-      </PageSection>
+            <div className={styles.cardBody}>
+              <div className={styles.cardTop}>
+                <h2 className={styles.name}>{displayName(pkg.name)}</h2>
+                <span className={styles.group}>{pkg.group}</span>
+              </div>
+              <p className={styles.desc}>{descriptionOf(pkg)}</p>
+              <span className={styles.version}>
+                {pkg.latest.version}
+                {pkg.versions.length > 1 && (
+                  <span className={styles.versions}>
+                    + {pkg.versions.length - 1} versions
+                  </span>
+                )}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
     </MarketingPage>
   );
 }
