@@ -24,7 +24,6 @@ export default function PlatformTooling() {
     <MarketingPage
       title="Tooling"
       description="The jl CLI, the resident Jetleaf VM, generated code and the Project Builder."
-      eyebrow="Platform / Tooling"
       heading="The toolchain is part of the framework."
       lead="Ahead-of-time compilation needs a build pipeline, and Dart development benefits from a warm VM. jetleaf_tools provides both, plus the proxy generation that method interception depends on."
     >

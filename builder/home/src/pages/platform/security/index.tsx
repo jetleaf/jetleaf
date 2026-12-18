@@ -40,7 +40,6 @@ export default function PlatformSecurity() {
     <MarketingPage
       title="Security"
       description="Authentication providers, filter chains, JWT and OAuth2, method security and password hashing in jetleaf_security."
-      eyebrow="Platform / Security"
       heading="Security in the same container."
       lead="jetleaf_security adds authentication and authorization to the application you already have. You compose providers and filter chains as pods, then decide which URLs and methods they protect."
     >

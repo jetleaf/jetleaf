@@ -34,7 +34,6 @@ export default function PlatformWeb() {
     <MarketingPage
       title="Web"
       description="Controllers, routing, request binding, content negotiation, filters, exception advice and the REST client in jetleaf_web."
-      eyebrow="Platform / Web"
       heading="HTTP from the first route to the last filter."
       lead="The web layer is an optional package, not the framework itself. A CLI app never imports it. When you do build an HTTP service, jetleaf_web provides routing, argument binding, serialization, content negotiation, filters, error mapping, uploads and a client for outbound calls on the same container."
     >

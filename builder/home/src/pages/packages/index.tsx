@@ -21,7 +21,6 @@ export default function Packages() {
     <MarketingPage
       title="Packages"
       description="Every Jetleaf package, what it does, and where to read the documentation."
-      eyebrow="Packages"
       heading="One container, thirteen packages."
       lead="The core runtime is small. Web, data, security and the rest are separate packages, so an application only pays for what it imports."
     >

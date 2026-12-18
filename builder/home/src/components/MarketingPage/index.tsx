@@ -7,7 +7,6 @@ import styles from './styles.module.css';
 type PageProps = {
   title: string;
   description: string;
-  eyebrow: string;
   heading: string;
   lead: string;
   children: ReactNode;
@@ -16,7 +15,6 @@ type PageProps = {
 export default function MarketingPage({
   title,
   description,
-  eyebrow,
   heading,
   lead,
   children,
@@ -30,7 +28,6 @@ export default function MarketingPage({
       <header className={styles.hero}>
         <div className={styles.heroArt} aria-hidden="true" />
         <div className={`jl-container ${styles.heroInner}`}>
-          <span className={styles.eyebrow}>{eyebrow}</span>
           <h1 className={styles.heading}>{heading}</h1>
           <p className={styles.lead}>{lead}</p>
         </div>

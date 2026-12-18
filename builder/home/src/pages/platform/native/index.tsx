@@ -24,7 +24,6 @@ export default function PlatformNative() {
     <MarketingPage
       title="Native"
       description="How Jetleaf replaces dart:mirrors with analyzer-driven code generation, and what that changes in practice."
-      eyebrow="Platform / Native"
       heading="Compile the framework away."
       lead="Dart native executables do not support dart:mirrors, and reflection defeats tree-shaking. Jetleaf moves that work into the build instead of avoiding dependency injection."
     >

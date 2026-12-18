@@ -32,7 +32,6 @@ export default function Guides() {
     <MarketingPage
       title="Guides"
       description="Task-focused guides for building, securing and deploying Jetleaf applications."
-      eyebrow="Guides"
       heading="Follow a task from start to finish."
       lead="Guides are longer than reference pages. Each one builds something real and links back to the concepts it uses."
     >

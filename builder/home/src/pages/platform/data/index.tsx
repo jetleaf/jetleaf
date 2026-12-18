@@ -35,7 +35,6 @@ export default function PlatformData() {
     <MarketingPage
       title="Data"
       description="How jetleaf_data maps entities, derives queries, runs transactions and manages schema without runtime reflection."
-      eyebrow="Platform / Data"
       heading="Persistence without a second runtime."
       lead="jetleaf_data maps annotated Dart classes to tables or documents, derives queries from method names, runs them through a DatabaseClient and coordinates transactions. It is a Jetleaf persistence engine, not Hibernate."
     >

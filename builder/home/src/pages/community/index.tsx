@@ -11,7 +11,6 @@ export default function Community() {
     <MarketingPage
       title="Community"
       description="Where to find Jetleaf, report a problem and contribute."
-      eyebrow="Community"
       heading="Work in the open."
       lead="Jetleaf is developed on GitHub. The documentation, issues and packages are public, and the same repository holds the framework, the tooling and the docs site."
     >

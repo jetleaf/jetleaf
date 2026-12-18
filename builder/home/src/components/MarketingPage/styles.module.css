@@ -24,26 +24,6 @@
   z-index: 1;
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-family: var(--jl-font-display-family);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--jl-color-accent-deep);
-}
-
-.eyebrow::before {
-  content: '';
-  display: block;
-  width: 26px;
-  height: 2px;
-  background: var(--jl-brand);
-}
-
 .heading {
   font-family: var(--jl-font-display-family);
   font-size: clamp(2.3rem, 5vw, 3.9rem);

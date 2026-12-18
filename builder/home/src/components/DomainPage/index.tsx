@@ -45,7 +45,6 @@ export default function DomainPage({
     <MarketingPage
       title={title}
       description={description}
-      eyebrow={`Platform / ${title}`}
       heading={heading}
       lead={lead}
     >
