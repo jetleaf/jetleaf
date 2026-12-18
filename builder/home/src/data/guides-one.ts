@@ -4,16 +4,25 @@ export const guidesOne: Guide[] = [
   {
     slug: 'testing',
     title: 'Testing a Jetleaf application',
-    desc: 'Unit tests, container tests and real HTTP tests, with the generated AOT registrar.',
+    desc: 'Unit tests, container tests, real HTTP tests and CI, with the generated AOT registrar.',
     tags: ['Testing'],
-    time: '30m',
+    time: '40m',
     level: 'Intermediate',
     sections: [
+      {
+        id: 'build',
+        title: 'What you will build',
+        body: [
+          'A test suite for a small API: a unit test for a service, a container test that starts the real context, and an HTTP test that calls an endpoint on an ephemeral port. You will also run it in CI.',
+          'The point is not to test the framework. It is to test your wiring, your routes and your business rules at the level where they can break.',
+        ],
+      },
       {
         id: 'unit',
         title: 'Unit tests',
         body: [
           'Constructor injection means most components can be tested without a container. Build the object with fakes and call it.',
+          'Keep the fake small. If a test needs half of the container to run, it is an integration test and should be written as one.',
         ],
         code: {
           filename: 'test/greeting_service_test.dart',
@@ -26,9 +35,10 @@ export const guidesOne: Guide[] = [
       },
       {
         id: 'container',
-        title: 'Container and HTTP tests',
+        title: 'Container tests',
         body: [
-          'For wiring and routing, start the real application on an ephemeral port and call it over HTTP.',
+          'For wiring and routing, start the real application on an ephemeral port. Port 0 lets the operating system choose one, so parallel runs do not collide.',
+          'Pass the generated AOT registrar, exactly as production does. Close the context in tearDownAll so the process exits.',
         ],
         code: {
           filename: 'test/app_test.dart',
@@ -45,14 +55,13 @@ final uri = (context as ServerWebApplicationContext)
     .getWebServer()
     .getUri();`,
         },
-        note:
-          'Tests need the generated metadata. Run `jl build --test` before `dart test`, or use `jl dev` and `jl test --all`.',
       },
       {
         id: 'http',
         title: 'Assert over HTTP',
         body: [
           'Once the context is up, call the endpoint like a client would and assert the status, headers and body.',
+          'Assert the contract, not the implementation. A test that checks the exact JSON shape protects the client; a test that checks a private method does not.',
         ],
         code: {
           filename: 'test/article_api_test.dart',
@@ -78,10 +87,19 @@ expect(response.statusCode, 200);`,
         },
       },
       {
+        id: 'generated',
+        title: 'Tests need generated metadata',
+        body: [
+          'Annotations, proxies and constructor registries are generated. A test run without them fails in confusing ways, usually with a missing type or an uninstrumented method.',
+        ],
+        note:
+          'Run `jl build --test` before `dart test`, or use `jl dev` and `jl test --all`.',
+      },
+      {
         id: 'ci',
         title: 'In CI',
         body: [
-          'Generate test metadata, then run the suite with the production compiler.',
+          'Generate test metadata, then run the suite. Treat a failed generation as a failed build, not as a flaky test.',
         ],
         code: {
           filename: 'terminal',
@@ -89,24 +107,27 @@ expect(response.statusCode, 200);`,
           code: `jl build --test
 dart test`,
         },
-        note: 'If you use `jl test`, start `jl dev` first.',
       },
     ],
-    seeAlso: [{ label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' }],
+    seeAlso: [
+      { label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' },
+      { label: 'Configuration', to: '/guides/guide/configuration-profiles' },
+    ],
   },
   {
     slug: 'cli-tool',
     title: 'Build a command-line tool',
     desc: 'Use ApplicationType.NONE, run arguments through a runner, return exit codes and compile a native binary.',
     tags: ['CLI'],
-    time: '20m',
+    time: '25m',
     level: 'Beginner',
     sections: [
       {
         id: 'entry',
         title: 'The entry point',
         body: [
-          'A CLI app is a Jetleaf application without a web server. Implement `CommandLineRunner`, and the parsed arguments arrive as a list.',
+          'A CLI app is a Jetleaf application without a web server. Implement CommandLineRunner, and the parsed arguments arrive as a list.',
+          'ApplicationType is detected: WEB when jetleaf_web is present, NONE otherwise. You do not set it by hand unless you are forcing a mode.',
         ],
         code: {
           filename: 'bin/main.dart',
@@ -128,40 +149,11 @@ void main(List<String> args) async {
         },
       },
       {
-        id: 'exit',
-        title: 'Exit codes',
-        body: [
-          'Return a non-zero code when the job fails. `ExitCodeGenerator` results are collected by `JetleafApplication.exit`.',
-        ],
-        code: {
-          filename: 'lib/import_failure.dart',
-          code: `class ImportFailure implements ExitCodeGenerator {
-  @override
-  int getExitCode() => 2;
-}
-
-// await JetleafApplication.exit(context, [ImportFailure()]);`,
-        },
-      },
-      {
-        id: 'build',
-        title: 'Build the binary',
-        body: [
-          'Generate the AOT registries, then compile a self-contained executable.',
-        ],
-        code: {
-          filename: 'terminal',
-          language: 'bash',
-          code: `jl build
-dart compile exe bin/main.dart -o build/my_tool
-./build/my_tool --help`,
-        },
-      },
-      {
         id: 'args',
         title: 'Read the arguments',
         body: [
           'The runner receives the arguments after the executable name. Validate them before doing work and fail with a useful message.',
+          'For anything beyond a few flags, use a Dart argument parser package inside the runner rather than hand-rolling one.',
         ],
         code: {
           filename: 'lib/report_service.dart',
@@ -175,22 +167,65 @@ dart compile exe bin/main.dart -o build/my_tool
 }`,
         },
       },
+      {
+        id: 'exit',
+        title: 'Exit codes',
+        body: [
+          'Return a non-zero code when the job fails. ExitCodeGenerator results are collected by JetleafApplication.exit.',
+          'This is what CI and schedulers read. A tool that always exits 0 is invisible to them.',
+        ],
+        code: {
+          filename: 'lib/import_failure.dart',
+          code: `class ImportFailure implements ExitCodeGenerator {
+  @override
+  int getExitCode() => 2;
+}
+
+// await JetleafApplication.exit(context, [ImportFailure()]);`,
+        },
+      },
+      {
+        id: 'test',
+        title: 'Test the tool',
+        body: [
+          'Run the runner directly with a fake service in a unit test, and run the compiled binary in one integration test. The second one catches argument parsing and exit-code mistakes.',
+        ],
+      },
+      {
+        id: 'build',
+        title: 'Build the binary',
+        body: [
+          'Generate the AOT registries, then compile a self-contained executable.',
+          'The binary is what you ship. It does not need the Dart SDK on the target machine.',
+        ],
+        code: {
+          filename: 'terminal',
+          language: 'bash',
+          code: `jl build
+dart compile exe bin/main.dart -o build/my_tool
+./build/my_tool --help`,
+        },
+      },
     ],
-    seeAlso: [{ label: 'Tooling', to: '/tooling' }],
+    seeAlso: [
+      { label: 'Tooling', to: '/tooling' },
+      { label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' },
+    ],
   },
   {
     slug: 'database-setup',
     title: 'Connect a database',
-    desc: 'Register a dialect and a client, choose a ddl-auto mode, and run your first repository.',
+    desc: 'Register a dialect and a client, choose a ddl-auto mode, run a repository and use transactions.',
     tags: ['Data'],
-    time: '30m',
+    time: '35m',
     level: 'Intermediate',
     sections: [
       {
         id: 'pods',
-        title: 'Register the dialect and client',
+        title: 'Register the dialect',
         body: [
-          'Jetleaf Data ships dialects, not database drivers. Register a `DatabaseDialect` and a `DatabaseClient` or `ConnectionPool` from your driver as pods.',
+          'Jetleaf Data ships dialects, not database drivers. Register a DatabaseDialect as a pod, and import only the dialect library you use.',
+          'Dialects are isolated by import. A MongoDB app never sees PostgreSQL symbols.',
         ],
         code: {
           filename: 'lib/database_config.dart',
@@ -200,14 +235,21 @@ class DatabaseConfig {
   DatabaseDialect dialect() => const PostgreSqlDialect();
 }`,
         },
-        note:
-          'Most applications import one dialect library: `package:jetleaf_data/postgres.dart`, `mysql.dart`, `sqlite.dart` or `mongo.dart`.',
+      },
+      {
+        id: 'client',
+        title: 'Bring a client',
+        body: [
+          'The dialect renders SQL; the client executes it. Register a DatabaseClient or ConnectionPool from the driver you use, such as a package client for PostgreSQL, MySQL or SQLite. Jetleaf does not ship one.',
+          'When a ConnectionFactory pod exists, Jetleaf creates a DataSourceTransactionManager automatically. Otherwise register a PlatformTransactionManager yourself.',
+        ],
       },
       {
         id: 'schema',
         title: 'Choose a schema mode',
         body: [
-          'Set `jetleaf.data.ddl-auto` explicitly. The effective default is `update` when a client and dialect exist, which is convenient locally and unsafe in production.',
+          'Set jetleaf.data.ddl-auto explicitly. The effective default is update when a client and dialect exist, which is convenient locally and unsafe in production.',
+          'Use validate or none in production, and apply versioned migrations as a release step.',
         ],
         code: {
           filename: 'resources/application.yaml',
@@ -221,7 +263,8 @@ class DatabaseConfig {
         id: 'repository',
         title: 'Use a repository',
         body: [
-          'Repositories derive queries from method names. Call `query()` or `queryList()` in the method body.',
+          'Repositories derive queries from method names. Call query() or queryList() in the method body.',
+          'Inherited methods cover save, findById, paging, deletion and counts.',
         ],
         code: {
           filename: 'lib/user_repository.dart',
@@ -232,14 +275,23 @@ class UserRepository extends JetleafRepository<User, String> {
         },
       },
       {
-        id: 'client',
-        title: 'Bring a client',
+        id: 'transactions',
+        title: 'Wrap writes in a transaction',
         body: [
-          'The dialect renders SQL; the client executes it. Register a DatabaseClient or ConnectionPool from the driver you use, such as a package client for PostgreSQL, MySQL or SQLite. Jetleaf does not ship one.',
+          'A repository call is one statement. A use case that reads, decides and writes needs a transaction boundary.',
         ],
+        code: {
+          filename: 'lib/user_service.dart',
+          code: `@Transactional()
+Future<User> register(String email) async {
+  final existing = await _users.findByEmail(email);
+  if (existing != null) throw ConflictException(email);
+  return _users.save(User()..email = email);
+}`,
+        },
       },
     ],
-    seeAlso: [{ label: 'Dialects', to: '/data' }],
+    seeAlso: [{ label: 'Data', to: '/data' }],
   },
   {
     slug: 'caching-rate-limiting',
@@ -253,7 +305,8 @@ class UserRepository extends JetleafRepository<User, String> {
         id: 'enable',
         title: 'Enable the module',
         body: [
-          'The annotations do nothing until the module is enabled. `@EnableResource()` imports its configuration.',
+          'The annotations do nothing until the module is enabled. @EnableResource() imports its configuration.',
+          'Because the interceptors are generated, run jl build after enabling it or changing an annotation.',
         ],
         code: {
           filename: 'lib/app.dart',
@@ -266,14 +319,24 @@ class App {}`,
         id: 'cache',
         title: 'Cache a result',
         body: [
-          'Annotate the method that computes the value. Evict when the underlying data changes.',
+          'Annotate the method that computes the value. The cache name is the first argument, and ttl bounds how long an entry lives.',
+          'The key is derived from the method and its arguments by default. Register a custom KeyGenerator when that is not specific enough.',
         ],
         code: {
           filename: 'lib/product_service.dart',
           code: `@Cacheable({'products'}, ttl: Duration(minutes: 10))
-Future<Product> find(String id) async => _repository.findById(id);
-
-@CacheEvict({'products'}, allEntries: true)
+Future<Product> find(String id) async => _repository.findById(id);`,
+        },
+      },
+      {
+        id: 'evict',
+        title: 'Evict when data changes',
+        body: [
+          'A cache that is never invalidated is a bug with a delay. Evict after writes, or use @CachePut when you want to replace the entry with the new value.',
+        ],
+        code: {
+          filename: 'lib/product_service.dart',
+          code: `@CacheEvict({'products'}, allEntries: true)
 Future<void> save(Product product) async => _repository.save(product);`,
         },
       },
@@ -281,21 +344,20 @@ Future<void> save(Product product) async => _repository.save(product);`,
         id: 'rate',
         title: 'Limit a call',
         body: [
-          'The limit applies per identifier in a fixed window. Handle `RateLimitExceededException` in your advice if you want a custom response.',
+          'The limit applies per identifier in a fixed window. Handle RateLimitExceededException in your advice if you want a custom response.',
         ],
         code: {
           filename: 'lib/public_api.dart',
           code: `@RateLimit({'public-api'}, limit: 100, window: Duration(minutes: 1))
 Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pageable);`,
         },
-        note:
-          'Both features need generated metadata. Run `jl build` after adding or changing the annotations.',
       },
       {
         id: 'storage',
         title: 'Use shared storage in production',
         body: [
-          'The default cache and rate-limit storage live in the process. With more than one instance, back them with a shared store such as Redis through the configurer hooks.',
+          'The default cache and rate-limit storage live in the process. With more than one instance, each has its own counters and cache.',
+          'Back them with a shared store such as Redis through CacheConfigurer and RateLimitConfigurer.',
         ],
       },
     ],
@@ -306,7 +368,7 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     title: 'Share code with Flutter',
     desc: 'Structure a workspace so a Jetleaf API and a Flutter app share models, validation and contracts.',
     tags: ['Dart', 'Flutter'],
-    time: '20m',
+    time: '25m',
     level: 'Beginner',
     sections: [
       {
@@ -314,6 +376,7 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         title: 'Use a workspace',
         body: [
           'Put the shared code in its own package. The server and the app both depend on it, and neither depends on the other.',
+          'A Dart pub workspace keeps one lockfile and one resolution across all three.',
         ],
         code: {
           filename: 'workspace layout',
@@ -328,7 +391,7 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         id: 'model',
         title: 'Share the model',
         body: [
-          'A plain Dart class with no framework imports works on both sides.',
+          'A plain Dart class with no framework imports works on both sides. The JSON shape is defined once, so a field rename breaks both builds.',
         ],
         code: {
           filename: 'shared/lib/article.dart',
@@ -346,10 +409,35 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         },
       },
       {
+        id: 'client',
+        title: 'Share the API client',
+        body: [
+          'If the client only uses a platform-agnostic HTTP package, it can live in shared too. Keep the base URL a parameter so the app and tests can point somewhere else.',
+        ],
+        code: {
+          filename: 'shared/lib/article_api.dart',
+          code: `class ArticleApi {
+  final http.Client _client;
+  final Uri _base;
+
+  ArticleApi(this._client, this._base);
+
+  Future<List<Article>> latest() async {
+    final response = await _client.get(_base.resolve('/api/articles'));
+    final data = jsonDecode(response.body) as List;
+    return data
+        .map((item) => Article.fromJson(item as Map<String, Object?>))
+        .toList();
+  }
+}`,
+        },
+      },
+      {
         id: 'rule',
         title: 'The rule',
         body: [
           'Shared code must not know which side it is on. If it needs a database, a file system, a widget or a plugin, it belongs to the server or the app.',
+          'Check it by asking whether the package could run in a pure Dart test with no Flutter and no Jetleaf dependency. If not, it is in the wrong place.',
         ],
       },
     ],
@@ -360,14 +448,15 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     title: 'Configuration and profiles',
     desc: 'Layer application.yaml with profile files, bind typed properties and override them from the command line.',
     tags: ['Configuration'],
-    time: '25m',
+    time: '30m',
     level: 'Beginner',
     sections: [
       {
         id: 'files',
         title: 'Files and profiles',
         body: [
-          'Keep shared keys in `application.yaml` and per-environment keys in `application-<profile>.yaml`. Activate a profile from the file or the command line.',
+          'Keep shared keys in application.yaml and per-environment keys in application-<profile>.yaml. Activate a profile from the file or the command line.',
+          'Profile files are merged over the base file key by key. They do not replace the whole document.',
         ],
         code: {
           filename: 'resources/application.yaml',
@@ -384,11 +473,12 @@ jetleaf:
         id: 'binding',
         title: 'Bind typed properties',
         body: [
-          'Group related keys in a `@ConfigurationProperty` class. Fields bind to kebab-case keys by convention.',
+          'Group related keys in a @ConfigurationProperty class. Fields bind to kebab-case keys by convention, and relaxed matching accepts camelCase or snake_case too.',
+          'Set validate: true when a missing value should fail startup instead of producing a null at request time.',
         ],
         code: {
           filename: 'lib/app_properties.dart',
-          code: `@ConfigurationProperty(prefix: 'app')
+          code: `@ConfigurationProperty(prefix: 'app', validate: true)
 class AppProperties {
   late String name;
   int pageSize = 20;
@@ -400,9 +490,15 @@ class AppProperties {
         title: 'Know the precedence',
         body: [
           'Command-line arguments win, then system properties, then environment variables, then profile files, then the base file, then defaults.',
+          'When a value surprises you, print the resolved property once at startup rather than guessing which source won.',
         ],
-        note:
-          "Inject single values with `@Value('#{app.name:Jetleaf}')` when a whole class is overkill.",
+      },
+      {
+        id: 'secrets',
+        title: 'Keep secrets out of files',
+        body: [
+          'API keys and database passwords belong in the environment, read with Env<T> or injected through @Value. A committed application-prod.yaml with a password is a leak.',
+        ],
       },
       {
         id: 'testing',
@@ -426,14 +522,15 @@ class AppProperties {
     title: 'Server-rendered pages with JTL',
     desc: 'Return HTML from a Jetleaf controller with the Jetleaf Template Language.',
     tags: ['Web', 'Templates'],
-    time: '30m',
+    time: '35m',
     level: 'Intermediate',
     sections: [
       {
         id: 'template',
         title: 'Write the template',
         body: [
-          'JTL uses double braces for values, `{{#if}}` for conditionals and `{{#each}}` for loops. Inside a loop, `@index`, `@first` and `@last` are available.',
+          'JTL uses double braces for values, {{#if}} for conditionals and {{#each}} for loops. Inside a loop, @index, @first and @last are available.',
+          'Keep templates presentational. If a template needs a decision, compute it in the controller and pass the result.',
         ],
         code: {
           filename: 'templates/articles.jtl',
@@ -451,17 +548,24 @@ class AppProperties {
         id: 'data',
         title: 'Pass the data',
         body: [
-          'The model you give the view is a map of names to values. Keep it flat, and let the template do presentation only. Business decisions belong in the controller or service.',
+          'The model you give the view is a map of names to values. Keep it flat, and let the template do presentation only.',
         ],
       },
       {
         id: 'controller',
         title: 'Return a view',
         body: [
-          'Use `@Controller` for handlers that return views, and `@WebView(route, ignoreContextPath, method)` to map the route. Return a view name or a renderable value.',
+          'Use @Controller for handlers that return views, and @WebView(route, ignoreContextPath, method) to map the route. Return a view name or a renderable value.',
+          '@RestController serializes its return value instead. Choose the controller type by what the client expects.',
         ],
-        note:
-          '`@RestController` serializes its return value instead. Choose the controller type by what the client expects.',
+      },
+      {
+        id: 'escaping',
+        title: 'Escaping and filters',
+        body: [
+          'HTML output is escaped by default. When you intentionally render markup, be sure it comes from a trusted source.',
+          'JTL supports filters registered on its filter registry. Register your own formatter if the built-in set is not enough.',
+        ],
       },
     ],
     seeAlso: [{ label: 'Web', to: '/web' }],
@@ -478,7 +582,8 @@ class AppProperties {
         id: 'call',
         title: 'Make the call',
         body: [
-          'Inject `RestClient` and build a request. The template variables are named, and the extractor decides how the response becomes a value.',
+          'Inject RestClient and build a request. Template variables are named, and the extractor decides how the response becomes a value.',
+          'Keep the client in one class per remote service. That is where you put the base URL, headers and error mapping.',
         ],
         code: {
           filename: 'lib/directory_client.dart',
@@ -497,6 +602,28 @@ class DirectoryClient {
 }`,
         },
       },
+      {
+        id: 'config',
+        title: 'Timeouts and defaults',
+        body: [
+          'RestConfig controls connection timeout, idle timeout, user agent and the maximum connections per host. Register your own RestClient pod if the defaults are wrong for the service.',
+        ],
+      },
+      {
+        id: 'errors',
+        title: 'Handle non-2xx responses',
+        body: [
+          'Do not assume a successful response. Map the status and the body to a domain exception, and decide whether the call is retryable.',
+          'A 500 from a flaky dependency is retryable. A 400 from your own bad payload is not.',
+        ],
+      },
+      {
+        id: 'retry',
+        title: 'Retry at the right layer',
+        body: [
+          'Put @Retryable on the service method, not on the HTTP client, and only for idempotent operations. Retrying a payment without an idempotency key is how you charge twice.',
+        ],
+      },
     ],
     seeAlso: [{ label: 'Web', to: '/web' }],
   },
@@ -505,21 +632,34 @@ class DirectoryClient {
     title: 'Scheduling tasks',
     desc: 'Enable scheduling and run a method every five seconds with @Scheduled.',
     tags: ['Scheduling'],
-    time: '15m',
+    time: '20m',
     level: 'Beginner',
     sections: [
       {
         id: 'build',
         title: 'What you will build',
         body: [
-          'An application that prints the current time every five seconds with `@Scheduled`. It runs as a CLI application, so no web server is involved.',
+          'An application that prints the current time every five seconds with @Scheduled. It runs as a CLI application, so no web server is involved.',
+          'The same annotation works in a web service. Scheduling is a container feature, not a web feature.',
         ],
+      },
+      {
+        id: 'project',
+        title: 'Set up the project',
+        body: ['Create a console package and add Jetleaf with the scheduling module.'],
+        code: {
+          filename: 'terminal',
+          language: 'bash',
+          code: `dart create -t console scheduling_tasks
+cd scheduling_tasks
+dart pub add jetleaf jetleaf_scheduling`,
+        },
       },
       {
         id: 'enable',
         title: 'Enable scheduling',
         body: [
-          'Scheduling is not on by default. Annotate the application class with `@EnableScheduling()`. The scheduler starts with the context, in a web service or a CLI app alike.',
+          'Scheduling is not on by default. Annotate the application class with @EnableScheduling(). The scheduler starts with the context.',
         ],
         code: {
           filename: 'bin/main.dart',
@@ -539,7 +679,8 @@ void main(List<String> args) async {
         id: 'task',
         title: 'Create a scheduled task',
         body: [
-          'Add a service with one method annotated with `@Scheduled`. The method can be synchronous or return a `Future`.',
+          'Add a service with one method annotated with @Scheduled. The method can be synchronous or return a Future.',
+          'fixedRate measures the interval between the start of one run and the start of the next, regardless of how long the method takes.',
         ],
         code: {
           filename: 'lib/scheduled_tasks.dart',
