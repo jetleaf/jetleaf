@@ -6,7 +6,7 @@ slug: /intro
 
 # Introduction
 
-Jetleaf is a backend framework for Dart. It provides dependency injection, component scanning, configuration, an HTTP layer, data repositories and lifecycle management, with a programming model that will be familiar if you have used Spring.
+Jetleaf is an application framework for Dart. It provides dependency injection, component scanning, configuration, lifecycle management and CLI runners, plus optional HTTP, data and security layers. The programming model will be familiar if you have used Spring. Web services are one application type; command-line tools, workers and batch jobs use the same container.
 
 It is built for ahead-of-time compilation. Dart native executables do not support `dart:mirrors`, so Jetleaf's tooling reads your source at build time with the Dart analyzer and generates plain Dart code: constructor calls, field setters, method invokers and route handlers. Your application imports that code, which keeps it reachable for the tree-shaker. Nothing is resolved by name at startup.
 

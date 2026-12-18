@@ -102,6 +102,65 @@
   background: var(--jl-surface);
 }
 
+.body ul,
+.body ol {
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--jl-text-muted);
+  max-width: 72ch;
+  padding-left: 1.25rem;
+}
+
+.body li {
+  margin: 0.35rem 0;
+}
+
+.body li::marker {
+  color: var(--jl-brand);
+}
+
+.body h3 {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--jl-text);
+  margin: 1.75rem 0 0.5rem;
+}
+
+.body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font-size: 0.875rem;
+}
+
+.body th {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--jl-border-strong);
+  font-family: var(--jl-font-display-family);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--jl-text-muted);
+}
+
+.body td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--jl-border);
+  color: var(--jl-text-muted);
+  vertical-align: top;
+  line-height: 1.6;
+}
+
+.body td:first-child {
+  color: var(--jl-text);
+  font-weight: 500;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

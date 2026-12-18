@@ -3,7 +3,7 @@ import type { PluginOptions as SearchOptions } from '@easyops-cn/docusaurus-sear
 
 const config: Config = {
   title: 'Jetleaf',
-  tagline: 'A Dart backend framework built for AOT.',
+  tagline: 'A Dart application framework built for AOT.',
   favicon: 'img/favicon.png',
 
   url: 'https://jetleaf.hapnium.com',

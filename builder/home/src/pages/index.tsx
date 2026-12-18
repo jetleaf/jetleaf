@@ -10,20 +10,23 @@ import styles from './index.module.css';
 const heroCode = `
 import 'package:jetleaf/jetleaf.dart';
 
-@RestController('/tasks')
-class TaskController {
-  final TaskService _tasks;
+@JetleafApplicationStarter()
+class MyApplication implements CommandLineRunner {
+  final ReportService _reports;
 
-  TaskController(this._tasks);
+  MyApplication(this._reports);
 
-  @GetMapping(path: '/{id}')
-  Future<Task> get(@PathVariable(value: 'id') String id) {
-    return _tasks.findById(id);
+  @override
+  Future<void> run(List<String> args) async {
+    await _reports.generate(args);
   }
 }
 
 void main(List<String> args) async {
-  await JetleafApplication.run(TaskApplication(), args);
+  final app = JetleafApplication(MyApplication())
+    ..setApplicationType(ApplicationType.NONE);
+  final context = await app.create(args);
+  await JetleafApplication.exit(context!, []);
 }
 `;
 
@@ -88,14 +91,14 @@ function Hero() {
         <div className={styles.heroCopy}>
           <div className={styles.heroBadge}>Jetleaf 2.x for Dart 3.9+</div>
           <h1 className={styles.heroTitle}>
-            The Dart backend framework built for{' '}
+            A Dart application framework built for{' '}
             <span className={styles.heroAccent}>AOT</span>.
           </h1>
           <p className={styles.heroLead}>
-            Jetleaf brings Spring-style dependency injection, HTTP controllers,
-            data repositories and lifecycle management to Dart. Everything is
-            resolved at build time, so your app compiles to a native executable
-            without <code>dart:mirrors</code>.
+            Jetleaf gives Dart applications a container, configuration,
+            lifecycle and CLI runners, plus optional web, data and security
+            layers. Everything is resolved at build time, so your app compiles
+            to a native executable without <code>dart:mirrors</code>.
           </p>
           <div className={styles.heroActions}>
             <Link className={styles.btnPrimary} to="/docs/getting-started/installation">
@@ -143,7 +146,7 @@ function QuickStart() {
           <div>
             <h2 className="jl-section-title">Run it locally</h2>
             <p className="jl-section-subtitle">
-              Add the packages, generate the build metadata, and start the server.
+              Add the packages, generate the build metadata, and start the app.
             </p>
             <div className={styles.quickLinks}>
               <Link className={styles.btnPrimary} to="/docs/getting-started/cli">
@@ -251,7 +254,7 @@ export default function Home() {
   return (
     <Layout>
       <Head>
-        <title>Jetleaf: a Dart backend framework built for AOT</title>
+        <title>Jetleaf: a Dart application framework built for AOT</title>
         <meta name="description" content={siteConfig.tagline} />
       </Head>
       <Hero />
