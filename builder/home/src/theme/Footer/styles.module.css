@@ -1,5 +1,5 @@
 .footer {
-  border-top: 1px solid var(--jl-border);
+  /* border-top: 1px solid var(--jl-border); */
   background: var(--jl-canvas);
   color: var(--jl-text-muted);
   padding: 4rem 0 2rem;
@@ -120,6 +120,40 @@
 
 .note {
   color: var(--jl-text-subtle);
+}
+
+.bottomRight {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.social {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.socialLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  /* border: 1px solid var(--jl-border); */
+  color: var(--jl-text-muted);
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+
+.socialLink:hover {
+  color: var(--jl-text);
+  border-color: var(--jl-brand);
+  background: var(--jl-surface);
+}
+
+.socialIcon {
+  width: 16px;
+  height: 16px;
 }
 
 @media (max-width: 996px) {
