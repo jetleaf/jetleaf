@@ -358,9 +358,9 @@ void onOrderPlaced(OrderPlacedEvent event) {
   {
     slug: 'proxy-generation',
     title: 'How proxy generation works',
-    desc: 'Why Jetleaf generates proxies, which annotations need them, how jl builds them, and why an intercepted method sometimes does nothing.',
+    desc: 'See a real proxied service and its generated $$JLInterfaced$$ wrapper, which annotations need one, and how to inspect them.',
     tags: ['Tooling', 'AOT'],
-    time: '25m',
+    time: '30m',
     level: 'Advanced',
     sections: [
       {
@@ -368,8 +368,70 @@ void onOrderPlaced(OrderPlacedEvent event) {
         title: 'What a proxy is',
         body: [
           'A proxy is a generated wrapper around a pod. The container hands out the wrapper, and the wrapper runs advice before or after the real method.',
-          'This is how annotations work without reflection. The generated class calls your method directly.',
+          'This is how method annotations work without reflection. The generated class calls your method directly and the interception pipeline decides what wraps it.',
         ],
+      },
+      {
+        id: 'sample',
+        title: 'A proxied class',
+        body: [
+          'A normal Jetleaf service. The only requirement is that it is a stereotype-annotated pod with an interceptable method.',
+        ],
+        code: {
+          filename: 'lib/service/audit_service.dart',
+          code: `@Service()
+class AuditService {
+  final Pool<void> _pool;
+
+  const AuditService(this._pool);
+
+  Future<int> record(AuditRequest request) async {
+    return _pool.runTx((session) async {
+      // insert and return the generated id
+    });
+  }
+}`,
+        },
+      },
+      {
+        id: 'generated',
+        title: 'The generated proxy',
+        body: [
+          'The generator writes a class that implements the service, holds a delegate and routes interceptable calls through Interceptable.when. Only methods returning Future or void are intercepted; other members are forwarded.',
+          'ClassGettable exposes the runtime type metadata that the pipeline uses in diagnostics.',
+        ],
+        code: {
+          filename: 'lib/_jetleaf/proxies/service/audit_service_audit_service.proxy.dart',
+          code: `final class \$\$JLInterfaced\$\$AuditService
+    with Interceptable
+    implements AuditService, ClassGettable<AuditService> {
+  final AuditService delegate;
+
+  late final Class<AuditService> _class = Class.fromQualifiedName(
+    'package:my_app/service/audit_service.dart.AuditService',
+  );
+
+  \$\$JLInterfaced\$\$AuditService(this.delegate);
+
+  static Class<AuditService> getRealClass() => Class.fromQualifiedName(
+        'package:my_app/service/audit_service.dart.AuditService',
+      );
+
+  @override
+  Future<int> record(AuditRequest request) async {
+    return when<int>(
+      () async => delegate.record(request),
+      delegate,
+      'record',
+      ExecutableArgument.optional(positional: [request]),
+      _class,
+    );
+  }
+
+  @override
+  Class<AuditService> toClass() => _class;
+}`,
+        },
       },
       {
         id: 'which',
@@ -405,7 +467,7 @@ ls lib/_jetleaf/proxies/`,
         id: 'fails',
         title: 'When interception does nothing',
         body: [
-          'Three common causes: the class cannot be extended (final or sealed), the method is called from inside the same object, or the build is stale.',
+          'Three common causes: the class is not proxyable, the method is called from inside the same object, or the build is stale.',
           'Run `jl build` after changing an annotation, and move self-invocations behind another pod.',
         ],
         note:
@@ -413,8 +475,97 @@ ls lib/_jetleaf/proxies/`,
       },
     ],
     seeAlso: [
+      { label: 'Making classes proxyable', to: '/guides/guide/making-classes-proxyable' },
       { label: 'AOT compilation', to: '/docs/core-concepts/aot' },
-      { label: 'Tooling', to: '/tooling' },
+    ],
+  },
+  {
+    slug: 'making-classes-proxyable',
+    title: 'Making your classes proxyable',
+    desc: 'The Dart rules the proxy generator checks: class modifiers, inherited members, resolvable supertypes and Interceptable.',
+    tags: ['Tooling', 'Dart'],
+    time: '25m',
+    level: 'Advanced',
+    sections: [
+      {
+        id: 'meaning',
+        title: 'What proxyable means',
+        body: [
+          'The generator must be able to write a class that implements your class public interface in a different library, then forward every member to a delegate.',
+          'If it cannot implement every public member safely, it skips the class with a warning. The pod still works. The method annotations do not.',
+        ],
+      },
+      {
+        id: 'modifiers',
+        title: 'Class modifiers',
+        body: [
+          'Dart decides where a class can be implemented. The generator respects that.',
+        ],
+        table: {
+          head: ['Declaration', 'Proxyable', 'Why'],
+          rows: [
+            ['class', 'Yes', 'Can be implemented anywhere'],
+            ['abstract class', 'Yes', 'The proxy implements the interface'],
+            ['interface class', 'Yes', 'Meant to be implemented'],
+            ['final class', 'No', 'Cannot be implemented outside its library'],
+            ['sealed class', 'No', 'Same restriction'],
+            ['base class', 'No', 'Can only be extended inside its library'],
+            ['mixin class', 'No', 'The generator skips it'],
+          ],
+        },
+      },
+      {
+        id: 'members',
+        title: 'Members and supertypes',
+        body: [
+          'Every public instance member the class inherits must also be visible in the scanned sources. If a supertype from an unscanned package declares public members the class does not re-declare, the proxy cannot implement them safely.',
+          'Members every Dart object has (noSuchMethod, toString, hashCode, runtimeType and ==) are ignored. Private members are not part of the interface.',
+        ],
+      },
+      {
+        id: 'already',
+        title: 'Already Interceptable',
+        body: [
+          'If the class already mixes in or implements Interceptable, it does not need a wrapper. The generator skips it on purpose.',
+        ],
+      },
+      {
+        id: 'examples',
+        title: 'Proxyable and not',
+        body: ['The difference is usually one modifier or one inherited member.'],
+        code: {
+          filename: 'lib/services.dart',
+          code: `// Proxyable
+@Service()
+class ReportService {
+  final ReportRepository _reports;
+
+  ReportService(this._reports);
+
+  Future<Report> generate() => _reports.build();
+}
+
+// Not proxyable: final blocks implementation outside this library
+@Service()
+final class LockedService {}
+
+// Not proxyable: inherits public members from an unscanned package
+@Service()
+class PasteService extends ExternalBase {}`,
+        },
+      },
+      {
+        id: 'fix',
+        title: 'Fixing the warning',
+        body: [
+          'Remove final, sealed, base or mixin from the class. If the problem is an inherited member, re-declare it, move it to an interface you own, or split the class so the proxied part has no external supertype.',
+          'Then run `jl build` and read the warning list. A skipped class is reported by name and reason.',
+        ],
+      },
+    ],
+    seeAlso: [
+      { label: 'Proxy generation', to: '/guides/guide/proxy-generation' },
+      { label: 'Annotation-driven features', to: '/guides/guide/annotation-driven' },
     ],
   },
   {
