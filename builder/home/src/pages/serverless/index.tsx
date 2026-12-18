@@ -5,6 +5,25 @@ import { ArrowRight } from 'lucide-react';
 import MarketingPage from '@site/src/components/MarketingPage';
 import styles from './styles.module.css';
 
+const characteristics = [
+  {
+    title: 'Event-driven',
+    text: 'A trigger invokes the function with a payload.',
+  },
+  {
+    title: 'Platform-managed',
+    text: 'Starting, stopping and scaling are not yours to run.',
+  },
+  {
+    title: 'Scale to zero',
+    text: 'No work means no running instance, and no cost when idle.',
+  },
+  {
+    title: 'Stateless',
+    text: 'The process can be discarded between invocations.',
+  },
+];
+
 const invocationSteps = [
   {
     title: 'Event arrives',
@@ -142,12 +161,55 @@ export default function Serverless() {
   return (
     <MarketingPage
       title="Serverless"
-      description="Run Jetleaf in a serverless environment: the same container, configuration and lifecycle, for one event at a time."
+      description="Run Jetleaf in a serverless environment: what serverless means, how FaaS differs from a traditional stack, and why the Jetleaf container fits a function."
       heading="One event, one container, no leftovers."
       lead="Serverless does not change how you write Jetleaf. It changes how long the process lives. The platform owns the machine. You own the context."
     >
       <div className={styles.section}>
-        <h2 className={styles.sectionHeading}>From event to shutdown</h2>
+        <h2 className={styles.sectionHeading}>What serverless means</h2>
+        <p className={styles.sectionText}>
+          Serverless does not mean there is no server. It means the platform
+          starts, stops and scales the process for you. You write the handler;
+          the platform supplies the machines.
+        </p>
+        <div className={styles.characteristics}>
+          {characteristics.map((item) => (
+            <div key={item.title} className={styles.characteristic}>
+              <h3 className={styles.characteristicTitle}>{item.title}</h3>
+              <p className={styles.characteristicText}>{item.text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.darkBand}>
+        <h2 className={styles.darkHeading}>
+          FaaS or a traditional stack?
+        </h2>
+        <div className={styles.darkGrid}>
+          <div>
+            <h3 className={styles.darkColumnTitle}>FaaS platform</h3>
+            <ul className={styles.darkList}>
+              <li>Event-driven execution with triggers</li>
+              <li>Starting, stopping and scaling handled for you</li>
+              <li>Scales to zero, with no cost when idle</li>
+              <li>Stateless between invocations</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className={styles.darkColumnTitle}>Traditional application</h3>
+            <ul className={styles.darkList}>
+              <li>You maintain the server and its patching</li>
+              <li>Scaling is manual or tuned to peaks</li>
+              <li>You write the integration code</li>
+              <li>The process stays up between requests</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.section}>
+        <h2 className={styles.sectionHeading}>One invocation</h2>
         <p className={styles.sectionText}>
           A function invocation is a short application run. Jetleaf starts the
           context, handles the event, and closes it.
@@ -156,39 +218,20 @@ export default function Serverless() {
       </div>
 
       <div className={styles.section}>
-        <h2 className={styles.sectionHeading}>A function is still an application</h2>
+        <h2 className={styles.sectionHeading}>Why Jetleaf for serverless?</h2>
         <p className={styles.sectionText}>
-          The entry point and the lifetime change. The programming model does
-          not. Pods, profiles, validation, events, repositories and security
-          work the same way inside a function.
+          Jetleaf is not a FaaS platform and does not abstract one. It is the
+          application inside the function: the container, configuration,
+          lifecycle and the modules you already use. The adapter receives the
+          event and calls your entry point; Jetleaf builds the context around
+          it.
+        </p>
+        <p className={styles.sectionText}>
+          Keep the adapter at the edge and the application in Jetleaf, and
+          moving platforms is an adapter change, not a rewrite. The entry point
+          and the lifetime change. The programming model does not.
         </p>
         <ContextHub />
-      </div>
-
-      <div className={styles.darkBand}>
-        <h2 className={styles.darkHeading}>
-          The platform owns the machine. You own the context.
-        </h2>
-        <div className={styles.darkGrid}>
-          <div>
-            <h3 className={styles.darkColumnTitle}>The platform</h3>
-            <ul className={styles.darkList}>
-              <li>Machines, scaling and networking</li>
-              <li>TLS, timeouts and edge retries</li>
-              <li>Event transport and cold starts</li>
-              <li>Keeping instances warm</li>
-            </ul>
-          </div>
-          <div>
-            <h3 className={styles.darkColumnTitle}>Jetleaf</h3>
-            <ul className={styles.darkList}>
-              <li>Pods, injection and configuration</li>
-              <li>Request or event handling</li>
-              <li>Validation, events and data access</li>
-              <li>Shutdown and resource cleanup</li>
-            </ul>
-          </div>
-        </div>
       </div>
 
       <div className={styles.section}>
