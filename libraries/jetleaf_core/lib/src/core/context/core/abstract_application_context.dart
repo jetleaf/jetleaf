@@ -21,7 +21,11 @@ import '../hot_reload.dart';
 import '../lifecycle/application_annotated_lifecycle_processor.dart';
 import '../lifecycle/lifecycle_processor.dart';
 import '../base/pod_factory_customizer.dart';
+import '../../annotations/configuration.dart' show Configuration;
+import '../../annotations/stereotype.dart' show Component, Service;
 import '../processors/default_aware_processor.dart';
+import '../scanning/annotated_pod_definition_reader.dart';
+import '../type_filters/annotation_type_filter.dart';
 import 'pod_post_processor_manager.dart';
 
 /// {@template abstract_application_context}
@@ -884,18 +888,237 @@ abstract class AbstractApplicationContext implements ConfigurableApplicationCont
   /// {@endtemplate}
   Future<void> triggerHotReload(HotReloadDelta delta) async {
     final factory = getPodFactory();
+    var effective = delta;
     if (factory is DefaultListablePodFactory) {
-      await factory.refreshOnHotReload(delta);
+      // Re-bind the generated dispatch tables first: the isolate was reloaded
+      // from freshly regenerated registry sources, so constructors and method
+      // invokers must point at the new closures before definitions are read.
+      await HotReloadCoordinator.rebindArtifacts();
+      // Reconcile definitions against the freshly rescanned runtime so the
+      // delta carries real pod changes, then let the factory refresh what it
+      // knows how to refresh.
+      effective = await _reconcilePodDefinitions(factory, delta);
+      await factory.refreshOnHotReload(effective);
+      if (effective.isStructuralChange()) {
+        await _instantiateReconciledPods(factory, effective);
+      }
     }
 
     for (final name in factory.getSingletonNames()) {
       final singleton = await factory.getSingleton(name, allowEarlyReference: false);
       if (singleton is RefreshablePod) {
-        await singleton.onHotReload(delta, this);
+        await singleton.onHotReload(effective, this);
       }
     }
 
-    await publishEvent(HotReloadEvent.withClock(this, delta, () => DateTime.now()));
+    await publishEvent(HotReloadEvent.withClock(this, effective, () => DateTime.now()));
+  }
+
+  /// Diffs registered pod definitions against the current runtime declarations
+  /// and applies additions, removals and structural replacements in place.
+  ///
+  /// Throws [HotReloadRequiresRebootException] when a pod that would change is
+  /// still injected into a live dependent: re-injecting dependents is not
+  /// supported, so the tooling must reboot the isolate instead of running with
+  /// a half-updated container.
+  Future<HotReloadDelta> _reconcilePodDefinitions(
+    DefaultListablePodFactory factory,
+    HotReloadDelta delta,
+  ) async {
+    final changedUris = delta.getChangedUris();
+    // Without URI context there is nothing to scope the reconciliation to;
+    // leave the delta untouched rather than rewriting unrelated definitions.
+    if (changedUris.isEmpty) return delta;
+
+    final declarations = Runtime.getAllClasses().toList();
+    final current = <String, ClassDeclaration>{
+      for (final declaration in declarations)
+        declaration.getQualifiedName(): declaration,
+    };
+
+    final removed = <String>{};
+    final modified = <String>{};
+    final definitionTypes = <String, String>{};
+    for (final name in factory.getDefinitionNames()) {
+      final definition = factory.getDefinition(name);
+      // Host-supplied instances are owned by their registering code, not by
+      // the component scan, so a reload must not replace them.
+      if (definition.instanceSupplier != null) continue;
+      final oldDeclaration = definition.type.getClassDeclaration();
+      if (!_affectedByChangedUri(oldDeclaration, changedUris)) continue;
+      definitionTypes[name] = definition.type.getQualifiedName();
+      final next = current[definition.type.getQualifiedName()];
+      if (next == null) {
+        removed.add(name);
+      } else if (_structuralSignature(oldDeclaration) !=
+          _structuralSignature(next)) {
+        modified.add(name);
+      }
+    }
+
+    final addedDeclarations = <ClassDeclaration>[];
+    final knownTypes = factory
+        .getDefinitionNames()
+        .map((name) => factory.getDefinition(name).type.getQualifiedName())
+        .toSet();
+    for (final declaration in declarations) {
+      if (knownTypes.contains(declaration.getQualifiedName())) continue;
+      if (!_affectedByChangedUri(declaration, changedUris)) continue;
+      final cls = Class<Object>.declared(declaration, ProtectionDomain.current());
+      if (_isPodCandidate(cls)) addedDeclarations.add(declaration);
+    }
+
+    if (removed.isEmpty && modified.isEmpty && addedDeclarations.isEmpty) {
+      return delta;
+    }
+
+    final changing = {...removed, ...modified};
+    final blockers = <String>{};
+    for (final name in changing) {
+      for (final dependent in factory.getDependentPodNames(name)) {
+        if (!changing.contains(dependent)) blockers.add('$dependent -> $name');
+      }
+    }
+    if (blockers.isNotEmpty) {
+      throw HotReloadRequiresRebootException(blockers);
+    }
+
+    final reader = AnnotatedPodDefinitionReader()
+      ..setEnvironment(getEnvironment())
+      ..setPodFactory(factory);
+
+    final addedNames = <String>{};
+    // The factory configuration is frozen after startup; the reload path is
+    // the one place allowed to reconcile it.
+    await factory.withReloadRegistration(() async {
+      for (final name in removed) {
+        await factory.destroyPodSingleton(name);
+        await factory.removeDefinition(name);
+      }
+      for (final name in modified) {
+        await factory.destroyPodSingleton(name);
+        await factory.removeDefinition(name);
+        await reader.doRegister(
+          Class<Object>.declared(
+            current[definitionTypes[name]!]!,
+            ProtectionDomain.current(),
+          ),
+          name,
+        );
+      }
+      for (final declaration in addedDeclarations) {
+        await reader.doRegister(
+          Class<Object>.declared(declaration, ProtectionDomain.current()),
+        );
+        addedNames.addAll(
+          _definitionNamesForType(factory, declaration.getQualifiedName()),
+        );
+      }
+    });
+
+    return HotReloadDelta(
+      modifiedClasses: delta.getModifiedClasses(),
+      addedPodNames: {...delta.getAddedPodNames(), ...addedNames},
+      modifiedPodNames: {...delta.getModifiedPodNames(), ...modified},
+      removedPodNames: {...delta.getRemovedPodNames(), ...removed},
+      modifiedAssetPaths: delta.getModifiedAssetPaths(),
+      changedUris: changedUris,
+      structuralChange: true,
+    );
+  }
+
+  /// Whether [declaration]'s library matches one of the changed source URIs.
+  ///
+  /// The tooling expands each change to `org-dartlang-root`, `file` and
+  /// `package` forms, so matching is by suffix like the class matching in
+  /// [HotReloadCoordinator.notifyReload].
+  bool _affectedByChangedUri(
+    ClassDeclaration declaration,
+    Set<String> changedUris,
+  ) {
+    final libraryUri = declaration.getLibrary().getUri();
+    return changedUris.any(
+      (uri) =>
+          libraryUri == uri ||
+          libraryUri.endsWith(uri) ||
+          uri.endsWith(libraryUri),
+    );
+  }
+
+  /// Pod definition names whose registered type matches [typeName].
+  Iterable<String> _definitionNamesForType(
+    DefaultListablePodFactory factory,
+    String typeName,
+  ) sync* {
+    for (final name in factory.getDefinitionNames()) {
+      if (factory.getDefinition(name).type.getQualifiedName() == typeName) {
+        yield name;
+      }
+    }
+  }
+
+  /// Whether [cls] is a component-scan pod candidate.
+  ///
+  /// Mirrors the default include filters used when the context boots:
+  /// `@Component` (with meta-annotations, covering `@Service`,
+  /// `@Repository`, `@Controller`, ...), `@Service` and `@Configuration`.
+  bool _isPodCandidate(Class cls) => [
+    AnnotationTypeFilter(Class<Component>(null, PackageNames.CORE)),
+    AnnotationTypeFilter(Class<Service>(null, PackageNames.CORE)),
+    AnnotationTypeFilter(Class<Configuration>(null, PackageNames.CORE)),
+  ].any((filter) => filter.matches(cls));
+
+  /// Eagerly recreates the pods that were added or replaced.
+  Future<void> _instantiateReconciledPods(
+    DefaultListablePodFactory factory,
+    HotReloadDelta delta,
+  ) async {
+    for (final name in {
+      ...delta.getAddedPodNames(),
+      ...delta.getModifiedPodNames(),
+    }) {
+      try {
+        if (factory.containsDefinition(name)) await factory.getPod(name);
+      } catch (e) {
+        if (logger.getIsErrorEnabled()) {
+          logger.error(
+            'Unable to re-instantiate pod $name after hot reload.',
+            error: e,
+          );
+        }
+      }
+    }
+  }
+
+  /// Structural signature of one class declaration.
+  ///
+  /// Captures hierarchy, constructors and fields; method bodies and method
+  /// signatures are not represented, so body-only edits do not count as
+  /// structural.
+  String _structuralSignature(ClassDeclaration declaration) {
+    // Mirrors the roadmap definition of a structural change: constructor
+    // shape, injected fields and class hierarchy. Method bodies and method
+    // signatures are applied in place by the Dart VM hot reload.
+    final buffer = StringBuffer(declaration.getQualifiedName());
+    final superClass = declaration.getSuperClass();
+    if (superClass != null) buffer.write('|extends:${superClass.getName()}');
+    for (final iface in declaration.getInterfaces()) {
+      buffer.write('|implements:${iface.getName()}');
+    }
+    for (final mixin in declaration.getMixins()) {
+      buffer.write('|with:${mixin.getName()}');
+    }
+    for (final constructor in declaration.getConstructors()) {
+      buffer.write('|ctor:${constructor.getName()}(');
+      for (final param in constructor.getParameters()) {
+        buffer.write('${param.getLinkDeclaration().getName()}:${param.getName()},');
+      }
+      buffer.write(')');
+    }
+    for (final field in declaration.getFields()) {
+      buffer.write('|field:${field.getName()}:${field.getType()}');
+    }
+    return buffer.toString();
   }
 
   /// {@template abstract_application_context_trigger_hot_restart}

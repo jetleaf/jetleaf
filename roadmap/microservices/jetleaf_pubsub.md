@@ -56,7 +56,6 @@ packages/jetleaf_pubsub/
 │   └── src/
 │       ├── gcp/
 │       │   ├── adapter/gcp_pubsub_broker_adapter.dart
-│       │   ├── producer/gcp_pubsub_producer.dart
 │       │   ├── consumer/
 │       │   │   ├── gcp_pubsub_listener_container.dart
 │       │   │   └── ack_deadline_extender.dart
@@ -65,7 +64,6 @@ packages/jetleaf_pubsub/
 │       │   ├── adapter/
 │       │   │   ├── sqs_broker_adapter.dart
 │       │   │   └── sns_publisher.dart
-│       │   ├── producer/sqs_producer.dart
 │       │   ├── consumer/
 │       │   │   ├── sqs_listener_container.dart
 │       │   │   └── visibility_extender.dart
@@ -76,17 +74,12 @@ packages/jetleaf_pubsub/
 │       ├── transport/
 │       │   ├── pubsub_transport.dart
 │       │   └── sqs_transport.dart
-│       ├── config/cloud_messaging_properties.dart
-│       ├── metrics/cloud_messaging_metrics.dart
 │       └── health/cloud_messaging_health_indicator.dart
 └── test/
-    ├── gcp/
-    │   ├── ack_deadline_test.dart
-    │   └── ordering_key_test.dart
+    ├── gcp/ack_deadline_test.dart
     ├── aws/
     │   ├── visibility_timeout_test.dart
     │   └── partial_batch_test.dart
-    ├── headers/cloud_attribute_mapper_test.dart
     └── integration/
         ├── pubsub_emulator_test.dart
         └── localstack_sqs_test.dart
@@ -113,16 +106,12 @@ final class GcpPubSubProperties {
   final Duration ackDeadline;
 
   const GcpPubSubProperties({
-    this.projectId,
-    this.credentialsPath,
+    this.projectId, this.credentialsPath,
     this.endpoint = 'https://pubsub.googleapis.com',
     required this.subscription,
-    this.maxOutstandingMessages = 100,
-    this.maxOutstandingBytes = 10485760,
-    this.orderingEnabled = false,
-    this.exactlyOnceDelivery = false,
-    this.deadLetterTopic,
-    this.maxDeliveryAttempts = 5,
+    this.maxOutstandingMessages = 100, this.maxOutstandingBytes = 10485760,
+    this.orderingEnabled = false, this.exactlyOnceDelivery = false,
+    this.deadLetterTopic, this.maxDeliveryAttempts = 5,
     this.ackDeadline = const Duration(seconds: 10),
   });
 }
@@ -142,14 +131,10 @@ final class SqsProperties {
   final String? endpointUrl;          // LocalStack / ElasticMQ
 
   const SqsProperties({
-    required this.region,
-    required this.queueUrl,
-    this.waitTimeSeconds = 20,
-    this.visibilityTimeout = const Duration(seconds: 30),
-    this.maxNumberOfMessages = 10,
-    this.deadLetterQueueUrl,
-    this.fifo = false,
-    this.endpointUrl,
+    required this.region, required this.queueUrl,
+    this.waitTimeSeconds = 20, this.visibilityTimeout = const Duration(seconds: 30),
+    this.maxNumberOfMessages = 10, this.deadLetterQueueUrl,
+    this.fifo = false, this.endpointUrl,
   });
 }
 
@@ -164,7 +149,6 @@ final class SnsProperties {
 
 ```dart
 enum SqsQueueKind { standard, fifo }
-enum VisibilityOutcome { extended, released, expired }
 ```
 
 ### 3.4 Exceptions
@@ -228,8 +212,6 @@ final class PulledMessage { final String ackId; final Message<Object?> message; 
 final class ReceivedMessage { final String receiptHandle; final Message<Object?> message; const ReceivedMessage(this.receiptHandle, this.message); }
 ```
 
-Both adapters implement `BrokerAdapter` from `jetleaf_messaging`; `SnsPublisher` implements `MessageChannel<Object?>` for fan-out. The transport ports exist so the engines can be tested against fakes and against emulators without a vendor SDK in the unit-test path.
-
 ---
 
 ## 5. Cloud Delivery Engine Specification
@@ -237,29 +219,13 @@ Both adapters implement `BrokerAdapter` from `jetleaf_messaging`; `SnsPublisher`
 ### 5.1 GCP Pub/Sub Delivery Engine
 
 ```
-start:
-  subscription = transport.pull()        # streaming pull, one per isolate
+start: subscription = transport.pull()     # streaming pull, one per isolate
 loop:
   message = await subscription.next()
   when outstanding >= max-outstanding-messages: pause the stream
   handle(message):
     every ack-deadline / 2: modifyAckDeadline(ackId, ack-deadline)
-    on success: ack(ackId)
-    on failure: nack(ackId)               # immediate redelivery
-```
-
-```dart
-Future<void> _handle(PulledMessage message) async {
-  final extension = _deadlineExtender.start(message.ackId, _properties.ackDeadline);
-  try {
-    await _handler.handle(message.message);
-    await _transport.ack(message.ackId);
-  } catch (_) {
-    await _transport.nack(message.ackId);
-  } finally {
-    await extension.cancel();
-  }
-}
+    success → ack(ackId)   failure → nack(ackId)   # immediate redelivery
 ```
 
 The extender renews the ack deadline while the handler runs; a handler that outlives the deadline is redelivered and must be idempotent. Flow control pauses the pull stream instead of buffering without bound.
@@ -271,10 +237,9 @@ loop:
   batch = receive(max-number-of-messages, wait-time-seconds)   # long poll
   for message in batch (bounded concurrency):
     every visibility-timeout / 2: changeVisibility(receiptHandle)
-    on success → collect receiptHandle for batch delete
-    on failure → changeVisibility(retry-delay) or let it expire
-  deleteBatch(successes)
-  retry each failed delete individually
+    success → collect receiptHandle for batch delete
+    failure → changeVisibility(retry-delay) or let it expire
+  deleteBatch(successes); retry each failed delete individually
 ```
 
 ```dart
@@ -314,13 +279,8 @@ A failed handler never adds its receipt handle to the delete batch: the message 
 
 Both adapters are at-least-once; consumers must be idempotent.
 
-### 5.4 Exactly-Once & Idempotency
-GCP exactly-once is opt-in, region-dependent and only for pull subscriptions; the adapter enables it only when the subscription supports it and falls back with a warning otherwise. SQS has no exactly-once delivery: FIFO only deduplicates within a five-minute window. The portable answer is the `IdempotencyStore` keyed by `jl_message_id`, shared with `jetleaf_messaging`.
-
-### 5.5 Isolate & AOT Notes
-- Each isolate owns its transport client, pull stream, extenders and idempotency cache; nothing is shared.
-- Credentials are resolved from the environment once per isolate and never logged.
-- Attribute mapping is AOT-safe: explicit field maps, no `dart:mirrors`, and JSON envelopes for structured payloads.
+### 5.4 Exactly-Once, Idempotency & Isolates
+GCP exactly-once is opt-in, region-dependent and only for pull subscriptions; the adapter enables it only when the subscription supports it and falls back with a warning otherwise. SQS has no exactly-once delivery: FIFO only deduplicates within a five-minute window. The portable answer is the `IdempotencyStore` keyed by `jl_message_id`, shared with `jetleaf_messaging`. Each isolate owns its transport client, pull stream, extenders and idempotency cache; credentials are resolved per isolate and never logged; attribute mapping is AOT-safe (explicit maps, no `dart:mirrors`).
 
 ---
 
@@ -341,7 +301,6 @@ GCP exactly-once is opt-in, region-dependent and only for pull subscriptions; th
 ### 6.3 Attribute Limits
 - SQS allows at most 10 message attributes, 256 KB per message; oversized headers are folded into the JSON body envelope.
 - Pub/Sub attributes are string key/value pairs carried with the message; binary header values are base64-encoded.
-- Attribute keys are sanitized deterministically, and the original key is restored by the companion index attribute.
 
 ---
 
@@ -379,9 +338,6 @@ jetleaf:
       max-number-of-messages: 10
       dead-letter-queue-url: ${SQS_DLQ_URL}
       fifo: false
-    aws-sns:
-      region: us-east-1
-      topic-arn: ${SNS_TOPIC_ARN}
 ```
 
 ---
@@ -401,10 +357,6 @@ final class CloudMessagingConfig {
 
   @Pod()
   CloudAttributeMapper attributeMapper() => SanitizingAttributeMapper();
-
-  @Pod()
-  SqsTransport sqsTransport(SqsProperties properties) =>
-      HttpSqsTransport(properties);
 }
 ```
 

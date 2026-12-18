@@ -162,10 +162,10 @@ abstract final class JetleafVmPaths {
 
 /// Structural signature of one class declaration.
 ///
-/// Captures everything that a plain method-body hot reload cannot apply:
-/// hierarchy, annotations, constructors, method and field shapes. Body edits
-/// leave it unchanged, so callers can tell "reload" from "reboot" without
-/// parsing diffs.
+/// Captures what a plain method-body hot reload cannot apply: hierarchy,
+/// constructors and injected fields. Body and method-signature edits leave it
+/// unchanged, so callers can tell "reload" from "reboot" without parsing
+/// diffs.
 String _classSignature(ClassDeclaration declaration) {
   final buffer = StringBuffer(declaration.getQualifiedName());
   final superClass = declaration.getSuperClass();
@@ -176,25 +176,15 @@ String _classSignature(ClassDeclaration declaration) {
   for (final mixin in declaration.getMixins()) {
     buffer.write('|with:${mixin.getName()}');
   }
-  for (final annotation in declaration.getAnnotations()) {
-    buffer.write('|@${annotation.getName()}');
-  }
   for (final constructor in declaration.getConstructors()) {
     buffer.write('|ctor:${constructor.getName()}(');
     for (final param in constructor.getParameters()) {
-      buffer.write('${param.getLinkDeclaration().getName()},');
+      buffer.write('${param.getLinkDeclaration().getName()}:${param.getName()},');
     }
     buffer.write(')');
   }
   for (final field in declaration.getFields()) {
     buffer.write('|field:${field.getName()}:${field.getType()}');
-  }
-  for (final method in declaration.getMethods()) {
-    buffer.write('|method:${method.getName()}(');
-    for (final param in method.getParameters()) {
-      buffer.write('${param.getLinkDeclaration().getName()},');
-    }
-    buffer.write(')->${method.getReturnType().getName()}');
   }
   return buffer.toString();
 }
@@ -1866,7 +1856,14 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     final structural = _isStructuralChange(summary.signatures);
     _lastSignatures = summary.signatures;
 
-    if (structural) {
+    // Prefer the in-place reload (it preserves state). The isolate reconciles
+    // pod definitions itself and rejects changes it cannot apply safely; a
+    // structural change that fails to reload falls back to a reboot.
+    final reloaded = await _reloadLiveEntries(
+      changedUris:
+          changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
+    );
+    if (structural && reloaded.length < _live.length) {
       final rebooted = await _rebootLiveEntries();
       _log(
         'structural change: rebooted ${rebooted.length} '
@@ -1877,11 +1874,6 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       }
       return;
     }
-
-    final reloaded = await _reloadLiveEntries(
-      changedUris:
-          changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
-    );
     if (reloaded.isEmpty) {
       _log('updated, no vms reloaded');
     } else {

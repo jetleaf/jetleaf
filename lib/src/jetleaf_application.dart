@@ -286,6 +286,12 @@ final class JetleafApplication extends _JetleafApplicationLifecycle {
         );
 
         _aotRegistrar ??= getBoundAotRegistrar();
+        // Hot Reload re-binds the generated dispatch tables after the isolate
+        // is reloaded from regenerated registry sources.
+        final registrar = _aotRegistrar;
+        if (registrar != null) {
+          HotReloadCoordinator.setArtifactRebinder(() => registrar(null, true));
+        }
       } else if (_aotRegistrar == null) {
         throw MissingAotRegistrarException();
       }

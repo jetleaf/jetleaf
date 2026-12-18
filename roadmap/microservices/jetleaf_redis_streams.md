@@ -201,7 +201,7 @@ abstract interface class RedisStreamListener extends MessageListenerContainer {
 }
 ```
 
-`BrokerAdapter`, `MessageChannel`, `MessageListenerContainer` and `Disposable` come from `jetleaf_messaging`; this package never redefines them. `PendingEntryClaimer` (section 5.5) is the recovery seam, and `StreamEntry`, `PendingSummary`, `AutoClaimResult` and `StreamInfo` are value records in `commands/` and `pending/`.
+`BrokerAdapter`, `MessageChannel`, `MessageListenerContainer` and `Disposable` come from `jetleaf_messaging`; this package never redefines them. `StreamEntry`, `PendingSummary`, `AutoClaimResult` and `StreamInfo` are value records in `commands/` and `pending/`, and pending recovery is specified in section 5.5.
 
 ---
 
@@ -241,7 +241,7 @@ Future<void> _readLoop() async {
 }
 ```
 
-`XREADGROUP` with `BLOCK` parks the connection. Each read loop therefore gets its own connection; sharing the multiplexed command connection would stall every other Redis operation in the isolate. A connection error re-enters the loop after exponential backoff.
+`XREADGROUP` with `BLOCK` parks the connection. Each read loop therefore gets its own connection; sharing the multiplexed command connection would stall every other Redis operation in the isolate. A connection error surfaces to the container's supervisor, which restarts the read after exponential backoff.
 
 ### 5.4 Dispatch & Acknowledgement
 
@@ -379,9 +379,9 @@ Every default is guarded by `@ConditionalOnMissingPod`, so an application can re
 6. **Trim Tests**: approximate `MAXLEN` bounds length; a trimmed-before-delivery condition emits the warning and metric.
 7. **Codec Tests**: header round-trip, missing payload error, unknown fields preserved, binary payload via a custom codec, AOT compilation without mirrors.
 8. **Shutdown Tests**: stopping during a blocking read returns promptly, in-flight handlers drain, successes are acked, pending entries remain.
-10. **Backpressure & Multi-Isolate Tests**: a slow handler with bounded concurrency does not grow an unbounded buffer; two isolates with separate connections consume the same group without dispatching one entry to both simultaneously.
-11. **Integration Harness**: a Redis container runs the full `jetleaf_messaging` contract suite (send/receive, ack/nack, redelivery, dead letter, header round-trip, ordering).
-12. **Metrics Tests**: stream length, pending count and oldest idle time match injected data.
+9. **Backpressure & Multi-Isolate Tests**: a slow handler with bounded concurrency does not grow an unbounded buffer; two isolates with separate connections consume the same group without dispatching one entry to both simultaneously.
+10. **Integration Harness**: a Redis container runs the full `jetleaf_messaging` contract suite (send/receive, ack/nack, redelivery, dead letter, header round-trip, ordering).
+11. **Metrics Tests**: stream length, pending count and oldest idle time match injected data.
 
 ### 9.1 Delivery Phases
 

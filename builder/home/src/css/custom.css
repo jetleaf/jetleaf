@@ -840,14 +840,18 @@ details summary {
 
 .navbar__search [class*='dropdownMenu'] {
   background: var(--jl-canvas) !important;
-  border: 1px solid var(--jl-border);
+  border: none;
   border-radius: var(--jl-radius-none) !important;
-  box-shadow: var(--jl-shadow-sm) !important;
+  box-shadow: none;
   margin-top: 6px;
 }
 
 [class*="dropdown__menu"] {
   box-shadow: none !important;
+}
+
+[class*=".searchBar .dropdownMenu"] {
+  box-shadow: none;
 }
 
 @media (max-width: 996px) {
