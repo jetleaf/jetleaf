@@ -25,7 +25,7 @@ final class _CacheableManager extends CacheableManager {
     try {
       final data = file.readAsBytesSync();
       final result = CacheSerializer.deserialize(data);
-      return _validateFileEntries(result.fileEntries, directory.path);
+      return _validateFileEntries(result.fileEntries, directory, forTests: forTests);
     } catch (e) {
       return false;
     }
@@ -38,7 +38,7 @@ final class _CacheableManager extends CacheableManager {
     try {
       final data = file.readAsBytesSync();
       final result = CacheSerializer.deserialize(data);
-      if (!_validateFileEntries(result.fileEntries, directory.path)) {
+      if (!_validateFileEntries(result.fileEntries, directory, forTests: forTests)) {
         return null;
       }
       return result;
@@ -95,7 +95,7 @@ final class _CacheableManager extends CacheableManager {
       try {
         final data = file.readAsBytesSync();
         final result = CacheSerializer.deserialize(data);
-        if (_validateFileEntries(result.fileEntries, directory.path)) {
+        if (_validateFileEntries(result.fileEntries, directory, forTests: forTests)) {
           return result;
         }
       } catch (_) {}
@@ -189,35 +189,22 @@ final class _CacheableManager extends CacheableManager {
 
   // ── Private helpers ──────────────────────────────────────────────────
 
-  Map<String, int> _collectFileEntries(Directory projectRoot, {bool forTests = false}) {
-    final entries = <String, int>{};
-    final scanDirs = forTests ? ['lib', 'bin', 'test'] : ['lib', 'bin'];
-    for (final dirName in scanDirs) {
-      final dir = Directory('${projectRoot.path}/$dirName');
-      if (!dir.existsSync()) continue;
-      _scanDirectory(dir, entries, projectRoot.path);
-    }
-    return entries;
-  }
+  Map<String, int> _collectFileEntries(Directory projectRoot, {bool forTests = false}) =>
+      collectSourceFileEntries(projectRoot, forTests: forTests);
 
-  void _scanDirectory(Directory dir, Map<String, int> entries, String rootPath) {
-    for (final entity in dir.listSync(recursive: true)) {
-      if (entity is File && entity.path.endsWith('.dart')) {
-        final relativePath = entity.path.substring(rootPath.length + 1);
-        entries[relativePath] = entity.statSync().modified.millisecondsSinceEpoch;
-      }
-    }
-  }
-
-  bool _validateFileEntries(Map<String, int> cachedEntries, [String? rootPath]) {
+  /// True only when the cached manifest describes the current source tree.
+  ///
+  /// Compares the *complete* file set, so modified, added and removed files
+  /// all invalidate the cache. An empty manifest is never valid: it carries
+  /// no evidence that the cache matches the sources.
+  bool _validateFileEntries(Map<String, int> cachedEntries, Directory root, {required bool forTests}) {
+    final currentEntries = collectSourceFileEntries(root, forTests: forTests);
+    // An empty manifest is only trustworthy for a project with no sources;
+    // otherwise it is a legacy cache that can hide any amount of staleness.
+    if (cachedEntries.isEmpty) return currentEntries.isEmpty;
+    if (currentEntries.length != cachedEntries.length) return false;
     for (final entry in cachedEntries.entries) {
-      final path = rootPath != null ? '$rootPath/${entry.key}' : entry.key;
-      final file = File(path);
-      if (!file.existsSync()) return false;
-      final currentMtime = file.statSync().modified.millisecondsSinceEpoch;
-      // Allow 1 second tolerance for mtime differences (filesystem granularity,
-      // editor saves, IDE indexing, etc.)
-      if ((currentMtime - entry.value).abs() > 1000) return false;
+      if (currentEntries[entry.key] != entry.value) return false;
     }
     return true;
   }

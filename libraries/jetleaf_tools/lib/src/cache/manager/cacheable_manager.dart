@@ -5,6 +5,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../jetleaf_paths.dart';
 import '../models.dart';
 import '../serializer/cacheable_serializer.dart';
+import '../source_manifest.dart';
 
 part '_cacheable_manager.dart';
 

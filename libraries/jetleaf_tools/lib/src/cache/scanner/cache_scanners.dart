@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:jetleaf_core/declaration.dart';
 import '../jetleaf_paths.dart';
 import '../models.dart';
+import '../source_manifest.dart';
 import '../serializer/cacheable_serializer.dart';
 import '../../utils/jetleaf_json.dart';
 import '../../file_utility/file_utility.dart';
@@ -70,10 +71,17 @@ abstract final class CacheableWriter {
   });
 
   /// Writes components to binary cache and returns the full summary.
+  ///
+  /// [fileEntries] maps project-relative source paths to their modification
+  /// timestamps. Callers that analyzed the project should snapshot this
+  /// *before* analysis and pass it in, so a save that lands mid-scan cannot
+  /// be recorded as current against older declarations. When omitted, the
+  /// entries are collected at write time.
   Future<CacheSummary> writeWithComponents({
     required List<ClassDeclaration> components,
     required String fingerprint,
     bool forTests = false,
+    Map<String, int>? fileEntries,
   });
 }
 
@@ -192,6 +200,7 @@ final class _AssetScanner extends CacheableWriter {
     required List<ClassDeclaration> components,
     required String fingerprint,
     bool forTests = false,
+    Map<String, int>? fileEntries,
   }) {
     throw UnsupportedError(
       'Use _CacheableWriter.writeWithComponents() instead',
@@ -639,6 +648,7 @@ final class _CacheableWriter extends _RuntimeHintScanner {
     required List<ClassDeclaration> components,
     required String fingerprint,
     bool forTests = false,
+    Map<String, int>? fileEntries,
   }) async {
     // Ensure cache directory exists
     final cacheDir = JetleafPaths.cacheDir(projectRoot, forTests: forTests);
@@ -662,6 +672,7 @@ final class _CacheableWriter extends _RuntimeHintScanner {
       assets,
       fingerprint,
       forTests,
+      fileEntries: fileEntries,
     );
     await JetleafPaths.fingerprintFile(
       projectRoot,
@@ -691,16 +702,20 @@ final class _CacheableWriter extends _RuntimeHintScanner {
     List<Package> packages,
     List<Asset> assets,
     String fingerprint,
-    bool forTests,
-  ) async {
+    bool forTests, {
+    Map<String, int>? fileEntries,
+  }) async {
     final cacheFile = JetleafPaths.cacheFile(
       projectRoot,
       fingerprint,
       forTests: forTests,
     );
+    // Without this manifest the cache can never be proven stale, so it is
+    // validated (and invalidated) against the project's current sources.
+    final entries = fileEntries ?? collectSourceFileEntries(projectRoot, forTests: forTests);
     final data = CacheSerializer.serialize(
       components,
-      {}, // fileEntries not needed for new cache format
+      entries,
       packages: packages,
       assets: assets,
     );

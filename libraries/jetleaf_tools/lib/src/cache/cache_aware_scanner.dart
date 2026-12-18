@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../builder/runtime_builder.dart';
 import '../file_utility/file_utility.dart';
+import 'source_manifest.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../scanner/default_runtime_scanner_summary.dart';
 import '../scanner/application_runtime_scanner.dart';
@@ -49,6 +50,12 @@ class CacheAwareScanner implements RuntimeScanner {
   }) async {
     final effectiveSource = source ?? _source ?? Directory.current;
     final forTests = !configuration.skipTests;
+    // Snapshot the sources before analysis: a save that lands mid-scan must
+    // not be recorded as current against the declarations we just built.
+    final sourceEntries = collectSourceFileEntries(
+      effectiveSource,
+      forTests: forTests,
+    );
 
     if (_scanInProgress != null) {
       RuntimeBuilder.logVerboseInfo(
@@ -119,6 +126,7 @@ class CacheAwareScanner implements RuntimeScanner {
           components: components,
           fingerprint: fingerprint,
           forTests: forTests,
+          fileEntries: sourceEntries,
         );
 
         final freshCache = CacheManager.load(
@@ -153,6 +161,7 @@ class CacheAwareScanner implements RuntimeScanner {
             components: decls,
             fingerprint: fingerprint,
             forTests: forTests,
+            fileEntries: sourceEntries,
           );
         }
       }
