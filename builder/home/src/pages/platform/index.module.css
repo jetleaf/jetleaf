@@ -1,0 +1,145 @@
+/* Platform overview */
+
+.pillars {
+  display: flex;
+  flex-direction: column;
+}
+
+.pillar {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 3rem;
+  padding: 2.4rem 0;
+  border-top: 1px solid var(--jl-border);
+}
+
+.pillar:last-child {
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.pillarHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+}
+
+.pillarNumber {
+  font-family: var(--jl-font-mono);
+  font-size: 0.7rem;
+  color: var(--jl-text-subtle);
+}
+
+.pillarTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--jl-text);
+}
+
+.pillarBody p {
+  margin: 0 0 0.8rem;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--jl-text-muted);
+  max-width: 60ch;
+}
+
+.pillarLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--jl-text);
+  text-decoration: none;
+  border-bottom: 2px solid var(--jl-brand);
+  padding-bottom: 2px;
+}
+
+.pillarLink:hover {
+  color: var(--jl-color-accent-deep);
+  text-decoration: none;
+}
+
+.areaList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 3rem;
+  margin-top: 1rem;
+}
+
+.areaItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.05rem 0;
+  border-top: 1px solid var(--jl-border);
+  text-decoration: none;
+  color: inherit;
+}
+
+.areaItem:hover {
+  text-decoration: none;
+}
+
+.areaItem:hover .areaTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--jl-brand);
+}
+
+.areaNumber {
+  font-family: var(--jl-font-mono);
+  font-size: 0.68rem;
+  color: var(--jl-text-subtle);
+  padding-top: 0.2rem;
+}
+
+.areaMain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.areaTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--jl-text);
+}
+
+.areaDesc {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--jl-text-muted);
+}
+
+.areaArrow {
+  margin-left: auto;
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+  color: var(--jl-text-subtle);
+}
+
+.areaItem:hover .areaArrow {
+  color: var(--jl-color-accent-deep);
+}
+
+@media (max-width: 900px) {
+  .pillar {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .areaList {
+    grid-template-columns: 1fr;
+  }
+}
