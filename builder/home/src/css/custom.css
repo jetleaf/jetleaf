@@ -192,8 +192,6 @@ body {
  * ------------------------------------------------------------------------ */
 
 .navbar {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--jl-border);
 }
 
@@ -389,7 +387,7 @@ body {
   }
 
   .navbar__items--right {
-    gap: 0.2rem;
+    gap: 20px;
   }
 
   .navbar__search {
@@ -855,10 +853,65 @@ details summary {
   .navbar__search-input {
     width: 100%;
   }
+
+  [class*='navbarSearchContainer'] {
+    position: relative !important;
+    right: auto !important;
+  }
 }
 
 @media (max-width: 576px) {
   .theme-doc-markdown > h1 {
     font-size: 1.75rem;
+  }
+}
+
+/* Mobile header sizing (kept last so it wins over the base search rules) */
+@media (max-width: 996px) {
+  .navbar {
+    padding: 0 0.6rem;
+  }
+
+  .navbar__inner {
+    gap: 0.35rem;
+  }
+
+  .navbar__brand {
+    font-size: 0.95rem;
+    margin-right: 0;
+  }
+
+  .navbar__logo {
+    width: 26px;
+    height: 26px;
+    margin-right: 0.35rem;
+  }
+
+  .navbar__toggle {
+    width: 32px;
+    height: 40px;
+    margin-right: 0;
+  }
+
+  .navbar-github-link {
+    width: 28px;
+    height: 28px;
+  }
+
+  .navbar__search {
+    width: 9rem;
+    height: 34px;
+    padding: 0 0.45rem;
+  }
+
+  .navbar__search kbd,
+  .navbar__search [class*='searchHintContainer'] {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .navbar__search {
+    width: 7.5rem;
   }
 }
