@@ -758,7 +758,7 @@
 .diagramInfo {
   position: absolute;
   z-index: 2;
-  width: 260px;
+  width: 400px;
   padding: 0.8rem 0.85rem;
   background: var(--jl-canvas);
   border: 1px solid var(--jl-border);
@@ -844,17 +844,10 @@
   }
 }
 
-/* Code samples inside diagram tooltips */
 
-.diagramCode {
-  margin: 0 0 0.55rem;
-  padding: 0.5rem 0.55rem;
-  background: var(--jl-code-bg);
-  border: 1px solid var(--jl-code-border);
-  color: var(--jl-code-text);
-  font-family: var(--jl-font-mono);
-  font-size: 0.66rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+
+.diagramInfo :global(.jl-code-window__pre) {
+  font-size: 0.7rem;
+  line-height: 1.55;
+  padding: 0.6rem 0.7rem;
 }

@@ -124,7 +124,7 @@ late int port;`,
   },
   {
     label: 'Event bus',
-    code: `context.publishEvent(OrderPlacedEvent(order));`,
+    code: `context.publishEvent(\n  OrderPlacedEvent(order),\n);`,
     x: 470,
     y: 40,
     desc: 'Publishes application events to typed listeners and context events.',
@@ -372,7 +372,7 @@ function ContextDiagram() {
         <div
           className={`${styles.diagramInfo} ${node.y < 90 ? styles.diagramInfoBelow : ''}`}
           style={{
-            left: `clamp(150px, ${(node.x / 560) * 100}%, calc(100% - 150px))`,
+            left: `clamp(210px, ${(node.x / 560) * 100}%, calc(100% - 210px))`,
             top: `${(node.y / 360) * 100}%`,
           }}
           onMouseEnter={() => show(node.label)}
@@ -380,9 +380,7 @@ function ContextDiagram() {
         >
           <strong>{node.label}</strong>
           <p>{node.desc}</p>
-          <pre className={styles.diagramCode}>
-            <code>{node.code}</code>
-          </pre>
+          <CodeWindow code={node.code} />
           <Link to={node.to}>Learn more →</Link>
         </div>
       )}

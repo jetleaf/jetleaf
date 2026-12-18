@@ -79,102 +79,6 @@
   }
 }
 
-/* Build band and container model */
-
-.buildBand {
-  padding: 5rem 0;
-  background: #0a0a0a;
-  color: #ffffff;
-  border-top: 1px solid #1c2d38;
-  border-bottom: 1px solid #1c2d38;
-}
-
-.buildGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 3.5rem;
-  align-items: center;
-  margin-top: 1.25rem;
-}
-
-.bandHeading {
-  font-family: var(--jl-font-display-family);
-  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: #ffffff;
-  margin: 0 0 1rem;
-}
-
-.bandText {
-  color: rgba(255, 255, 255, 0.72);
-  font-family: var(--jl-font-prose-family);
-  font-size: 0.95rem;
-  line-height: 1.7;
-  margin: 0 0 1.5rem;
-  max-width: 56ch;
-}
-
-.buildBand .bandText code {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.buildSteps {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  counter-reset: step;
-  display: grid;
-  gap: 0.7rem;
-}
-
-.buildSteps li {
-  display: flex;
-  gap: 0.75rem;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.buildSteps li::before {
-  counter-increment: step;
-  content: counter(step, decimal-leading-zero);
-  color: var(--jl-brand);
-  font-family: var(--jl-font-mono);
-  font-size: 0.7rem;
-  padding-top: 0.2rem;
-  flex-shrink: 0;
-}
-
-.modelGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 3.5rem;
-  align-items: center;
-}
-
-.modelHeading {
-  font-family: var(--jl-font-display-family);
-  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  margin: 0 0 1rem;
-  color: var(--jl-text);
-}
-
-.modelText {
-  font-family: var(--jl-font-prose-family);
-  font-size: 0.95rem;
-  line-height: 1.7;
-  color: var(--jl-text-muted);
-  margin: 0;
-  max-width: 56ch;
-}
-
 /* Alternate the pillar direction for rhythm */
 
 .pillar:nth-child(even) {
@@ -190,12 +94,6 @@
 }
 
 @media (max-width: 900px) {
-  .buildGrid,
-  .modelGrid {
-    grid-template-columns: 1fr;
-    gap: 2.25rem;
-  }
-
   .pillar:nth-child(even) {
     grid-template-columns: 1fr;
   }
@@ -271,4 +169,13 @@
   .areaList {
     grid-template-columns: 1fr;
   }
+}
+
+
+.pillarLeft {
+  min-width: 0;
+}
+
+.pillarCode {
+  margin-top: 1rem;
 }
