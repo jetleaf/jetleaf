@@ -2,31 +2,28 @@ import React from 'react';
 import CodeWindow from '@site/src/components/CodeWindow';
 import MarketingPage, {
   NextLinks,
-  PageSection,
 } from '@site/src/components/MarketingPage';
+import styles from './styles.module.css';
 
-const defineCode = `
+const publishCode = `
 class OrderPlacedEvent extends ApplicationEvent {
   final String orderId;
-  final double total;
 
-  OrderPlacedEvent(this.orderId, this.total, [Object? source])
+  OrderPlacedEvent(this.orderId, [Object? source])
       : super(source ?? Object());
 
   @override
   String getPackageName() => 'my_app';
 }
-`;
 
-const publishCode = `
 @Service()
 class CheckoutService {
   final ApplicationEventBus _events;
 
   CheckoutService(this._events);
 
-  Future<void> placeOrder(String orderId, double total) async {
-    _events.publishEvent(OrderPlacedEvent(orderId, total, this));
+  void placeOrder(String orderId) {
+    _events.publishEvent(OrderPlacedEvent(orderId, this));
   }
 }
 `;
@@ -36,22 +33,12 @@ const listenCode = `
 class OrderNotifications {
   @EventListener()
   void onOrderPlaced(OrderPlacedEvent event) {
-    print('Order \${event.orderId} placed for \${event.total}');
+    print('Order \${event.orderId} placed');
   }
 
   @EventListener(EventType<OrderPlacedEvent>())
   void onOrderPlacedTyped(OrderPlacedEvent event) {
-    // Same listener, target type made explicit.
-  }
-}
-`;
-
-const interfaceCode = `
-@Service()
-class OrderProjection implements ApplicationEventListener<OrderPlacedEvent> {
-  @override
-  void onApplicationEvent(OrderPlacedEvent event) {
-    // update the read model
+    // Explicit target type.
   }
 }
 `;
@@ -75,62 +62,149 @@ class LifecycleObserver {
 }
 `;
 
+const capabilities = [
+  ['Typed by parameter', 'The listener method parameter decides which events it receives.'],
+  ['EventType<T>', 'Makes the target type explicit when the parameter alone is not enough.'],
+  ['Interface listeners', 'ApplicationEventListener<E> for infrastructure that cannot use annotations.'],
+  ['Ordered delivery', '@Order(n) sequences listeners. Lower values run first.'],
+  ['Context events', 'Startup, ready, closed and failed are delivered like any other event.'],
+  ['Synchronous by default', 'Listeners run in the publisher flow. Keep them short.'],
+];
+
+function EventFlow() {
+  const listeners = [
+    { label: 'AuditListener', y: 70 },
+    { label: 'OrderProjection', y: 150 },
+    { label: 'OrderNotifications', y: 230 },
+  ];
+
+  return (
+    <svg
+      className={styles.diagram}
+      viewBox="0 0 900 300"
+      role="img"
+      aria-label="A publisher sends an event to the ApplicationEventBus, which delivers it to three listeners"
+    >
+      <line x1="160" y1="150" x2="320" y2="150" className={styles.edge} />
+      <text x="240" y="140" textAnchor="middle" className={styles.edgeLabel}>
+        publishEvent
+      </text>
+      {listeners.map((listener) => (
+        <line
+          key={listener.label}
+          x1="560"
+          y1="150"
+          x2="690"
+          y2={listener.y}
+          className={styles.edge}
+        />
+      ))}
+
+      <rect x="10" y="120" width="150" height="60" className={styles.node} />
+      <text x="85" y="155" textAnchor="middle" className={styles.nodeText}>
+        Publisher
+      </text>
+
+      <rect x="320" y="120" width="240" height="60" className={styles.bus} />
+      <text x="440" y="155" textAnchor="middle" className={styles.busText}>
+        ApplicationEventBus
+      </text>
+
+      {listeners.map((listener) => (
+        <g key={listener.label}>
+          <rect
+            x="690"
+            y={listener.y - 25}
+            width="200"
+            height="50"
+            className={styles.node}
+          />
+          <text
+            x="790"
+            y={listener.y + 5}
+            textAnchor="middle"
+            className={styles.nodeText}
+          >
+            {listener.label}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 export default function EventDriven() {
   return (
     <MarketingPage
       title="Event-driven"
-      description="Publish and listen to application events with Jetleaf's built-in event bus: ApplicationEvent, @EventListener, EventType and typed listeners."
+      description="Jetleaf's built-in application event bus: publish events, listen by type, order listeners and react to context lifecycle events."
       heading="Events are part of the container."
       lead="Jetleaf ships an in-process event bus. Components publish events to the application context, and listeners receive them by type. No additional package is needed."
     >
-      <PageSection title="Define an event">
-        <p>
-          Extend <code>ApplicationEvent</code>. The base class stores the source
-          and a timestamp captured at construction. A concrete event also names
-          its package through <code>getPackageName</code>.
+      <div className={styles.band}>
+        <h2 className={styles.bandHeading}>One event, many reactions.</h2>
+        <p className={styles.bandText}>
+          A publisher sends an event object to the bus. The bus delivers it to
+          every listener registered for that type, in the publisher's flow by
+          default.
         </p>
-        <CodeWindow code={defineCode} filename="lib/order_placed_event.dart" />
-      </PageSection>
+        <EventFlow />
+      </div>
 
-      <PageSection title="Publish it">
-        <p>
-          Inject the <code>ApplicationEventBus</code> and call{' '}
-          <code>publishEvent</code>. For synchronous listeners, the listeners run
-          before <code>publishEvent</code> returns.
-        </p>
+      <div className={styles.split}>
+        <div>
+          <h2 className={styles.sectionHeading}>Publish</h2>
+          <p className={styles.sectionText}>
+            Inject <code>ApplicationEventBus</code> and call{' '}
+            <code>publishEvent</code>. The event carries its source and a
+            timestamp captured at construction.
+          </p>
+        </div>
         <CodeWindow code={publishCode} filename="lib/checkout_service.dart" />
-      </PageSection>
+      </div>
 
-      <PageSection title="Listen for it">
-        <p>
-          Annotate a method with <code>@EventListener()</code>. The method takes
-          either no arguments or one argument of the event type. Use{' '}
-          <code>EventType&lt;T&gt;()</code> when you want the target type to be
-          explicit. Infrastructure components can implement{' '}
-          <code>ApplicationEventListener&lt;E&gt;</code> instead.
-        </p>
+      <div className={`${styles.split} ${styles.splitReverse}`}>
         <CodeWindow code={listenCode} filename="lib/order_notifications.dart" />
-        <CodeWindow code={interfaceCode} filename="lib/order_projection.dart" />
-      </PageSection>
+        <div>
+          <h2 className={styles.sectionHeading}>Listen</h2>
+          <p className={styles.sectionText}>
+            Annotate a method with <code>@EventListener()</code>. The parameter
+            type decides what it receives, and <code>EventType&lt;T&gt;()</code>{' '}
+            makes the target explicit. Interface listeners use the same bus.
+          </p>
+        </div>
+      </div>
 
-      <PageSection title="Ordering and lifecycle">
-        <p>
-          When several listeners react to the same event, <code>@Order(n)</code>{' '}
-          decides the sequence. Lower values run first. Context events such as{' '}
-          <code>ContextClosedEvent</code> use the same listener mechanism, so a
-          service can react to startup or shutdown without a special API.
+      <div className={styles.capSection}>
+        <h2 className={styles.sectionHeading}>What the bus gives you</h2>
+        <p className={styles.sectionText}>
+          Everything here comes from <code>jetleaf_core</code>. There is no
+          package to add and no broker to run.
         </p>
+        <div className={styles.capGrid}>
+          {capabilities.map(([title, text]) => (
+            <div key={title} className={styles.capItem}>
+              <h3 className={styles.capTitle}>{title}</h3>
+              <p className={styles.capText}>{text}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className={styles.split}>
+        <div>
+          <h2 className={styles.sectionHeading}>Order and lifecycle</h2>
+          <p className={styles.sectionText}>
+            <code>@Order(n)</code> decides the sequence when several listeners
+            react to one event. Context events such as{' '}
+            <code>ContextClosedEvent</code> arrive through the same mechanism,
+            so reacting to startup or shutdown needs no special API.
+          </p>
+        </div>
         <CodeWindow code={orderCode} filename="lib/listeners.dart" />
-      </PageSection>
+      </div>
 
-      <PageSection title="Keep listeners short">
-        <p>
-          Listeners run in the publisher's flow by default. Do quick work there,
-          and hand long reactions to a scheduled task or an executor. If a
-          listener throws, the exception reaches the publisher, so decide
-          deliberately whether that should roll back the operation. Catch and
-          log inside the listener when it should not.
-        </p>
+      <div className={styles.lastSection}>
         <NextLinks
           links={[
             { label: 'Application events reference', to: '/docs/core-concepts/events' },
@@ -138,7 +212,7 @@ export default function EventDriven() {
             { label: 'Scheduling', to: '/docs/ecosystem/scheduling' },
           ]}
         />
-      </PageSection>
+      </div>
     </MarketingPage>
   );
 }
