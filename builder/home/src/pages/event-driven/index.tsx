@@ -43,26 +43,6 @@ class OrderNotifications {
 }
 `;
 
-const orderCode = `
-@Service()
-@Order(10)
-class AuditListener {
-  @EventListener()
-  void onOrder(OrderPlacedEvent event) {
-    // runs first
-  }
-}
-
-@Service()
-class LifecycleObserver {
-  @EventListener(EventType<ContextClosedEvent>())
-  void onClosed(ContextClosedEvent event) {
-    print('Closing: \${event.getSource()}');
-  }
-}
-`;
-
-
 const trace = [
   { kind: 'call', text: "bus.addApplicationListener(listener: auditListener)" },
   { kind: 'note', text: "_listeners.add(auditListener)" },
@@ -79,12 +59,12 @@ const trace = [
 ];
 
 const capabilities = [
-  ['Typed by parameter', 'The listener method parameter decides which events it receives.'],
-  ['EventType<T>', 'Makes the target type explicit when the parameter alone is not enough.'],
-  ['Interface listeners', 'ApplicationEventListener<E> for infrastructure that cannot use annotations.'],
-  ['Ordered delivery', '@Order(n) sequences listeners. Lower values run first.'],
-  ['Context events', 'Startup, ready, closed and failed are delivered like any other event.'],
-  ['Synchronous by default', 'Listeners run in the publisher flow. Keep them short.'],
+  ['Typed by parameter', 'The listener method parameter decides which events it receives.', 'type'],
+  ['EventType<T>', 'Makes the target type explicit when the parameter alone is not enough.', 'eventType'],
+  ['Interface listeners', 'ApplicationEventListener<E> for infrastructure that cannot use annotations.', 'interface'],
+  ['Ordered delivery', '@Order(n) sequences listeners. Lower values run first.', 'order'],
+  ['Context events', 'Startup, ready, closed and failed are delivered like any other event.', 'context'],
+  ['Synchronous by default', 'Listeners run in the publisher flow. Keep them short.', 'sync'],
 ];
 
 function EventFlow() {
@@ -149,6 +129,68 @@ function EventFlow() {
   );
 }
 
+
+function CapabilityIcon({ kind }: { kind: string }) {
+  const paths: Record<string, React.ReactNode> = {
+    type: <path d="M4 6h16M7 12h10M10 18h4" />,
+    eventType: <path d="M8 5 L3 12 L8 19 M16 5 L21 12 L16 19" />,
+    interface: (
+      <>
+        <circle cx="9" cy="12" r="5" />
+        <circle cx="15" cy="12" r="5" />
+      </>
+    ),
+    order: <path d="M4 6h8M4 12h13M4 18h18" />,
+    context: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    sync: <path d="M4 12h15M14 6l6 6-6 6" />,
+  };
+
+  return (
+    <svg
+      className={styles.capIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[kind]}
+    </svg>
+  );
+}
+
+function OrderArt() {
+  return (
+    <div className={styles.orderArt}>
+      <div className={styles.orderStack}>
+        <div className={styles.orderCard}>
+          <span className={styles.orderBadge}>10</span>
+          <span>AuditListener</span>
+        </div>
+        <div className={styles.orderCard}>
+          <span className={styles.orderBadge}>20</span>
+          <span>OrderProjection</span>
+        </div>
+        <div className={styles.orderCard}>
+          <span className={styles.orderBadge}>30</span>
+          <span>OrderNotifications</span>
+        </div>
+      </div>
+      <div className={styles.orderLifecycle}>
+        <span className={styles.orderPulse} />
+        ContextClosedEvent
+      </div>
+    </div>
+  );
+}
+
 export default function EventDriven() {
   return (
     <MarketingPage
@@ -198,8 +240,9 @@ export default function EventDriven() {
           package to add and no broker to run.
         </p>
         <div className={styles.capGrid}>
-          {capabilities.map(([title, text]) => (
+          {capabilities.map(([title, text, kind]) => (
             <div key={title} className={styles.capItem}>
+              <CapabilityIcon kind={kind} />
               <h3 className={styles.capTitle}>{title}</h3>
               <p className={styles.capText}>{text}</p>
             </div>
@@ -280,7 +323,7 @@ export default function EventDriven() {
             so reacting to startup or shutdown needs no special API.
           </p>
         </div>
-        <CodeWindow code={orderCode} filename="lib/listeners.dart" />
+        <OrderArt />
       </div>
 
       <div className={styles.lastSection}>
