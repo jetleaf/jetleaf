@@ -64,6 +64,20 @@ expect(response.statusCode, 200);`,
         },
       },
       {
+        id: 'profiles',
+        title: 'Test profiles',
+        body: [
+          'Use a test profile and a disposable database. Override properties through the argument list, the same way production does.',
+        ],
+        code: {
+          filename: 'test/profile_test.dart',
+          code: `final context = await app.create([
+  '--jetleaf.profiles.active=test',
+  '--database.url=postgres://localhost:5432/app_test',
+]);`,
+        },
+      },
+      {
         id: 'ci',
         title: 'In CI',
         body: [
@@ -434,6 +448,13 @@ class AppProperties {
         },
       },
       {
+        id: 'data',
+        title: 'Pass the data',
+        body: [
+          'The model you give the view is a map of names to values. Keep it flat, and let the template do presentation only. Business decisions belong in the controller or service.',
+        ],
+      },
+      {
         id: 'controller',
         title: 'Return a view',
         body: [
@@ -563,6 +584,16 @@ dart run bin/main.dart`,
             ['zone', 'IANA timezone used to evaluate the schedule.'],
           ],
         },
+      },
+      {
+        id: 'overlap',
+        title: 'Overlap and multiple instances',
+        body: [
+          'fixedRate does not wait for the previous run to finish. If a run can take longer than the interval, use fixedDelay or guard the work with a lock.',
+          'In a multi-replica deployment every instance schedules the same task unless you coordinate it. Run the scheduler on one instance or take a database lock.',
+        ],
+        note:
+          'For one-at-a-time work, a database lock or an external queue is safer than hoping the runs do not overlap.',
       },
     ],
     seeAlso: [
