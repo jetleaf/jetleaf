@@ -4,78 +4,102 @@ export const guidesOne: Guide[] = [
   {
     slug: 'testing',
     title: 'Testing a Jetleaf application',
-    desc: 'Unit tests, container tests, real HTTP tests and CI, with the generated AOT registrar.',
+    desc: 'The three levels of Jetleaf tests: unit, container and HTTP, with complete files and the generated AOT registrar.',
     tags: ['Testing'],
     time: '40m',
     level: 'Intermediate',
-    needs: ['Dart 3.9+', 'A Jetleaf application', 'jetleaf_tools', 'package:test'],
     sections: [
       {
-        id: 'build',
-        title: 'What you will build',
+        id: 'what',
+        title: 'What you are testing',
         body: [
-          'A test suite for a small API: a unit test for a service, a container test that starts the real context, and an HTTP test that calls an endpoint on an ephemeral port. You will also run it in CI.',
-          'The point is not to test the framework. It is to test your wiring, your routes and your business rules at the level where they can break.',
+          'A Jetleaf application can be tested at three levels. A unit test builds one class with fakes and checks its logic. A container test starts the real ApplicationContext and checks that pods wire together. An HTTP test calls a running server and checks the route, status and body.',
+          'Each level catches a different mistake. Unit tests catch logic errors, container tests catch missing or ambiguous dependencies, and HTTP tests catch routing, serialization and filter problems. Use all three, but not for the same thing.',
         ],
       },
       {
         id: 'unit',
-        title: 'Unit tests',
+        title: 'Unit test',
         body: [
-          'Constructor injection means most components can be tested without a container. Build the object with fakes and call it.',
-          'Keep the fake small. If a test needs half of the container to run, it is an integration test and should be written as one.',
+          'Constructor injection means you can build the object yourself. The fake is a small class that implements the dependency interface.',
         ],
         code: {
           filename: 'test/greeting_service_test.dart',
-          code: `test('greets with the configured prefix', () {
-  final service = GreetingService(FakeFormatter());
+          code: `import 'package:my_app/greeting_service.dart';
+import 'package:test/test.dart';
 
-  expect(service.greet('Ada'), 'Hello, Ada!');
-});`,
+class FakeFormatter implements NameFormatter {
+  @override
+  String format(String name) => name;
+}
+
+void main() {
+  test('greets with the configured prefix', () {
+    final service = GreetingService(FakeFormatter());
+
+    expect(service.greet('Ada'), 'Hello, Ada!');
+  });
+}`,
         },
+        note:
+          'If the test needs half the container to run, it is an integration test. Move it to the next level.',
       },
       {
         id: 'container',
-        title: 'Container tests',
+        title: 'Container and HTTP test',
         body: [
-          'For wiring and routing, start the real application on an ephemeral port. Port 0 lets the operating system choose one, so parallel runs do not collide.',
-          'Pass the generated AOT registrar, exactly as production does. Close the context in tearDownAll so the process exits.',
-        ],
-        code: {
-          filename: 'test/app_test.dart',
-          code: `final app = JetleafApplication(MyApplication())
-  ..setBannerMode(BannerMode.OFF)
-  ..setAotRegistrar(registerGeneratedArtifacts);
-
-final context = await app.create([
-  '--server.host=127.0.0.1',
-  '--server.port=0',
-]);
-
-final uri = (context as ServerWebApplicationContext)
-    .getWebServer()
-    .getUri();`,
-        },
-      },
-      {
-        id: 'http',
-        title: 'Assert over HTTP',
-        body: [
-          'Once the context is up, call the endpoint like a client would and assert the status, headers and body.',
-          'Assert the contract, not the implementation. A test that checks the exact JSON shape protects the client; a test that checks a private method does not.',
+          'Start the real application on an ephemeral port. Port 0 lets the operating system choose one, so parallel runs do not collide. Pass the generated registrar exactly as production does, then call the endpoint like a client.',
+          'Always close the client and the context in tearDownAll, or the test process will stay alive.',
         ],
         code: {
           filename: 'test/article_api_test.dart',
-          code: `final client = HttpClient();
-final request = await client.getUrl(uri.resolve('/api/articles'));
-final response = await request.close();
+          code: `import 'dart:io';
 
-expect(response.statusCode, 200);`,
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/context.dart';
+import 'package:my_app/_jetleaf/main.dart' show registerGeneratedArtifacts;
+import 'package:my_app/main.dart' show MyApplication;
+import 'package:test/test.dart';
+
+void main() {
+  late ConfigurableApplicationContext context;
+  late Uri base;
+  late HttpClient client;
+
+  setUpAll(() async {
+    final app = JetleafApplication(MyApplication())
+      ..setBannerMode(BannerMode.OFF)
+      ..setApplicationType(ApplicationType.WEB)
+      ..setAotRegistrar(registerGeneratedArtifacts);
+
+    context = (await app.create([
+      '--server.host=127.0.0.1',
+      '--server.port=0',
+    ]))!;
+
+    base = (context as ServerWebApplicationContext)
+        .getWebServer()
+        .getUri()!;
+    client = HttpClient();
+  });
+
+  tearDownAll(() async {
+    client.close();
+    await context.close();
+  });
+
+  test('lists articles', () async {
+    final request = await client.getUrl(base.resolve('/api/articles'));
+    final response = await request.close();
+
+    expect(response.statusCode, 200);
+  });
+}`,
         },
       },
       {
         id: 'profiles',
-        title: 'Test profiles',
+        title: 'Test profiles and data',
         body: [
           'Use a test profile and a disposable database. Override properties through the argument list, the same way production does.',
         ],
@@ -122,7 +146,6 @@ dart test`,
     tags: ['CLI'],
     time: '25m',
     level: 'Beginner',
-    needs: ['Dart 3.9+', 'jetleaf', 'jetleaf_tools'],
     sections: [
       {
         id: 'entry',
@@ -221,7 +244,6 @@ dart compile exe bin/main.dart -o build/my_tool
     tags: ['Data'],
     time: '35m',
     level: 'Intermediate',
-    needs: ['jetleaf', 'jetleaf_data', 'A database and its Dart driver'],
     sections: [
       {
         id: 'pods',
@@ -303,7 +325,6 @@ Future<User> register(String email) async {
     tags: ['Ecosystem'],
     time: '25m',
     level: 'Intermediate',
-    needs: ['jetleaf', 'jetleaf_resource'],
     sections: [
       {
         id: 'enable',
@@ -374,7 +395,6 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     tags: ['Dart', 'Flutter'],
     time: '25m',
     level: 'Beginner',
-    needs: ['Dart 3.9+', 'Flutter SDK', 'A Jetleaf API'],
     sections: [
       {
         id: 'layout',
@@ -455,7 +475,6 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
     tags: ['Configuration'],
     time: '30m',
     level: 'Beginner',
-    needs: ['jetleaf'],
     sections: [
       {
         id: 'files',
@@ -530,7 +549,6 @@ class AppProperties {
     tags: ['Web', 'Templates'],
     time: '35m',
     level: 'Intermediate',
-    needs: ['jetleaf', 'jetleaf_web', 'jtl'],
     sections: [
       {
         id: 'template',
@@ -584,7 +602,6 @@ class AppProperties {
     tags: ['Web', 'Integration'],
     time: '20m',
     level: 'Intermediate',
-    needs: ['jetleaf', 'jetleaf_web', 'A reachable HTTP API'],
     sections: [
       {
         id: 'call',
@@ -642,7 +659,6 @@ class DirectoryClient {
     tags: ['Scheduling'],
     time: '20m',
     level: 'Beginner',
-    needs: ['Dart 3.9+', 'jetleaf', 'jetleaf_scheduling'],
     sections: [
       {
         id: 'build',
