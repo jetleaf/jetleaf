@@ -1609,3 +1609,249 @@
     gap: 0.75rem;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * Landing v4: tabs, diagram and CTA documentation
+ * ------------------------------------------------------------------------ */
+
+.showcaseTop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+
+.showcaseTop .showcaseHeading {
+  margin: 0;
+}
+
+.showcaseTabs {
+  display: inline-flex;
+  border: 1px solid var(--jl-border);
+  flex-shrink: 0;
+}
+
+.showcaseTab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0.55rem 1.2rem;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--jl-text-muted);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.showcaseTab + .showcaseTab {
+  border-left: 1px solid var(--jl-border);
+}
+
+.showcaseTab:hover {
+  color: var(--jl-text);
+}
+
+.showcaseTabActive,
+.showcaseTabActive:hover {
+  background: var(--jl-text);
+  color: var(--jl-canvas);
+}
+
+.showcaseLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.68rem;
+  color: var(--jl-text-subtle);
+}
+
+.showcasePanelCli .showcaseLive {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.liveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--jl-brand);
+  animation: livePulse 1.2s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.showcasePanel {
+  animation: showcaseIn 0.35s ease both;
+}
+
+.showcaseList {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.showcaseList li {
+  animation: showcaseIn 0.4s ease both;
+}
+
+.showcaseList li:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.showcaseList li:nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+@keyframes showcaseIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ApplicationContext diagram */
+
+.diagram {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.diagramLine {
+  stroke: var(--jl-border-strong);
+  stroke-width: 1;
+}
+
+.diagramNode {
+  fill: var(--jl-canvas);
+  stroke: var(--jl-border);
+  stroke-width: 1;
+}
+
+.diagramText {
+  fill: var(--jl-text-muted);
+  font-family: var(--jl-font-mono);
+  font-size: 11px;
+}
+
+.diagramCore {
+  fill: var(--jl-text);
+}
+
+.diagramCoreText {
+  fill: var(--jl-canvas);
+  font-family: var(--jl-font-display-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* CTA with documentation */
+
+.ctaInner {
+  display: block;
+}
+
+.ctaTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.ctaDocs {
+  margin-top: 3rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid rgba(10, 10, 10, 0.25);
+}
+
+.ctaDocsHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.ctaDocsLabel {
+  font-family: var(--jl-font-display-family);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(10, 10, 10, 0.65);
+}
+
+.ctaDocsAll {
+  font-family: var(--jl-font-display-family);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(10, 10, 10, 0.7);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ctaDocsAll:hover {
+  color: #0a0a0a;
+  text-decoration: none;
+}
+
+.ctaBand .docsRow {
+  border-top-color: rgba(10, 10, 10, 0.25);
+}
+
+.ctaBand .docsRowTitle {
+  color: #0a0a0a;
+}
+
+.ctaBand .docsRowDesc {
+  color: rgba(10, 10, 10, 0.7);
+}
+
+.ctaBand .docsIndex {
+  color: rgba(10, 10, 10, 0.5);
+}
+
+.ctaBand .docsArrow {
+  color: rgba(10, 10, 10, 0.6);
+}
+
+.ctaBand .docsRow:hover .docsRowTitle {
+  text-decoration-color: #0a0a0a;
+}
+
+.ctaBand .docsRow:hover .docsArrow {
+  color: #0a0a0a;
+}
+
+@media (max-width: 900px) {
+  .showcaseTop {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .showcaseList {
+    grid-template-columns: 1fr;
+  }
+
+  .ctaTop {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.75rem;
+  }
+}
