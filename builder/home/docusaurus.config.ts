@@ -126,8 +126,9 @@ const config: Config = {
           position: 'left',
           items: [
             { label: 'All guides', to: '/guides' },
-            { label: 'Build a blog API', to: '/docs/guides/build-a-blog-api' },
-            { label: 'Scheduling tasks', to: '/guides/scheduling-tasks' },
+            { label: 'Testing', to: '/guides/guide/testing' },
+            { label: 'Build a CLI tool', to: '/guides/guide/cli-tool' },
+            { label: 'Share code with Flutter', to: '/guides/guide/flutter-sharing' },
           ],
         },
         {

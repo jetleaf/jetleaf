@@ -27,5 +27,7 @@ Thumbs.db
 npm-debug.log*
 
 # Generated package routes (scripts/sync-packages.mjs)
-src/pages/packages/*.tsx
-!src/pages/packages/index.tsx
+src/pages/packages/package/
+
+# Generated guide routes (scripts/sync-guides.mjs)
+src/pages/guides/guide/

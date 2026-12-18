@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Link from '@docusaurus/Link';
 import { ArrowRight } from 'lucide-react';
 import MarketingPage from '@site/src/components/MarketingPage';
+import { guides } from '@site/src/data/guides';
 import styles from './styles.module.css';
 
 type Guide = {
@@ -12,39 +13,8 @@ type Guide = {
   time: string;
 };
 
-const guides: Guide[] = [
-  {
-    title: 'Build a blog API',
-    desc: 'Entities, repositories, validated controllers, transactional services, error advice and migrations.',
-    to: '/docs/guides/build-a-blog-api',
-    tags: ['Web', 'Data'],
-    time: '1h',
-  },
-  {
-    title: 'Authentication and authorization',
-    desc: 'Login, JWT access and refresh tokens, filter chains and method security.',
-    to: '/docs/guides/authentication',
-    tags: ['Security'],
-    time: '45m',
-  },
-  {
-    title: 'Deployment',
-    desc: 'Profiles, secrets, logging, TLS, health checks, migrations and containers.',
-    to: '/docs/guides/deployment',
-    tags: ['Operations'],
-    time: '30m',
-  },
-  {
-    title: 'Scheduling tasks',
-    desc: 'Enable scheduling and run a method every five seconds with @Scheduled.',
-    to: '/guides/scheduling-tasks',
-    tags: ['Scheduling'],
-    time: '15m',
-  },
-];
-
-const categories = ['All', 'Web', 'Data', 'Security', 'Operations', 'Scheduling'];
-const times = ['All', '15m', '30m', '45m', '1h'];
+const categories = ['All', ...Array.from(new Set(guides.flatMap((guide) => guide.tags)))];
+const times = ['All', ...Array.from(new Set(guides.map((guide) => guide.time)))];
 
 function GuidesArt() {
   return (
@@ -186,7 +156,7 @@ export default function Guides() {
           ) : (
             <div className={styles.grid}>
               {filtered.map((guide) => (
-                <Link key={guide.title} to={guide.to} className={styles.card}>
+                <Link key={guide.title} to={`/guides/guide/${guide.slug}`} className={styles.card}>
                   <div className={styles.cardTop}>
                     <div className={styles.tags}>
                       {guide.tags.map((tag) => (

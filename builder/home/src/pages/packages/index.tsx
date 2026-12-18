@@ -29,7 +29,7 @@ export default function Packages() {
         {packages.map((pkg) => (
           <Link
             key={pkg.name}
-            to={`/packages/${pkg.name}`}
+            to={`/packages/package/${pkg.name}`}
             className={styles.card}
           >
             <img

@@ -58,7 +58,7 @@ export default function PackageDetail({ packageName }: { packageName: string }) 
             {packages.map((item) => (
               <li key={item.name}>
                 <Link
-                  to={`/packages/${item.name}`}
+                  to={`/packages/package/${item.name}`}
                   className={
                     item.name === pkg.name
                       ? `${styles.navLink} ${styles.navLinkActive}`
