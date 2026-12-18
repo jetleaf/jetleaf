@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from '@docusaurus/Link';
+import useBaseUrl from '@docusaurus/useBaseUrl';
 import { ArrowRight } from 'lucide-react';
 import CodeWindow from '@site/src/components/CodeWindow';
 import MarketingPage from '@site/src/components/MarketingPage';
@@ -9,6 +10,8 @@ const sharedCode = `
 class Article {
   final String id;
   final String title;
+  
+  @JsonField()
   final String slug;
 
   const Article({
@@ -82,6 +85,10 @@ function SharingDiagram() {
 }
 
 export default function DartAndFlutter() {
+  const logoUrl = useBaseUrl('/img/logo.png');
+  const dartUrl = useBaseUrl('/img/dart.svg');
+  const flutterUrl = useBaseUrl('/img/flutter.svg');
+
   return (
     <MarketingPage
       title="Dart and Flutter"
@@ -89,6 +96,29 @@ export default function DartAndFlutter() {
       heading="One language, two targets."
       lead="A Jetleaf API and a Flutter app are both Dart. Share the parts that are language, not platform: models, DTOs, validation, pure services and API contracts."
     >
+      <div className={styles.section}>
+        <div className={styles.values}>
+          <div className={styles.value}>
+            <span className={styles.valueWord}>Shared</span>
+            <p className={styles.valueText}>
+              One package that neither the server nor the app owns.
+            </p>
+          </div>
+          <div className={styles.value}>
+            <span className={styles.valueWord}>Typed</span>
+            <p className={styles.valueText}>
+              The analyzer checks both builds against the same model.
+            </p>
+          </div>
+          <div className={styles.value}>
+            <span className={styles.valueWord}>Portable</span>
+            <p className={styles.valueText}>
+              No dart:io, no widgets and no plugins in shared code.
+            </p>
+          </div>
+        </div>
+      </div>
+
       <div className={styles.section}>
         <h2 className={styles.sectionHeading}>One shared package, two runtimes</h2>
         <p className={styles.sectionText}>
@@ -157,6 +187,24 @@ export default function DartAndFlutter() {
           The rule: shared code must not know which side it is on. If it needs a
           database, a file system, a widget or a plugin, it belongs to the server
           or the app.
+        </p>
+      </div>
+
+      <div className={styles.dartBand}>
+        <div className={styles.dartLogos}>
+          <span className={styles.logoPlate}>
+            <img src={logoUrl} alt="Jetleaf" className={styles.dartLogo} />
+          </span>
+          <span className={styles.logoPlate}>
+            <img src={dartUrl} alt="Dart" className={styles.dartLogo} />
+          </span>
+          <span className={styles.logoPlate}>
+            <img src={flutterUrl} alt="Flutter" className={styles.dartLogo} />
+          </span>
+        </div>
+        <p className={styles.dartText}>
+          One language from the server to the screen. The shared package is the
+          part that belongs to both.
         </p>
       </div>
 
