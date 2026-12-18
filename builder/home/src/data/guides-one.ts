@@ -258,13 +258,13 @@ dart compile exe bin/main.dart -o build/word_count
   {
     slug: 'database-setup',
     title: 'Connect a database',
-    desc: 'Register a dialect and a client, choose a ddl-auto mode, run a repository and use transactions.',
+    desc: 'Register a dialect and a client, choose a ddl-auto mode, map an entity and use a transaction.',
     tags: ['Data'],
     time: '35m',
     level: 'Intermediate',
     sections: [
       {
-        id: 'pods',
+        id: 'dialect',
         title: 'Register the dialect',
         body: [
           'Jetleaf Data ships dialects, not database drivers. Register a DatabaseDialect as a pod, and import only the dialect library you use.',
@@ -272,7 +272,11 @@ dart compile exe bin/main.dart -o build/word_count
         ],
         code: {
           filename: 'lib/database_config.dart',
-          code: `@Configuration()
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data/postgres.dart';
+
+@Configuration()
 class DatabaseConfig {
   @Pod()
   DatabaseDialect dialect() => const PostgreSqlDialect();
@@ -291,8 +295,8 @@ class DatabaseConfig {
         id: 'schema',
         title: 'Choose a schema mode',
         body: [
-          'Set jetleaf.data.ddl-auto explicitly. The effective default is update when a client and dialect exist, which is convenient locally and unsafe in production.',
-          'Use validate or none in production, and apply versioned migrations as a release step.',
+          'Set `jetleaf.data.ddl-auto` explicitly. The effective default is `update` when a client and dialect exist, which is convenient locally and unsafe in production.',
+          'Use `validate` or `none` in production, and apply versioned migrations as a release step.',
         ],
         code: {
           filename: 'resources/application.yaml',
@@ -303,33 +307,56 @@ class DatabaseConfig {
         },
       },
       {
-        id: 'repository',
-        title: 'Use a repository',
+        id: 'entity',
+        title: 'Map an entity and a repository',
         body: [
-          'Repositories derive queries from method names. Call query() or queryList() in the method body.',
+          'Repositories derive queries from method names. Call `query()` or `queryList()` in the method body.',
           'Inherited methods cover save, findById, paging, deletion and counts.',
         ],
         code: {
           filename: 'lib/user_repository.dart',
-          code: `@Repository()
+          code: `import 'package:jetleaf_data/jetleaf_data.dart';
+
+@Entity()
+@Table(name: 'users')
+class User {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(nullable: false, unique: true)
+  String email = '';
+}
+
+@Repository()
 class UserRepository extends JetleafRepository<User, String> {
   Future<User?> findByEmail(String email) async => query();
 }`,
         },
       },
       {
-        id: 'transactions',
+        id: 'transaction',
         title: 'Wrap writes in a transaction',
         body: [
           'A repository call is one statement. A use case that reads, decides and writes needs a transaction boundary.',
         ],
         code: {
           filename: 'lib/user_service.dart',
-          code: `@Transactional()
-Future<User> register(String email) async {
-  final existing = await _users.findByEmail(email);
-  if (existing != null) throw ConflictException(email);
-  return _users.save(User()..email = email);
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
+
+@Service()
+class UserService {
+  final UserRepository _users;
+
+  UserService(this._users);
+
+  @Transactional()
+  Future<User> register(String email) async {
+    final existing = await _users.findByEmail(email);
+    if (existing != null) throw ConflictException(email);
+    return _users.save(User()..email = email);
+  }
 }`,
         },
       },
@@ -521,16 +548,23 @@ dart test`,
   {
     slug: 'configuration-profiles',
     title: 'Configuration and profiles',
-    desc: 'Layer application.yaml with profile files, bind typed properties and override them from the command line.',
+    desc: 'Layer application.yaml with profile files, bind typed properties, inject them and override them from the command line.',
     tags: ['Configuration'],
     time: '30m',
     level: 'Beginner',
     sections: [
       {
+        id: 'build',
+        title: 'What you will build',
+        body: [
+          'A service that reads `app.name`, `app.page-size` and a database URL from configuration, with different values in dev and prod.',
+        ],
+      },
+      {
         id: 'files',
         title: 'Files and profiles',
         body: [
-          'Keep shared keys in application.yaml and per-environment keys in application-<profile>.yaml. Activate a profile from the file or the command line.',
+          'Keep shared keys in `application.yaml` and per-environment keys in `application-<profile>.yaml`. Activate a profile from the file or the command line.',
           'Profile files are merged over the base file key by key. They do not replace the whole document.',
         ],
         code: {
@@ -539,6 +573,10 @@ dart test`,
           code: `server:
   port: 8080
 
+app:
+  name: Jetleaf API
+  page-size: 20
+
 jetleaf:
   profiles:
     active: dev`,
@@ -546,17 +584,30 @@ jetleaf:
       },
       {
         id: 'binding',
-        title: 'Bind typed properties',
+        title: 'Bind and inject typed properties',
         body: [
-          'Group related keys in a @ConfigurationProperty class. Fields bind to kebab-case keys by convention, and relaxed matching accepts camelCase or snake_case too.',
-          'Set validate: true when a missing value should fail startup instead of producing a null at request time.',
+          'Group related keys in a `@ConfigurationProperty` class. Fields bind to kebab-case keys by convention, and relaxed matching accepts camelCase or snake_case.',
+          'Set `validate: true` when a missing value should fail startup instead of producing a null at request time.',
         ],
         code: {
           filename: 'lib/app_properties.dart',
-          code: `@ConfigurationProperty(prefix: 'app', validate: true)
+          code: `import 'package:jetleaf/jetleaf.dart';
+
+@ConfigurationProperty(prefix: 'app', validate: true)
 class AppProperties {
   late String name;
   int pageSize = 20;
+}
+
+@Service()
+class ArticleService {
+  final AppProperties _config;
+  final ArticleRepository _repository;
+
+  ArticleService(this._config, this._repository);
+
+  Future<Page<Article>> latest() =>
+      _repository.latest(_config.pageSize);
 }`,
         },
       },
@@ -565,14 +616,21 @@ class AppProperties {
         title: 'Know the precedence',
         body: [
           'Command-line arguments win, then system properties, then environment variables, then profile files, then the base file, then defaults.',
-          'When a value surprises you, print the resolved property once at startup rather than guessing which source won.',
+          'When a value surprises you, override it explicitly once instead of guessing which source won.',
         ],
+        code: {
+          filename: 'terminal',
+          language: 'bash',
+          code: `dart run bin/main.dart \
+  --app.page-size=2 \
+  --jetleaf.profiles.active=prod`,
+        },
       },
       {
         id: 'secrets',
         title: 'Keep secrets out of files',
         body: [
-          'API keys and database passwords belong in the environment, read with Env<T> or injected through @Value. A committed application-prod.yaml with a password is a leak.',
+          'API keys and database passwords belong in the environment, read with `Env<T>` or injected through `@Value`. A committed application-prod.yaml with a password is a leak.',
         ],
       },
       {
@@ -695,21 +753,31 @@ final class ForgotPasswordView extends RenderableWebView {
   {
     slug: 'rest-client',
     title: 'Consume another API',
-    desc: 'Use the injected RestClient with URL templates, interceptors, timeouts and explicit error handling.',
+    desc: 'Inject RestClient, call an API with URL templates, map errors and decide where retries belong.',
     tags: ['Web', 'Integration'],
     time: '20m',
     level: 'Intermediate',
     sections: [
       {
-        id: 'call',
-        title: 'Make the call',
+        id: 'build',
+        title: 'What you will build',
+        body: [
+          'A client for a directory API that looks up a user by id and returns null for a missing user.',
+        ],
+      },
+      {
+        id: 'client',
+        title: 'The client',
         body: [
           'Inject RestClient and build a request. Template variables are named, and the extractor decides how the response becomes a value.',
-          'Keep the client in one class per remote service. That is where you put the base URL, headers and error mapping.',
+          'Keep one class per remote service. That is where the base URL, headers and error mapping live.',
         ],
         code: {
           filename: 'lib/directory_client.dart',
-          code: `@Service()
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@Service()
 class DirectoryClient {
   final RestClient _rest;
 
@@ -725,13 +793,6 @@ class DirectoryClient {
         },
       },
       {
-        id: 'config',
-        title: 'Timeouts and defaults',
-        body: [
-          'RestConfig controls connection timeout, idle timeout, user agent and the maximum connections per host. Register your own RestClient pod if the defaults are wrong for the service.',
-        ],
-      },
-      {
         id: 'errors',
         title: 'Handle non-2xx responses',
         body: [
@@ -743,7 +804,14 @@ class DirectoryClient {
         id: 'retry',
         title: 'Retry at the right layer',
         body: [
-          'Put @Retryable on the service method, not on the HTTP client, and only for idempotent operations. Retrying a payment without an idempotency key is how you charge twice.',
+          'Put `@Retryable` on the service method, not on the HTTP client, and only for idempotent operations. Retrying a payment without an idempotency key is how you charge twice.',
+        ],
+      },
+      {
+        id: 'config',
+        title: 'Timeouts and defaults',
+        body: [
+          '`RestConfig` controls connection timeout, idle timeout, user agent and the maximum connections per host. Register your own RestClient pod if the defaults are wrong for the service.',
         ],
       },
     ],
