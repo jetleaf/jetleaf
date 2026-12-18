@@ -63,21 +63,6 @@ class LifecycleObserver {
 }
 `;
 
-const trace = [
-  { kind: 'call', text: "bus.addApplicationListener(listener: auditListener)" },
-  { kind: 'note', text: "_listeners.add(auditListener)" },
-  { kind: 'note', text: "AnnotationAwareOrderComparator.sort(_listeners)" },
-  { kind: 'call', text: "bus.addApplicationListener(podName: 'orderProjection')" },
-  { kind: 'note', text: "podFactory.getSingleton('orderProjection')" },
-  { kind: 'note', text: "_mappedListeners['orderProjection'] = pod" },
-  { kind: 'note', text: "AnnotationAwareOrderComparator.sort(_listeners)" },
-  { kind: 'call', text: "bus.onEvent(OrderPlacedEvent('order-42'))" },
-  { kind: 'note', text: "auditListener.supportsEventOf(event)" },
-  { kind: 'result', text: "true → await auditListener.onApplicationEvent(event)" },
-  { kind: 'note', text: "orderProjection.supportsEventOf(event)" },
-  { kind: 'result', text: "true → await orderProjection.onApplicationEvent(event)" },
-];
-
 const capabilities = [
   ['Typed by parameter', 'The listener method parameter decides which events it receives.', 'type'],
   ['EventType<T>', 'Makes the target type explicit when the parameter alone is not enough.', 'eventType'],
@@ -151,6 +136,55 @@ function EventFlow() {
 
 
 
+
+const busListeners = [
+  { name: 'AuditListener', order: '10' },
+  { name: 'OrderProjection', order: '20' },
+  { name: 'OrderNotifications', order: '30' },
+];
+
+function BusStage() {
+  return (
+    <div className={styles.stage}>
+      <svg
+        className={styles.stageSvg}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M15 50 H38" pathLength="100" className={styles.stageLine} />
+        <path d="M62 50 C66 50 66 20 71 20" pathLength="100" className={styles.stageLine} />
+        <path d="M62 50 H71" pathLength="100" className={styles.stageLine} />
+        <path d="M62 50 C66 50 66 80 71 80" pathLength="100" className={styles.stageLine} />
+      </svg>
+
+      <div className={`${styles.stageNode} ${styles.publisher}`}>
+        <span className={styles.publisherDot} />
+        Publisher
+      </div>
+
+      <div className={`${styles.stageNode} ${styles.busNode}`}>
+        <span className={styles.busRing} />
+        <span className={styles.busLabel}>ApplicationEventBus</span>
+      </div>
+
+      {busListeners.map((listener, index) => (
+        <div
+          key={listener.name}
+          className={`${styles.stageNode} ${styles.listenerNode}`}
+          style={{
+            top: `${20 + index * 30}%`,
+            animationDelay: `${1.2 + index * 0.9}s`,
+          }}
+        >
+          <span className={styles.listenerOrder}>{listener.order}</span>
+          <span>{listener.name}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function LifecycleArt() {
   const events = [
     'ContextSetupEvent',
@@ -206,31 +240,6 @@ function CapabilityIcon({ kind }: { kind: string }) {
     >
       {paths[kind]}
     </svg>
-  );
-}
-
-function OrderArt() {
-  return (
-    <div className={styles.orderArt}>
-      <div className={styles.orderStack}>
-        <div className={styles.orderCard}>
-          <span className={styles.orderBadge}>10</span>
-          <span>AuditListener</span>
-        </div>
-        <div className={styles.orderCard}>
-          <span className={styles.orderBadge}>20</span>
-          <span>OrderProjection</span>
-        </div>
-        <div className={styles.orderCard}>
-          <span className={styles.orderBadge}>30</span>
-          <span>OrderNotifications</span>
-        </div>
-      </div>
-      <div className={styles.orderLifecycle}>
-        <span className={styles.orderPulse} />
-        ContextClosedEvent
-      </div>
-    </div>
   );
 }
 
@@ -294,68 +303,21 @@ export default function EventDriven() {
       </div>
 
 
-      <div className={styles.busSection}>
-        <div className={styles.busGrid}>
-          <div>
-            <h2 className={styles.sectionHeading}>How the bus works</h2>
-            <p className={styles.sectionText}>
-              The bus keeps an ordered list of listeners. Registration resolves
-              pods, ordering keeps @Order honest, and dispatch awaits each
-              matching listener.
-            </p>
-            <ul className={styles.busNotes}>
-              <li>
-                <strong>Register</strong>
-                A direct instance joins the list. A pod name is resolved through
-                the pod factory and mapped to that name.
-              </li>
-              <li>
-                <strong>Order</strong>
-                Every add or remove re-sorts with
-                AnnotationAwareOrderComparator, so @Order decides sequence.
-              </li>
-              <li>
-                <strong>Match</strong>
-                supportsEventOf lets each listener decide whether it handles the
-                event.
-              </li>
-              <li>
-                <strong>Dispatch</strong>
-                Matching listeners are awaited one at a time in order. An
-                exception reaches the publisher.
-              </li>
-            </ul>
-          </div>
-          <div className={styles.busVisuals}>
-          <div className={styles.trace}>
-            <div className={styles.traceBar}>
-              <span className={`${styles.traceDot} ${styles.traceDotRed}`} />
-              <span className={`${styles.traceDot} ${styles.traceDotYellow}`} />
-              <span className={`${styles.traceDot} ${styles.traceDotGreen}`} />
-              <span className={styles.traceTitle}>trace</span>
-            </div>
-            <div className={styles.traceBody}>
-              {trace.map((line, index) => (
-                <div
-                  key={`${line.kind}-${index}`}
-                  className={
-                    line.kind === 'call'
-                      ? styles.traceCall
-                      : line.kind === 'result'
-                        ? styles.traceResult
-                        : styles.traceNote
-                  }
-                >
-                  {line.kind === 'call' && (
-                    <span className={styles.tracePrompt}>&gt;</span>
-                  )}
-                  <span>{line.text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <OrderArt />
-          </div>
+      <div className={styles.stageSection}>
+        <h2 className={styles.stageHeading}>
+          An event enters. The bus finds everyone who cares.
+        </h2>
+        <p className={styles.stageText}>
+          Listeners are registered, sorted, matched by type, then awaited in
+          order. The animation follows one event through that sequence.
+        </p>
+        <BusStage />
+        <div className={styles.stageSteps}>
+          {['Register', 'Sort', 'Match', 'Dispatch'].map((step) => (
+            <span key={step} className={styles.stageStep}>
+              {step}
+            </span>
+          ))}
         </div>
       </div>
 
