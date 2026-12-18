@@ -834,6 +834,10 @@ details summary {
   box-shadow: none !important;
 }
 
+html[data-theme='dark'] .navbar__search [class*='dropdownMenu'] {
+  box-shadow: none !important;
+}
+
 .navbar__search:has(.navbar__search-input:not(:placeholder-shown)) [class*='searchHintContainer'] {
   display: none;
 }
