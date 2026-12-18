@@ -26,7 +26,7 @@ export default function WhyTooling() {
     <MarketingPage
       title="Tooling"
       description="The jl CLI, the resident Jetleaf VM and the Project Builder."
-      eyebrow="Why Jetleaf / Tooling"
+      eyebrow="Platform / Tooling"
       heading="The toolchain is part of the framework."
       lead="jetleaf_tools scans your sources, writes the AOT registries and proxies, and runs your app in a resident VM during development. Nothing else is required to build a Jetleaf server."
     >

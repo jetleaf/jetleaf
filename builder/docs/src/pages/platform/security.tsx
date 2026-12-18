@@ -31,7 +31,7 @@ export default function WhySecurity() {
     <MarketingPage
       title="Security"
       description="Authentication providers, JWT and OAuth2, filter chains, method security and password hashing in jetleaf_security."
-      eyebrow="Why Jetleaf / Security"
+      eyebrow="Platform / Security"
       heading="Security in the same container."
       lead="jetleaf_security adds authentication and authorization to the application you already have: providers, filter chains, JWT and OAuth2, method security and password hashers."
     >

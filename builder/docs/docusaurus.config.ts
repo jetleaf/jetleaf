@@ -105,15 +105,15 @@ const config: Config = {
       items: [
         {
           type: 'dropdown',
-          label: 'Why Jetleaf',
+          label: 'Platform',
           position: 'left',
           items: [
-            { label: 'Overview', to: '/why-jetleaf' },
-            { label: 'Native by default', to: '/why-jetleaf/native' },
-            { label: 'HTTP APIs', to: '/why-jetleaf/web' },
-            { label: 'Data access', to: '/why-jetleaf/data' },
-            { label: 'Security', to: '/why-jetleaf/security' },
-            { label: 'Tooling', to: '/why-jetleaf/tooling' },
+            { label: 'Overview', to: '/platform' },
+            { label: 'Native by default', to: '/platform/native' },
+            { label: 'HTTP APIs', to: '/platform/web' },
+            { label: 'Data access', to: '/platform/data' },
+            { label: 'Security', to: '/platform/security' },
+            { label: 'Tooling', to: '/platform/tooling' },
           ],
         },
         {
@@ -122,9 +122,15 @@ const config: Config = {
           position: 'left',
         },
         {
-          to: '/docs/guides/build-a-blog-api',
+          type: 'dropdown',
           label: 'Guides',
           position: 'left',
+          items: [
+            { label: 'All guides', to: '/guides' },
+            { label: 'Build a blog API', to: '/docs/guides/build-a-blog-api' },
+            { label: 'Authentication', to: '/docs/guides/authentication' },
+            { label: 'Deployment', to: '/docs/guides/deployment' },
+          ],
         },
         {
           to: '/docs/reference/annotations',
@@ -177,9 +183,9 @@ const config: Config = {
         {
           title: 'Resources',
           items: [
-            { label: 'Why Jetleaf', to: '/why-jetleaf' },
+            { label: 'Platform', to: '/platform' },
             { label: 'Packages', to: '/packages' },
-            { label: 'Guides', to: '/docs/guides/build-a-blog-api' },
+            { label: 'Guides', to: '/guides' },
             { label: 'Annotation Reference', to: '/docs/reference/annotations' },
             { label: 'Release Notes', to: '/docs/release-notes' },
             { label: 'Project Builder', href: 'https://create.jetleaf.hapnium.com' },

@@ -26,7 +26,7 @@ export default function WhyNative() {
     <MarketingPage
       title="Native by default"
       description="How Jetleaf replaces dart:mirrors with analyzer-driven code generation for AOT-compiled Dart backends."
-      eyebrow="Why Jetleaf / Native"
+      eyebrow="Platform / Native"
       heading="No reflection at runtime."
       lead="Dart native executables do not support dart:mirrors, and reflection defeats tree-shaking. Jetleaf moves that work to the build."
     >

@@ -34,7 +34,7 @@ export default function WhyWeb() {
     <MarketingPage
       title="HTTP APIs"
       description="Controllers, routing, request binding, content negotiation, filters and exception advice in jetleaf_web."
-      eyebrow="Why Jetleaf / Web"
+      eyebrow="Platform / Web"
       heading="HTTP from the first route to the last filter."
       lead="jetleaf_web runs the server, maps annotations to routes, binds request data, negotiates responses and turns exceptions into responses."
     >

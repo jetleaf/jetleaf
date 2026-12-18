@@ -9,9 +9,9 @@ import MarketingPage, {
 export default function WhyJetleaf() {
   return (
     <MarketingPage
-      title="Why Jetleaf"
+      title="Platform"
       description="What Jetleaf changes for Dart backends: ahead-of-time compilation, a Spring-style container, and one native binary."
-      eyebrow="Why Jetleaf"
+      eyebrow="Platform"
       heading="A Dart backend that ships as one native binary."
       lead="Jetleaf takes the parts of a backend framework you expect from Spring and builds them for Dart's ahead-of-time compiler. No mirrors, no runtime scanning, no separate runtime to install."
     >
@@ -35,19 +35,19 @@ export default function WhyJetleaf() {
 
       <PageSection title="Explore the reasons">
         <CardGrid>
-          <Card title="Native by default" to="/why-jetleaf/native">
+          <Card title="Native by default" to="/platform/native">
             How the analyzer and generated registries replace dart:mirrors.
           </Card>
-          <Card title="HTTP APIs" to="/why-jetleaf/web">
+          <Card title="HTTP APIs" to="/platform/web">
             Controllers, routing, request binding, filters and error handling.
           </Card>
-          <Card title="Data access" to="/why-jetleaf/data">
+          <Card title="Data access" to="/platform/data">
             Repositories, query derivation, transactions and migrations.
           </Card>
-          <Card title="Security" to="/why-jetleaf/security">
+          <Card title="Security" to="/platform/security">
             Authentication providers, JWT, filter chains and method security.
           </Card>
-          <Card title="Tooling" to="/why-jetleaf/tooling">
+          <Card title="Tooling" to="/platform/tooling">
             The jl CLI, the resident VM and the Project Builder.
           </Card>
         </CardGrid>

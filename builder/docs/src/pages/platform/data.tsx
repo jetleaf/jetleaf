@@ -35,7 +35,7 @@ export default function WhyData() {
     <MarketingPage
       title="Data access"
       description="Entities, derived queries, transactions, migrations and isolated SQL and document dialects in jetleaf_data."
-      eyebrow="Why Jetleaf / Data"
+      eyebrow="Platform / Data"
       heading="Persistence without a second runtime."
       lead="jetleaf_data maps annotated Dart classes to tables or documents, derives queries from method names, runs them through a DatabaseClient and coordinates transactions."
     >
