@@ -142,100 +142,118 @@ dart test`,
   {
     slug: 'cli-tool',
     title: 'Build a command-line tool',
-    desc: 'Use ApplicationType.NONE, run arguments through a runner, return exit codes and compile a native binary.',
+    desc: 'Build a word-count CLI: ApplicationType.NONE, a runner, argument validation, exit codes and a native binary.',
     tags: ['CLI'],
     time: '25m',
     level: 'Beginner',
     sections: [
       {
+        id: 'build',
+        title: 'What you will build',
+        body: [
+          'A tool that reads a text file and prints the ten most common words. Running it without a file prints usage and exits with code 64.',
+        ],
+      },
+      {
         id: 'entry',
         title: 'The entry point',
         body: [
-          'A CLI app is a Jetleaf application without a web server. Implement CommandLineRunner, and the parsed arguments arrive as a list.',
-          'ApplicationType is detected: WEB when jetleaf_web is present, NONE otherwise. You do not set it by hand unless you are forcing a mode.',
+          'A CLI app is a Jetleaf application without a web server. Implement CommandLineRunner and the arguments arrive as a list.',
+          'ApplicationType is detected: WEB when jetleaf_web is present, NONE otherwise. You do not set it by hand unless you force a mode.',
         ],
         code: {
           filename: 'bin/main.dart',
-          code: `@JetleafApplicationStarter()
-class MyApplication implements CommandLineRunner {
-  final ReportService _reports;
+          code: `import 'package:jetleaf/jetleaf.dart';
 
-  MyApplication(this._reports);
+import '../lib/word_counter.dart';
+
+@JetleafApplicationStarter()
+class WordCountApplication implements CommandLineRunner {
+  final WordCounter _counter;
+
+  WordCountApplication(this._counter);
 
   @override
   Future<void> run(List<String> args) async {
-    await _reports.generate(args);
+    await _counter.run(args);
   }
 }
 
 void main(List<String> args) async {
-  await JetleafApplication.run(MyApplication(), args);
+  await JetleafApplication.run(WordCountApplication(), args);
 }`,
         },
       },
       {
-        id: 'args',
-        title: 'Read the arguments',
+        id: 'command',
+        title: 'The command',
         body: [
-          'The runner receives the arguments after the executable name. Validate them before doing work and fail with a useful message.',
-          'For anything beyond a few flags, use a Dart argument parser package inside the runner rather than hand-rolling one.',
+          'Validate arguments before doing work, and write errors to stderr.',
+          'Use dart:io exitCode for a simple process result, or collect ExitCodeGenerator values through JetleafApplication.exit when you want the framework to compute it.',
         ],
         code: {
-          filename: 'lib/report_service.dart',
-          code: `Future<void> generate(List<String> args) async {
-  if (args.isEmpty) {
-    throw ArgumentError('Usage: my_tool <file> [--dry-run]');
+          filename: 'lib/word_counter.dart',
+          code: `import 'dart:io';
+
+import 'package:jetleaf/jetleaf.dart';
+
+@Service()
+class WordCounter {
+  Future<void> run(List<String> args) async {
+    if (args.isEmpty) {
+      stderr.writeln('Usage: word_count <file>');
+      exitCode = 64;
+      return;
+    }
+
+    final text = await File(args.first).readAsString();
+    final counts = <String, int>{};
+
+    for (final word in text.toLowerCase().split(RegExp(r'[^a-z0-9]+'))) {
+      if (word.isEmpty) continue;
+      counts.update(word, (count) => count + 1, ifAbsent: () => 1);
+    }
+
+    final top = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    for (final entry in top.take(10)) {
+      print('\${entry.value.toString().padLeft(4)}  \${entry.key}');
+    }
   }
-
-  final dryRun = args.contains('--dry-run');
-  // ...
 }`,
         },
       },
       {
-        id: 'exit',
-        title: 'Exit codes',
-        body: [
-          'Return a non-zero code when the job fails. ExitCodeGenerator results are collected by JetleafApplication.exit.',
-          'This is what CI and schedulers read. A tool that always exits 0 is invisible to them.',
-        ],
+        id: 'run',
+        title: 'Run it',
+        body: ['During development, use the resident manager or dart run.'],
         code: {
-          filename: 'lib/import_failure.dart',
-          code: `class ImportFailure implements ExitCodeGenerator {
-  @override
-  int getExitCode() => 2;
-}
+          filename: 'terminal',
+          language: 'bash',
+          code: `jl dev
+jl run bin/main.dart README.md
 
-// await JetleafApplication.exit(context, [ImportFailure()]);`,
+# or
+dart run bin/main.dart README.md`,
         },
       },
       {
-        id: 'test',
-        title: 'Test the tool',
+        id: 'package',
+        title: 'Package a binary',
         body: [
-          'Run the runner directly with a fake service in a unit test, and run the compiled binary in one integration test. The second one catches argument parsing and exit-code mistakes.',
-        ],
-      },
-      {
-        id: 'build',
-        title: 'Build the binary',
-        body: [
-          'Generate the AOT registries, then compile a self-contained executable.',
-          'The binary is what you ship. It does not need the Dart SDK on the target machine.',
+          'Generate the AOT registries, then compile. The binary runs without the Dart SDK.',
         ],
         code: {
           filename: 'terminal',
           language: 'bash',
           code: `jl build
-dart compile exe bin/main.dart -o build/my_tool
-./build/my_tool --help`,
+dart compile exe bin/main.dart -o build/word_count
+./build/word_count README.md`,
         },
       },
     ],
-    seeAlso: [
-      { label: 'Tooling', to: '/tooling' },
-      { label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' },
-    ],
+    seeAlso: [{ label: 'Tooling', to: '/tooling' }],
   },
   {
     slug: 'database-setup',
@@ -321,9 +339,9 @@ Future<User> register(String email) async {
   {
     slug: 'caching-rate-limiting',
     title: 'Caching and rate limiting',
-    desc: 'Enable jetleaf_resource, then use @Cacheable, @CachePut, @CacheEvict and @RateLimit.',
+    desc: 'Enable jetleaf_resource, cache a lookup, evict on writes and limit an endpoint.',
     tags: ['Ecosystem'],
-    time: '25m',
+    time: '30m',
     level: 'Intermediate',
     sections: [
       {
@@ -335,46 +353,50 @@ Future<User> register(String email) async {
         ],
         code: {
           filename: 'lib/app.dart',
-          code: `@EnableResource()
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_resource/jetleaf_resource.dart';
+
+@EnableResource()
 @JetleafApplicationStarter()
 class App {}`,
         },
       },
       {
         id: 'cache',
-        title: 'Cache a result',
+        title: 'Cache a lookup',
         body: [
           'Annotate the method that computes the value. The cache name is the first argument, and ttl bounds how long an entry lives.',
           'The key is derived from the method and its arguments by default. Register a custom KeyGenerator when that is not specific enough.',
         ],
         code: {
           filename: 'lib/product_service.dart',
-          code: `@Cacheable({'products'}, ttl: Duration(minutes: 10))
-Future<Product> find(String id) async => _repository.findById(id);`,
-        },
-      },
-      {
-        id: 'evict',
-        title: 'Evict when data changes',
-        body: [
-          'A cache that is never invalidated is a bug with a delay. Evict after writes, or use @CachePut when you want to replace the entry with the new value.',
-        ],
-        code: {
-          filename: 'lib/product_service.dart',
-          code: `@CacheEvict({'products'}, allEntries: true)
-Future<void> save(Product product) async => _repository.save(product);`,
+          code: `import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_resource/jetleaf_resource.dart';
+
+@Service()
+class ProductService {
+  final ProductRepository _repository;
+
+  ProductService(this._repository);
+
+  @Cacheable({'products'}, ttl: Duration(minutes: 10))
+  Future<Product?> find(String id) => _repository.findById(id);
+
+  @CacheEvict({'products'}, allEntries: true)
+  Future<void> save(Product product) => _repository.save(product);
+}`,
         },
       },
       {
         id: 'rate',
         title: 'Limit a call',
         body: [
-          'The limit applies per identifier in a fixed window. Handle RateLimitExceededException in your advice if you want a custom response.',
+          'The limit applies per identifier in a fixed window. Handle RateLimitExceededException in your advice for a custom response.',
         ],
         code: {
           filename: 'lib/public_api.dart',
           code: `@RateLimit({'public-api'}, limit: 100, window: Duration(minutes: 1))
-Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pageable);`,
+Future<Page<Product>> list(Pageable pageable) => _repository.findAll(pageable);`,
         },
       },
       {
@@ -385,13 +407,20 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
           'Back them with a shared store such as Redis through CacheConfigurer and RateLimitConfigurer.',
         ],
       },
+      {
+        id: 'verify',
+        title: 'Verify it',
+        body: [
+          'Call the cached method twice and watch the first call hit the repository. Then clear the cache and confirm it is queried again. For the limit, send requests until the window rejects one.',
+        ],
+      },
     ],
     seeAlso: [{ label: 'Resource reference', to: '/docs/ecosystem/resource' }],
   },
   {
     slug: 'flutter-sharing',
     title: 'Share code with Flutter',
-    desc: 'Structure a workspace so a Jetleaf API and a Flutter app share models, validation and contracts.',
+    desc: 'A workspace where a Jetleaf API and a Flutter app share models, an API client and contracts.',
     tags: ['Dart', 'Flutter'],
     time: '25m',
     level: 'Beginner',
@@ -430,6 +459,8 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         id: json['id'] as String,
         title: json['title'] as String,
       );
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title};
 }`,
         },
       },
@@ -437,11 +468,17 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         id: 'client',
         title: 'Share the API client',
         body: [
-          'If the client only uses a platform-agnostic HTTP package, it can live in shared too. Keep the base URL a parameter so the app and tests can point somewhere else.',
+          'If the client only uses a platform-agnostic HTTP package, it can live in shared too. Keep the base URL a parameter so the app and tests can point elsewhere.',
         ],
         code: {
           filename: 'shared/lib/article_api.dart',
-          code: `class ArticleApi {
+          code: `import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import 'article.dart';
+
+class ArticleApi {
   final http.Client _client;
   final Uri _base;
 
@@ -455,6 +492,19 @@ Future<Page<Product>> list(Pageable pageable) async => _repository.findAll(pagea
         .toList();
   }
 }`,
+        },
+      },
+      {
+        id: 'test',
+        title: 'Test it without Flutter',
+        body: [
+          'A shared package is testable with plain dart test. That is the proof it does not depend on Flutter or Jetleaf.',
+        ],
+        code: {
+          filename: 'shared/test/article_test.dart',
+          language: 'bash',
+          code: `cd shared
+dart test`,
         },
       },
       {
