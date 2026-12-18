@@ -28,26 +28,6 @@ void main(List<String> args) async {
 }
 `;
 
-const quickStartCode = `
-import 'package:jetleaf/jetleaf.dart';
-import 'package:jetleaf_web/jetleaf_web.dart';
-
-@RestController('/hello')
-class HelloController {
-  @GetMapping(path: '/{name}')
-  Map<String, String> greet(@PathVariable(value: 'name') String name) {
-    return {'message': 'Hello, $name!'};
-  }
-}
-
-@JetleafApplicationStarter()
-class MyApplication {}
-
-void main(List<String> args) async {
-  await JetleafApplication.run(MyApplication(), args);
-}
-`;
-
 const webShowcaseCode = `
 @RestController('/jobs')
 class JobController {
@@ -94,22 +74,6 @@ await reports.generate();
 print(context.getDefinitionNames().length); // registered pods
 await context.close();
 `;
-
-const packageLinks = [
-  ['jetleaf', '/docs/intro'],
-  ['jetleaf_core', '/docs/core-concepts/ioc-container'],
-  ['jetleaf_web', '/docs/web/overview'],
-  ['jetleaf_data', '/docs/data/overview'],
-  ['jetleaf_security', '/docs/ecosystem/security'],
-  ['jetleaf_scheduling', '/docs/ecosystem/scheduling'],
-  ['jetleaf_retry', '/docs/ecosystem/retry'],
-  ['jetleaf_validation', '/docs/ecosystem/validation'],
-  ['jetson', '/docs/ecosystem/jetson'],
-  ['jtl', '/docs/ecosystem/jtl'],
-  ['jetleaf_resource', '/docs/ecosystem/resource'],
-  ['jetleaf_actuator', '/docs/ecosystem/actuator'],
-  ['jetleaf_tools', '/docs/getting-started/cli'],
-];
 
 const docLinks = [
   {
@@ -214,7 +178,6 @@ function AppTypeShowcase() {
               <li>REST controllers and mapping annotations</li>
               <li>Request binding and content negotiation</li>
               <li>JTL views and RestClient</li>
-              <li>Error advice and CORS/CSRF filters</li>
             </ul>
           </article>
 
@@ -235,7 +198,6 @@ function AppTypeShowcase() {
               <li>CommandLineRunner and ApplicationRunner</li>
               <li>ExitCodeGenerator and process exit</li>
               <li>Scheduled, retryable and data-backed jobs</li>
-              <li>Graceful shutdown hooks</li>
             </ul>
           </article>
         </div>
@@ -244,9 +206,7 @@ function AppTypeShowcase() {
           {[
             'Constructor injection',
             'Profiles and configuration',
-            'Application events',
             'Lifecycle hooks',
-            'Generated AOT registries',
             'Native executable',
           ].map((item) => (
             <span key={item} className={styles.stripChip}>
@@ -260,15 +220,6 @@ function AppTypeShowcase() {
 }
 
 function ApplicationContext() {
-  const responsibilities = [
-    ['Pods', 'Defines, creates, wires, scopes and destroys every managed object.'],
-    ['Environment', 'Profiles, property sources, conversion, @Value and @ConfigurationProperty.'],
-    ['Events', 'Publishes application events and dispatches them to typed listeners.'],
-    ['Lifecycle', 'Runs @PostConstruct, runners, @PreDestroy and graceful shutdown.'],
-    ['Resources', 'Loads assets and holds the generated type metadata.'],
-    ['Web attachment', 'Starts and stops the HTTP server when ApplicationType is WEB.'],
-  ];
-
   return (
     <section className={`jl-section ${styles.capSection}`}>
       <div className="jl-container">
@@ -279,82 +230,16 @@ function ApplicationContext() {
               Everything runs through one ApplicationContext.
             </h2>
             <p className="jl-section-subtitle">
-              It is the object Jetleaf builds at startup. The context holds the
-              pod factory, the environment, the event bus, the lifecycle
-              processor and the resource loader. When <code>ApplicationType</code>{' '}
-              is <code>WEB</code>, it also owns the HTTP server. A CLI app uses
-              the same context without one.
+              It holds the pod factory, environment, event bus, lifecycle and
+              resource loader, and owns the HTTP server when ApplicationType is
+              WEB. Pods are wired inside it. Profiles, events, hooks and shutdown
+              are driven by it. Constructor injection covers most code; the
+              context itself is for entry points, runners, tests and integration
+              code.
             </p>
-            <p className="jl-section-subtitle">
-              Pods are created and wired inside it. Profiles and properties come
-              from its environment. Events, lifecycle hooks and shutdown are
-              driven by it. Most code should use constructor injection, but at
-              the edges you can retrieve pods, publish events, inspect
-              definitions and close the context.
-            </p>
-            <ul className={styles.contextList}>
-              {responsibilities.map(([title, body]) => (
-                <li key={title}>
-                  <strong>{title}</strong>
-                  {body}
-                </li>
-              ))}
-            </ul>
           </div>
           <div>
             <CodeWindow code={contextCode} filename="bin/main.dart" />
-            <p className={styles.contextNote}>
-              <code>JetleafApplication.run</code> returns a{' '}
-              <code>ConfigurableApplicationContext</code>. In a web app it is a{' '}
-              <code>ServerWebApplicationContext</code>, which exposes{' '}
-              <code>getWebServer()</code>.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function QuickStart() {
-  return (
-    <section className="jl-section">
-      <div className="jl-container">
-        <div className={styles.quickGrid}>
-          <div>
-            <span className="jl-eyebrow">Quick start</span>
-            <h2 className="jl-section-title">Run it locally.</h2>
-            <p className="jl-section-subtitle">
-              Add the packages, generate the build metadata, and start the app.
-              This example is a small web service; the same commands run a CLI
-              app with <code>ApplicationType.NONE</code>.
-            </p>
-            <div className={styles.quickLinks}>
-              <Link className={styles.btnPrimary} to="/docs/getting-started/cli">
-                jl CLI reference <ArrowRight size={16} />
-              </Link>
-              <Link className={styles.btnGhost} to="/docs/getting-started/first-application">
-                First application guide
-              </Link>
-            </div>
-          </div>
-          <div className={styles.quickRight}>
-            <div className={styles.terminal}>
-              <div className={styles.terminalBar}>
-                <span className={styles.terminalDot} />
-                <span className={styles.terminalDot} />
-                <span className={styles.terminalDot} />
-                <span className={styles.terminalTitle}>terminal</span>
-              </div>
-              <pre>
-                <code>
-                  <span className={styles.prompt}>$</span> dart pub add jetleaf jetleaf_web{'\n'}
-                  <span className={styles.prompt}>$</span> dart run jetleaf_tools build{'\n'}
-                  <span className={styles.prompt}>$</span> dart run bin/main.dart{'\n'}
-                </code>
-              </pre>
-            </div>
-            <CodeWindow code={quickStartCode} filename="lib/main.dart" />
           </div>
         </div>
       </div>
@@ -366,64 +251,20 @@ function AotNote() {
   return (
     <section className={`jl-section ${styles.aotSection}`}>
       <div className="jl-container">
-        <div className={styles.aotGrid}>
-          <div>
-            <span className="jl-eyebrow">AOT</span>
-            <h2 className="jl-section-title">Why there is no reflection</h2>
-            <p className="jl-section-subtitle">
-              Dart native executables cannot use <code>dart:mirrors</code>, and
-              reflection defeats tree-shaking. Jetleaf reads your source with
-              the Dart analyzer during <code>jl build</code> and writes ordinary
-              Dart registries: constructor calls, field setters, method invokers
-              and route tables. Your app imports that code, so every reachable
-              declaration stays in the binary.
-            </p>
-            <Link className={styles.archLink} to="/docs/core-concepts/aot">
-              How AOT compilation works <ArrowRight size={15} />
-            </Link>
-          </div>
-          <ul className={styles.aotList}>
-            <li>
-              <strong>Build time</strong>
-              <code>jl build</code> scans the package and writes
-              <code>lib/_jetleaf/main/</code>.
-            </li>
-            <li>
-              <strong>Runtime</strong>
-              The generated registrar is a function table, loaded by a normal
-              import.
-            </li>
-            <li>
-              <strong>Production</strong>
-              <code>dart compile exe bin/main.dart</code> produces a
-              self-contained binary.
-            </li>
-          </ul>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Packages() {
-  return (
-    <section className="jl-section">
-      <div className="jl-container">
-        <div className={styles.packageHead}>
-          <div>
-            <span className="jl-eyebrow">Packages</span>
-            <h2 className="jl-section-title">Thirteen packages, one model.</h2>
-          </div>
-          <Link className={styles.archLink} to="/packages">
-            All packages <ArrowRight size={15} />
+        <div className={styles.aotProse}>
+          <span className="jl-eyebrow">AOT</span>
+          <h2 className="jl-section-title">Why there is no reflection</h2>
+          <p className="jl-section-subtitle">
+            Dart native executables cannot use <code>dart:mirrors</code>, and
+            reflection defeats tree-shaking. <code>jl build</code> reads your
+            source with the Dart analyzer and writes ordinary Dart registries:
+            constructor calls, field setters, method invokers and route tables.
+            Your app imports that code, so every reachable declaration stays in
+            the binary.
+          </p>
+          <Link className={styles.archLink} to="/docs/core-concepts/aot">
+            How AOT compilation works <ArrowRight size={15} />
           </Link>
-        </div>
-        <div className={styles.packageStrip}>
-          {packageLinks.map(([name, to]) => (
-            <Link key={name} to={to} className={styles.packageChip}>
-              {name}
-            </Link>
-          ))}
         </div>
       </div>
     </section>
@@ -488,9 +329,7 @@ export default function Home() {
       <Hero />
       <AppTypeShowcase />
       <ApplicationContext />
-      <QuickStart />
       <AotNote />
-      <Packages />
       <DocsIndex />
       <CtaBand />
     </Layout>

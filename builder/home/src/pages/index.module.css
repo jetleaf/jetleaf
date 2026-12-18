@@ -1010,6 +1010,10 @@
 
 /* AOT and docs sections */
 
+.aotProse {
+  max-width: 72ch;
+}
+
 .aotSection {
   background: var(--jl-surface);
   border-top: 1px solid var(--jl-border);
