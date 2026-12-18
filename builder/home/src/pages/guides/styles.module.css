@@ -1,0 +1,263 @@
+.artBand {
+  padding: 2rem 0;
+  border-bottom: 1px solid var(--jl-border);
+  overflow: hidden;
+}
+
+.artSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+}
+
+.artCard {
+  fill: var(--jl-canvas);
+  stroke: var(--jl-border);
+  stroke-width: 1.5;
+}
+
+.artCardAccent {
+  fill: var(--jl-brand);
+  stroke: var(--jl-brand);
+  stroke-width: 1.5;
+}
+
+.artLine {
+  stroke: var(--jl-border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.artLineDark {
+  stroke: rgba(10, 10, 10, 0.45);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.artDot {
+  fill: var(--jl-brand);
+}
+
+.artStroke {
+  stroke: var(--jl-border);
+  stroke-width: 1;
+  fill: none;
+}
+
+/* Filters and results */
+
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 3rem;
+  padding: 3rem 0 5rem;
+  align-items: start;
+}
+
+.filters {
+  position: sticky;
+  top: calc(var(--ifm-navbar-height) + 1.5rem);
+}
+
+.filterGroup {
+  margin-bottom: 2rem;
+}
+
+.filterTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--jl-text);
+  margin: 0 0 0.75rem;
+}
+
+.filterList {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.filterButton {
+  appearance: none;
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0.3rem 0 0.3rem 0.9rem;
+  text-align: left;
+  font-family: var(--jl-font-body-family);
+  font-size: 0.85rem;
+  color: var(--jl-text-muted);
+  cursor: pointer;
+}
+
+.filterButton:hover {
+  color: var(--jl-text);
+}
+
+.filterButtonActive {
+  color: var(--jl-text);
+  font-weight: 600;
+}
+
+.filterButtonActive::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 3px;
+  background: var(--jl-brand);
+}
+
+.results {
+  min-width: 0;
+}
+
+.resultHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--jl-border);
+}
+
+.count {
+  font-family: var(--jl-font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--jl-text-subtle);
+}
+
+.clear {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--jl-color-accent-deep);
+  cursor: pointer;
+}
+
+.clear:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.35rem;
+  border: 1px solid var(--jl-border);
+  background: var(--jl-canvas);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.card:hover {
+  border-color: var(--jl-color-primary);
+  box-shadow: inset 3px 0 0 var(--jl-brand);
+  text-decoration: none;
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tag {
+  font-family: var(--jl-font-mono);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.18rem 0.4rem;
+  border: 1px solid var(--jl-border);
+  color: var(--jl-text-muted);
+}
+
+.time {
+  font-family: var(--jl-font-mono);
+  font-size: 0.7rem;
+  color: var(--jl-text-subtle);
+  white-space: nowrap;
+}
+
+.cardTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.4rem;
+  color: var(--jl-text);
+}
+
+.cardDesc {
+  margin: 0 0 1rem;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--jl-text-muted);
+}
+
+.cardArrow {
+  margin-top: auto;
+  align-self: flex-end;
+  color: var(--jl-text-subtle);
+}
+
+.card:hover .cardArrow {
+  color: var(--jl-color-accent-deep);
+}
+
+.empty {
+  margin: 2rem 0 0;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.95rem;
+  color: var(--jl-text-muted);
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+
+  .filters {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+  }
+
+  .filterGroup {
+    margin-bottom: 0;
+  }
+}
+
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
