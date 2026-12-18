@@ -127,6 +127,7 @@ const config: Config = {
           items: [
             { label: 'All guides', to: '/guides' },
             { label: 'Build a blog API', to: '/docs/guides/build-a-blog-api' },
+            { label: 'Scheduling tasks', to: '/guides/scheduling-tasks' },
           ],
         },
         {

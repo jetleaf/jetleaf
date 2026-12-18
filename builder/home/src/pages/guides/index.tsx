@@ -34,10 +34,17 @@ const guides: Guide[] = [
     tags: ['Operations'],
     time: '30m',
   },
+  {
+    title: 'Scheduling tasks',
+    desc: 'Enable scheduling and run a method every five seconds with @Scheduled.',
+    to: '/guides/scheduling-tasks',
+    tags: ['Scheduling'],
+    time: '15m',
+  },
 ];
 
-const categories = ['All', 'Web', 'Data', 'Security', 'Operations'];
-const times = ['All', '30m', '45m', '1h'];
+const categories = ['All', 'Web', 'Data', 'Security', 'Operations', 'Scheduling'];
+const times = ['All', '15m', '30m', '45m', '1h'];
 
 function GuidesArt() {
   return (
