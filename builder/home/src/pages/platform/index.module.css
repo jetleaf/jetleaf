@@ -198,32 +198,32 @@
 }
 
 .artLogo {
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
 }
 
 .artOperator {
   font-family: var(--jl-font-display-family);
-  font-size: 1.75rem;
+  font-size: 2.5rem;
   font-weight: 600;
   color: var(--jl-text);
 }
 
 .blockGrid {
   display: grid;
-  grid-template-columns: repeat(3, 26px);
-  gap: 6px;
+  grid-template-columns: repeat(3, 40px);
+  gap: 8px;
 }
 
 .block {
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--jl-border-strong);
 }
 
 .blockActive {
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  height: 40px;
   background: var(--jl-brand);
   border: 1px solid var(--jl-brand);
   transform: rotate(12deg) scale(1.15);
@@ -231,7 +231,7 @@
 
 .artMonogram {
   font-family: var(--jl-font-display-family);
-  font-size: 4.6rem;
+  font-size: 7rem;
   font-weight: 700;
   letter-spacing: -0.07em;
   line-height: 1;
@@ -242,16 +242,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: var(--jl-brand);
   color: #0a0a0a;
-  font-size: 1.3rem;
+  font-size: 2rem;
 }
 
 .chevrons {
-  width: 150px;
+  width: 250px;
   height: auto;
 }
 
@@ -270,7 +270,7 @@
 }
 
 .shield {
-  width: 80px;
+  width: 130px;
   height: auto;
 }
 
@@ -283,7 +283,7 @@
 }
 
 .network {
-  width: 150px;
+  width: 250px;
   height: auto;
 }
 
@@ -298,6 +298,6 @@
 
 
 .dartLogo {
-  width: 70px;
-  height: 70px;
+  width: 112px;
+  height: 112px;
 }
