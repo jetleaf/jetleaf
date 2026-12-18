@@ -106,6 +106,8 @@ const showcase = {
 const diagramNodes = [
   {
     label: 'Pod factory',
+    code: `final users =
+    await context.getPod<UserService>('userService');`,
     x: 90,
     y: 40,
     desc: 'Creates, wires, scopes and destroys every managed object.',
@@ -113,6 +115,8 @@ const diagramNodes = [
   },
   {
     label: 'Environment',
+    code: `@Value('#{server.port:8080}')
+late int port;`,
     x: 280,
     y: 24,
     desc: 'Holds active profiles, property sources and type conversion.',
@@ -120,6 +124,7 @@ const diagramNodes = [
   },
   {
     label: 'Event bus',
+    code: `context.publishEvent(OrderPlacedEvent(order));`,
     x: 470,
     y: 40,
     desc: 'Publishes application events to typed listeners and context events.',
@@ -127,6 +132,8 @@ const diagramNodes = [
   },
   {
     label: 'Lifecycle',
+    code: `@PostConstruct()
+Future<void> warmUp() async { ... }`,
     x: 70,
     y: 170,
     desc: 'Runs initialization hooks, the processors and shutdown in order.',
@@ -134,6 +141,8 @@ const diagramNodes = [
   },
   {
     label: 'Resources',
+    code: `final type = Class<Order>();
+type.getName();`,
     x: 490,
     y: 170,
     desc: 'Loads assets and the generated type metadata used at runtime.',
@@ -141,6 +150,8 @@ const diagramNodes = [
   },
   {
     label: 'Runners',
+    code: `@override
+Future<void> run(List<String> args) async { ... }`,
     x: 90,
     y: 300,
     desc: 'ApplicationRunner and CommandLineRunner run after the context is ready.',
@@ -148,6 +159,7 @@ const diagramNodes = [
   },
   {
     label: 'Exit codes',
+    code: `int getExitCode() => failed ? 1 : 0;`,
     x: 470,
     y: 300,
     desc: 'Collects ExitCodeGenerator results and returns the process exit code.',
@@ -155,6 +167,8 @@ const diagramNodes = [
   },
   {
     label: 'Conversion',
+    code: `@Value('#{app.timeout:30}')
+late Duration timeout;`,
     x: 280,
     y: 316,
     desc: 'Converts property values and method arguments to their target types.',
@@ -366,6 +380,9 @@ function ContextDiagram() {
         >
           <strong>{node.label}</strong>
           <p>{node.desc}</p>
+          <pre className={styles.diagramCode}>
+            <code>{node.code}</code>
+          </pre>
           <Link to={node.to}>Learn more →</Link>
         </div>
       )}

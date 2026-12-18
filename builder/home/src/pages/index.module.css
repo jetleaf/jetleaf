@@ -1,7 +1,4 @@
 /* Landing page styles only. Shared utilities live in src/css/global.css. */
-
-/* Landing page styles only. Shared utilities live in src/css/global.css. */
-
 /* Homepage */
 
 .hero {
@@ -13,8 +10,6 @@
   border-bottom: 1px solid var(--jl-color-primary);
 }
 
-
-
 .heroGlowA,
 .heroGlowB {
   position: absolute;
@@ -23,16 +18,12 @@
   transform: rotate(24deg);
 }
 
-
-
 .heroGlowA {
   width: 560px;
   height: 560px;
   top: -300px;
   right: -140px;
 }
-
-
 
 .heroGlowB {
   width: 380px;
@@ -41,8 +32,6 @@
   bottom: -260px;
   left: -110px;
 }
-
-
 
 .heroInner {
   position: relative;
@@ -53,13 +42,9 @@
   align-items: center;
 }
 
-
-
 .heroCopy {
   min-width: 0;
 }
-
-
 
 .heroBadge {
   display: inline-flex;
@@ -76,8 +61,6 @@
   margin-bottom: 1.4rem;
 }
 
-
-
 .heroTitle {
   font-family: var(--jl-font-display-family);
   font-size: clamp(2.4rem, 4.4vw, 3.65rem);
@@ -87,8 +70,6 @@
   color: var(--jl-color-primary);
   margin: 0 0 1.25rem;
 }
-
-
 
 .heroAccent {
   color: var(--jl-color-primary);
@@ -100,8 +81,6 @@
   -webkit-text-fill-color: currentColor;
 }
 
-
-
 .heroLead {
   font-family: var(--jl-font-prose-family);
   font-size: 1.08rem;
@@ -111,16 +90,12 @@
   margin: 0 0 2rem;
 }
 
-
-
 .heroActions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.7rem;
   margin-bottom: 2.6rem;
 }
-
-
 
 .btnPrimary,
 .btnGhost,
@@ -138,8 +113,6 @@
   transition: transform 150ms ease, background 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
-
-
 .btnPrimary {
   position: relative;
   overflow: hidden;
@@ -148,8 +121,6 @@
   color: var(--jl-color-on-primary);
   box-shadow: none;
 }
-
-
 
 .btnPrimary::after,
 .btnWhite::after {
@@ -169,22 +140,16 @@
   pointer-events: none;
 }
 
-
-
 .btnPrimary:hover {
   background: #16a34a;
   color: var(--jl-color-on-primary);
   text-decoration: none;
 }
 
-
-
 .btnPrimary:hover::after,
 .btnWhite:hover::after {
   animation: jlButtonStream 700ms ease;
 }
-
-
 
 .btnGhost {
   background: var(--jl-surface);
@@ -192,15 +157,11 @@
   border: 1px solid var(--jl-border);
 }
 
-
-
 .hero .btnGhost {
   background: transparent;
   color: var(--jl-color-primary);
   border: 2px solid var(--jl-color-primary);
 }
-
-
 
 .hero .btnGhost:hover {
   background: transparent;
@@ -209,8 +170,6 @@
   text-decoration: none;
 }
 
-
-
 .btnGhost:hover {
   border-color: var(--jl-primary-border);
   color: var(--jl-primary);
@@ -218,22 +177,16 @@
   text-decoration: none;
 }
 
-
-
 .heroVisual {
   position: relative;
   min-width: 0;
 }
-
-
 
 .heroCodeWrap {
   position: relative;
   border-radius: var(--jl-radius-none);
   box-shadow: 0 12px 24px -4px rgba(10, 10, 10, 0.22);
 }
-
-
 
 /* CTA */
 
@@ -246,15 +199,11 @@
   padding: 6rem 0;
 }
 
-
-
 .ctaArt {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-
-
 
 .ctaGrid {
   position: absolute;
@@ -267,8 +216,6 @@
   mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.2) 55%, transparent 82%);
 }
 
-
-
 .ctaStripe {
   position: absolute;
   top: -30%;
@@ -278,8 +225,6 @@
   background: rgba(10, 10, 10, 0.06);
   transform: rotate(24deg);
 }
-
-
 
 .ctaLeaf {
   position: absolute;
@@ -293,8 +238,6 @@
   transform: rotate(-16deg);
 }
 
-
-
 .ctaLeaf::after {
   content: '';
   position: absolute;
@@ -302,8 +245,6 @@
   border: 1px solid rgba(10, 10, 10, 0.18);
   border-radius: 0 100% 0 100%;
 }
-
-
 
 .ctaRing {
   position: absolute;
@@ -315,8 +256,6 @@
   border-radius: 50%;
 }
 
-
-
 .ctaSquare {
   position: absolute;
   left: -90px;
@@ -326,8 +265,6 @@
   border: 2px solid rgba(10, 10, 10, 0.16);
   transform: rotate(24deg);
 }
-
-
 
 .ctaInner {
   position: relative;
@@ -342,13 +279,9 @@
   gap: 3rem;
 }
 
-
-
 .ctaCopy {
   max-width: 640px;
 }
-
-
 
 .ctaInner h2 {
   font-family: var(--jl-font-display-family);
@@ -360,8 +293,6 @@
   margin: 0 0 0.75rem;
 }
 
-
-
 .ctaInner p {
   margin: 0;
   color: rgba(10, 10, 10, 0.8);
@@ -369,16 +300,12 @@
   line-height: 1.6;
 }
 
-
-
 .ctaActions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   flex-shrink: 0;
 }
-
-
 
 .btnWhite {
   position: relative;
@@ -390,15 +317,11 @@
   font-size: 0.95rem;
 }
 
-
-
 .btnWhite:hover {
   background: #16a34a;
   color: var(--jl-color-on-primary);
   text-decoration: none;
 }
-
-
 
 .btnOutlineLight {
   border: 2px solid var(--jl-color-primary);
@@ -408,15 +331,11 @@
   font-size: 0.95rem;
 }
 
-
-
 .btnOutlineLight:hover {
   background: rgba(10, 10, 10, 0.08);
   color: var(--jl-color-primary);
   text-decoration: none;
 }
-
-
 
 /* Responsive */
 
@@ -426,18 +345,12 @@
     grid-template-columns: 1fr;
     gap: 3rem;
   }
-
-
-  .heroLead {
+    .heroLead {
     max-width: 640px;
   }
 }
 
-
-
 @media (max-width: 900px) {
-
-
 
   .ctaInner {
     flex-direction: column;
@@ -445,37 +358,25 @@
     gap: 1.75rem;
   }
 
-
-
   .ctaLeaf {
     right: -60px;
     opacity: 0.6;
   }
-
-
 
   .ctaRing {
     right: 4%;
   }
 }
 
-
-
 @media (max-width: 640px) {
-
-
-  .hero {
+    .hero {
     padding: 3.25rem 0 3.75rem;
   }
-
-
 
   .heroCodeWrap {
     margin: 0 -0.25rem;
   }
 }
-
-
 
 /* ApplicationContext hub */
 
@@ -486,16 +387,12 @@
   border-bottom: 1px solid var(--jl-border);
 }
 
-
-
 .contextLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 3.5rem;
   align-items: center;
 }
-
-
 
 .contextHeading {
   font-family: var(--jl-font-display-family);
@@ -508,8 +405,6 @@
   max-width: 16ch;
 }
 
-
-
 .contextText {
   font-family: var(--jl-font-prose-family);
   font-size: 0.95rem;
@@ -518,8 +413,6 @@
   margin: 0 0 1.5rem;
   max-width: 52ch;
 }
-
-
 
 .contextLink {
   font-family: var(--jl-font-display-family);
@@ -534,14 +427,10 @@
   padding-bottom: 2px;
 }
 
-
-
 .contextLink:hover {
   color: var(--jl-color-accent-deep);
   text-decoration: none;
 }
-
-
 
 /* AOT band */
 
@@ -553,16 +442,12 @@
   border-bottom: 1px solid #1c2d38;
 }
 
-
-
 .aotBandInner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 3.5rem;
   align-items: center;
 }
-
-
 
 .aotHeading {
   font-family: var(--jl-font-display-family);
@@ -574,8 +459,6 @@
   color: #ffffff;
 }
 
-
-
 .aotText {
   font-family: var(--jl-font-prose-family);
   font-size: 0.95rem;
@@ -585,15 +468,11 @@
   max-width: 56ch;
 }
 
-
-
 .aotText code {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.1);
   border-color: rgba(255, 255, 255, 0.16);
 }
-
-
 
 .aotLink {
   font-family: var(--jl-font-display-family);
@@ -606,22 +485,16 @@
   gap: 0.4rem;
 }
 
-
-
 .aotLink:hover {
   color: #86efac;
   text-decoration: none;
 }
-
-
 
 .docsList {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 3rem;
 }
-
-
 
 .docsRow {
   display: flex;
@@ -633,13 +506,9 @@
   color: inherit;
 }
 
-
-
 .docsRow:hover {
   text-decoration: none;
 }
-
-
 
 .docsRow:hover .docsRowTitle {
   text-decoration: underline;
@@ -647,15 +516,11 @@
   text-decoration-color: var(--jl-brand);
 }
 
-
-
 .docsIndex {
   font-family: var(--jl-font-mono);
   font-size: 0.68rem;
   color: var(--jl-text-subtle);
 }
-
-
 
 .docsRowMain {
   display: flex;
@@ -664,8 +529,6 @@
   min-width: 0;
 }
 
-
-
 .docsRowTitle {
   font-family: var(--jl-font-display-family);
   font-size: 0.95rem;
@@ -673,15 +536,11 @@
   color: var(--jl-text);
 }
 
-
-
 .docsRowDesc {
   font-size: 0.8rem;
   line-height: 1.5;
   color: var(--jl-text-muted);
 }
-
-
 
 .docsArrow {
   margin-left: auto;
@@ -689,38 +548,26 @@
   color: var(--jl-text-subtle);
 }
 
-
-
 .docsRow:hover .docsArrow {
   color: var(--jl-color-accent-deep);
 }
 
-
-
 @media (max-width: 996px) {
-
-
 
   .contextLayout {
     grid-template-columns: 1fr;
     gap: 2.25rem;
   }
 
-
-
   .aotBandInner {
     grid-template-columns: 1fr;
     gap: 2.25rem;
   }
 
-
-
   .docsList {
     grid-template-columns: 1fr;
   }
 }
-
-
 
 .showcaseTab {
   appearance: none;
@@ -736,27 +583,19 @@
   transition: background 150ms ease, color 150ms ease;
 }
 
-
-
 .showcaseTab + .showcaseTab {
   border-left: 1px solid var(--jl-border);
 }
 
-
-
 .showcaseTab:hover {
   color: var(--jl-text);
 }
-
-
 
 .showcaseTabActive,
 .showcaseTabActive:hover {
   background: var(--jl-text);
   color: var(--jl-canvas);
 }
-
-
 
 /* ApplicationContext diagram */
 
@@ -766,14 +605,10 @@
   display: block;
 }
 
-
-
 .diagramLine {
   stroke: var(--jl-border-strong);
   stroke-width: 1;
 }
-
-
 
 .diagramNode {
   fill: var(--jl-canvas);
@@ -781,21 +616,15 @@
   stroke-width: 1;
 }
 
-
-
 .diagramText {
   fill: var(--jl-text-muted);
   font-family: var(--jl-font-mono);
   font-size: 11px;
 }
 
-
-
 .diagramCore {
   fill: var(--jl-text);
 }
-
-
 
 .diagramCoreText {
   fill: var(--jl-canvas);
@@ -804,15 +633,11 @@
   font-weight: 600;
 }
 
-
-
 /* CTA with documentation */
 
 .ctaInner {
   display: block;
 }
-
-
 
 .ctaTop {
   display: flex;
@@ -821,15 +646,11 @@
   gap: 2rem;
 }
 
-
-
 .ctaDocs {
   margin-top: 3rem;
   padding-top: 1.75rem;
-  border-top: 1px solid rgba(10, 10, 10, 0.25);
+  /* border-top: 1px solid rgba(10, 10, 10, 0.25); */
 }
-
-
 
 .ctaDocsHead {
   display: flex;
@@ -839,8 +660,6 @@
   margin-bottom: 0.75rem;
 }
 
-
-
 .ctaDocsLabel {
   font-family: var(--jl-font-display-family);
   font-size: 0.7rem;
@@ -849,8 +668,6 @@
   text-transform: uppercase;
   color: rgba(10, 10, 10, 0.65);
 }
-
-
 
 .ctaDocsAll {
   font-family: var(--jl-font-display-family);
@@ -863,60 +680,40 @@
   gap: 0.35rem;
 }
 
-
-
 .ctaDocsAll:hover {
   color: #0a0a0a;
   text-decoration: none;
 }
 
-
-
 .ctaBand .docsRow {
   border-top-color: rgba(10, 10, 10, 0.25);
 }
-
-
 
 .ctaBand .docsRowTitle {
   color: #0a0a0a;
 }
 
-
-
 .ctaBand .docsRowDesc {
   color: rgba(10, 10, 10, 0.7);
 }
-
-
 
 .ctaBand .docsIndex {
   color: rgba(10, 10, 10, 0.5);
 }
 
-
-
 .ctaBand .docsArrow {
   color: rgba(10, 10, 10, 0.6);
 }
-
-
 
 .ctaBand .docsRow:hover .docsRowTitle {
   text-decoration-color: #0a0a0a;
 }
 
-
-
 .ctaBand .docsRow:hover .docsArrow {
   color: #0a0a0a;
 }
 
-
-
 @media (max-width: 900px) {
-
-
 
   .ctaTop {
     flex-direction: column;
@@ -926,21 +723,15 @@
 }
 
 
-
-
 /* Fixed-height live code */
 
 .showcaseCode {
   position: relative;
 }
 
-
-
 .showcaseCodeSizer {
   visibility: hidden;
 }
-
-
 
 .showcaseCodeLive {
   position: absolute;
@@ -948,29 +739,21 @@
   overflow: hidden;
 }
 
-
-
 .showcaseCodeLive :global(.jl-code-window) {
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-
-
 .showcaseCodeLive :global(.jl-code-window__pre) {
   flex: 1;
 }
-
-
 
 /* Diagram tooltip */
 
 .diagramWrap {
   position: relative;
 }
-
-
 
 .diagramInfo {
   position: absolute;
@@ -979,17 +762,13 @@
   padding: 0.8rem 0.85rem;
   background: var(--jl-canvas);
   border: 1px solid var(--jl-border);
-  box-shadow: var(--jl-shadow-sm);
+  /* box-shadow: var(--jl-shadow-sm); */
   transform: translate(-50%, calc(-100% - 14px));
 }
-
-
 
 .diagramInfoBelow {
   transform: translate(-50%, 14px);
 }
-
-
 
 .diagramInfo strong {
   display: block;
@@ -1000,8 +779,6 @@
   margin-bottom: 0.25rem;
 }
 
-
-
 .diagramInfo p {
   margin: 0 0 0.5rem;
   font-family: var(--jl-font-prose-family);
@@ -1009,8 +786,6 @@
   line-height: 1.5;
   color: var(--jl-text-muted);
 }
-
-
 
 .diagramInfo a {
   font-family: var(--jl-font-display-family);
@@ -1021,20 +796,14 @@
   border-bottom: 1px solid var(--jl-brand);
 }
 
-
-
 [data-theme='dark'] .diagramInfo a {
   color: var(--jl-brand);
 }
-
-
 
 .diagramWrap :focus-visible {
   outline: 2px solid var(--jl-brand);
   outline-offset: 2px;
 }
-
-
 
 /* Hero with the CLI/WEB showcase */
 
@@ -1044,25 +813,17 @@
   margin-bottom: 1rem;
 }
 
-
-
 .heroTabs .showcaseTab {
   color: rgba(10, 10, 10, 0.65);
 }
-
-
 
 .heroTabs .showcaseTab + .showcaseTab {
   border-left-color: rgba(10, 10, 10, 0.35);
 }
 
-
-
 .heroTabs .showcaseTab:hover {
   color: #0a0a0a;
 }
-
-
 
 .heroTabs .showcaseTabActive,
 .heroTabs .showcaseTabActive:hover {
@@ -1070,13 +831,9 @@
   color: #ffffff;
 }
 
-
-
 .hero .heroActions {
   margin-bottom: 0;
 }
-
-
 
 @keyframes jlButtonStream {
   from {
@@ -1085,4 +842,19 @@
   to {
     transform: translateX(100%);
   }
+}
+
+/* Code samples inside diagram tooltips */
+
+.diagramCode {
+  margin: 0 0 0.55rem;
+  padding: 0.5rem 0.55rem;
+  background: var(--jl-code-bg);
+  border: 1px solid var(--jl-code-border);
+  color: var(--jl-code-text);
+  font-family: var(--jl-font-mono);
+  font-size: 0.66rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
