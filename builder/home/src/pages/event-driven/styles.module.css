@@ -166,88 +166,118 @@
   border-bottom: 1px solid var(--jl-border);
 }
 
-.busFlow {
+.busGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin-top: 1.75rem;
-  border-top: 2px solid var(--jl-text);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 3.5rem;
+  align-items: start;
 }
 
-.busStep {
-  padding: 1.1rem 1.1rem 1.25rem 0;
-  border-right: 1px solid var(--jl-border);
+.busNotes {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 0;
+  display: grid;
+  gap: 0.9rem;
 }
 
-.busStep:last-child {
-  border-right: none;
-  padding-right: 0;
-}
-
-.busStep:not(:first-child) {
-  padding-left: 1.1rem;
-}
-
-.busStepNumber {
-  display: block;
-  font-family: var(--jl-font-mono);
-  font-size: 0.68rem;
-  color: var(--jl-color-accent-deep);
-  margin-bottom: 0.35rem;
-}
-
-.busStepTitle {
-  font-family: var(--jl-font-display-family);
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin: 0 0 0.3rem;
-  color: var(--jl-text);
-}
-
-.busStepText {
+.busNotes li {
+  padding-left: 1rem;
+  border-left: 2px solid var(--jl-brand);
   font-family: var(--jl-font-prose-family);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   line-height: 1.55;
   color: var(--jl-text-muted);
-  margin: 0;
 }
 
-.busCode {
-  max-width: 780px;
-  margin-top: 2rem;
+.busNotes strong {
+  display: block;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--jl-text);
+  margin-bottom: 0.1rem;
+}
+
+.trace {
+  background: var(--jl-code-bg);
+  border: 1px solid var(--jl-code-border);
+  min-width: 0;
+}
+
+.traceBar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--jl-code-border);
+  background: var(--jl-color-dark-surface);
+}
+
+.traceDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #484f58;
+}
+
+.traceDotRed {
+  background: #ff5f57;
+}
+
+.traceDotYellow {
+  background: #febc2e;
+}
+
+.traceDotGreen {
+  background: var(--jl-brand);
+}
+
+.traceTitle {
+  margin-left: 0.4rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.68rem;
+  color: var(--jl-code-muted);
+}
+
+.traceBody {
+  padding: 1rem 1.1rem;
+  font-family: var(--jl-font-mono);
+  font-size: 0.7rem;
+  line-height: 1.8;
+  overflow-x: auto;
+}
+
+.traceCall {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: var(--jl-code-text);
+}
+
+.traceCall:first-child {
+  margin-top: 0;
+}
+
+.tracePrompt {
+  color: var(--jl-brand);
+}
+
+.traceNote {
+  padding-left: 1rem;
+  color: var(--jl-code-muted);
+  white-space: pre-wrap;
+}
+
+.traceResult {
+  padding-left: 1rem;
+  color: var(--jl-brand);
+  white-space: pre-wrap;
 }
 
 @media (max-width: 900px) {
-  .busFlow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .busStep:nth-child(2) {
-    border-right: none;
-  }
-
-  .busStep:nth-child(3),
-  .busStep:nth-child(4) {
-    border-top: 1px solid var(--jl-border);
-  }
-}
-
-@media (max-width: 560px) {
-  .busFlow {
+  .busGrid {
     grid-template-columns: 1fr;
-  }
-
-  .busStep {
-    border-right: none;
-    padding: 1rem 0;
-    border-top: 1px solid var(--jl-border);
-  }
-
-  .busStep:first-child {
-    border-top: none;
-  }
-
-  .busStep:not(:first-child) {
-    padding-left: 0;
+    gap: 2rem;
   }
 }
