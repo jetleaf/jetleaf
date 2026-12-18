@@ -77,26 +77,6 @@ const areas = [
     desc: 'Short-lived function entries that reuse the container without starting a server.',
     to: '/serverless',
   },
-  {
-    title: 'Batch',
-    desc: 'Finite data jobs with runners, exit codes, transactions, retries and scheduling.',
-    to: '/batch',
-  },
-  {
-    title: 'Reactive',
-    desc: "What Dart's async model gives you, what reactive streams add, and where the line is.",
-    to: '/reactive',
-  },
-  {
-    title: 'AI',
-    desc: 'Model SDKs, vector stores and prompt endpoints wired through the container.',
-    to: '/ai',
-  },
-  {
-    title: 'Cloud',
-    desc: 'External configuration, containers, provider SDKs and the twelve-factor basics.',
-    to: '/cloud',
-  },
 ];
 
 

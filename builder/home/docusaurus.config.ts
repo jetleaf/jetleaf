@@ -112,10 +112,6 @@ const config: Config = {
             { label: 'Event-driven', to: '/event-driven' },
             { label: 'Web', to: '/web' },
             { label: 'Serverless', to: '/serverless' },
-            { label: 'Batch', to: '/batch' },
-            { label: 'Reactive', to: '/reactive' },
-            { label: 'AI', to: '/ai' },
-            { label: 'Cloud', to: '/cloud' },
           ],
         },
         {

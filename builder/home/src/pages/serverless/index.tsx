@@ -258,9 +258,6 @@ export default function Serverless() {
         <Link className={styles.secondaryAction} to="/docs/guides/deployment">
           Deployment guide
         </Link>
-        <Link className={styles.secondaryAction} to="/cloud">
-          Cloud
-        </Link>
       </div>
     </MarketingPage>
   );

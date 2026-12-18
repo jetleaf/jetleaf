@@ -1,10 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import CodeWindow from '@site/src/components/CodeWindow';
 import MarketingPage, {
-  Card,
-  CardGrid,
   NextLinks,
-  PageSection,
 } from '@site/src/components/MarketingPage';
 import styles from './styles.module.css';
 
@@ -46,13 +43,33 @@ class OrderNotifications {
 }
 `;
 
-const packages = [
-  ['mqtt_client', 'MQTT client for server and browser, over TCP, TLS or WebSockets.'],
-  ['dart_amqp', 'AMQP 0-9-1 client for RabbitMQ exchanges and queues.'],
-  ['kafka', 'Kafka client built on pure Dart IO.'],
-  ['nats', 'NATS client for lightweight publish/subscribe and request/reply.'],
-  ['redis', 'Redis client, including pub/sub channels.'],
-  ['stream_transform', 'Operators for debouncing, throttling and merging event streams.'],
+
+const orderCode = `
+@Service()
+@Order(10)
+class AuditListener {
+  @EventListener()
+  void onOrder(OrderPlacedEvent event) {
+    // runs first
+  }
+}
+
+@Service()
+class LifecycleObserver {
+  @EventListener(EventType<ContextClosedEvent>())
+  void onClosed(ContextClosedEvent event) {
+    print('Closing: \${event.getSource()}');
+  }
+}
+`;
+
+const capabilities = [
+  ['Typed by parameter', 'The listener method parameter decides which events it receives.', 'type'],
+  ['EventType<T>', 'Makes the target type explicit when the parameter alone is not enough.', 'eventType'],
+  ['Interface listeners', 'ApplicationEventListener<E> for infrastructure that cannot use annotations.', 'interface'],
+  ['Ordered delivery', '@Order(n) sequences listeners. Lower values run first.', 'order'],
+  ['Context events', 'Startup, ready, closed and failed are delivered like any other event.', 'context'],
+  ['Synchronous by default', 'Listeners run in the publisher flow. Keep them short.', 'sync'],
 ];
 
 function EventFlow() {
@@ -98,13 +115,7 @@ function EventFlow() {
         Publisher
       </text>
 
-      <rect
-        x="320"
-        y="120"
-        width="240"
-        height="60"
-        className={`${styles.bus} ${styles.busPulse}`}
-      />
+      <rect x="320" y="120" width="240" height="60" className={`${styles.bus} ${styles.busPulse}`} />
       <text x="440" y="155" textAnchor="middle" className={styles.busText}>
         ApplicationEventBus
       </text>
@@ -133,39 +144,156 @@ function EventFlow() {
   );
 }
 
+
+
+
+
+const busSteps = [
+  {
+    label: 'Register',
+    title: 'Listeners join an ordered list.',
+    text: 'A listener instance is added directly. A pod name is resolved from the pod factory and mapped to that name, so the same listener is not registered twice by accident.',
+    code: "await bus.addApplicationListener(podName: 'orderProjection');",
+  },
+  {
+    label: 'Sort',
+    title: 'Order is applied after every change.',
+    text: 'Registration and removal both re-sort the list with AnnotationAwareOrderComparator. @Order and annotation metadata decide who runs first.',
+    code: 'AnnotationAwareOrderComparator.sort(_listeners);',
+  },
+  {
+    label: 'Match',
+    title: 'Each listener decides if it cares.',
+    text: 'When an event is published, the bus asks every listener supportsEventOf(event). The listener decides from the event type.',
+    code: 'if (listener.supportsEventOf(event)) { ... }',
+  },
+  {
+    label: 'Dispatch',
+    title: 'Matching listeners are awaited in order.',
+    text: 'Dispatch is sequential. One listener finishes before the next starts, and an exception propagates to the publisher.',
+    code: 'await listener.onApplicationEvent(event);',
+  },
+];
+
+function BusSteps() {
+  const [active, setActive] = useState(0);
+  const reduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  useEffect(() => {
+    if (reduced) return;
+    const timer = setTimeout(() => {
+      setActive((current) => (current + 1) % busSteps.length);
+    }, 3200);
+    return () => clearTimeout(timer);
+  }, [active, reduced]);
+
+  const step = busSteps[active];
+
+  return (
+    <div className={styles.stepper}>
+      <div className={styles.stepperRail} role="tablist" aria-label="How the event bus works">
+        {busSteps.map((item, index) => (
+          <button
+            key={item.label}
+            type="button"
+            role="tab"
+            aria-selected={index === active}
+            className={
+              index === active ? `${styles.step} ${styles.stepActive}` : styles.step
+            }
+            onClick={() => setActive(index)}
+          >
+            <span className={styles.stepNumber}>
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <span className={styles.stepLabel}>{item.label}</span>
+            {index === active && <span className={styles.stepProgress} />}
+          </button>
+        ))}
+      </div>
+      <div key={active} className={styles.stepPanel}>
+        <h3 className={styles.stepTitle}>{step.title}</h3>
+        <p className={styles.stepText}>{step.text}</p>
+        <code className={styles.stepCode}>{step.code}</code>
+      </div>
+    </div>
+  );
+}
+
+function LifecycleArt() {
+  const events = [
+    'ContextSetupEvent',
+    'ContextRefreshedEvent',
+    'ContextStartedEvent',
+    'ContextStoppedEvent',
+    'ContextClosedEvent',
+  ];
+
+  return (
+    <div className={styles.lifecycleArt}>
+      {events.map((event) => (
+        <div key={event} className={styles.lifecycleRow}>
+          <span className={styles.lifecycleDot} />
+          <span>{event}</span>
+        </div>
+      ))}
+      <div className={styles.lifecycleFail}>ContextFailedEvent</div>
+    </div>
+  );
+}
+
+function CapabilityIcon({ kind }: { kind: string }) {
+  const paths: Record<string, React.ReactNode> = {
+    type: <path d="M4 6h16M7 12h10M10 18h4" />,
+    eventType: <path d="M8 5 L3 12 L8 19 M16 5 L21 12 L16 19" />,
+    interface: (
+      <>
+        <circle cx="9" cy="12" r="5" />
+        <circle cx="15" cy="12" r="5" />
+      </>
+    ),
+    order: <path d="M4 6h8M4 12h13M4 18h18" />,
+    context: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    sync: <path d="M4 12h15M14 6l6 6-6 6" />,
+  };
+
+  return (
+    <svg
+      className={styles.capIcon}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[kind]}
+    </svg>
+  );
+}
+
 export default function EventDriven() {
   return (
     <MarketingPage
       title="Event-driven"
-      description="Event-driven systems with Jetleaf: the in-process event bus, broker clients for streaming, and integration patterns."
-      heading="React to what happens."
-      lead="Event-driven systems turn changes into events. Jetleaf handles events inside the application, and Dart packages connect you to brokers for everything that crosses a process boundary."
+      description="Jetleaf's built-in application event bus: publish events, listen by type, order listeners and react to context lifecycle events."
+      heading="Events are part of the container."
+      lead="Jetleaf ships an in-process event bus. Components publish events to the application context, and listeners receive them by type. No additional package is needed."
     >
-      <PageSection title="Three shapes of event-driven">
-        <CardGrid>
-          <Card title="Event-driven microservices">
-            Services publish what changed and consume what they need. Jetleaf
-            gives each service the container and HTTP layer; a broker carries
-            the events between them.
-          </Card>
-          <Card title="Streaming data">
-            A ticker, a sensor or a queue produces a constant flow. Dart Streams
-            and packages like stream_transform give you the operators to
-            debounce, buffer and merge it.
-          </Card>
-          <Card title="Integration">
-            Connect to a message platform, route by topic, transform the
-            payload and hand it to a Jetleaf service.
-          </Card>
-        </CardGrid>
-      </PageSection>
-
       <div className={styles.band}>
-        <h2 className={styles.bandHeading}>Inside one process</h2>
+        <h2 className={styles.bandHeading}>One event, many reactions.</h2>
         <p className={styles.bandText}>
-          ApplicationEventBus is built into jetleaf_core. Components publish
-          events, @EventListener methods receive them by type, and context
-          events use the same path. No broker is involved.
+          A publisher sends an event object to the bus. The bus delivers it to
+          every listener registered for that type, in the publisher's flow by
+          default.
         </p>
         <EventFlow />
       </div>
@@ -175,8 +303,8 @@ export default function EventDriven() {
           <h2 className={styles.sectionHeading}>Publish</h2>
           <p className={styles.sectionText}>
             Inject <code>ApplicationEventBus</code> and call{' '}
-            <code>publishEvent</code>. Synchronous listeners run before the call
-            returns.
+            <code>publishEvent</code>. The event carries its source and a
+            timestamp captured at construction.
           </p>
         </div>
         <CodeWindow code={publishCode} filename="lib/checkout_service.dart" />
@@ -189,65 +317,60 @@ export default function EventDriven() {
           <p className={styles.sectionText}>
             Annotate a method with <code>@EventListener()</code>. The parameter
             type decides what it receives, and <code>EventType&lt;T&gt;()</code>{' '}
-            makes the target explicit.
+            makes the target explicit. Interface listeners use the same bus.
           </p>
         </div>
       </div>
 
-      <div className={styles.packageSection}>
-        <h2 className={styles.sectionHeading}>Across the process boundary</h2>
+      <div className={styles.capSection}>
+        <h2 className={styles.sectionHeading}>What the bus gives you</h2>
         <p className={styles.sectionText}>
-          The in-process bus does not replace a broker. For events that must
-          survive a restart or cross a service, use a Dart client and register it
-          as a pod.
+          Everything here comes from <code>jetleaf_core</code>. There is no
+          package to add and no broker to run.
         </p>
-        <div className={styles.packageList}>
-          {packages.map(([name, desc]) => (
-            <a
-              key={name}
-              href={`https://pub.dev/packages/${name}`}
-              className={styles.packageItem}
-            >
-              <span className={styles.packageName}>{name}</span>
-              <span className={styles.packageDesc}>{desc}</span>
-              <span className={styles.packageArrow} aria-hidden="true">
-                ↗
-              </span>
-            </a>
+        <div className={styles.capGrid}>
+          {capabilities.map(([title, text, kind]) => (
+            <div key={title} className={styles.capItem}>
+              <CapabilityIcon kind={kind} />
+              <h3 className={styles.capTitle}>{title}</h3>
+              <p className={styles.capText}>{text}</p>
+            </div>
           ))}
         </div>
       </div>
 
-      <div className={styles.ownershipSection}>
-        <h2 className={styles.sectionHeading}>Who owns what</h2>
-        <div className={styles.ownershipGrid}>
-          <div className={styles.ownershipColumn}>
-            <h3 className={styles.ownershipTitle}>Jetleaf</h3>
-            <ul className={styles.ownershipList}>
-              <li>In-process delivery and typed listeners</li>
-              <li>Ordering with @Order</li>
-              <li>Context lifecycle events</li>
-              <li>Listener invocation in the publisher flow</li>
-            </ul>
-          </div>
-          <div className={styles.ownershipColumn}>
-            <h3 className={styles.ownershipTitle}>The broker</h3>
-            <ul className={styles.ownershipList}>
-              <li>Durability and replay</li>
-              <li>Partitions and consumer groups</li>
-              <li>Delivery guarantees</li>
-              <li>Transport between services</li>
-            </ul>
-          </div>
+
+      <div className={styles.stageSection}>
+        <h2 className={styles.stageHeading}>
+          Four steps from publish to listener.
+        </h2>
+        <p className={styles.stageText}>
+          The same sequence runs for every event. Pick a step to read it, or let
+          it play.
+        </p>
+        <BusSteps />
+      </div>
+
+      <div className={styles.split}>
+        <div>
+          <h2 className={styles.sectionHeading}>Order and lifecycle</h2>
+          <p className={styles.sectionText}>
+            <code>@Order(n)</code> decides the sequence when several listeners
+            react to one event. Context events such as{' '}
+            <code>ContextClosedEvent</code> arrive through the same mechanism,
+            so reacting to startup or shutdown needs no special API.
+          </p>
+          <LifecycleArt />
         </div>
+        <CodeWindow code={orderCode} filename="lib/listeners.dart" />
       </div>
 
       <div className={styles.lastSection}>
         <NextLinks
           links={[
             { label: 'Application events reference', to: '/docs/core-concepts/events' },
+            { label: 'Lifecycle', to: '/docs/core-concepts/lifecycle' },
             { label: 'Scheduling', to: '/docs/ecosystem/scheduling' },
-            { label: 'Reactive', to: '/reactive' },
           ]}
         />
       </div>
