@@ -220,8 +220,16 @@ function AotNote() {
 function CtaBand() {
   return (
     <section className={styles.ctaBand}>
-      <div className={`jl-container ${styles.ctaInner}`}>
-        <div>
+      <div className={styles.ctaArt} aria-hidden="true">
+        <span className={styles.ctaGrid} />
+        <span className={styles.ctaStripe} />
+        <span className={styles.ctaLeaf} />
+        <span className={styles.ctaRing} />
+        <span className={styles.ctaSquare} />
+      </div>
+      <div className={styles.ctaInner}>
+        <div className={styles.ctaCopy}>
+          <span className={styles.ctaEyebrow}>Documentation</span>
           <h2>Start with the introduction.</h2>
           <p>It covers the runtime model, package layout and where to go next.</p>
         </div>
@@ -243,7 +251,7 @@ export default function Home() {
   return (
     <Layout>
       <Head>
-        <title>Enterprise Dart backend framework</title>
+        <title>Jetleaf: a Dart backend framework built for AOT</title>
         <meta name="description" content={siteConfig.tagline} />
       </Head>
       <Hero />

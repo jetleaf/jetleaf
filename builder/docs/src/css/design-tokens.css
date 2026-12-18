@@ -5,8 +5,8 @@
 :root {
   /* Colors (measured) */
   --jl-color-primary: #0a0a0a;
-  --jl-color-accent: #6cb52d;
-  --jl-color-accent-deep: #4f8a20;
+  --jl-color-accent: #22c55e;
+  --jl-color-accent-deep: #15803d;
   --jl-color-link: #086dc3;
   --jl-color-canvas: #ffffff;
   --jl-color-surface-alt: #ebf2f2;
@@ -25,14 +25,14 @@
   --jl-color-dark-text: #f9fcf7;
   --jl-color-dark-text-muted: #a0a39e;
   --jl-color-dark-border: #353833;
-  --jl-color-dark-accent: #6cb52d;
+  --jl-color-dark-accent: #22c55e;
   --jl-color-dark-accent-fg: #0b0b0c;
 
   /* Font families */
-  --jl-font-display-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --jl-font-body-family: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --jl-font-prose-family: 'Work Sans', 'Open Sans', sans-serif;
-  --jl-font-code-family: 'Source Code Pro', 'SF Mono', Menlo, Consolas, monospace;
+  --jl-font-display-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-body-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-prose-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-code-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 
   /* Type scale */
   --jl-text-display-lg: 60.8px;

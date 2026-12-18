@@ -496,7 +496,8 @@ Touch targets: minimum 44px; buttons are 54px. Collapse strategy: nav to hamburg
 ## Application to this repository (Jetleaf)
 
 - Source: pasted Spring DESIGN.md (originally https://spring.io). Independent analysis, not official Spring branding.
-- **Font substitutions:** Metropolis is not available as a web font, so Montserrat is the single display substitute. Work Sans and Open Sans are used verbatim for prose and utility text. Consolas is substituted with Source Code Pro for code. These choices are recorded here so every page stays consistent.
+- **Font substitutions (project choice, overrides the source analysis):** Space Grotesk is used for display and headings, DM Sans for body and prose, and JetBrains Mono for code. Metropolis, Work Sans, Open Sans and Consolas from the original analysis are replaced. These choices are recorded here so every page stays consistent.
+- **Brand accent override:** the accent is Jetleaf's logo green (`#22c55e`, with `#16a34a` for text on light surfaces and `#15803d` for hover), not the Spring lime `#6cb52d`. Everything else follows the Spring design.
 - **Where it is applied:** the Docusaurus documentation site in `builder/docs/`. Tokens live in `builder/docs/src/css/design-tokens.css`; theme mappings in `builder/docs/src/css/custom.css`; homepage styling in `builder/docs/src/pages/index.module.css`; the announcement bar and font links in `docusaurus.config.ts`.
 - **Jetleaf identity is preserved:** keep the existing Jetleaf logo, product names, copy and documentation structure. Only the visual language follows this design.
 - Light and dark themes both follow the DESIGN.md theme definitions; the dark theme uses `#0F120C` canvas with `#6CB52D` accent.

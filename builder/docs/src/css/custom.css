@@ -20,7 +20,7 @@
   --jl-text-subtle: var(--jl-color-neutral-2);
   --jl-primary: var(--jl-color-primary);
   --jl-primary-hover: var(--jl-color-accent-deep);
-  --jl-primary-tint: rgba(108, 181, 45, 0.12);
+  --jl-primary-tint: rgba(34, 197, 94, 0.12);
   --jl-primary-border: var(--jl-color-accent);
   --jl-brand: var(--jl-color-accent);
   --jl-on-brand: var(--jl-color-primary);
@@ -51,8 +51,8 @@
   --ifm-color-primary-dark: #000000;
   --ifm-color-primary-darker: #000000;
   --ifm-color-primary-darkest: #000000;
-  --ifm-color-primary-light: #4f8a20;
-  --ifm-color-primary-lighter: #6cb52d;
+  --ifm-color-primary-light: #15803d;
+  --ifm-color-primary-lighter: #22c55e;
   --ifm-color-primary-lightest: #a6d96a;
 
   --ifm-link-color: var(--jl-color-link);
@@ -93,7 +93,7 @@
   --ifm-tabs-color-active: var(--jl-text);
   --ifm-tabs-color-active-border: var(--jl-brand);
 
-  --docusaurus-highlighted-code-line-bg: rgba(108, 181, 45, 0.12);
+  --docusaurus-highlighted-code-line-bg: rgba(34, 197, 94, 0.12);
 }
 
 [data-theme='dark'] {
@@ -108,9 +108,9 @@
   --jl-text-muted: var(--jl-color-dark-text-muted);
   --jl-text-subtle: #7a7e76;
   --jl-primary: var(--jl-color-dark-accent);
-  --jl-primary-hover: #8acb4f;
-  --jl-primary-tint: rgba(108, 181, 45, 0.16);
-  --jl-primary-border: rgba(108, 181, 45, 0.55);
+  --jl-primary-hover: #4ade80;
+  --jl-primary-tint: rgba(34, 197, 94, 0.16);
+  --jl-primary-border: rgba(34, 197, 94, 0.55);
   --jl-brand: var(--jl-color-dark-accent);
   --jl-on-brand: var(--jl-color-dark-accent-fg);
   --jl-deep: var(--jl-color-dark-bg);
@@ -119,11 +119,11 @@
   --jl-code-muted: var(--jl-color-dark-text-muted);
   --jl-code-border: var(--jl-color-dark-border);
 
-  --ifm-color-primary: #6cb52d;
+  --ifm-color-primary: #22c55e;
   --ifm-color-primary-dark: #5ca025;
   --ifm-color-primary-darker: #51901f;
   --ifm-color-primary-darkest: #3f6e17;
-  --ifm-color-primary-light: #8acb4f;
+  --ifm-color-primary-light: #4ade80;
   --ifm-color-primary-lighter: #a6d96a;
   --ifm-color-primary-lightest: #c9ec9c;
 
@@ -161,7 +161,7 @@
   --ifm-table-head-background: var(--jl-surface);
   --ifm-tabs-color-active: var(--jl-primary);
   --ifm-tabs-color-active-border: var(--jl-primary);
-  --docusaurus-highlighted-code-line-bg: rgba(108, 181, 45, 0.18);
+  --docusaurus-highlighted-code-line-bg: rgba(34, 197, 94, 0.18);
 
   --ifm-pre-background: var(--jl-code-bg);
   --ifm-code-background: rgba(160, 163, 158, 0.16);
@@ -182,7 +182,7 @@ body {
 }
 
 ::selection {
-  background: rgba(108, 181, 45, 0.28);
+  background: rgba(34, 197, 94, 0.28);
   color: var(--jl-color-primary);
 }
 
@@ -196,10 +196,16 @@ body {
   border-bottom: 1px solid var(--jl-border);
 }
 
+.navbar__inner {
+  gap: 1.5rem;
+}
+
 .navbar__brand {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-size: 1.05rem;
+  font-family: var(--jl-font-display-family);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-size: 1.1rem;
+  margin-right: 0.75rem;
 }
 
 .navbar__logo {
@@ -212,13 +218,24 @@ body {
   border-radius: 8px;
 }
 
+.navbar__items {
+  gap: 0.15rem;
+}
+
 .navbar__items--right {
-  gap: 0.25rem;
+  gap: 0.4rem;
+  align-items: center;
 }
 
 .navbar__link {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 500;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--jl-radius-none);
+}
+
+.navbar__link:hover {
+  background: var(--jl-surface);
 }
 
 .navbar__link--active {
@@ -239,7 +256,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: var(--jl-radius-none);
-  background: var(--jl-surface);
+  background: transparent;
   transition: background 150ms ease, color 150ms ease;
 }
 
@@ -254,7 +271,7 @@ body {
 }
 
 .navbar-github-link:hover {
-  background: var(--jl-surface-hover);
+  background: var(--jl-surface);
 }
 
 .navbar-github-link:hover::before {
@@ -263,14 +280,15 @@ body {
 
 .navbar-builder-link {
   margin-left: 0.35rem;
-  padding: 0.5rem 1.1rem !important;
+  padding: 0.45rem 0.95rem !important;
   border-radius: var(--jl-radius-none);
   background: var(--jl-color-primary);
   color: var(--jl-color-on-primary) !important;
   font-family: var(--jl-font-display-family);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   letter-spacing: 0.01em;
+  line-height: 1.4;
   transition: background 150ms ease;
 }
 
@@ -285,7 +303,7 @@ body {
 }
 
 [data-theme='dark'] .navbar-builder-link:hover {
-  background: #8acb4f;
+  background: #4ade80;
   color: var(--jl-color-dark-accent-fg) !important;
 }
 

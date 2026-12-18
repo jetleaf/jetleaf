@@ -3,7 +3,7 @@ import type { PluginOptions as SearchOptions } from '@easyops-cn/docusaurus-sear
 
 const config: Config = {
   title: 'Jetleaf',
-  tagline: 'Enterprise-grade backend framework for Dart, built for pure AOT.',
+  tagline: 'A Dart backend framework built for AOT.',
   favicon: 'img/favicon.png',
 
   url: 'https://jetleaf.hapnium.com',
@@ -44,7 +44,7 @@ const config: Config = {
   },
 
   stylesheets: [
-    'https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;500;600;700&family=Work+Sans:wght@400;500&family=Source+Code+Pro:wght@400;500;600&display=swap',
+    'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
   ],
 
   presets: [
@@ -88,7 +88,7 @@ const config: Config = {
       id: 'jetleaf-2x',
       content:
         'Jetleaf 2.x is generally available. Read the <a href="/docs/release-notes">release notes</a> for what is new.',
-      backgroundColor: '#6cb52d',
+      backgroundColor: '#22c55e',
       textColor: '#0a0a0a',
       isCloseable: true,
     },
@@ -103,12 +103,6 @@ const config: Config = {
         height: 32,
       },
       items: [
-        {
-          type: 'docSidebar',
-          sidebarId: 'docs',
-          position: 'left',
-          label: 'Docs',
-        },
         {
           to: '/docs/guides/build-a-blog-api',
           label: 'Guides',
