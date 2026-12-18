@@ -166,60 +166,88 @@
   border-bottom: 1px solid var(--jl-border);
 }
 
-.busGrid {
+.busFlow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: 3rem;
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin-top: 1.75rem;
+  border-top: 2px solid var(--jl-text);
 }
 
-.busSteps {
-  list-style: none;
-  padding: 0;
-  margin: 1.5rem 0 0;
-  counter-reset: step;
-  display: grid;
-  gap: 1rem;
+.busStep {
+  padding: 1.1rem 1.1rem 1.25rem 0;
+  border-right: 1px solid var(--jl-border);
 }
 
-.busSteps li {
-  position: relative;
-  padding-left: 2rem;
-  font-family: var(--jl-font-prose-family);
-  font-size: 0.9rem;
-  line-height: 1.6;
-  color: var(--jl-text-muted);
+.busStep:last-child {
+  border-right: none;
+  padding-right: 0;
 }
 
-.busSteps li::before {
-  counter-increment: step;
-  content: counter(step, decimal-leading-zero);
-  position: absolute;
-  left: 0;
-  top: 0.15rem;
-  font-family: var(--jl-font-mono);
-  font-size: 0.7rem;
-  color: var(--jl-color-accent-deep);
+.busStep:not(:first-child) {
+  padding-left: 1.1rem;
 }
 
-.busSteps strong {
+.busStepNumber {
   display: block;
+  font-family: var(--jl-font-mono);
+  font-size: 0.68rem;
+  color: var(--jl-color-accent-deep);
+  margin-bottom: 0.35rem;
+}
+
+.busStepTitle {
   font-family: var(--jl-font-display-family);
   font-size: 0.95rem;
   font-weight: 600;
+  margin: 0 0 0.3rem;
   color: var(--jl-text);
-  margin-bottom: 0.15rem;
+}
+
+.busStepText {
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--jl-text-muted);
+  margin: 0;
 }
 
 .busCode {
-  display: grid;
-  gap: 1rem;
-  min-width: 0;
+  max-width: 780px;
+  margin-top: 2rem;
 }
 
 @media (max-width: 900px) {
-  .busGrid {
+  .busFlow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .busStep:nth-child(2) {
+    border-right: none;
+  }
+
+  .busStep:nth-child(3),
+  .busStep:nth-child(4) {
+    border-top: 1px solid var(--jl-border);
+  }
+}
+
+@media (max-width: 560px) {
+  .busFlow {
     grid-template-columns: 1fr;
-    gap: 2rem;
+  }
+
+  .busStep {
+    border-right: none;
+    padding: 1rem 0;
+    border-top: 1px solid var(--jl-border);
+  }
+
+  .busStep:first-child {
+    border-top: none;
+  }
+
+  .busStep:not(:first-child) {
+    padding-left: 0;
   }
 }

@@ -63,58 +63,15 @@ class LifecycleObserver {
 `;
 
 
-const registerCode = `
-Future<void> addApplicationListener({
-  ApplicationEventListener<ApplicationEvent>? listener,
-  String? podName,
-}) async {
-  if (listener != null && podName != null) {
-    final previous = _mappedListeners[podName];
-    if (previous != null) {
-      _listeners.remove(previous);
-    }
-    _mappedListeners.add(podName, listener);
-  } else if (listener != null) {
-    if (!_listeners.contains(listener)) {
-      _listeners.add(listener);
-    }
-  } else if (podName != null && _podFactory != null) {
-    try {
-      final pod = await _podFactory.getSingleton(podName);
-      if (pod is ApplicationEventListener) {
-        final previous = _mappedListeners[podName];
-        if (previous != null) {
-          _listeners.remove(previous);
-        }
-        _mappedListeners.add(podName, pod);
-      }
-    } catch (_) {}
-  }
+const usageCode = `
+final bus = SimpleApplicationEventBus(podFactory);
 
-  for (final entry in _mappedListeners.entries) {
-    if (!_listeners.contains(entry.value)) {
-      _listeners.add(entry.value);
-    }
-  }
+// Register a listener instance, a pod, or both.
+await bus.addApplicationListener(listener: auditListener);
+await bus.addApplicationListener(podName: 'orderProjection');
 
-  AnnotationAwareOrderComparator.sort(_listeners);
-}
-`;
-
-const dispatchCode = `
-Future<void> onEvent(ApplicationEvent event) async {
-  for (final listener in _listeners) {
-    if (listener.supportsEventOf(event)) {
-      await listener.onApplicationEvent(event);
-    }
-  }
-
-  for (final listener in _mappedListeners.values) {
-    if (listener.supportsEventOf(event)) {
-      await listener.onApplicationEvent(event);
-    }
-  }
-}
+// Dispatch to every listener that supports the event.
+await bus.onEvent(OrderPlacedEvent('order-42'));
 `;
 
 const capabilities = [
@@ -248,45 +205,48 @@ export default function EventDriven() {
 
 
       <div className={styles.busSection}>
-        <div className={styles.busGrid}>
-          <div>
-            <h2 className={styles.sectionHeading}>Inside the bus</h2>
-            <p className={styles.sectionText}>
-              <code>SimpleApplicationEventBus</code> is small enough to read in
-              one sitting. Two collections hold listeners, an order comparator
-              sorts them, and <code>onEvent</code> dispatches by type.
+        <h2 className={styles.sectionHeading}>How the bus works</h2>
+        <p className={styles.sectionText}>
+          Four steps, one ordered list of listeners. The sample below uses the
+          bus directly; the container does the same when it delivers an event.
+        </p>
+        <div className={styles.busFlow}>
+          <div className={styles.busStep}>
+            <span className={styles.busStepNumber}>01</span>
+            <h3 className={styles.busStepTitle}>Register</h3>
+            <p className={styles.busStepText}>
+              A listener instance goes into a list. A pod name is resolved
+              through the pod factory and mapped to that name.
             </p>
-            <ol className={styles.busSteps}>
-              <li>
-                <strong>Register</strong>
-                A listener can be passed directly, resolved from a pod name, or
-                both. Pod-backed listeners come from the
-                ConfigurableListablePodFactory.
-              </li>
-              <li>
-                <strong>Order</strong>
-                Every add and remove re-sorts the direct list with
-                AnnotationAwareOrderComparator, so @Order and annotation metadata
-                decide the sequence.
-              </li>
-              <li>
-                <strong>Dispatch</strong>
-                onEvent walks the listeners in order, checks supportsEventOf, and
-                awaits onApplicationEvent. Listeners run one after another, and an
-                exception reaches the publisher.
-              </li>
-              <li>
-                <strong>One path per listener</strong>
-                Pod-mapped listeners are also mirrored into the direct list, and
-                dispatch visits both collections. Register a listener through one
-                path if it must run once.
-              </li>
-            </ol>
           </div>
-          <div className={styles.busCode}>
-            <CodeWindow code={registerCode} filename="simple_application_event_bus.dart" />
-            <CodeWindow code={dispatchCode} filename="simple_application_event_bus.dart" />
+          <div className={styles.busStep}>
+            <span className={styles.busStepNumber}>02</span>
+            <h3 className={styles.busStepTitle}>Order</h3>
+            <p className={styles.busStepText}>
+              After every add or remove, the list is sorted with
+              AnnotationAwareOrderComparator. @Order and annotation metadata
+              decide the sequence.
+            </p>
           </div>
+          <div className={styles.busStep}>
+            <span className={styles.busStepNumber}>03</span>
+            <h3 className={styles.busStepTitle}>Match</h3>
+            <p className={styles.busStepText}>
+              When an event arrives, each listener is asked
+              supportsEventOf(event). The listener decides from the event type.
+            </p>
+          </div>
+          <div className={styles.busStep}>
+            <span className={styles.busStepNumber}>04</span>
+            <h3 className={styles.busStepTitle}>Dispatch</h3>
+            <p className={styles.busStepText}>
+              Matching listeners are awaited in order. They run one at a time,
+              and an exception reaches the publisher.
+            </p>
+          </div>
+        </div>
+        <div className={styles.busCode}>
+          <CodeWindow code={usageCode} filename="bin/events.dart" />
         </div>
       </div>
 
