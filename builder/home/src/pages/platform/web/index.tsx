@@ -177,6 +177,41 @@ export default function PlatformWeb() {
         </ul>
       </PageSection>
 
+      <PageSection title="Packages to reach for">
+        <p>
+          Jetleaf owns routing, binding, negotiation and filters. These cover
+          adjacent needs without replacing the web layer.
+        </p>
+        <CardGrid columns={2}>
+          <Card title="shelf" href="https://pub.dev/packages/shelf">
+            A minimal HTTP server model for Dart, useful when you need to mount
+            an existing Shelf handler or middleware.
+          </Card>
+          <Card title="shelf_router" href="https://pub.dev/packages/shelf_router">
+            A request router for Shelf, for code that already lives in that
+            ecosystem.
+          </Card>
+          <Card title="dio" href="https://pub.dev/packages/dio">
+            A feature-rich HTTP client with interceptors, form data,
+            cancellation and timeouts.
+          </Card>
+          <Card title="http" href="https://pub.dev/packages/http">
+            A composable, multi-platform, Future-based API for HTTP requests.
+          </Card>
+          <Card title="web_socket_channel" href="https://pub.dev/packages/web_socket_channel">
+            Cross-platform WebSocket channels for bidirectional streaming.
+          </Card>
+          <Card title="shelf_web_socket" href="https://pub.dev/packages/shelf_web_socket">
+            A Shelf handler that wires up a listener for every WebSocket
+            connection.
+          </Card>
+          <Card title="sse" href="https://pub.dev/packages/sse">
+            Client and server support for Server-Sent Events with corresponding
+            POST requests.
+          </Card>
+        </CardGrid>
+      </PageSection>
+
       <PageSection title="Trade-offs">
         <ul>
           <li>

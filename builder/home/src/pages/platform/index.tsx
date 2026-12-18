@@ -170,13 +170,39 @@ export default function Platform() {
         </ul>
       </PageSection>
 
-      <PageSection title="Go deeper">
+      <PageSection title="Application areas">
+        <CardGrid>
+          <Card title="Microservices" to="/platform/microservices">
+            Independently deployable services with discovery, RPC and messaging handled by Dart packages.
+          </Card>
+          <Card title="Event-driven" to="/platform/event-driven">
+            In-process application events, plus broker clients when events must survive a restart.
+          </Card>
+          <Card title="Web" to="/platform/web">
+            Routing, binding, responses, filters, uploads and error handling.
+          </Card>
+          <Card title="Serverless" to="/platform/serverless">
+            Short-lived function entries that reuse the container without a server.
+          </Card>
+          <Card title="Batch" to="/platform/batch">
+            Finite data jobs with runners, exit codes, transactions, retries and scheduling.
+          </Card>
+          <Card title="Reactive" to="/platform/reactive">
+            What Dart's async model gives you, what reactive streams add, and where the line is.
+          </Card>
+          <Card title="AI" to="/platform/ai">
+            Model SDKs, vector stores and prompt endpoints wired through the container.
+          </Card>
+          <Card title="Cloud" to="/platform/cloud">
+            External configuration, containers, provider SDKs and the twelve-factor basics.
+          </Card>
+        </CardGrid>
+      </PageSection>
+
+      <PageSection title="Framework internals">
         <CardGrid>
           <Card title="Native" to="/platform/native">
             Generated registries instead of reflection, and what that costs.
-          </Card>
-          <Card title="Web" to="/platform/web">
-            Routing, binding, responses, filters and error handling.
           </Card>
           <Card title="Data" to="/platform/data">
             Entities, repositories, transactions, migrations and dialects.
@@ -187,14 +213,12 @@ export default function Platform() {
           <Card title="Tooling" to="/platform/tooling">
             The jl CLI, resident VM, generated code and Project Builder.
           </Card>
-          <Card title="Packages" to="/packages">
-            Every package in the framework and where to read its docs.
-          </Card>
         </CardGrid>
         <NextLinks
           links={[
             { label: 'Read the introduction', to: '/docs/intro' },
             { label: 'All guides', to: '/guides' },
+            { label: 'All packages', to: '/packages' },
           ]}
         />
       </PageSection>
