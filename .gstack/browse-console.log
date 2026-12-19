@@ -1,0 +1,11 @@
+[2026-12-18T20:36:33.778Z] [info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+[2026-12-18T20:38:33.954Z] [error] WebSocket connection to 'ws://127.0.0.1:3000/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+[2026-12-18T20:38:33.955Z] [error] [webpack-dev-server] Event
+[2026-12-18T20:38:35.978Z] [error] WebSocket connection to 'ws://127.0.0.1:3000/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+[2026-12-18T20:38:35.979Z] [error] [webpack-dev-server] Event
+[2026-12-18T20:38:40.047Z] [error] WebSocket connection to 'ws://127.0.0.1:3000/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+[2026-12-18T20:38:40.047Z] [error] [webpack-dev-server] Event
+[2026-12-18T20:38:48.148Z] [error] WebSocket connection to 'ws://127.0.0.1:3000/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED
+[2026-12-18T20:38:48.148Z] [error] [webpack-dev-server] Event
+[2026-12-18T20:39:09.739Z] [info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+[2026-12-18T20:39:44.806Z] [info] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
