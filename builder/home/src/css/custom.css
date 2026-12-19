@@ -623,12 +623,14 @@ div[class*='codeBlockTitle'] {
 
 /* Tables */
 .theme-doc-markdown table {
-  display: table;
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: max-content;
   border-collapse: collapse;
   border: 1px solid var(--jl-border);
   border-radius: 10px;
-  overflow: hidden;
   font-size: 0.875rem;
   margin-bottom: 1.75rem;
 }
