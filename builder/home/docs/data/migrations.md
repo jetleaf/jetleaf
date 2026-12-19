@@ -13,11 +13,17 @@ Jetleaf offers three complementary tools for schema work:
 | `Migration` + `MigrationRunner` | Apply ordered, checksum-verified migrations and record them in the database. |
 | `AutoSchemaSynchronizer` | Synchronize schemas automatically according to `jetleaf.data.ddl-auto`. |
 
+## How the three tools relate
+
+Entity metadata is the source. `SchemaGenerator` turns it into DDL. `AutoSchemaSynchronizer` compares that DDL with the live database and applies changes according to `ddl-auto`. `MigrationRunner` records versioned statements in a table and applies them in order.
+
+They overlap on purpose. `ddl-auto` is for development speed. Migrations are for controlled production change. Do not run both against the same production schema.
+
 ## Versioned migrations
 
 A migration has a version and an `up` operation that applies one or more statements:
 
-```dart
+```dart title="lib/migrations.dart"
 final class CreateUsers extends Migration {
   const CreateUsers();
 
@@ -54,7 +60,7 @@ final class AddUserActive extends Migration {
 
 For plain SQL files, `SqlMigration` wraps a version and a list of statements:
 
-```dart
+```dart title="lib/migrations.dart"
 final createUsers = SqlMigration(
   MigrationVersion.parse('V1__create_users'),
   [
@@ -77,7 +83,7 @@ Versions are compared numerically segment by segment, so `1.10` sorts after `1.2
 
 ## Running migrations
 
-```dart
+```dart title="bin/migrate.dart"
 final runner = MigrationRunner(client, const PostgreSqlDialect());
 
 final result = await runner.migrate([
@@ -103,7 +109,7 @@ print('Skipped: ${result.getSkipped().length}');
 
 `SchemaGenerator` renders DDL from entity metadata, using the active dialect's types, quoting, and auto-increment rules:
 
-```dart
+```dart title="bin/schema.dart"
 final generator = SchemaGenerator(const PostgreSqlDialect());
 
 final result = generator.generateForType(User);
@@ -141,7 +147,7 @@ jetleaf:
 
 Synchronization can also be driven directly:
 
-```dart
+```dart title="bin/sync.dart"
 final synchronizer = AutoSchemaSynchronizer(
   client: client,
   dialect: const SqliteDialect(),
@@ -165,6 +171,27 @@ print('Created indexes: ${report.getIndexesCreated()}');
 | Staging and production | Versioned `Migration`s applied before deploy, with `ddl-auto: validate` or `none`. |
 
 Automatic DDL cannot rename or drop columns safely, and drops in `create` are destructive. Keep production changes explicit and reviewed as migrations.
+
+## A safe release sequence
+
+1. Write a backward-compatible migration. Add a nullable column, backfill it, then enforce the constraint in a later release.
+2. Validate locally with `MigrationRunner.validate`.
+3. Apply migrations as a deployment step, with one runner.
+4. Deploy the application with `ddl-auto: validate` or `none`.
+5. Remove old columns only after no deployed version reads them.
+
+Rolling deployments run old and new code at once. A destructive migration breaks the old version while it is still serving traffic.
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Checksum mismatch | An applied migration was edited | Restore it and add a new migration |
+| Duplicate version | Two migrations share a version | Renumber one |
+| Startup fails on `validate` | The database is behind the code | Apply the migrations |
+| Migration hangs | Another process holds a connection or lock | Run one migrator at a time |
+| Data disappeared | `ddl-auto: create` in production | Use `validate` or `none` |
+| Renamed column lost data | Automatic sync cannot rename | Write an explicit migration |
 
 ## Migrations with a pool
 
