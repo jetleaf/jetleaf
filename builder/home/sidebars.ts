@@ -40,6 +40,7 @@ const sidebars: SidebarsConfig = {
         'application-types/web',
         'application-types/cli',
         'application-types/workers-and-batch',
+        'application-types/serverless',
       ],
     },
     {
