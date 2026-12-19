@@ -21,6 +21,17 @@ Check your SDK:
 dart --version
 ```
 
+## Install the CLI
+
+The short command is optional, but it is the one used throughout the docs:
+
+```bash
+dart pub global activate jetleaf_tools
+jl version
+```
+
+`dart pub global activate` installs the executable in the pub cache. If the shell cannot find `jl`, add the pub cache bin directory to `PATH`: `$HOME/.pub-cache/bin` on macOS and Linux, `%LOCALAPPDATA%\Pub\Cache\bin` on Windows.
+
 ## Add Jetleaf to an existing project
 
 Add the framework and its tooling to `pubspec.yaml`:
@@ -65,9 +76,19 @@ jl build
 ```
 :::
 
+## Verify the setup
+
+```bash
+dart --version
+jl version
+jl build
+```
+
+A successful `jl build` creates `lib/_jetleaf/` with the generated entry point and registries. If that directory does not appear, nothing downstream will work.
+
 ## Add optional packages
 
-Add only the modules your application uses:
+Add only the packages your application uses:
 
 ```bash
 dart pub add jetleaf_scheduling jetleaf_validation jetleaf_retry
@@ -87,6 +108,10 @@ dart pub add jetleaf_actuator
 | `jetleaf_validation` | You validate request DTOs or method inputs. |
 | `jetleaf_resource` | You need caching or rate limiting. |
 | `jetleaf_actuator` | You want runtime monitoring: performance records, memory readings, process information. |
+
+## Editor setup
+
+Use any editor with Dart support. `dart format .` and `dart analyze` work without an IDE, and an `analysis_options.yaml` that includes `package:lints/recommended.yaml` keeps the analyzer consistent across machines.
 
 ## Development workflow
 
@@ -165,3 +190,14 @@ CMD ["/app/server"]
 ```
 
 See the [Deployment guide](../guides/deployment.md) for profiles, configuration, and health checks in production.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `jl: command not found` | The pub cache bin directory is not on `PATH` | Add it and restart the shell |
+| An SDK version error | Dart is older than the packages require | Upgrade; tools need 3.13+ |
+| `dart pub get` cannot resolve | SDK constraint or package version conflict | Align the constraints |
+| `lib/_jetleaf/` is missing | The build was never run | Run `jl build` |
+| A compiled binary will not run | Missing execute permission | `chmod +x` the file |
+| A container binary fails on another machine | Different CPU architecture | Build on the target platform |

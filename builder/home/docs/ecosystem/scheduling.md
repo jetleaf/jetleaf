@@ -14,7 +14,7 @@ Add the package, import it, and annotate a configuration class or application cl
 ```yaml title="pubspec.yaml"
 dependencies:
   jetleaf: ^2.1.2
-  jetleaf_scheduling: ^2.1.2
+  jetleaf_scheduling: ^2.1.0
 ```
 
 ```dart title="lib/app.dart"
@@ -66,10 +66,10 @@ class SyncService {
 | `type` | `CronType` | A predefined cron expression constant. |
 | `zone` | `String?` | IANA timezone identifier used to evaluate the schedule; defaults to the system timezone. |
 
-Set at least one of `cron`, `type`, `fixedRate`, or `fixedDelay`. Choose:
+Set exactly one of `cron`, `type`, `fixedRate`, or `fixedDelay`. Setting more than one throws `SchedulerException` at startup; setting none logs a warning and the method is silently not scheduled. Choose:
 
-- **`fixedRate`** for heartbeats and polling where cadence matters more than completion time. Note that overlapping executions can occur if a run takes longer than the interval.
-- **`fixedDelay`** for sequential jobs where the next run must wait for the previous one to finish.
+- **`fixedRate`** for heartbeats and polling where cadence matters more than completion time. The cadence is start-to-start: if a run overruns the interval, the next starts immediately afterwards (a catch-up), but a single task never runs concurrently with itself.
+- **`fixedDelay`** for sequential jobs where the next run must wait a delay after the previous one finishes.
 - **`cron`/`type`** for calendar-based jobs such as nightly reports or weekday notifications.
 
 ## Cron expressions
@@ -82,7 +82,7 @@ Cron expressions have six fields: second, minute, hour, day-of-month, month, and
 │ │ ┌──────── hour (0–23)
 │ │ │ ┌────── day of month (1–31)
 │ │ │ │ ┌──── month (1–12)
-│ │ │ │ │ ┌── day of week (0–6)
+│ │ │ │ │ ┌── day of week (0–7; 0 and 7 = Sunday)
 │ │ │ │ │ │
 * * * * * *
 ```
@@ -100,10 +100,14 @@ The `CronType` enum supplies common schedules:
 | `DAILY_AT_MIDNIGHT`, `DAILY_AT_NOON`, `DAILY_AT_6AM`, `DAILY_AT_6PM` | Once daily at the named time. |
 | `WEEKDAYS_AT_9AM` | Monday–Friday at 09:00. |
 | `WEEKLY_ON_MONDAY_9AM`, `WEEKLY_ON_SATURDAY_MIDNIGHT`, `WEEKLY_ON_SUNDAY_MIDNIGHT` | Weekly on the named day. |
-| `MONTHLY_ON_FIRST_MIDNIGHT`, `MONTHLY_ON_FIRST_9AM`, `MONTHLY_ON_LAST_MIDNIGHT` | Monthly schedules. |
+| `MONTHLY_ON_FIRST_MIDNIGHT`, `MONTHLY_ON_FIRST_9AM` | Monthly schedules. |
 | `YEARLY_ON_JAN1_MIDNIGHT`, `YEARLY_ON_JULY1_MIDNIGHT` | Yearly schedules. |
 
-There is also a `@Cron` annotation accepting `expression:`, `type:`, and `zone:` for explicitly cron-marked methods:
+`MONTHLY_ON_LAST_MIDNIGHT` exists in the enum but is currently unusable: its expression uses `L`, which the cron parser rejects. The same applies to writing `L` yourself.
+
+Cron fields also accept lists (`1,15`), ranges (`1-5`) and steps (`*/10`); `?` is treated as a wildcard.
+
+There is also a `@Cron` annotation accepting `expression:`, `type:`, and `zone:` for explicitly cron-marked methods. Set exactly one of `expression` or `type`: both throws `SchedulerException`, neither logs a warning and schedules nothing.
 
 ```dart title="lib/digest_service.dart"
 @Cron(type: CronType.WEEKDAYS_AT_9AM)
