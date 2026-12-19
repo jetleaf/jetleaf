@@ -33,6 +33,14 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Application Types',
+      link: { type: 'doc', id: 'application-types/overview' },
+      items: [
+        'application-types/overview',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Web',
       link: { type: 'doc', id: 'web/overview' },
       items: [
