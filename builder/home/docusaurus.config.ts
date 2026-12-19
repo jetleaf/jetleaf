@@ -164,7 +164,7 @@ const config: Config = {
           items: [
             { label: 'Introduction', to: '/docs/intro' },
             { label: 'Getting Started', to: '/docs/getting-started/installation' },
-            { label: 'Core Concepts', to: '/docs/core-concepts/ioc-container' },
+            { label: 'Core Concepts', to: '/docs/core-concepts/application-context' },
             { label: 'Web', to: '/docs/web/overview' },
             { label: 'Data', to: '/docs/data/overview' },
           ],

@@ -1,13 +1,17 @@
 ---
-title: IoC container
+title: Application context
 description: Understand pods, the Jetleaf container, scopes, and how application contexts are assembled.
 ---
 
-# Inversion of Control container
+# Application context
+
+The application context is the runtime that owns everything in a Jetleaf application: the pods, the environment, the event bus, resource loading and the lifecycle. It is what `JetleafApplication.run()` returns and what the web server, the CLI runners and the scheduler are attached to.
+
+At its center is a **pod factory**, an Inversion of Control container that creates, wires and manages your objects. Jetleaf calls them **pods**.
 
 At the center of Jetleaf is a **pod factory** — an Inversion of Control (IoC) container that creates, wires, configures, and manages the lifecycle of your application objects. Jetleaf calls these managed objects **pods** (the equivalent of Spring beans).
 
-You rarely interact with the container directly. You declare components, and Jetleaf registers pod definitions, resolves dependencies, and hands you a fully initialized application context.
+You rarely interact with the container directly. You declare components, and Jetleaf registers pod definitions, resolves dependencies, and hands you a fully initialized context.
 
 ## Pods and definitions
 
@@ -42,6 +46,18 @@ await context.close();
 ```
 
 Prefer constructor injection over service-locator lookups. Direct lookups are useful at the edges — entry points, tests, and integration code.
+
+### What the context owns
+
+| Owns | What it means |
+| --- | --- |
+| Pods | Creation, wiring, scopes and destruction |
+| Environment | Active profiles and property sources |
+| Events | The application event bus |
+| Resources | Asset loading and type metadata |
+| Lifecycle | Refresh, start, stop and close |
+
+Contexts can have a parent. A child resolves from itself first and then from its parent, which is how embedded hosts and tests scope overrides without duplicating the whole graph.
 
 ## Scopes
 
@@ -171,3 +187,14 @@ class StartupReport implements ApplicationContextAware {
   }
 }
 ```
+
+## When the context fails
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Circular dependency at startup | Two constructors need each other | Extract a third component, inject a provider, or use `@Lazy` on one side |
+| Missing pod | Not scanned, wrong type, or a false condition | Check the package scope, the condition and the qualifier |
+| Ambiguous pod | Several candidates and none primary | Mark one `@Primary` or add `@Qualifier` |
+| Pod is null when injected | It was marked `@Lazy` and never requested | Resolve it or remove the lazy flag |
+| `@PostConstruct` never ran | Stale generated metadata | Rebuild with `jl build` |
+| The process does not exit | A server, timer or pool is still alive | Close the context and stop its resources |

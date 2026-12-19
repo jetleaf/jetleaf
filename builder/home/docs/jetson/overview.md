@@ -5,13 +5,13 @@ description: Serialize and deserialize JSON, XML, and YAML with Jetson's ObjectM
 
 # Jetson object mapping
 
-**Jetson** is Jetleaf's object mapper. It converts Dart values and objects to JSON, XML, and YAML and back, and is the serializer behind `jetleaf_web`, JWT claims, and the generated configuration/metadata tooling.
+**Jetson** is Jetleaf's object mapper. It converts Dart values and objects to JSON, XML, and YAML and back, and is the serializer behind `jetleaf_web` and the generated configuration/metadata tooling.
 
 ## How mapping works
 
 `ObjectMapper` is a facade over a registry of adapters keyed by `Class<T>`. Writing asks the registry for an adapter that handles the value's type, applies the naming strategy, and hands the result to a format generator. Reading does the reverse: the declared `Class<T>` selects the adapter, the parser produces a tree, and the adapter constructs the value.
 
-The format is a parameter, not a different mapper. JSON, XML and YAML share the adapter model and differ in the parser and generator.
+The format is a parameter, not a different mapper. All three share the `ObjectMapper` contract and the generic serializer/deserializer bases, but each has its own adapter base, serialization context, parser, generator and node model. `XmlObjectMapper` and `YamlObjectMapper` are layered on the JSON mapper.
 
 ## Add and import
 
@@ -32,13 +32,15 @@ The main library re-exports sub-libraries for targeted imports:
 | `package:jetson/json.dart` | JSON types, parser, generator, adapters. |
 | `package:jetson/xml.dart` | XML mapper and parser/generator. |
 | `package:jetson/yaml.dart` | YAML mapper and parser/generator. |
-| `package:jetson/mapper.dart` | `ObjectMapper` and `ObjectMapperType`. |
+| `package:jetson/mapper.dart` | The concrete mapper hierarchy: `JetsonObjectMapper`, the abstract JSON/XML/YAML mappers and `AbstractAwareObjectMapper`. |
 | `package:jetson/naming_strategy.dart` | Naming strategies. |
-| `package:jetson/serialization.dart` | Serialization/deserialization contracts and adapters. |
+| `package:jetson/serialization.dart` | Serialization/deserialization contracts, contexts, feature flags and `BaseSerializer`. |
+
+`ObjectMapper` and `ObjectMapperType` are exported from `package:jetson/jetson.dart`, not from `mapper.dart`.
 
 ## The `ObjectMapper`
 
-`ObjectMapper()` returns a `JetsonObjectMapper` that auto-registers standard adapters for primitives, collections, dates, and DOM-like values.
+`ObjectMapper()` returns a `JetsonObjectMapper` that auto-registers standard adapters for primitives, collections, date/time values, `Uri` and `Url`.
 
 ```dart
 final mapper = ObjectMapper();
@@ -50,7 +52,7 @@ final payload = {
   'retryCount': 3,
 };
 print(mapper.writeValueAsString(payload));
-// {"userName":"alex_rivers","accountActive":true,"retryCount":3}
+// {"user_name":"alex_rivers","account_active":true,"retry_count":3}
 
 // JSON string -> Map
 final decoded = mapper.readValue<Map<String, dynamic>>(
@@ -99,12 +101,12 @@ final fromYaml = mapper.readValue<Order>(yaml, Class<Order>(), ObjectMapperType.
 
 ## Naming strategies
 
-By default field names are preserved. Switch to a strategy in `package:jetson/naming_strategy.dart`:
+The default `ObjectMapper` uses `SnakeCaseNamingStrategy`. Switch to another strategy from `package:jetson/naming_strategy.dart`:
 
 ```dart
-final mapper = ObjectMapper()..setNamingStrategy(SnakeCaseNamingStrategy());
+final mapper = ObjectMapper()..setNamingStrategy(KebabCaseNamingStrategy());
 
-// userName -> user_name
+// userName -> user-name
 ```
 
 | Strategy | `userName` becomes |
@@ -117,7 +119,7 @@ Use the same strategy for both writing and reading; it is applied consistently t
 
 ## Annotating model classes
 
-Jetson annotations customize fields without changing the mapper globally:
+Jetson annotations customize fields and, for `@FromJson`/`@ToJson`, whole classes without changing the mapper globally:
 
 ```dart
 import 'package:jetson/jetson.dart';
@@ -144,46 +146,58 @@ class User {
 }
 ```
 
-| Annotation | Options and purpose |
+| Annotation | Target and purpose |
 | --- | --- |
-| `@JsonField({name, ignore, required, defaultValue})` | Renames a field, marks required fields, supplies a default, or ignores it. |
-| `@JsonIgnore()` | Excludes a field from serialization and deserialization. |
-| `@FromJson(creator)` | Registers a factory function `T Function(Map<String, Object>)` used to construct instances. |
-| `@ToJson(converter)` | Registers a function that converts an instance to a map. |
-| `@JsonCreator()` | Marks a constructor or factory as the creation path. |
-| `@JsonOutput()` | Marks a method or getter as a serialized property. |
+| `@JsonField({name, ignore, required, defaultValue})` | Field. `name` renames on write only; reads use the naming strategy. `required` rejects a present `null`, not a missing key, and `defaultValue` takes precedence over it. `ignore` excludes the field. |
+| `@JsonIgnore()` | Field. Excludes it from serialization and deserialization. |
+| `@FromJson(creator)` | Class. Registers `T Function(Map<String, Object>)` to construct instances. |
+| `@ToJson(converter)` | Class. Registers `Map<String, Object> Function(Object)` to convert instances. |
+| `@JsonCreator()` | Constructor. Marks it as the creation path. |
+| `@JsonOutput()` | Method. Marks a zero-argument method as a serialized property. Getters are not targeted. |
+| `@JsonConverter({converter, type})` | Field/getter/setter. Per-field custom serializer or deserializer; honored by the JSON adapter only. |
+
+Annotations are read at runtime from reflected metadata (`ReflectableAnnotation` plus `Class.getDirectAnnotation`), not generated at build time. The JSON adapter honors `@JsonField`, `@JsonIgnore`, `@ToJson`, `@JsonOutput` and `@JsonConverter`; the XML and YAML adapters do not read field annotations.
 
 ### `fromJson` and `toJson` conventions
 
-For classes that manage their own mapping, define a `fromJson` factory or a `toJson` method. Use `@FromJson` and `@ToJson` to tell Jetson which functions to call:
+For classes that manage their own mapping, define static `fromJson`/`toJson` helpers and point `@FromJson`/`@ToJson` at them from the class:
 
 ```dart
+@FromJson(Store.from)
+@ToJson(Store.to)
 class Store {
   final String id;
   final String name;
 
   const Store({required this.id, required this.name});
 
-  @FromJson(Store.from)
-  factory Store.from(Map<String, Object> json) => Store(
+  static Store from(Map<String, Object> json) => Store(
         id: json['id'] as String? ?? '',
         name: json['name'] as String? ?? '',
       );
 
-  @ToJson(Store.to)
-  Map<String, Object?> toJsonValue() => {'id': id, 'name': name};
+  static Map<String, Object> to(Object value) {
+    final store = value as Store;
+    return {'id': store.id, 'name': store.name};
+  }
 }
 ```
 
-Jetleaf's generated SDK and configuration registries already expose this pattern. `Store.from` and `Store.to` are static methods referenced by the annotations.
+The signatures are fixed: the creator is `T Function(Map<String, Object>)` and the converter is `Map<String, Object> Function(Object)`. Without the annotations, Jetson still uses an instance `toJson()` method and a static `fromJson(Map)` method when they exist.
 
 ## Custom serializers and adapters
 
-For types that need logic beyond fields and naming, register an adapter on the mapper. Serialization contracts use `JsonGenerator`, `JsonParser`, and the serialization contexts defined in `package:jetson/serialization.dart`.
+For types that need logic beyond fields and naming, register a serializer, deserializer or adapter on the mapper. The contracts live in `package:jetson/serialization.dart`; `JsonGenerator` and `JsonParser` come from `package:jetson/json.dart`.
 
 ```dart
-final class MoneySerializer extends JsonSerializer<Money> {
+final class MoneySerializer implements JsonSerializer<Money> {
   const MoneySerializer();
+
+  @override
+  bool canSerialize(Class type) => type == Class<Money>();
+
+  @override
+  Class<Money> toClass() => Class<Money>();
 
   @override
   void serialize(
@@ -194,17 +208,87 @@ final class MoneySerializer extends JsonSerializer<Money> {
     generator.writeNumber(value.cents);
   }
 }
+
+final mapper = ObjectMapper()
+  ..registerSerializer(Class<Money>(), const MoneySerializer());
 ```
 
-Adapters typically extend `JsonSerializationAdapter<T>` (or implement `JsonSerializer<T>` / `JsonDeserializer<T>`), and are registered for the target `Class<T>`. Standard adapters already handle:
+`JsonSerializer` is an interface, so implement it, and implement the `canSerialize`/`toClass` members it inherits as well as `serialize`.
+
+### Contracts
+
+| Type | Key members |
+| --- | --- |
+| `ObjectSerializer<T, G, C>` | `canSerialize(Class)`, `supportsContext(SerializationContext)`, `serialize(value, generator, context)` |
+| `ObjectDeserializer<T, P, C>` | `canDeserialize(Class)`, `supports(DeserializationContext)`, `T? deserialize(parser, context, Class toClass)` |
+| `ObjectSerializationAdapter<T, G, P, DC, SC>` | Both sides in one type |
+| `BaseSerializer` | `getNamingStrategy()`, `getConversionService()`, `getEnvironment()` |
+| `SerializationContext<G>` | `findSerializerForType(Class)`, `getObjectMapper()`, `serialize(object, generator)` |
+| `DeserializationContext<P>` | `findDeserializerForType(Class)`, `getObjectMapper()`, `deserialize<T>(parser, Class<T>)` |
+
+Each format specializes these: `JsonSerializer` / `JsonDeserializer` / `JsonSerializationAdapter` with `JsonSerializationContext` / `JsonDeserializationContext`, and the equivalent `Xml*` and `Yaml*` types.
+
+Register on the mapper with `registerSerializer(Class, ObjectSerializer)`, `registerDeserializer(Class, ObjectDeserializer)` or `registerAdapter(Class, ObjectSerializationAdapter)`. When resolving, the context checks a direct type match first, then each registered serializer's `canSerialize`, then type equivalence, and finally falls back to a generated Dart adapter.
+
+Standard adapters already handle:
 
 - `String`, `int`, `double`, `bool`, `num`
 - `List`, `Set`, `Map`
-- `DateTime` and time values
-- `Enum` values
+- `DateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `Duration`
+- `Uri` and `Url`
 - Dart objects with `toJson`/`fromJson` conventions or annotated fields
 
-Use custom serializers/deserializers (or a bidirectional adapter) for domain types, and register them with the mapper for the target type.
+There is no built-in enum adapter; enums go through the generic Dart adapter.
+
+### Feature flags
+
+`SerializationFeature` (`INDENT_OUTPUT`, `WRITE_NULL_MAP_VALUES`, `FAIL_ON_EMPTY`, `ORDER_MAP_ENTRIES_BY_KEYS`, `WRITE_DATES_AS_TIMESTAMPS`, `WRAP_ROOT_VALUE`) and `DeserializationFeature` (`FAIL_ON_UNKNOWN_PROPERTIES`, `ALLOW_COMMENTS`, `ALLOW_SINGLE_QUOTES`, `FAIL_ON_MISSING_CREATOR_PROPERTIES`, `ACCEPT_EMPTY_STRINGS_AS_NULL`, `ADJUST_DATES_TO_CONTEXT_TIME_ZONE`) are toggled by name:
+
+```dart
+mapper.enableFeature(SerializationFeature.INDENT_OUTPUT.name);
+mapper.disableFeature(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES.name);
+mapper.isFeatureEnabled(SerializationFeature.WRITE_NULL_MAP_VALUES.name);
+```
+
+`WRITE_NULL_MAP_VALUES` is enabled by default. Timezone and indentation are configured through `ObjectMapper.TIMEZONE_PROPERTY` (`jetson.timezone`) and `ObjectMapper.INDENT_SIZE` (`jetson.pretty-print.indent-size`).
+
+## Format layers
+
+The mapper is the high-level API. Under it, each format has a parser, a generator and its own node tree.
+
+| Format | Parser | Generator | Node root |
+| --- | --- | --- | --- |
+| JSON | `StringJsonParser(String json)` | `StringJsonGenerator({pretty = false, indentSize = 2})` | `JsonNode` (`JsonMapNode`, `JsonArrayNode`, `JsonTextNode`, `JsonNumberNode`, `JsonBooleanNode`, `JsonNullNode`) |
+| XML | `StringXmlParser(content)` | `StringXmlGenerator({pretty = false, indentSize = 2})` | `XmlNode` (`XmlElementNode`, `XmlTextNode`) |
+| YAML | `StringYamlParser(input)` | `StringYamlGenerator({indentSize = 2})` | `YamlNode` (`YamlMappingNode`, `YamlSequenceNode`, `YamlScalarNode`) |
+
+The three node hierarchies are separate; the shared contract is `Node<T>.toObject()`. Format-specific mapper interfaces (`JsonObjectMapper`, `XmlObjectMapper`, `YamlObjectMapper`) add methods such as `writeValueAsJson`, `readJsonValue`, `readContentTree` and `readTree`.
+
+### Validation and errors
+
+`JsonValidator` has static helpers only and cannot be instantiated:
+
+```dart
+JsonValidator.validateJsonString(text);
+JsonValidator.validateJsonMap(map);
+JsonValidator.isHtml(text);
+JsonValidator.isPlainText(text);
+```
+
+`StringJsonParser` validates before decoding, so malformed JSON throws `MalformedJsonException`. JSON errors do not expose a line or column. YAML is the opposite: `YamlException` carries a `YamlPosition` with a line and column, and syntax problems throw `YamlSyntaxException`. XML parsing does not report errors; an unexpected token throws `IllegalObjectTokenException` when the tree is built.
+
+Generators throw `ObjectGeneratorException` if you call `toString()` with an unclosed object or array, and calling it twice returns an empty second result.
+
+### XML specifics
+
+`XmlElementNode.toObject()` emits attributes under `@attributes` and text under `#text`, collapses a single text child, and turns repeated child names into a `List`. `readXmlTree` reads only the first root element. The parser is intentionally simple: it does not decode entities, does not support self-closing tags, and does not validate matching tags or a single root.
+
+### YAML specifics
+
+The YAML parser supports block and flow collections, anchors and aliases, tags, block scalars with chomping, and multi-document token streams. Two limits matter:
+
+- The tree builder does not handle document markers or `ALIAS`, so anchors work at the token level but not through `readYamlTree`.
+- Every scalar comes out as a `String`, so `age: 30` becomes `"30"`, not the number `30`.
 
 ## Using Jetson as a web serializer
 
@@ -217,7 +301,8 @@ Malformed input raises Jetson mapping exceptions. Let them propagate in service 
 ```dart
 try {
   final draft = mapper.readValue<CreateUser>(body, Class<CreateUser>());
-} on Exception catch (error) {
+} on RuntimeException catch (error) {
+  // BadRequestException comes from jetleaf_web.
   throw BadRequestException('Malformed payload: ${error.message}');
 }
 ```

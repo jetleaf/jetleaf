@@ -28,7 +28,7 @@ const pillars: Array<{
     title: 'Jetleaf is flexible',
     art: 'flexible',
     body: 'At its core are Inversion of Control and dependency injection. Around that core you add only what you need: web, data, security, validation, scheduling, retry, caching, templating or monitoring. The web layer is optional, so a CLI app never imports it. Ordinary Dart packages fit inside pods, so the framework does not fence you in.',
-    to: '/docs/core-concepts/ioc-container',
+    to: '/docs/core-concepts/application-context',
     link: 'The IoC container',
   },
   {

@@ -64,7 +64,7 @@ const docLinks = [
   {
     title: 'Core concepts',
     desc: 'The IoC container, pods, configuration and lifecycle.',
-    to: '/docs/core-concepts/ioc-container',
+    to: '/docs/core-concepts/application-context',
   },
   {
     title: 'Web',
@@ -111,7 +111,7 @@ const diagramNodes = [
     x: 90,
     y: 40,
     desc: 'Creates, wires, scopes and destroys every managed object.',
-    to: '/docs/core-concepts/ioc-container',
+    to: '/docs/core-concepts/application-context',
   },
   {
     label: 'Environment',
@@ -404,7 +404,7 @@ function ApplicationContext() {
               Constructor injection covers most code; the context is for entry
               points, runners, tests and integration code.
             </p>
-            <Link className={styles.contextLink} to="/docs/core-concepts/ioc-container">
+            <Link className={styles.contextLink} to="/docs/core-concepts/application-context">
               The IoC container <ArrowRight size={15} />
             </Link>
           </div>

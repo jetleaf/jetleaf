@@ -18,9 +18,9 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'Core Concepts',
-      link: { type: 'doc', id: 'core-concepts/ioc-container' },
+      link: { type: 'doc', id: 'core-concepts/application-context' },
       items: [
-        'core-concepts/ioc-container',
+        'core-concepts/application-context',
         'core-concepts/dependency-injection',
         'core-concepts/components-and-scanning',
         'core-concepts/configuration',
