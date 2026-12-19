@@ -65,7 +65,7 @@ export const docsByPackage: Record<string, string> = {
   jetleaf_retry: '/docs/ecosystem/retry',
   jetleaf_data: '/docs/data/overview',
   jetleaf_validation: '/docs/ecosystem/validation',
-  jetleaf_resource: '/docs/ecosystem/resource',
+  jetleaf_resource: '/docs/ecosystem/caching',
   jetleaf_scheduling: '/docs/ecosystem/scheduling',
   jetleaf_monitor: '/docs/ecosystem/actuator',
 };

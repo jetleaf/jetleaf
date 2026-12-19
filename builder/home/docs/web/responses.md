@@ -42,7 +42,7 @@ The built-in handlers, in the order they are tried:
 
 | Handler | Handles |
 | --- | --- |
-| `JsonReturnValueHandler` | Non-null objects that are not `String` or `ResponseBody`, plus any `Map`, `List` or `Iterable`. |
+| `JsonReturnValueHandler` | Any non-null object in a `@RestController` (except `String` and `ResponseBody`), and any `Map`, `List` or `Iterable` anywhere. |
 | `StringReturnValueHandler` | A non-null `String` that does not start with `redirect:`. |
 | `ResponseBodyReturnValueHandler` | Any `ResponseBody`. |
 | `PageViewReturnValueHandler` | Any `PageView` except `RedirectView`. |

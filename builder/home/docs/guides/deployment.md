@@ -364,4 +364,4 @@ Roll the binary forward and back by image tag. Configuration changes should be d
 - **Request failures** should be shaped by `@RestControllerAdvice` handlers. See [Error handling](../web/error-handling.md).
 - **Outbound calls** need explicit timeouts and retries. Configure `RestClient` timeouts and apply `@Retryable` only to idempotent operations with bounded attempts. See [REST client](../web/rest-client.md) and [Retry](../ecosystem/retry.md).
 - **Scheduled work** multiplies across replicas. Run schedulers on one instance, or use a coordination mechanism so each replica does not repeat the same job. See [Scheduling](../ecosystem/scheduling.md).
-- **Rate limits and caches** live in process by default. For multiple replicas, back `CacheStorage` and `RateLimitStorage` with a shared store such as Redis. See [Caching and rate limiting](../ecosystem/resource.md).
+- **Rate limits and caches** live in process by default. For multiple replicas, back `CacheStorage` and `RateLimitStorage` with a shared store such as Redis. See [Caching](../ecosystem/caching.md) and [rate limiting](../ecosystem/rate-limiting.md).

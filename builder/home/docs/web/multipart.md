@@ -34,7 +34,7 @@ class UploadController {
   @PostMapping(path: '/upload')
   Future<ResponseBody<Map<String, Object>>> upload(
     @RequestPart(value: 'logo') MultipartFile logo,
-    @RequestPart(value: 'caption', required: false) String? caption,
+    @RequestPart(value: 'caption') String caption,
   ) async {
     final filename = logo.getOriginalFilename();
     final bytes = await logo.getInputStream().readAll();

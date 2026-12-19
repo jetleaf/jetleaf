@@ -442,7 +442,7 @@ Future<Page<Product>> list(Pageable pageable) => _repository.findAll(pageable);`
         ],
       },
     ],
-    seeAlso: [{ label: 'Resource reference', to: '/docs/ecosystem/resource' }],
+    seeAlso: [{ label: 'Resource reference', to: '/docs/ecosystem/caching' }],
   },
   {
     slug: 'flutter-sharing',

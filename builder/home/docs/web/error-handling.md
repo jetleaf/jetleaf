@@ -102,6 +102,8 @@ class ApiExceptionHandler {
 
 `@ExceptionHandler` takes a single `Object`: a type, a `ClassType<T>()`, an iterable of them, or `null` to infer the type from the handler method's parameter. A handler method receives the thrown exception as a parameter and returns a `ResponseBody` or any value the return value handlers understand.
 
+`@ExceptionHandler` methods are discovered on advice classes only, not on ordinary controllers. Put them in a `@ControllerAdvice` or `@RestControllerAdvice` class.
+
 `@Catch` is an alternative with the same value forms:
 
 ```dart
@@ -187,8 +189,10 @@ For cross-cutting error mapping outside controller advice, implement `ExceptionR
 
 ```dart title="lib/domain_exception_resolver.dart"
 @Service()
-@Order(0)
-class DomainExceptionResolver implements ExceptionResolver {
+class DomainExceptionResolver implements ExceptionResolver, Ordered {
+  @override
+  int getOrder() => 0;
+
   @override
   List<MediaType> getSupportedMediaTypes() => [MediaType.APPLICATION_JSON];
 

@@ -87,7 +87,7 @@ Scope rules with `requestMatcher(path, {method: 'GET'})` or `requestMatchers([..
 - **CSRF** is enabled on stateful browser chains. Keep it on for cookie authentication; disable it only on token-only APIs with `csrf((csrf) => csrf.disable())`. With double-submit cookies, clients must send the CSRF cookie value in the configured header.
 - **CORS** is added when configured through `cors(...)` with a `CorsConfiguration`.
 - **Security headers** are set with `headers(SecurityHeadersConfig(...))`.
-- **Rate limiting** for filter-chain requests uses `RateLimitConfig(capacity, refillTokens, refillPeriod, trustedProxies)`. For per-method quotas, see [Caching and rate limiting](../ecosystem/resource.md).
+- **Rate limiting** for filter-chain requests uses `RateLimitConfig(capacity, refillTokens, refillPeriod, trustedProxies)`. For per-method quotas, see [Rate limiting](../ecosystem/rate-limiting.md).
 
 ## Sessions
 

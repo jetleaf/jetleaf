@@ -117,7 +117,7 @@ Read a request body once: `final text = await request.getBody().readAsString();`
 
 ## `UriBuilder`
 
-`UriBuilder.build(template, variables, queryParams)` expands `{name}` placeholders and merges query parameters (query parameters win on duplicate keys). `SimpleUriBuilder` is the default implementation, used by the REST client and by `RouterBuilder`.
+`UriBuilder.build(template, variables, queryParams)` expands `{name}` placeholders and merges query parameters (query parameters win on duplicate keys). `SimpleUriBuilder` is the default implementation and the default used by the REST client.
 
 ```dart
 final uri = const SimpleUriBuilder().build(

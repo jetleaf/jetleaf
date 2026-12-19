@@ -27,9 +27,8 @@ There is no model binder. Customization happens through a `Converter` for a cust
 | `@RequestPart` | Multipart part (file or field) | `@RequestPart(value: 'logo') MultipartFile? logo` | `value`, `required`, `contentType`, `maxSize` |
 | `@MatrixVariable` | Path segment matrix variables | `@MatrixVariable(value: 'color') String color` | `value`, `pathVar`, `required`, `defaultValue` |
 | `@RequestAttribute` | Request attributes | `@RequestAttribute(value: 'traceId') String traceId` | `value`, `required`, `defaultValue` |
-| `@SessionAttribute` | Session attributes | `@SessionAttribute(value: 'user') User user` | `value`, `required`, `defaultValue` |
 
-All of these constructors take named arguments. `@SessionAttribute` is currently declared with `@Target({TargetKind.method})`, so the analyzer rejects it on a parameter until that target is widened; prefer reading the session from an injected `ServerHttpRequest`.
+All of these constructors take named arguments. There is also a `@SessionAttribute` annotation with a resolver, but it is currently declared with `@Target({TargetKind.method})`, so the analyzer rejects it on a parameter. Read the session from an injected `ServerHttpRequest` instead.
 
 Handlers can also declare a `ServerHttpRequest`, `ServerHttpResponse`, `WebRequest`, `View` context or `PageView` parameter, which the framework resolvers supply directly.
 

@@ -95,7 +95,7 @@ Each shorthand extends `RequestMapping` and fixes `method` (`HttpMethod.GET`, `P
 A handler method can declare:
 
 - Any supported request parameter annotation: `@PathVariable`, `@RequestParam`, `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`, `@MatrixVariable`, `@RequestAttribute`, `@SessionAttribute` (declared method-target only for now).
-- `ServerHttpRequest`, `ServerHttpResponse`, `WebRequest`, a `View` context or a `PageView` directly.
+- `ServerHttpRequest`, `ServerHttpResponse`, `WebRequest`, a `ViewContext` or a `PageView` directly.
 
 It can return:
 
