@@ -7,6 +7,12 @@ description: Pod initialization and destruction hooks, application lifecycle eve
 
 Jetleaf drives a deterministic startup and shutdown sequence. Understanding the order helps you place initialization, warm-up, and cleanup logic in the right place.
 
+## How the lifecycle is driven
+
+The application runs a fixed sequence of phases. Each phase publishes an event and invokes the matching hooks on every discovered component. Pod creation happens inside that sequence: definitions are loaded, singletons are instantiated and wired, post-construct hooks run, then the runners and the server start.
+
+Shutdown is the reverse, with destruction in reverse dependency order. Hooks are awaited, so an async `@PostConstruct` delays the rest of startup. Long work belongs in `@OnApplicationReady` or a runner when it does not need to block readiness.
+
 ## Pod lifecycle hooks
 
 These annotations run for individual pods at well-defined points:
@@ -18,7 +24,7 @@ These annotations run for individual pods at well-defined points:
 | `@PreDestroy` | During context close, before the pod is discarded. | Flush buffers, close clients, stop background workers. |
 | `@Cleanup` | During destruction, after `@PreDestroy` methods. | Release auxiliary resources. |
 
-```dart
+```dart title="lib/cache_manager.dart"
 @Component()
 class CacheManager {
   final Map<String, Object?> _entries = {};
@@ -40,7 +46,7 @@ Hook methods may be synchronous or asynchronous. Jetleaf awaits `Future` results
 
 You can also implement interfaces instead of (or in addition to) annotations:
 
-```dart
+```dart title="lib/payment_gateway.dart"
 @Service()
 class PaymentGateway implements InitializingPod, DisposablePod {
   bool _connected = false;
@@ -77,7 +83,7 @@ Application-level hooks run once per application context. They are discovered on
 
 `@OnApplicationStarting` methods may accept no arguments, a `ConfigurableBootstrapContext`, the main `Class<Object>`, or both. `@OnApplicationStarted` methods may accept a context and startup `Duration`.
 
-```dart
+```dart title="lib/startup_reporter.dart"
 @Service()
 class StartupReporter {
   @OnApplicationStarting()
@@ -99,11 +105,24 @@ class StartupReporter {
 }
 ```
 
+## Where to put what
+
+| Goal | Hook |
+| --- | --- |
+| Validate configuration | `@PostConstruct` |
+| Warm a cache | `@PostConstruct` or `@OnApplicationReady` |
+| Start consuming a queue | `@OnApplicationReady` or a runner |
+| Run a migration | `CommandLineRunner` |
+| Record a startup metric | `@OnApplicationStarted` |
+| Flush buffers | `@PreDestroy` |
+| Stop a worker | `@PreDestroy` or `DisposablePod` |
+| Report a startup failure | `@OnApplicationFailed` |
+
 ## Runners
 
 Batch and CLI applications can execute logic after the context is ready by implementing `CommandLineRunner` or `ApplicationRunner`. Both run before the process exits; when a web server is present they run after it starts listening.
 
-```dart
+```dart title="bin/migrate.dart"
 @JetleafApplicationStarter()
 class MigrationApplication implements CommandLineRunner {
   final MigrationService _migrations;
@@ -122,7 +141,7 @@ Use `@Order(n)` to sequence multiple runners. Lower values run first. Runners re
 
 For a pure CLI application, select `ApplicationType.NONE`:
 
-```dart
+```dart title="bin/main.dart"
 final app = JetleafApplication(CliTask());
 app.setApplicationType(ApplicationType.NONE);
 await app.create(args, null);
@@ -140,7 +159,7 @@ On `SIGINT` or `SIGTERM`, `JetleafApplication` initiates an orderly shutdown:
 4. Publishes stopped events and invokes `@OnApplicationStopped`.
 5. Closes the logging subsystem and completes.
 
-```dart
+```dart title="bin/main.dart"
 final context = await JetleafApplication.run(MyApplication(), args);
 // context is running...
 
@@ -155,3 +174,14 @@ You can also exit through `JetleafApplication.exit(context, generators)` from te
 If startup throws, the context cleans up already-created singletons, invokes `@OnApplicationFailed` hooks, logs the failure with stack trace, and rethrows so the process exits non-zero. Keep initialization logic idempotent and close partial resources in `try`/`catch` inside hooks where necessary.
 
 For exception handling during request processing, see [Error handling](../web/error-handling.md).
+
+## When a hook does not run
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `@PostConstruct` never runs | Stale build, or the pod was never created because it is lazy | Rebuild, or resolve the pod |
+| `@PreDestroy` is skipped | The process was killed with `SIGKILL` | Send `SIGTERM` and keep cleanup short |
+| A runner is not called | It is not a registered pod | Check scanning and the class |
+| A hook runs twice | Both the annotation and the interface are present | Keep one |
+| Startup hangs | A long async `@PostConstruct` | Move the work to ready or a runner |
+| `@OnApplicationReady` never fires | Startup failed | Read the failure log and `@OnApplicationFailed` |
