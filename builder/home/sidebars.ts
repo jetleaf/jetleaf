@@ -149,6 +149,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'deployment/configuration',
         'deployment/containers',
+        'deployment/cloud',
       ],
     },
     {
