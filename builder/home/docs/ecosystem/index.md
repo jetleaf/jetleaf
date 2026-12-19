@@ -14,7 +14,7 @@ Jetleaf is split into packages. You add the capabilities your service needs, and
 | `jetleaf_scheduling` | `@EnableScheduling`, `@Scheduled`, cron triggers, task scheduling | [Scheduling](./scheduling.md) |
 | `jetleaf_retry` | `@Retryable`, backoff policies, `@Recover` | [Retry](./retry.md) |
 | `jetleaf_validation` | Validation constraints on method parameters and fields | [Validation](./validation.md) |
-| `jetleaf_security` | Authentication, authorization, JWT, OAuth2/OIDC, filter chains | [Security](./security.md) |
+| `jetleaf_security` | Authentication, authorization, JWT, OAuth2/OIDC, filter chains | [Security](../security/overview.md) |
 | `jetleaf_resource` | Declarative caching, cache eviction, rate limiting | [Caching and rate limiting](./resource.md) |
 | `jetleaf_actuator` | Memory readings, performance tracking, monitoring reports | [Monitoring](./actuator.md) |
 

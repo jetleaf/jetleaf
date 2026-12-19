@@ -175,7 +175,7 @@ const config: Config = {
             { label: 'Package Overview', to: '/docs/ecosystem' },
             { label: 'Jetson', to: '/docs/ecosystem/jetson' },
             { label: 'JTL Templates', to: '/docs/ecosystem/jtl' },
-            { label: 'Security', to: '/docs/ecosystem/security' },
+            { label: 'Security', to: '/docs/security/overview' },
             { label: 'Actuator', to: '/docs/ecosystem/actuator' },
           ],
         },
