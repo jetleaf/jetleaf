@@ -7,6 +7,17 @@ description: Declare REST controllers, web controllers, and request mappings wit
 
 Controllers are classes annotated with `@Controller` or `@RestController`. Methods annotated with `@GetMapping`, `@PostMapping`, `@PutMapping`, `@PatchMapping`, `@DeleteMapping`, or the general `@RequestMapping` become request handlers.
 
+## How controllers are registered
+
+A controller is a pod. Component scanning finds the stereotype annotation, and the generated AOT metadata records its class, mappings and handler methods. At startup the route registry is populated from that metadata.
+
+Two consequences follow:
+
+- A controller that is not scanned is not a controller, even if it has mapping annotations. Check the package scope and the generated registry.
+- Registering the same HTTP method and path twice fails at startup instead of choosing one silently.
+
+Because routes are generated, adding or renaming a mapping requires `jl build` (or `jl dev`, which rebuilds). A stale build is the usual reason a new route returns `404`.
+
 ## `@RestController` vs `@Controller`
 
 | Annotation | Return values | Typical use |
@@ -16,7 +27,7 @@ Controllers are classes annotated with `@Controller` or `@RestController`. Metho
 
 Both accept an optional base path and an optional `ignoreContextPath` flag:
 
-```dart
+```dart title="lib/user_controller.dart"
 @RestController('/api/users')
 class UserController {}
 
@@ -28,7 +39,7 @@ When no base path is given, class-level `@RequestMapping(path: ...)` can be used
 
 ## Mapping annotations
 
-```dart
+```dart title="lib/article_controller.dart"
 @RestController('/api/articles')
 class ArticleController {
   final ArticleService _articles;
@@ -78,6 +89,23 @@ Each shorthand extends `RequestMapping` and fixes `method` (`HttpMethod.GET`, `P
 
 `@RequestMapping(method: HttpMethod.ANY, path: ...)` handles any method when needed.
 
+## Handler method shape
+
+A handler method can declare:
+
+- Any supported request parameter annotation: `@PathVariable`, `@RequestParam`, `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`, `@MatrixVariable`, `@SessionAttribute`, `@RequestAttribute`.
+- `ServerHttpRequest` and `ServerHttpResponse` directly.
+- A validated DTO via `@RequestBody() @Validated()`.
+
+It can return:
+
+- A plain object for serialization (in a `@RestController`).
+- `ResponseBody<T>` for an explicit status and headers.
+- `void` or `Future<void>` when it writes the response itself.
+- A view name, `PageView`, or `Renderable` (in a `@Controller`).
+
+The adapter picks the return value handler from the return type. A method that returns `String` in a REST controller writes text, not JSON. Return a `Map` or an object when you mean JSON.
+
 ## Path patterns
 
 Path patterns support literal segments and `{variable}` placeholders:
@@ -93,11 +121,28 @@ Path patterns support literal segments and `{variable}` placeholders:
 - Registering two handlers for the same method and path fails at startup.
 - Trailing slashes are normalized. Query strings are not part of path matching.
 
+### Matching precedence
+
+When several routes match, the more specific one wins:
+
+1. An exact method match beats a mapping declared with `HttpMethod.ANY`.
+2. A literal segment beats a placeholder: `/articles/latest` beats `/articles/{id}`.
+3. A longer, more specific pattern beats a shorter one.
+
+```text
+GET /api/articles/latest
+
+/api/articles/latest   <- matched
+/api/articles/{id}     <- not invoked
+```
+
+Do not rely on registration order. Make the patterns unambiguous, and remember that a placeholder with a regex (`{id:[0-9]+}`) is more specific than one without.
+
 ### Regex path variables
 
 A placeholder may include a regular expression to constrain the segment:
 
-```dart
+```dart title="lib/article_controller.dart"
 @GetMapping(path: '/{id:[0-9]+}')
 Article getByNumericId(@PathVariable(value: 'id') String id) => _articles.findById(id);
 ```
@@ -108,7 +153,7 @@ If the segment does not match, the route does not match and Jetleaf responds wit
 
 `@RequestMapping` can also be placed on the class to define a base path:
 
-```dart
+```dart title="lib/order_controller.dart"
 @RestController()
 @RequestMapping(path: '/api/orders', method: HttpMethod.GET)
 class OrderController {
@@ -123,7 +168,7 @@ Method-level paths are appended to the class-level path. Method-level mappings o
 
 Annotate a handler or a controller with `@ResponseStatus(HttpStatus.ACCEPTED)` to set the HTTP status when the method returns normally:
 
-```dart
+```dart title="lib/import_controller.dart"
 @PostMapping(path: '/import')
 @ResponseStatus(HttpStatus.ACCEPTED)
 Future<ImportJob> startImport(@RequestBody() ImportRequest request) {
@@ -137,7 +182,7 @@ Future<ImportJob> startImport(@RequestBody() ImportRequest request) {
 
 `@CrossOrigin` configures CORS for one controller or method without touching global configuration:
 
-```dart
+```dart title="lib/public_controller.dart"
 @RestController('/api/public')
 @CrossOrigin(
   origins: ['https://app.example.com'],
@@ -155,7 +200,7 @@ Global CORS is covered in [Middleware](./middleware.md#cors).
 
 Add `jetleaf_validation` constraints to DTOs and annotate the body parameter with `@Validated()` to validate request bodies before the controller method runs:
 
-```dart
+```dart title="lib/article_controller.dart"
 class CreateArticle {
   @NotBlank()
   String title;
@@ -180,7 +225,7 @@ A validation failure throws `ConstraintViolationException`, which is reported by
 
 For cases where annotations are not enough, such as dynamic route registration from data, register routes through the router:
 
-```dart
+```dart title="lib/health_routes.dart"
 @Service()
 class HealthRoutes {
   final RouterRegistry _routes;
@@ -199,7 +244,7 @@ class HealthRoutes {
 
 Exceptions thrown from handler methods are resolved by controller advice and exception resolvers. A handler can also return a `ResponseBody` with an error status directly:
 
-```dart
+```dart title="lib/article_controller.dart"
 @GetMapping(path: '/{id}')
 Future<ResponseBody<Article>> get(@PathVariable(value: 'id') String id) async {
   final article = await _articles.findById(id);
@@ -211,3 +256,23 @@ Future<ResponseBody<Article>> get(@PathVariable(value: 'id') String id) async {
 ```
 
 Prefer throwing an `HttpException` (for example `NotFoundException`) and handling it centrally so every endpoint produces a consistent error shape. See [Error handling](./error-handling.md).
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `404` for a new route | Stale generated registry | Run `jl build` |
+| Startup fails with a duplicate route | Two handlers for the same method and path | Remove or narrow one |
+| `405 Method Not Allowed` | Path matches, method does not | Add the method or change the mapping |
+| `415 Unsupported Media Type` | `Content-Type` not in `consumes` | Send the right type or widen `consumes` |
+| `406 Not Acceptable` | `Accept` not in `produces` | Offer the type or change the client |
+| `400` for a path variable | Conversion failed | Send a value the declared type accepts |
+| Handler never runs | A filter short-circuited the request | Check filter order and logs |
+
+## Related documentation
+
+- [Web overview](./overview.md)
+- [Request handling](./request-handling.md)
+- [Responses](./responses.md)
+- [Middleware](./middleware.md)
+- [Error handling](./error-handling.md)
