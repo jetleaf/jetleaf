@@ -200,7 +200,7 @@ class MyTlsContextFactory implements IoWebServerSecurityContextFactory {
 
 Even behind a proxy, keep `server.host` scoped to the proxy network. Never expose the plain HTTP port directly.
 
-If the app sits behind a reverse proxy, make sure forwarded headers are handled consistently by the proxy. For CORS, register the public origins in your web/security configuration rather than allowing `*` with credentials. See [Middleware](../web/middleware.md) and [Security](../ecosystem/security.md).
+If the app sits behind a reverse proxy, make sure forwarded headers are handled consistently by the proxy. For CORS, register the public origins in your web/security configuration rather than allowing `*` with credentials. See [Middleware](../web/middleware.md) and [Security](../security/overview.md).
 
 ## 5. Provide a health endpoint
 

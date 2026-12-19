@@ -62,6 +62,14 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Security',
+      link: { type: 'doc', id: 'security/overview' },
+      items: [
+        'security/overview',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Ecosystem',
       link: { type: 'doc', id: 'ecosystem/index' },
       items: [
@@ -71,7 +79,6 @@ const sidebars: SidebarsConfig = {
         'ecosystem/scheduling',
         'ecosystem/retry',
         'ecosystem/validation',
-        'ecosystem/security',
         'ecosystem/resource',
         'ecosystem/actuator',
       ],

@@ -49,7 +49,7 @@ const pillars: Array<{
     title: 'Jetleaf is secure',
     art: 'secure',
     body: 'Dependencies are resolved and routes are registered before the application serves traffic, so wiring mistakes fail closed at startup. jetleaf_security adds authentication providers, JWT and OAuth2, filter chains, method security and modern password hashing. Passwords use Argon2id, BCrypt or PBKDF2 through a delegating encoder. Secrets come from the environment, not source.',
-    to: '/docs/ecosystem/security',
+    to: '/docs/security/overview',
     link: 'Security reference',
   },
   {

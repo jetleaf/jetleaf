@@ -61,7 +61,7 @@ export function displayName(name: string): string {
 
 export const docsByPackage: Record<string, string> = {
   jetleaf_web: '/docs/web/overview',
-  jetleaf_security: '/docs/ecosystem/security',
+  jetleaf_security: '/docs/security/overview',
   jetleaf_retry: '/docs/ecosystem/retry',
   jetleaf_data: '/docs/data/overview',
   jetleaf_validation: '/docs/ecosystem/validation',

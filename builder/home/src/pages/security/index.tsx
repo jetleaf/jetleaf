@@ -57,27 +57,27 @@ export default function PlatformSecurity() {
 
       <PageSection title="What you get">
         <CardGrid>
-          <Card title="Authentication" to="/docs/ecosystem/security">
+          <Card title="Authentication" to="/docs/security/overview">
             ProviderManager, DaoAuthenticationProvider, UserDetailsService and
             custom providers.
           </Card>
-          <Card title="JWT and OAuth2" to="/docs/ecosystem/security">
+          <Card title="JWT and OAuth2" to="/docs/security/overview">
             HMAC token providers, claim extraction, validators, JWK sets and
             provider-specific OAuth2 flows.
           </Card>
-          <Card title="Authorization" to="/docs/ecosystem/security">
+          <Card title="Authorization" to="/docs/security/overview">
             URL rules with roles and authorities, plus PreAuthorize,
             PostAuthorize, Secured and RolesAllowed.
           </Card>
-          <Card title="Password hashing" to="/docs/ecosystem/security">
+          <Card title="Password hashing" to="/docs/security/overview">
             A delegating encoder with Argon2id, BCrypt and PBKDF2, including
             async variants.
           </Card>
-          <Card title="Sessions and CSRF" to="/docs/ecosystem/security">
+          <Card title="Sessions and CSRF" to="/docs/security/overview">
             Stateless, never, ifRequired or always sessions, with CSRF and CORS
             configured per chain.
           </Card>
-          <Card title="Authentication events" to="/docs/ecosystem/security">
+          <Card title="Authentication events" to="/docs/security/overview">
             Success and failure events that any listener pod can observe.
           </Card>
         </CardGrid>
@@ -157,7 +157,7 @@ export default function PlatformSecurity() {
         <NextLinks
           links={[
             { label: 'Authentication guide', to: '/docs/guides/authentication' },
-            { label: 'Security reference', to: '/docs/ecosystem/security' },
+            { label: 'Security reference', to: '/docs/security/overview' },
           ]}
         />
       </PageSection>
