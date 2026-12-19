@@ -2,6 +2,7 @@ import React from 'react';
 import Link from '@docusaurus/Link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import rehypeRaw from 'rehype-raw';
 import CodeWindow from '@site/src/components/CodeWindow';
 
 type CodeProps = {
@@ -31,6 +32,7 @@ export default function Markdown({ children }: { children: string }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
+      rehypePlugins={[rehypeRaw]}
       components={{
         pre: Pre,
         a: ({ href = '', children: linkChildren }) => {
