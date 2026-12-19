@@ -151,6 +151,7 @@ const sidebars: SidebarsConfig = {
         'cookbook/data/pagination',
         'cookbook/http/file-uploads',
         'cookbook/http/cors-csrf',
+        'cookbook/http/csv-export',
         'cookbook/security/jwt-login',
       ],
     },
