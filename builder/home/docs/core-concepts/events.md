@@ -7,11 +7,17 @@ description: Publish and listen to application events with @EventListener, Event
 
 Jetleaf includes a lightweight, decoupled event bus. Components publish events to the application context and listeners receive them by type. Framework lifecycle changes, repository operations, retries, and hot reloads are all delivered as events.
 
+## How delivery works
+
+Listeners are discovered from generated metadata at startup. Each one declares the event type it handles, either from its method parameter or from `EventType<T>`. The bus keeps them sorted by `@Order` and, on publish, invokes every listener whose type accepts the event.
+
+Delivery is synchronous by default: `publishEvent` awaits the listeners before it returns. An exception thrown by a listener reaches the publisher, so a listener that must not fail the caller has to catch and log.
+
 ## Defining an event
 
 Extend `ApplicationEvent`:
 
-```dart
+```dart title="lib/order_placed_event.dart"
 class OrderPlacedEvent extends ApplicationEvent {
   final String orderId;
   final double total;
@@ -30,7 +36,7 @@ class OrderPlacedEvent extends ApplicationEvent {
 
 Inject the application context or event bus and call `publishEvent`:
 
-```dart
+```dart title="lib/checkout_service.dart"
 @Service()
 class CheckoutService {
   final ApplicationEventBus _events;
@@ -50,7 +56,7 @@ Events are delivered after the current operation completes; listeners run before
 
 Annotate a method with `@EventListener()`. The method accepts either zero arguments or a single argument of the event type.
 
-```dart
+```dart title="lib/order_notifications.dart"
 @Service()
 class OrderNotifications {
   @EventListener()
@@ -82,7 +88,7 @@ The parameter type determines what the listener receives. You can subscribe to m
 | `RepositoryEvent` | Repository operations emit entity events (data module). |
 | `RetryEvent` | Retry attempts and exhaustion (retry module). |
 
-```dart
+```dart title="lib/lifecycle_observer.dart"
 @Service()
 class LifecycleObserver {
   @EventListener(EventType<ContextClosedEvent>())
@@ -96,7 +102,7 @@ class LifecycleObserver {
 
 For infrastructure components, implement `ApplicationEventListener<E>`:
 
-```dart
+```dart title="lib/order_projection.dart"
 @Service()
 class OrderProjection implements ApplicationEventListener<OrderPlacedEvent> {
   @override
@@ -110,7 +116,7 @@ class OrderProjection implements ApplicationEventListener<OrderPlacedEvent> {
 
 When several listeners react to the same event and order matters, annotate them with `@Order(n)`. Lower values run first.
 
-```dart
+```dart title="lib/audit_listeners.dart"
 @Service()
 @Order(10)
 class AuditListener {
@@ -132,7 +138,7 @@ By default listeners execute in the publisher's flow. Keep listener work short. 
 
 ## Async-safe publication example
 
-```dart
+```dart title="lib/order_service.dart"
 @Service()
 class OrderService {
   final ApplicationEventBus _events;
@@ -148,6 +154,24 @@ class OrderService {
 
 If a listener throws, the exception propagates to the publisher. Decide deliberately whether failures should roll back the publishing operation; when they should not, catch and log inside the listener.
 
+## Designing events
+
+- Name an event for something that already happened: `OrderPlaced`, not `PlaceOrder`.
+- Carry the identifiers and data a listener needs, not a mutable entity.
+- Several listeners may consume one event. Do not add fields that only one of them cares about.
+- In-process events are not durable. If a reaction must survive a crash, write it to a queue or outbox, or use a broker.
+
 ## Events and hot reload
 
 `HotReloadEvent` carries a `HotReloadDelta` describing modified classes and assets. See [Hot reload](./hot-reload.md) for the coordination APIs.
+
+## When an event does not arrive
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Listener never runs | Stale build, or the parameter type does not match | Run `jl build` and check the type |
+| The publisher throws | A listener threw | Catch and log inside the listener |
+| Listener order is wrong | No `@Order` | Add it |
+| The event is handled twice | Both the annotation and the interface are registered | Keep one |
+| The request is slow | Long synchronous listener | Hand the work to an executor or scheduler |
+| The event is lost after a crash | The bus is in-process | Use a broker or an outbox |
