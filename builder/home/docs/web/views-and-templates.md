@@ -7,6 +7,17 @@ description: Render server-side HTML with view controllers, @WebView, Renderable
 
 Jetleaf supports server-rendered HTML alongside REST APIs. A view is an object that renders request data to a string or template path. Views are discovered either from `@WebView` classes or from `@Controller` methods, and templates are rendered with the **JTL** (Jetleaf Template Language) engine.
 
+## How a view is rendered
+
+A handler that returns a view does not write HTML itself. The return value handler recognises the view type, and rendering happens in two stages:
+
+1. **Resolve the descriptor.** For `PageView`, that means the template path plus model attributes. For `RenderableView`, it is the HTML string the view built.
+2. **Render.** The JTL engine loads the template and evaluates it against the model.
+
+The result is written as the response body with the negotiated content type, usually `text/html`. If the template cannot be resolved, the `PageView` fallback is used when configured. Otherwise the failure reaches exception resolution.
+
+Views and REST responses share the dispatcher, the filter chain and content negotiation. Only the return value handler differs.
+
 ## Ways to render HTML
 
 | Approach | Base | Best for |
@@ -20,7 +31,7 @@ Jetleaf supports server-rendered HTML alongside REST APIs. A view is an object t
 
 Extend `RenderableView` and implement `render(ViewContext context)` returning a full HTML string:
 
-```dart
+```dart title="lib/welcome_view.dart"
 @WebView('/welcome')
 final class WelcomeView extends RenderableView {
   @override
@@ -41,7 +52,7 @@ final class WelcomeView extends RenderableView {
 
 The route is mapped with `GET` by default. Set a different method with the second/third arguments:
 
-```dart
+```dart title="lib/subscribe_view.dart"
 @WebView('/subscribe', false, HttpMethod.POST)
 final class SubscribeView extends RenderableView { /* ... */ }
 ```
@@ -52,7 +63,7 @@ final class SubscribeView extends RenderableView { /* ... */ }
 
 Extend `RenderableWebView` to render a JTL template and populate its model:
 
-```dart
+```dart title="lib/forgot_password_view.dart"
 @WebView('/forgot-password/{email}')
 final class ForgotPasswordView extends RenderableWebView {
   @override
@@ -69,7 +80,7 @@ final class ForgotPasswordView extends RenderableWebView {
 
 `PageView` is a fluent view descriptor:
 
-```dart
+```dart title="lib/profile_controller.dart"
 PageView('templates/users/profile')
   ..addAttribute('user', user)
   ..addAttribute('isEditable', canEdit)
@@ -103,7 +114,7 @@ PageView('templates/users/profile')
 
 Annotate a class with `@Controller` and return a view name or `PageView`:
 
-```dart
+```dart title="lib/home_controller.dart"
 @Controller()
 class HomeController {
   final ArticleService _articles;
@@ -149,7 +160,7 @@ Templates use `{{ expression }}` for escaped interpolation and blocks for contro
 
 For emails, reports, or previews, render JTL outside the web layer:
 
-```dart
+```dart title="lib/email_renderer.dart"
 final jtl = JtlFactory();
 final template = JtlTemplate('templates/email.jtl', {
   'name': 'Ada',
@@ -157,6 +168,33 @@ final template = JtlTemplate('templates/email.jtl', {
 });
 final html = jtl.render(template, AssetResource(templateSource)).getRenderedContent();
 ```
+
+## Control flow in JTL
+
+```html title="resources/templates/articles.jtl"
+{{#if articles}}
+  <ul>
+  {{#each articles}}
+    <li>{{@index}}. <a href="/articles/{{slug}}">{{title}}</a></li>
+  {{/each}}
+  </ul>
+{{/if}}
+```
+
+`@index`, `@first` and `@last` are available inside `{{#each}}`. `{{#if}}` renders its block when the value is present and truthy. Partials and includes compose layouts.
+
+## When a template is missing
+
+`PageView` can carry a fallback path and status:
+
+```dart title="lib/profile_controller.dart"
+PageView('templates/users/profile')
+  ..addAttribute('user', user)
+  ..setRedirectPath('templates/errors/access-denied')
+  ..setRedirectStatus(HttpStatus.FORBIDDEN);
+```
+
+Without a fallback, a typo in a template path surfaces through the exception resolvers, which can look like a `500` rather than a `404`. Check the path before you check the controller.
 
 ## Static assets
 
@@ -167,3 +205,22 @@ Serve CSS, images, and client scripts from your resources or through a dedicated
 - Rely on JTL's default HTML escaping for every untrusted value. Do not bypass it with raw output unless the value is trusted markup.
 - Embed the CSRF token from the request attribute in forms when CSRF protection is enabled.
 - Keep view templates free of business rules; prepare data in the controller or service and pass it as attributes.
+
+## Common mistakes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `500` for a page | Template path is wrong or the template is missing | Check the path and its extension |
+| Blank value in the page | Attribute was never added | Add it with `addAttribute` in the controller |
+| Markup appears as text | The value was escaped, correctly | Do not bypass escaping for user input |
+| XSS in a page | Raw output used on untrusted data | Escape by default and sanitize trusted markup |
+| Logic creeping into templates | Decisions made in JTL | Compute in the controller and pass the result |
+| JSON instead of HTML | Handler is in a `@RestController` | Use `@Controller` or a view class |
+
+## Related documentation
+
+- [Web overview](./overview.md)
+- [Controllers](./controllers.md)
+- [Responses](./responses.md)
+- [Error handling](./error-handling.md)
+- [JTL](../ecosystem/jtl.md)
