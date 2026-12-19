@@ -132,9 +132,3 @@ class UploadAdvice {
 - Store uploads outside the served web root, or serve them through an
   authorization check.
 - Authenticate the endpoint before parsing a large body where possible.
-
-## Summary
-
-`@RequestPart` binds files and fields, `MultipartFile` reads and streams them,
-and `jetleaf.web.multipart.*` controls limits, thresholds and storage. The
-parser is off unless the request is actually multipart.

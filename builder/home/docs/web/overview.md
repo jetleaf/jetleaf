@@ -150,12 +150,3 @@ Report getReport() => Report.current();
 
 If no converter can write the negotiated type, the server responds with
 `406 Not Acceptable`.
-
-## Summary
-
-- `@RestController` maps a class, mapping annotations map methods.
-- Parameters are bound by annotation, not by position.
-- The default port is 8080 and the default host is `localhost`.
-- CORS and CSRF are opt-in.
-- The web layer is request/response. For streaming transports, see the SSE and
-  WebSocket packages in the ecosystem.

@@ -183,10 +183,6 @@ One or two sentences: what this page is and who it is for.
 ## Body
 
 ...
-
-## Summary
-
-...
 ```
 
 Pages never include "What you will learn", "Prerequisites", "Next steps" or an
@@ -332,6 +328,7 @@ Before a page is merged:
 - [ ] No marketing adjectives, no "simply" or "just".
 - [ ] Internal links resolve.
 - [ ] The page has no placeholders.
+- [ ] The page has no Summary, Next steps, Prerequisites or edit link.
 - [ ] Length follows the topic, not a template.
 
 ## Validation gate

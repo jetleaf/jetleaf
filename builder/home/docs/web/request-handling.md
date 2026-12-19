@@ -130,6 +130,85 @@ String getContentType(); // optional metadata
 
 `Part` exposes `getBytes()` and `getSize()` for non-file parts. Multipart parsing only runs when the request has `Content-Type: multipart/form-data`; configure size limits with `jetleaf.web.multipart.*` properties.
 
+## A complete binding example
+
+One handler that uses several sources at once:
+
+```dart title="lib/search_controller.dart"
+@RestController('/api/search')
+class SearchController {
+  final SearchService _search;
+
+  SearchController(this._search);
+
+  @GetMapping(path: '/{category}')
+  Future<SearchResult> search(
+    @PathVariable(value: 'category') String category,
+    @RequestParam(value: 'q', required: false) String? query,
+    @RequestParam(value: 'page', required: false, defaultValue: '0') int page,
+    @RequestParam(value: 'tag', required: false) List<String>? tags,
+    @RequestHeader(value: 'Accept-Language', required: false) String? language,
+    @CookieValue(value: 'session_id', required: false) String? sessionId,
+  ) {
+    return _search.run(category, query, page, tags, language, sessionId);
+  }
+}
+```
+
+```bash title="terminal"
+curl 'http://localhost:8080/api/search/books?q=dart&page=2&tag=aot&tag=web' \
+  -H 'Accept-Language: en' \
+  --cookie 'session_id=abc123'
+```
+
+| Parameter | Value | Why |
+| --- | --- | --- |
+| `category` | `books` | Path segment. |
+| `query` | `dart` | Query parameter. |
+| `page` | `2` | Converted from the string to `int`. |
+| `tags` | `[aot, web]` | Repeated parameter bound to a list. |
+| `language` | `en` | Header, matched case-insensitively. |
+| `sessionId` | `abc123` | Cookie. |
+
+Without the query string, the optional values are `null` and `page` is `0` from its default.
+
+## Optional values and defaults
+
+- Parameters are required by default.
+- `required: false` must be paired with a nullable Dart type, or binding fails.
+- `defaultValue` supplies a fallback and makes the parameter optional.
+- A missing required parameter fails the request with `400 Bad Request`.
+- Repeated query parameters bind to `List<T>` or `Set<T>`. Comma-separated values do too.
+
+## Matrix variables
+
+Matrix variables live inside a path segment, after a semicolon:
+
+```dart title="lib/user_controller.dart"
+@GetMapping(path: '/users/{id}')
+User user(
+  @PathVariable(value: 'id') String id,
+  @MatrixVariable('color') String? color,
+) => _users.find(id, color);
+```
+
+```bash title="terminal"
+curl 'http://localhost:8080/users/42;color=red'
+```
+
+## Testing the binding
+
+Assert over HTTP instead of calling the controller directly. That is the only way to catch a wrong annotation name or a missing default.
+
+```dart title="test/search_test.dart"
+final request = await client.getUrl(
+  base.resolve('/api/search/books?q=dart&page=2&tag=aot&tag=web'),
+);
+final response = await request.close();
+
+expect(response.statusCode, 200);
+```
+
 ## Content negotiation for request bodies
 
 `@PostMapping(consumes: [MediaType.APPLICATION_JSON])` (or a list) restricts accepted media types. The converter registry selects an `HttpMessageConverter` that can read the declared parameter type from the request content type. Jetson-based converters handle JSON by default; XML and YAML converters can be configured with the appropriate media types.
