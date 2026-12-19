@@ -1,152 +1,227 @@
 ---
 title: Web overview
-description: How jetleaf_web turns annotated Dart classes into routed HTTP handlers, binds requests, writes responses and resolves errors.
+description: "The architecture of jetleaf_web: the HTTP server, dispatcher, handler mapping and adapters, argument resolution, message conversion, filters, interceptors, exception resolution, views and the REST client."
 sidebar_position: 1
 ---
 
 # Web overview
 
-`jetleaf_web` is the HTTP server and web layer. Annotated Dart classes become
-routes. The module binds request data to method parameters, negotiates content
-types, serializes responses with Jetson, and resolves exceptions through
-controller advice.
+`jetleaf_web` is the package that gives a Jetleaf application an HTTP server and a web programming model. It is not the framework itself, and a CLI application never imports it. When it is present, `ApplicationType` resolves to `WEB` and the application context starts a server as part of its lifecycle.
 
-The module is optional. A CLI application never imports it. It is also built for
-AOT: routes, handlers and message converters are generated at build time, so the
-server does no reflection when it starts.
+The package is more than a router. It owns a server runtime, a dispatch pipeline, a handler model, argument resolution, message conversion, response rendering, a filter and interceptor chain, exception resolution, multipart parsing, server-rendered views and an outbound REST client. This page explains how those responsibilities fit together. Each one has a dedicated page for its API.
 
-## Your first endpoint
+## Where the package fits
 
-Add the package:
+Jetleaf is the framework. `jetleaf_web` is one package in it, alongside `jetleaf_core`, `jetleaf_data`, `jetleaf_security` and the rest. A Jetleaf application is assembled from packages, and the web package plugs into the same application context, environment, event bus and lifecycle as everything else.
 
-```yaml title="pubspec.yaml"
-dependencies:
-  jetleaf: ^2.1.2
-  jetleaf_web: ^2.1.2
-```
+That relationship matters:
 
-A controller is a class with `@RestController`. Its methods are handlers when
-they carry a mapping annotation.
+- The server is a component of the application context, not a separate process.
+- Web configuration comes from the same environment and profiles as the rest of the app.
+- Web components are pods with the same scopes and lifecycle hooks.
+- Server startup and shutdown follow the context lifecycle, including graceful shutdown.
+- The dispatcher publishes server events on the application event bus.
 
-```dart title="lib/main.dart"
-import 'package:jetleaf/jetleaf.dart';
-import 'package:jetleaf_web/jetleaf_web.dart';
+## Architecture at a glance
 
-@RestController('/api/greetings')
-class GreetingController {
-  @GetMapping(path: '/{name}')
-  Map<String, String> greet(@PathVariable(value: 'name') String name) {
-    return {'message': 'Hello, $name!'};
-  }
-}
+The web subsystem is a pipeline. Each part has one job.
 
-@JetleafApplicationStarter()
-class GreetingApplication {}
-
-Future<void> main(List<String> args) async {
-  await JetleafApplication.run(GreetingApplication(), args);
-}
-```
-
-Start the server and call it:
-
-```bash title="terminal"
-dart run bin/main.dart
-curl http://localhost:8080/api/greetings/Ada
-```
-
-```text title="response"
-{"message":"Hello, Ada!"}
-```
-
-`@RestController('/api/greetings')` sets the base path. `@GetMapping` adds
-`/{name}`, and `@PathVariable` names the parameter that receives it. The returned
-map is serialized as JSON because `@RestController` writes the return value to
-the response body.
-
-## What the module provides
-
-| Capability | Where to read |
+| Responsibility | What it does |
 | --- | --- |
-| Controllers, mappings and routing | [Controllers](./controllers.md) |
-| Path variables, query parameters, headers, cookies, bodies, multipart, content negotiation | [Request handling](./request-handling.md) |
-| Return types, `ResponseBody`, status codes, headers | [Responses](./responses.md) |
-| Filters, interceptors, CORS, CSRF | [Middleware](./middleware.md) |
-| Exception advice, exception resolvers, error responses | [Error handling](./error-handling.md) |
-| Outbound HTTP calls with `RestClient` | [REST client](./rest-client.md) |
-| Server-rendered views and JTL templates | [Views and templates](./views-and-templates.md) |
-| File uploads | [Multipart](./request-handling.md) |
+| Server runtime | Binds a socket, accepts connections, turns them into Jetleaf requests and responses, and stops gracefully. |
+| Dispatcher | Receives a request, runs the chain, and finds a handler. |
+| Handler mapping | Decides which registered handler matches the method and path. |
+| Handler adapters | Invoke different handler styles: annotated controllers, framework handlers, route DSL handlers and web views. |
+| Argument resolution | Turns request data into handler method arguments. |
+| Message conversion | Reads request bodies and writes response bodies for supported media types. |
+| Content negotiation | Chooses a response representation from what the client accepts and what the handler can produce. |
+| Return value handling | Turns a handler's return value into a response: body, view, redirect, status or nothing. |
+| Filters | Wrap the entire request, before and after the dispatcher. |
+| Interceptors | Run inside the dispatcher around a matched handler. |
+| Exception resolution | Maps thrown exceptions to an error response. |
+| Views | Render server-side HTML through JTL. |
+| Multipart | Parses file uploads and form parts. |
+| REST client | Makes outbound HTTP calls with the same configuration model. |
 
-## How a request flows
+## The HTTP server
 
-1. **Filters** run around the whole request. CORS, CSRF and the security filter
-   chain live here when those modules are present.
-2. The **dispatcher** matches the method and path against registered routes.
-3. **Interceptors** run before the handler and can short-circuit the request.
-4. **Argument resolvers** fill the method parameters from the path, query
-   string, headers, cookies and body.
-5. The **controller method** runs and returns a value.
-6. **Return value handlers** write the response, choosing a representation
-   through content negotiation.
-7. If a step throws, **exception resolvers** find a matching
-   `@ExceptionHandler` in controller advice or a built-in resolver and write an
-   error response.
+The server runtime is built around `WebServer` and `WebServerFactory`. The default implementation, `IoWebServer` through `IoWebServerFactory`, binds `server.host` and `server.port` from the environment and serves requests through the `ServerDispatcher`. It also exposes its bound URI, which is how tests start an app on port 0 and discover the chosen port.
 
-## Server configuration
+The server participates in the application lifecycle. It starts when the context is ready, and on shutdown it stops accepting connections, drains in-flight work, and releases the socket as part of the context's orderly close.
 
-Web server settings come from configuration properties:
+Web-specific infrastructure is registered by auto-configuration. `ServerContext`, the dispatcher, the multipart resolver, the message converters, the handler mapping and the server factory are pods, and each can be replaced with your own definition when the defaults are wrong.
+
+## Request processing, step by step
+
+1. The server accepts the connection and builds a `ServerHttpRequest` and `ServerHttpResponse`.
+2. The filter chain runs. Filters see the request before any handler exists and the response after the handler finishes.
+3. The dispatcher asks the handler mapping for a handler that matches the HTTP method and path.
+4. Interceptors run before the handler. They can inspect metadata, add attributes, or stop the request.
+5. The handler adapter invokes the handler. It resolves method arguments first.
+6. Argument resolvers read the request and convert each value to the declared parameter type.
+7. For a request body, a message converter reads the body according to the `Content-Type`.
+8. The handler method runs and returns a value.
+9. A return value handler writes the response, possibly negotiating a representation and serializing with Jetson.
+10. Interceptors run after the handler, then the filters unwind.
+11. If anything throws, an exception resolver finds a matching handler and writes an error response instead.
+
+The order is the architecture. A filter can change the request before routing; an interceptor cannot, because routing has already happened. An argument resolver sees one handler parameter; a filter sees the whole exchange.
+
+## Handler mapping and adapters
+
+Controllers are discovered as pods and their mapping annotations are registered in the route registry. `RouteRegistryHandlerMapping` matches an incoming method and path against those registrations. Literal segments win over placeholders, and more specific patterns win over less specific ones. Registering the same method and path twice fails at startup rather than choosing one silently.
+
+A match produces a handler, and an adapter invokes it. The adapter set is what lets one dispatcher serve different handler styles:
+
+- Annotated controller handlers, from `@RestController` and `@Controller`.
+- Framework handlers, such as built-in error and resource handlers.
+- Route DSL handlers registered programmatically.
+- Web view handlers, from `@WebView`.
+
+The adapter is chosen by handler type, not by URL. That is why a controller and a programmatic route can share the same filter chain and content negotiation.
+
+## Method argument resolution
+
+A handler method declares what it needs, and the resolver turns that declaration into a value. Which resolver runs is determined by the parameter's annotations and its Dart type:
+
+- `@PathVariable` reads a URI template variable.
+- `@RequestParam` reads the query string or form data.
+- `@RequestHeader` reads a header, case-insensitively.
+- `@CookieValue` reads a cookie.
+- `@RequestBody` deserializes the body.
+- `@RequestPart` reads a multipart part.
+- `@MatrixVariable`, `@SessionAttribute` and `@RequestAttribute` read their respective stores.
+- A parameter of a server request or response type receives the raw objects.
+
+Conversion happens after extraction. The conversion service turns the string form into the declared type, including enums, dates, durations and collections. A missing required value or a failed conversion becomes a binding failure, which the exception layer reports as `400 Bad Request`.
+
+Customization happens at the edges: a DTO with validation constraints for complex bodies, a `Converter` for a custom type, or your own resolver registration where the framework exposes it.
+
+## Message conversion and content negotiation
+
+Request and response bodies are not strings. They are Dart objects in a particular media type. `HttpMessageConverter` implementations do that translation, and a registry selects one that can read the declared parameter type from the request `Content-Type`, or write the return type for the negotiated response type.
+
+Jetson supplies the default JSON mapping. The web package registers Jetson-based JSON, XML and YAML converters. That is Jetson's role in the web layer: the dispatcher decides which representation is wanted, and the converter uses Jetson to produce or parse the bytes.
+
+Content negotiation chooses the representation. The strategy considers the client's `Accept` header, the media types a mapping declares through `produces`, and what the converters can actually write. If none can be produced, the response is `406 Not Acceptable`. If a request body's `Content-Type` has no readable converter, it is `415 Unsupported Media Type`.
+
+## Return value handling
+
+A handler's return type chooses the response path:
+
+| Return | Result |
+| --- | --- |
+| A plain object from `@RestController` | Serialized body, `200 OK`. |
+| `ResponseBody<T>` | Explicit status, headers and body. |
+| `String` in a view controller | A view name. |
+| `PageView` | A template plus model attributes. |
+| `Renderable` | Rendered HTML. |
+| `void` | An empty response, or whatever the handler wrote directly. |
+| A redirect value | A `3xx` response with a `Location` header. |
+
+`@ResponseStatus` sets a default status for a handler that returns normally. An explicit status in `ResponseBody` wins.
+
+## Filters and interceptors
+
+Both can run code around a request, and they are not interchangeable.
+
+- A **filter** is part of the outer chain. It runs for every request, before routing, and can wrap the request and response. CORS, CSRF and security filters live here. Use a filter for concerns that apply to the exchange itself: authentication, headers, compression, logging, request wrapping.
+- An **interceptor** runs inside the dispatcher around a matched handler. It has access to handler metadata and can use that to make decisions per route. Use an interceptor for route-aware concerns: authorization on a specific controller, timing a handler, adding model data.
+
+`OncePerRequestFilter` is the usual base for a filter that must not run twice on a forwarded request. `HandlerInterceptor` is the interface for the dispatcher-level hook. `WebConfigurer` registers both, along with CORS and other web customizations.
+
+## Exception handling
+
+Exceptions from filters, argument resolution, conversion or the handler travel to the exception resolution layer. It consults controller advice first: a `@RestControllerAdvice` class with `@ExceptionHandler` methods that name the exception types they handle. If no advice matches, built-in resolvers produce a status and an error page or body.
+
+This is where a domain exception becomes an HTTP response. A `NotFoundException` thrown by a service can become a `404` with a stable JSON shape, in one place, for every endpoint.
+
+```dart title="lib/api_exception_handler.dart"
+@RestControllerAdvice()
+class ApiExceptionHandler {
+  @ExceptionHandler([ClassType<NotFoundException>()])
+  ResponseBody<Map<String, Object?>> notFound(NotFoundException ex) =>
+      ResponseBody.of(HttpStatus.NOT_FOUND, {
+        'error': 'not_found',
+        'message': ex.message,
+      });
+}
+```
+
+## Views and templates
+
+`@Controller` handlers can return views instead of bodies. A view name is resolved to a template, and `PageView` carries the template path plus model attributes. JTL renders the HTML. `@WebView` maps a route directly to a view class, and `RenderableView` can return HTML without a template.
+
+Views are a separate return path from serialization. The same dispatcher and filter chain serve both.
+
+## Multipart
+
+`IoMultipartResolver` parses `multipart/form-data` requests into parts. `@RequestPart` binds a file as `MultipartFile` or a field as a plain part. Size limits, memory thresholds, buffering and the temporary directory are configuration properties, and parsing only happens when the request is actually multipart.
+
+## REST client
+
+The outbound side uses `RestClient`. `RestConfig` controls connection timeout, idle timeout, user agent and connection limits. Requests use URL templates, and response extractors convert the reply. Interceptors apply cross-cutting behavior such as headers and logging. It is the same kind of client you would write by hand, but configured and injectable like the rest of the framework.
+
+## Configuration
+
+Web settings come from the environment like any other property:
 
 ```yaml title="resources/application.yaml"
 server:
+  host: localhost
   port: 8080
   context-path: /
 
 jetleaf:
   web:
     cors:
-      enabled: true
+      enabled: false
     csrf:
       enabled: false
+    multipart:
+      max.upload.size: 52428800
+      max.upload.size.per.file: 10485760
 ```
 
-| Property | Default | Description |
+| Property | Default | Meaning |
 | --- | --- | --- |
-| `server.port` | `8080` | TCP port the HTTP server listens on. |
-| `server.host` | `localhost` | Bind address. Use `0.0.0.0` inside a container. |
-| `server.context-path` | `/` | Prefix prepended to every mapped route. |
-| `jetleaf.web.cors.enabled` | `false` | Enable the built-in CORS filter. |
-| `jetleaf.web.csrf.enabled` | `false` | Enable CSRF token enforcement. |
-| `jetleaf.web.multipart.max.upload.size` | 50 MB | Whole-request multipart limit, in bytes. |
-| `jetleaf.web.multipart.max.upload.size.per.file` | 10 MB | Per-file multipart limit, in bytes. |
+| `server.host` | `localhost` | Bind address. |
+| `server.port` | `8080` | TCP port. |
+| `server.context-path` | `/` | Prefix for every route. |
+| `jetleaf.web.cors.enabled` | `false` | Enable the CORS filter. |
+| `jetleaf.web.csrf.enabled` | `false` | Enable CSRF enforcement. |
+| `jetleaf.web.multipart.max.upload.size` | 50 MB | Whole multipart request. |
+| `jetleaf.web.multipart.max.upload.size.per.file` | 10 MB | One file part. |
 
-Override any setting from the command line:
+CORS and CSRF are opt-in because their correct configuration depends on the deployment. Enable CORS deliberately for browser clients, and CSRF for cookie-based sessions.
 
-```bash title="terminal"
-dart run bin/main.dart --server.port=9090 --jetleaf.web.csrf.enabled=false
+## AOT and generated infrastructure
+
+`jetleaf_web` is designed to work in AOT builds. `jl build` scans the application and writes registries for pods, routes, handler methods, annotations and type hierarchies, plus interception proxies for annotated components. The entry point imports the generated registrar:
+
+```dart title="bin/main.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:my_app/_jetleaf/main.dart';
+
+void main(List<String> args) async {
+  await JetleafApplication.run(
+    MyApplication(),
+    args,
+    aotRegistrar: registerGeneratedArtifacts,
+  );
+}
 ```
 
-## Context path
+This is why a change to a controller annotation requires a rebuild: the route and the handler metadata are generated, not discovered by reflection. When a web behavior is missing at runtime, check the generated registry and the proxy for that component before changing the annotation.
 
-`server.context-path` is applied once to every route. A controller mapped to
-`/api/users` with a method mapped to `/{id}` serves
-`GET {context-path}/api/users/{id}`. A controller annotated with
-`@RestController('/admin', true)` sets `ignoreContextPath: true` and is served
-outside the context path.
+## Related documentation
 
-## Content negotiation
-
-By default the module negotiates the representation from the request `Accept`
-header and the value the handler returns. Jetson is the default JSON mapper, and
-XML and YAML converters ship with the module. Narrow the offered types with
-`produces`:
-
-```dart title="lib/report_controller.dart"
-@GetMapping(
-  path: '/report',
-  produces: [MediaType.APPLICATION_JSON, MediaType('application', 'xml')],
-)
-Report getReport() => Report.current();
-```
-
-If no converter can write the negotiated type, the server responds with
-`406 Not Acceptable`.
+- [Controllers](./controllers.md)
+- [Request handling](./request-handling.md)
+- [Responses](./responses.md)
+- [Middleware](./middleware.md)
+- [Error handling](./error-handling.md)
+- [REST client](./rest-client.md)
+- [Views and templates](./views-and-templates.md)
+- [Multipart](./multipart.md)
+- [AOT compilation](../core-concepts/aot.md)
