@@ -196,7 +196,85 @@ curl -X POST http://localhost:8080/api/tasks \
 curl http://localhost:8080/api/tasks
 ```
 
-## 6. Build for production
+## 6. Handle errors
+
+A thrown domain exception should become a defined response. Add advice to the same library:
+
+```dart title="lib/my_api.dart"
+@RestControllerAdvice()
+class ApiExceptionHandler {
+  @ExceptionHandler([ClassType<NotFoundException>()])
+  ResponseBody<Map<String, Object?>> notFound(NotFoundException ex) =>
+      ResponseBody.of(HttpStatus.NOT_FOUND, {
+        'error': 'not_found',
+        'message': ex.message,
+      });
+}
+```
+
+Then a handler can throw instead of returning `null`:
+
+```dart title="lib/my_api.dart"
+@GetMapping(path: '/{id}')
+Task getTask(@PathVariable(value: 'id') String id) =>
+    _tasks.find(id) ?? (throw NotFoundException('Task $id not found'));
+```
+
+`find` is a small loop over the in-memory list:
+
+```dart title="lib/my_api.dart"
+Task? find(String id) {
+  for (final task in _tasks) {
+    if (task.id == id) return task;
+  }
+  return null;
+}
+```
+
+The advice is discovered as a pod and applies to every REST controller. One place, one error shape.
+
+## 7. Test it
+
+Tests start the real application on an ephemeral port and call it over HTTP:
+
+```dart title="test/api_test.dart"
+import 'dart:io';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/context.dart';
+import 'package:my_api/_jetleaf/main.dart' show registerGeneratedArtifacts;
+import 'package:my_api/my_api.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late ConfigurableApplicationContext context;
+  late Uri base;
+
+  setUpAll(() async {
+    final app = JetleafApplication(MyApplication())
+      ..setBannerMode(BannerMode.OFF)
+      ..setAotRegistrar(registerGeneratedArtifacts);
+
+    context = (await app.create(['--server.port=0']))!;
+    base = (context as ServerWebApplicationContext).getWebServer().getUri()!;
+  });
+
+  tearDownAll(() => context.close());
+
+  test('greets', () async {
+    final client = HttpClient();
+    final request = await client.getUrl(base.resolve('/api/hello/Ada'));
+    final response = await request.close();
+
+    expect(response.statusCode, 200);
+    client.close();
+  });
+}
+```
+
+Run it with `dart test` after `jl build --test`, or with `jl dev` and `jl test --all`.
+
+## 8. Build for production
 
 Generate the production manifest and compile a native executable:
 
@@ -226,3 +304,27 @@ Compile and run:
 dart compile exe bin/main.dart -o build/my_api
 ./build/my_api --server.port=9090
 ```
+
+## Project layout
+
+```text title="project layout"
+my_api/
+├── bin/main.dart
+├── lib/
+│   ├── my_api.dart
+│   └── _jetleaf/          # generated, do not edit
+├── resources/application.yaml
+├── test/api_test.dart
+└── pubspec.yaml
+```
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Port already in use | Another server is running | Change `server.port` or stop it |
+| 404 for a route | Stale generated registry | Restart with `jl build` |
+| `lib/_jetleaf/` missing | Build was not run | Run `jl build` |
+| `@Value` field is null | The property is missing and has no default | Add a default `#{key:fallback}` or the property |
+| 500 instead of a domain error | No matching advice | Add `@ExceptionHandler` |
+| Duplicate route at startup | Two handlers map the same method and path | Remove or narrow one |

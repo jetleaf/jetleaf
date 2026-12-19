@@ -109,6 +109,10 @@ Cron fields also accept lists (`1,15`), ranges (`1-5`) and steps (`*/10`); `?` i
 
 There is also a `@Cron` annotation accepting `expression:`, `type:`, and `zone:` for explicitly cron-marked methods. Set exactly one of `expression` or `type`: both throws `SchedulerException`, neither logs a warning and schedules nothing.
 
+`@Periodic(Duration period, {zone})` runs a method every period. The period is measured from the actual start of each run, so it drifts when a run is slow. If a method carries more than one scheduling annotation, `@Scheduled` wins over `@Cron`, which wins over `@Periodic`.
+
+Scheduled methods must take no parameters; a parameterized method throws `SchedulerException` when it runs.
+
 ```dart title="lib/digest_service.dart"
 @Cron(type: CronType.WEEKDAYS_AT_9AM)
 Future<void> sendDigest() async {
@@ -120,7 +124,7 @@ Future<void> sendDigest() async {
 
 Cron has six fields and Sunday is 0. Two things surprise people:
 
-- Day-of-month and day-of-week can both be restricted. Do not assume they AND together; test the expression if the behavior matters.
+- This implementation ANDs every field, including day-of-month and day-of-week. That differs from classic cron, which ORs those two. `?` is treated as a wildcard, not as "ignore this field".
 - A calendar job without `zone` follows the server timezone, and a daylight-saving change can move or skip a run. Set `zone` for daily and weekly jobs.
 
 Validate a new expression against a real trigger before shipping it. A cron that never fires looks exactly like a job with no work to do.
@@ -140,15 +144,16 @@ jetleaf:
 | `jetleaf.scheduler.maxConcurrency` | `10` | Maximum tasks running at once. |
 | `jetleaf.scheduler.queueCapacity` | `1000` | Pending tasks the scheduler queues. |
 | `jetleaf.scheduler.timezone` | System zone | Default zone for triggers. |
-| `jetleaf.scheduler.name-prefix` | Framework default | Prefix for task names. |
+| `jetleaf.scheduler.name-prefix` | none | When set, the task name becomes `{prefix}-{methodName}`, replacing the default hierarchical name. |
 
 ## Threading and overlap
 
-Scheduled methods run on the scheduler's executor, not on the request that registered them.
+Scheduled methods run on the application's single Dart event loop, interleaved with request handling. There is no thread pool: `maxConcurrency` counts in-flight asynchronous executions between different tasks, not parallel threads.
 
-- `fixedRate` measures from start to start. If a run outlasts the interval, another can start while the first is still running, up to `maxConcurrency`.
-- `fixedDelay` measures from completion to start, so a method never overlaps itself.
-- A long job occupies a slot. With a low `maxConcurrency`, slow jobs starve the others.
+- `fixedRate` measures from start to start. If a run outlasts the interval, the next run starts as soon as the current one finishes, but a single task never overlaps itself.
+- `fixedDelay` measures from completion to start.
+- A long job occupies a concurrency slot. With a low `maxConcurrency`, slow jobs starve the others.
+- `maxConcurrency` and `queueCapacity` only apply to the auto-created `ConcurrentTaskScheduler`; register your own `TaskScheduler` pod to replace it.
 
 Use `fixedDelay` or an in-process guard when overlap is unsafe.
 
@@ -192,7 +197,7 @@ Use these when you need programmatic scheduling or want to inspect active tasks 
 | Runs overlap | `fixedRate` with a slow job | Use `fixedDelay` or a guard |
 | Wrong local time | No `zone`, or a DST change | Set the IANA zone |
 | Pending jobs pile up | Slow jobs or a small queue | Fix the job speed or raise the capacity |
-| One failure stops the work | The exception was not handled | Log and catch inside the job |
+| A failure is invisible | The exception is only logged by the scheduler | Catch, log with context and record metrics inside the job |
 | Duplicate task names | Name generator collision | Configure a prefix |
 
 For failures that need another attempt, use [Retry](./retry.md). For observing job duration, see [Monitoring](./monitoring.md).

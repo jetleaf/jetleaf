@@ -5,33 +5,35 @@ description: Declare constraints on DTO fields and method parameters with jetlea
 
 # Validation
 
-`jetleaf_validation` provides annotation-driven validation for request bodies, service method parameters, and arbitrary objects. Constraints are applied before the intercepted method executes; violations raise a `ConstraintViolationException` carrying a full `ValidationReport`.
+`jetleaf_validation` provides annotation-driven validation for method parameters, return values, and arbitrary objects. Parameter constraints are applied before the intercepted method executes and return-value constraints after it returns; a violation in the interception layer raises a `ConstraintViolationException` carrying a full `ValidationReport`.
 
 ## Add and import
 
 ```yaml title="pubspec.yaml"
 dependencies:
   jetleaf: ^2.1.2
-  jetleaf_validation: ^2.1.2
+  jetleaf_validation: ^2.1.0
 ```
 
 ```dart
 import 'package:jetleaf_validation/jetleaf_validation.dart';
 ```
 
-`ValidationAutoConfiguration` registers the `ValidationFactory` pod and activates interception for `@Validated`, `@Valid`, and constraint annotations. Run `jl build` after changing annotations so generated metadata includes them.
+`ValidationAutoConfiguration` registers the `ValidationFactory` pod and activates interception for methods and parameters that carry `@Validated` or constraint annotations. Run `jl build` after changing annotations so generated metadata includes them.
 
 ## Three ways validation runs
 
-- **At the web boundary.** A `@RequestBody` parameter marked `@Validated()` is validated during argument resolution, before the controller method runs.
-- **On a service method.** `@Validated()` on a method or parameter is intercepted by a generated proxy.
+- **On an intercepted method.** `@Validated()` on a method or parameter is handled by a generated proxy through `ValidationFactory`. This is the only automatic path, and it covers any proxied pod, including a controller if the controller itself is proxied.
+- **On a return value.** Constraints on the return type are validated after the method returns, when the method or return class is marked `@Validated`.
 - **Programmatically.** `ValidationFactory().validate(...)` returns a report you can inspect.
+
+`jetleaf_web` does not depend on `jetleaf_validation`, so there is no web-boundary validation during argument resolution: a `@RequestBody` parameter is deserialized but not validated unless the controller method is intercepted by the validation proxy.
 
 All three use the same constraints and produce the same report.
 
 ## How the pieces fit
 
-Constraint annotations become metadata during `jl build`. At runtime the validator reads that metadata, runs each constraint's `ConstraintValidator`, and collects violations into a `ValidationReport`. It either returns the report or throws `ConstraintViolationException`.
+Constraint annotations become metadata during `jl build`. At runtime the validator reads that metadata, runs each constraint's `ConstraintValidator`, and collects violations into a `ValidationReport`. The `Validator` API returns the report; only the interception layer throws `ConstraintViolationException`.
 
 Groups filter which constraints run. `@Valid` decides whether nested objects are visited. A constraint with no group belongs to `DefaultGroup`.
 
@@ -45,7 +47,7 @@ Because the metadata is generated, a newly added constraint needs a rebuild befo
 | `@NotEmpty()` | `String`, `Iterable`, `Map` | Value is non-null and has at least one element or character. |
 | `@NotBlank()` | `String` | Value is non-null and contains non-whitespace characters. |
 | `@Email({pattern})` | `String` | Value is a valid email; `null` is ignored unless combined with `@NotNull`. |
-| `@Size({min, max})` | `String`, collections, maps | Length or element count is within the inclusive range. |
+| `@Size({min, max})` | `String`, collections, maps, `num` | Length, element count, or numeric value is within the inclusive range. |
 | `@Min(value)` | `num` | Value is greater than or equal to `value`. |
 | `@Max(value)` | `num` | Value is less than or equal to `value`. |
 | `@Positive()` | `num` | Value is greater than `0`. |
@@ -83,7 +85,9 @@ class CreateUser {
 }
 ```
 
-`null` values pass most constraints; combine `@NotNull()` with `@Email()` or `@Size()` when a field is mandatory. In web handlers, annotate the parameter with `@Validated()` to trigger validation before the method body runs.
+`null` values pass `@Email`, `@Size`, `@Min`, `@Max`, `@Positive`, `@Negative`, `@Pattern`, `@InFuture` and `@InPast`; they fail `@NotNull`, `@NotEmpty` and `@NotBlank`. Combine `@NotNull()` with another constraint when a field is mandatory.
+
+`@NotEmpty` only checks `String`, `Iterable` and `Map`; other non-null objects pass. `@Pattern` uses `RegExp.hasMatch`, so it matches a substring unless the pattern is anchored with `^` and `$`.
 
 ## Validating method parameters
 
@@ -110,11 +114,11 @@ class UserService {
 - On a **parameter**, `@Validated()` triggers validation of that parameter.
 - No `@Validated()` is needed on a constraint annotation itself; constraints attach to a parameter or field.
 
-In `jetleaf_web`, request-body DTOs with constraints are validated during argument resolution. A violation raises `ConstraintViolationException`, which the default web exception handling maps to a client error; add an `@ExceptionHandler` in your `@RestControllerAdvice` to return a structured `422` or `400` payload.
+`jetleaf_web` does not validate request bodies during argument resolution, and there is no default web mapping for `ConstraintViolationException`: it is a plain runtime exception, so an unhandled one becomes a `500`. If a controller is intercepted by the validation proxy, or you validate explicitly, add an `@ExceptionHandler` in your `@RestControllerAdvice` to return a structured `422` or `400` payload.
 
 ## Nested objects with `@Valid`
 
-By default validation does not recurse into nested objects. Annotate a field or parameter with `@Valid()` to cascade validation to the nested object's constraints:
+By default validation does not recurse into nested objects. Annotate a field with `@Valid()` to cascade validation to the nested object's constraints. `@Valid` targets fields only; on a parameter, cascading is triggered by `@Validated` when the parameter type itself has constraints. Collection elements are not traversed: `@Valid List<Address>` validates the list, not each address.
 
 ```dart title="lib/order_request.dart"
 class OrderRequest {
@@ -124,6 +128,8 @@ class OrderRequest {
 
   @Size(min: 1)
   List<OrderLine> lines;
+
+  OrderRequest({required this.address, required this.lines});
 }
 
 class ShippingAddress {
@@ -135,10 +141,16 @@ class ShippingAddress {
 
   @Pattern(r'^\d{5}$')
   String postalCode;
+
+  ShippingAddress({
+    required this.street,
+    required this.city,
+    required this.postalCode,
+  });
 }
 ```
 
-`@Valid` can take group types, for example `@Valid([ClassType<AdminGroup>()])`, to cascade with selected groups.
+`@Valid` accepts group types, for example `@Valid([ClassType<AdminGroup>()])`, but they are currently ignored. Group selection comes from a programmatic override or from `@Validated`.
 
 ## Validation groups
 
