@@ -31,3 +31,6 @@ src/pages/packages/package/
 
 # Generated guide routes (scripts/sync-guides.mjs)
 src/pages/guides/guide/
+
+# Client-side modules are source, not generated JavaScript
+!src/clientModules/*.js
