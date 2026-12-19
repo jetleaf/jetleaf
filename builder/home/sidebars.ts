@@ -139,6 +139,7 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'tooling/proxy-generation' },
       items: [
         'tooling/proxy-generation',
+        'tooling/project-builder',
       ],
     },
     {
