@@ -148,6 +148,7 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'deployment/configuration' },
       items: [
         'deployment/configuration',
+        'deployment/containers',
       ],
     },
     {
