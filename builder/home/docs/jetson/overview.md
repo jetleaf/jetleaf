@@ -9,7 +9,7 @@ description: Serialize and deserialize JSON, XML, and YAML with Jetson's ObjectM
 
 ## How mapping works
 
-`ObjectMapper` is a facade over a registry of adapters keyed by `Class<T>`. Writing asks the registry for an adapter that handles the value's type, applies the naming strategy, and hands the result to a format generator. Reading does the reverse: the declared `Class<T>` selects the adapter, the parser produces a tree, and the adapter constructs the value.
+`ObjectMapper` is a facade over a registry of adapters keyed by `Class`. Writing asks the registry for an adapter that handles the value's type, applies the naming strategy, and hands the result to a format generator. Reading does the reverse: the declared `Class<T>` selects the adapter, the parser produces a tree, and the adapter constructs the value.
 
 The format is a parameter, not a different mapper. All three share the `ObjectMapper` contract and the generic serializer/deserializer bases, but each has its own adapter base, serialization context, parser, generator and node model. `XmlObjectMapper` and `YamlObjectMapper` are layered on the JSON mapper.
 
@@ -40,7 +40,9 @@ The main library re-exports sub-libraries for targeted imports:
 
 ## The `ObjectMapper`
 
-`ObjectMapper()` returns a `JetsonObjectMapper` that auto-registers standard adapters for primitives, collections, date/time values, `Uri` and `Url`.
+`ObjectMapper()` returns a `JetsonObjectMapper` that auto-registers standard adapters for primitives, collections, date/time values, `Uri` and `Url`. `JetsonObjectMapper(false)` skips that registration if you want to register everything yourself. The constructor enables `SerializationFeature.WRITE_NULL_MAP_VALUES`, so null values are written by default; disable that feature to omit them.
+
+A `null` value writes as an empty string (`""`) or an empty map (`{}`). When the mapper is registered as a pod, it is context-aware: on initialization it discovers serializers, adapters, generators, the naming strategy and the serialization contexts from the application context.
 
 ```dart
 final mapper = ObjectMapper();
@@ -89,15 +91,23 @@ final fromXml = mapper.readValue<Order>(xml, Class<Order>(), ObjectMapperType.XM
 final fromYaml = mapper.readValue<Order>(yaml, Class<Order>(), ObjectMapperType.YAML);
 ```
 
-`ObjectMapperType` has three values: `JSON`, `XML`, and `YAML`.
+`ObjectMapperType` has three values: `JSON`, `XML`, and `YAML`. XML output wraps the value in an element named after its runtime class. `readValueFromMap` ignores the format for XML and YAML: both read the map as JSON.
 
 | Method | Purpose |
 | --- | --- |
 | `writeValueAsString(value, [type])` | Serialize to a string in the chosen format. |
 | `writeValueAsMap(value, [type])` | Serialize to a map representation. |
 | `readValue<T>(data, Class<T>, [type])` | Deserialize from a string. |
-| `readValueFromMap<T>(map, Class<T>, [type])` | Deserialize from a map. |
-| `setNamingStrategy(strategy)` | Change property naming for subsequent writes and reads. |
+| `readValueFromMap<T>(map, Class<T>, [type])` | Deserialize from a map. For XML and YAML this ignores the format and reads JSON. |
+| `setNamingStrategy(strategy)` / `getNamingStrategy()` | Change or read property naming. |
+| `setSerializationContext(ctx)` / `setDeserializationContext(ctx)` | Replace the format contexts. |
+| `enableFeature(name)` / `disableFeature(name)` / `isFeatureEnabled(name)` | Toggle feature flags by name. |
+| `registerSerializer(Class, ObjectSerializer)` | Register a serializer for a type. |
+| `registerDeserializer(Class, ObjectDeserializer)` | Register a deserializer for a type. |
+| `registerAdapter(Class, ObjectSerializationAdapter)` | Register a bidirectional adapter. |
+| `getConversionService()` / `getEnvironment()` | Access the mapper's conversion service and environment. |
+
+The format-specific mapper interfaces add `writeValueAsJson`/`Xml`/`Yaml`, `readJsonValue`/`readXmlValue`/`readYamlValue`, `readContentTree`, `readTree`, and generator/parser accessors.
 
 ## Naming strategies
 
@@ -114,6 +124,8 @@ final mapper = ObjectMapper()..setNamingStrategy(KebabCaseNamingStrategy());
 | `CamelCaseNamingStrategy` | `userName` |
 | `SnakeCaseNamingStrategy` | `user_name` |
 | `KebabCaseNamingStrategy` | `user-name` |
+
+Snake and kebab case put a separator before every uppercase letter, so acronyms split per letter (`XMLParser` becomes `x_m_l_parser`) and a leading separator is stripped. The reverse transform only folds a separator followed by a lowercase letter, so names like `user__name` do not round-trip perfectly. Naming applies to map keys as well as object fields.
 
 Use the same strategy for both writing and reading; it is applied consistently through mapper configuration.
 
@@ -183,7 +195,9 @@ class Store {
 }
 ```
 
-The signatures are fixed: the creator is `T Function(Map<String, Object>)` and the converter is `Map<String, Object> Function(Object)`. Without the annotations, Jetson still uses an instance `toJson()` method and a static `fromJson(Map)` method when they exist.
+The signatures are fixed: the creator is `T Function(Map<String, Object>)` and the converter is `Map<String, Object> Function(Object)`. Without the annotations, Jetson still uses an instance `toJson()` method and a static `fromJson(Map)` method when they exist. A class implementing `ToJsonFactory` with a `toJson()` method is also serialized through it.
+
+When constructing an instance, `JetsonUtils.construct` tries, in order: `@FromJson`, a `@JsonCreator` constructor, a static `fromJson`, any static factory that accepts one map, then an annotated or default constructor, filling absent parameters with their defaults.
 
 ## Custom serializers and adapters
 
@@ -315,7 +329,7 @@ Do not include raw parser output or stack traces in user-facing errors.
 | --- | --- | --- |
 | A mapping exception on valid JSON | The target type does not match the payload | Align the model and the payload |
 | Fields are missing after reading | The naming strategy differs between write and read | Use the same strategy on both |
-| An enum fails to parse | The name is unknown | Handle unknown values explicitly |
+| An enum is not converted as expected | There is no built-in enum adapter | Serialize it as a string or register a custom adapter |
 | A date is shifted | Format or timezone | Serialize ISO-8601 in UTC |
 | A custom adapter is ignored | It is not registered for the target `Class<T>` | Register it on the mapper |
 | A stack trace reaches the client | The raw exception was returned | Wrap it in a `BadRequestException` |

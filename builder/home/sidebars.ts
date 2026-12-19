@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'application-types/overview' },
       items: [
         'application-types/overview',
+        'application-types/web',
       ],
     },
     {
