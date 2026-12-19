@@ -12,8 +12,8 @@ This tutorial builds a small JSON API from scratch: a controller, an injected se
 If you used the [Project Builder](https://create.jetleaf.hapnium.com), you can skip to step 2. Otherwise create the files and add dependencies:
 
 ```bash
-mkdir my_api && cd my_api
 dart create -t console my_api
+cd my_api
 ```
 
 Replace `pubspec.yaml` with:
@@ -82,10 +82,13 @@ Create the entry point `bin/main.dart`:
 import 'package:jetleaf/jetleaf.dart';
 import 'package:my_api/my_api.dart';
 
+@JetleafEntry()
 Future<void> main(List<String> args) async {
   await JetleafApplication.run(MyApplication(), args);
 }
 ```
+
+`@JetleafEntry()` is only needed for `jl dev`/`jl run` discovery; `dart run` works without it.
 
 Add configuration in `resources/application.yaml`:
 
@@ -101,13 +104,14 @@ jetleaf:
 
 ## 3. Run it
 
-Start the resident development runtime:
+Start the resident development runtime, then run the entry in it:
 
 ```bash
-jl dev
+jl dev                 # terminal 1: discovers entries and parks a VM
+jl run bin/main.dart   # terminal 2: runs the entry
 ```
 
-Or run the entry point directly:
+Or run the entry point directly, without the manager:
 
 ```bash
 dart run bin/main.dart
@@ -139,7 +143,7 @@ When the application booted, Jetleaf:
 5. Discovered the `GET /api/hello/{name}` route and bound it to `HelloController.greet`.
 6. Started the web server and began accepting requests.
 
-No `dart:mirrors` call occurs at runtime. The generated registry in `lib/_jetleaf/` supplies constructor and method pointers statically.
+No `dart:mirrors` call occurs at runtime. In development Jetleaf scans and regenerates the registry on demand; in a compiled production binary the generated registry in `lib/_jetleaf/` supplies constructor and method pointers statically.
 
 ## 5. Add a POST endpoint
 
@@ -154,7 +158,7 @@ class Task {
 
   Map<String, dynamic> toJson() => {'id': id, 'title': title};
 
-  factory Task.fromJson(Map<String, dynamic> json) => Task(
+  static Task fromJson(Map<String, dynamic> json) => Task(
     id: json['id'] as String,
     title: json['title'] as String,
   );
@@ -220,7 +224,7 @@ Task getTask(@PathVariable(value: 'id') String id) =>
     _tasks.find(id) ?? (throw NotFoundException('Task $id not found'));
 ```
 
-`find` is a small loop over the in-memory list:
+Add `find` to `TaskService` as a small loop over the in-memory list:
 
 ```dart title="lib/my_api.dart"
 Task? find(String id) {
@@ -272,7 +276,7 @@ void main() {
 }
 ```
 
-Run it with `dart test` after `jl build --test`, or with `jl dev` and `jl test --all`.
+Run it with `dart test` after `jl build` (the test imports the main registry). To use the warm test runner instead, mark the test's `main` with `@JetleafTest()` and run `jl test --all` with `jl dev` active; `jl build --test` then produces `lib/_jetleaf/test.dart` and `registerTestGeneratedArtifacts`, which the test should import.
 
 ## 8. Build for production
 
@@ -325,6 +329,6 @@ my_api/
 | Port already in use | Another server is running | Change `server.port` or stop it |
 | 404 for a route | Stale generated registry | Restart with `jl build` |
 | `lib/_jetleaf/` missing | Build was not run | Run `jl build` |
-| `@Value` field is null | The property is missing and has no default | Add a default `#{key:fallback}` or the property |
+| Startup fails with `Failed to resolve environment placeholder` | The property is missing and has no default | Add a default `#{key:fallback}` or the property |
 | 500 instead of a domain error | No matching advice | Add `@ExceptionHandler` |
-| Duplicate route at startup | Two handlers map the same method and path | Remove or narrow one |
+| The wrong handler serves a path | Two handlers map the same method and path; the later one replaced the earlier | Remove or narrow one |
