@@ -246,9 +246,3 @@ final service = OrderService(
 ```
 
 For integration tests that need real container semantics, see [Testing](../guides/testing.md).
-
-## Next steps
-
-- [Configuration](./configuration.md) — profiles, properties, and typed binding.
-- [Components and scanning](./components-and-scanning.md) — how classes become pods.
-- [IoC container](./ioc-container.md) — scopes and context APIs.

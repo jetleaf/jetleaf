@@ -176,9 +176,3 @@ class DataSetup extends DataConfigurer {
 - Use the dialect that matches the driver's placeholder style so generated SQL binds parameters correctly.
 - Import only the dialect library your application uses.
 - In tests, `SqliteDialect` over an in-memory driver gives fast, isolated persistence tests; production can target PostgreSQL or MySQL with the same repository code.
-
-## Next steps
-
-- [Migrations and schema management](./migrations.md)
-- [Queries](./queries.md)
-- [Data overview](./overview.md)

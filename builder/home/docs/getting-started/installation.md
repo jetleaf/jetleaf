@@ -165,9 +165,3 @@ CMD ["/app/server"]
 ```
 
 See the [Deployment guide](../guides/deployment.md) for profiles, configuration, and health checks in production.
-
-## Next steps
-
-- [Your first application](./first-application.md)
-- [Project structure](./project-structure.md)
-- [jl CLI](./cli.md)

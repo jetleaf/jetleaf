@@ -210,9 +210,3 @@ final class StrongPasswordConstraintValidator
 Use `@StrongPassword()` on fields or method parameters like any built-in constraint. Validators should be stateless and thread-safe. `message` supports property interpolation such as `{min}` and `{max}` through `getMessage(properties)`.
 
 `@Constraint` takes a list of validators. Built-in constraints and custom annotations can each carry multiple validators when one rule needs several checks.
-
-## Next steps
-
-- [Error handling](../web/error-handling.md)
-- [Jetson object mapping](./jetson.md)
-- [Security](./security.md)

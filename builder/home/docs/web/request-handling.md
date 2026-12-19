@@ -165,9 +165,3 @@ Map<String, Object?> debug(ServerHttpRequest request, ServerHttpResponse respons
   };
 }
 ```
-
-## Next steps
-
-- [Responses](./responses.md)
-- [Validation](../ecosystem/validation.md)
-- [Error handling](./error-handling.md)

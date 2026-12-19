@@ -238,9 +238,3 @@ banner:
 `banner.location` selects a banner asset to print on startup; `banner.text` supplies inline banner text when no asset matches. Toggle printing in code with `JetleafApplication.setBannerMode(BannerMode.OFF)`.
 
 See [Configuration properties reference](../reference/configuration-properties.md) for the full key catalogue.
-
-## Next steps
-
-- [Configuration properties reference](../reference/configuration-properties.md)
-- [Profiles and conditions](./components-and-scanning.md#conditional-components)
-- [Deployment guide](../guides/deployment.md) — production configuration and Docker.

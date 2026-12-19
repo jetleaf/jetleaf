@@ -171,10 +171,3 @@ class StartupReport implements ApplicationContextAware {
   }
 }
 ```
-
-## Next steps
-
-- [Dependency injection](./dependency-injection.md) — every injection mode and how resolution works.
-- [Components and scanning](./components-and-scanning.md) — stereotypes, conditions, and scanning rules.
-- [Lifecycle](./lifecycle.md) — hooks and shutdown ordering.
-- [AOT compilation](./aot.md) — how the container works without reflection.

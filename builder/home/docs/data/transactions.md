@@ -165,9 +165,3 @@ For logging, tracing, and debugging, `DefaultTransactionDefinition` accepts a `n
 - `readOnly: true` is a hint; the database may enforce it, and the manager marks the transaction accordingly.
 - Exceptions caught inside the method do not trigger rollback. Rethrow or mark the transaction rollback-only.
 - AOT apps must be rebuilt after changing `@Transactional` annotations so interception metadata stays current.
-
-## Next steps
-
-- [Repositories](./repositories.md)
-- [Data overview](./overview.md)
-- [Migrations](./migrations.md)

@@ -169,9 +169,3 @@ For large files, stream chunks with `response.getBody().write(...)` rather than 
 - Return `Future<void>` or `ResponseBody<void>` for endpoints that do not produce a body.
 - A `204 No Content` response must not include a body; set the status with `ResponseBody.of(HttpStatus.NO_CONTENT)` or `@ResponseStatus`.
 - Returning `null` serializes as an empty body.
-
-## Next steps
-
-- [Request handling](./request-handling.md)
-- [Error handling](./error-handling.md)
-- [Jetson](../ecosystem/jetson.md)

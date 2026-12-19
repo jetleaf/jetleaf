@@ -165,9 +165,3 @@ If a component is unexpectedly missing, check:
 @Order(10)
 class AuthenticationInterceptor implements HandlerInterceptor { /* ... */ }
 ```
-
-## Next steps
-
-- [Configuration](./configuration.md)
-- [IoC container](./ioc-container.md)
-- [Lifecycle](./lifecycle.md)

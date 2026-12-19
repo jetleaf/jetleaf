@@ -135,9 +135,3 @@ For production, use versioned [`Migration`](./migrations.md) classes with `Migra
 | `@Transactional`, transaction managers, propagation and isolation | [Transactions](./transactions.md) |
 | `Migration`, `MigrationRunner`, `SchemaGenerator`, `SchemaSynchronizer` | [Migrations](./migrations.md) |
 | SQL and document dialects, clients, connection pools | [Dialects](./dialects.md) |
-
-## Next steps
-
-- [Entities and mapping](./entities.md)
-- [Build a blog API](../guides/build-a-blog-api.md)
-- [Configuration reference](../reference/configuration-properties.md)

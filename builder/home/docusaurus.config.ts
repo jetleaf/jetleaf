@@ -53,7 +53,6 @@ const config: Config = {
       {
         docs: {
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/jetleaf/jetleaf/tree/main/builder/docs/',
           showLastUpdateTime: false,
           breadcrumbs: true,
         },

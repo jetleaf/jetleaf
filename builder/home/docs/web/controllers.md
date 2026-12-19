@@ -211,9 +211,3 @@ Future<ResponseBody<Article>> get(@PathVariable(value: 'id') String id) async {
 ```
 
 Prefer throwing an `HttpException` (for example `NotFoundException`) and handling it centrally so every endpoint produces a consistent error shape. See [Error handling](./error-handling.md).
-
-## Next steps
-
-- [Request handling](./request-handling.md)
-- [Responses](./responses.md)
-- [Error handling](./error-handling.md)

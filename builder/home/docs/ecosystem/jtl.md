@@ -169,9 +169,3 @@ Future<String> resetEmail(String name, String resetUrl) async {
 - Render URLs and attributes through variables rather than concatenating untrusted input into the template source.
 - When CSRF protection is enabled, expose the request's CSRF token as an attribute and include it in forms.
 - Treat templates as presentation only; enforce authorization in controllers or method security.
-
-## Next steps
-
-- [Views and templates in the web layer](../web/views-and-templates.md)
-- [Jetson object mapping](./jetson.md)
-- [Web overview](../web/overview.md)

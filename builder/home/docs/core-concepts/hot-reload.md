@@ -117,10 +117,3 @@ When a restart is needed, the context publishes `HotRestartEvent` before trigger
 ## Programmatic control
 
 Application contexts expose `triggerHotReload(delta)` and `triggerHotRestart([delta])`, and coordinate through `HotReloadCoordinator`. The tooling calls these automatically; embedded hosts and custom runners can trigger them too.
-
-## Next steps
-
-- [jl CLI](../getting-started/cli.md)
-- [AOT compilation](./aot.md)
-- [Events](./events.md)
-- [Lifecycle](./lifecycle.md)

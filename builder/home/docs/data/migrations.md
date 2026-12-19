@@ -169,9 +169,3 @@ Automatic DDL cannot rename or drop columns safely, and drops in `create` are de
 ## Migrations with a pool
 
 In production, run migrations with the same connection configuration as the application, using a leased connection or a dedicated pool. Run them as a deployment step or a startup task before serving traffic, and ensure only one process runs them at a time.
-
-## Next steps
-
-- [Dialects](./dialects.md)
-- [Transactions](./transactions.md)
-- [Deployment guide](../guides/deployment.md)

@@ -175,9 +175,3 @@ void main() {
 ```
 
 See [Testing](../guides/testing.md) for strategies and examples.
-
-## Next steps
-
-- [Installation](./installation.md)
-- [jl CLI](./cli.md)
-- [Configuration](../core-concepts/configuration.md)

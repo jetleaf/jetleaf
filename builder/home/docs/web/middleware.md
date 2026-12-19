@@ -183,9 +183,3 @@ final token = request.getAttribute('_csrf') as CsrfToken?;
 ```
 
 Clients echo it back in the `X-CSRF-TOKEN` header or the `_csrf` form field. Stateless token APIs that do not use cookie authentication usually disable CSRF, since an ambient credential does not exist for a cross-site attacker to ride.
-
-## Next steps
-
-- [Error handling](./error-handling.md)
-- [Security](../ecosystem/security.md)
-- [Authentication guide](../guides/authentication.md)

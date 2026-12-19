@@ -512,10 +512,3 @@ curl -s -X POST http://localhost:8080/auth/refresh \
 | `/api/auth/me` always sees `null` authentication | Session policy is `stateless` with session-backed authentication | Use bearer tokens with `JwtTokenProvider` in the manager, or use a session-backed policy. |
 | Role checks fail for a user with role `ADMIN` | `hasAuthority('ADMIN')` was used instead of `hasRole` | Use `hasRole('ADMIN')` (adds `ROLE_`) or pass the full authority. |
 | Refresh fails with `BadCredentialsException` | Access token sent to `/auth/refresh` | Send the token with `type: refresh` and ensure refresh-token rotation logic is correct. |
-
-## Next steps
-
-- [Security module reference](../ecosystem/security.md)
-- [Testing](./testing.md) — test authentication and authorization end to end.
-- [Deployment](./deployment.md) — secrets, TLS, and reverse proxies in production.
-- [Blog API tutorial](./build-a-blog-api.md) — the domain model protected in this guide.

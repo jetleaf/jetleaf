@@ -134,9 +134,3 @@ Future<int> updateActive(
 - Use `query()` for single values, `queryList()` for lists, and `queryIterable()` for lazy iterables where supported.
 - Entity rows are mapped using `EntityRowMapper` and the entity's `TypeConverter`s.
 - Return `Map<String, Object?>` or a Dart record/projection class when you need a subset of columns from a native query.
-
-## Next steps
-
-- [Repositories](./repositories.md)
-- [Transactions](./transactions.md)
-- [Dialects](./dialects.md)

@@ -157,9 +157,3 @@ When you only need the auto-configured client, inject `RestClient`. Register you
 ## Testing service clients
 
 Because `RestClient` is injected through constructors, tests can substitute a fake implementation or point a real `DefaultRestClient` at a local `HttpServer`. For end-to-end tests against the same process, start the application on an ephemeral port and call it with `RestClient`.
-
-## Next steps
-
-- [Retry](../ecosystem/retry.md)
-- [Scheduling](../ecosystem/scheduling.md)
-- [Testing](../guides/testing.md)

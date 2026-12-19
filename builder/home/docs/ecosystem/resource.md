@@ -240,9 +240,3 @@ Storage contracts:
 - **Clock and timezone**: TTL and rate-limit windows use the configured timezone and wall clock. Keep instances synchronized.
 - **Stampede**: very short TTLs on expensive calls can let many requests recompute simultaneously. Use longer TTLs, `@CachePut` on writes, or single-flight in the loader.
 - **Sensitive keys**: tenant, user, and permission scope must be part of the key for any authorization-sensitive cached method.
-
-## Next steps
-
-- [Security](./security.md)
-- [Scheduling](./scheduling.md)
-- [Validation](./validation.md)

@@ -151,9 +151,3 @@ If a listener throws, the exception propagates to the publisher. Decide delibera
 ## Events and hot reload
 
 `HotReloadEvent` carries a `HotReloadDelta` describing modified classes and assets. See [Hot reload](./hot-reload.md) for the coordination APIs.
-
-## Next steps
-
-- [Lifecycle](./lifecycle.md) — framework phases that emit these events.
-- [Hot reload](./hot-reload.md)
-- [Retry](../ecosystem/retry.md) — retry event and listeners.

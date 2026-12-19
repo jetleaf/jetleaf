@@ -42,6 +42,7 @@ const sidebars: SidebarsConfig = {
         'web/error-handling',
         'web/rest-client',
         'web/views-and-templates',
+        'web/multipart',
       ],
     },
     {

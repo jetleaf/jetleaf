@@ -155,9 +155,3 @@ You can also exit through `JetleafApplication.exit(context, generators)` from te
 If startup throws, the context cleans up already-created singletons, invokes `@OnApplicationFailed` hooks, logs the failure with stack trace, and rethrows so the process exits non-zero. Keep initialization logic idempotent and close partial resources in `try`/`catch` inside hooks where necessary.
 
 For exception handling during request processing, see [Error handling](../web/error-handling.md).
-
-## Next steps
-
-- [Events](./events.md) — built-in and custom application events.
-- [IoC container](./ioc-container.md) — scopes and pod resolution.
-- [Deployment](../guides/deployment.md) — container shutdown and health checks.

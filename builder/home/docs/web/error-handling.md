@@ -181,9 +181,3 @@ Keep internal details out of production responses. Log the full exception and st
 | Unacceptable response representation | `406 Not Acceptable` |
 | Constraint validation failure | `400 Bad Request` (override with advice to use `422`) |
 | Unhandled exception | `500 Internal Server Error` |
-
-## Next steps
-
-- [Validation](../ecosystem/validation.md)
-- [Responses](./responses.md)
-- [Middleware](./middleware.md)

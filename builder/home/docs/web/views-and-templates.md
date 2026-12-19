@@ -167,9 +167,3 @@ Serve CSS, images, and client scripts from your resources or through a dedicated
 - Rely on JTL's default HTML escaping for every untrusted value. Do not bypass it with raw output unless the value is trusted markup.
 - Embed the CSRF token from the request attribute in forms when CSRF protection is enabled.
 - Keep view templates free of business rules; prepare data in the controller or service and pass it as attributes.
-
-## Next steps
-
-- [JTL template engine](../ecosystem/jtl.md)
-- [Middleware](./middleware.md) — CSRF tokens and headers for pages.
-- [Error handling](./error-handling.md) — error views with `@ControllerAdvice`.

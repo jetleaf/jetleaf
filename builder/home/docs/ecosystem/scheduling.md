@@ -142,9 +142,3 @@ Use these when you need programmatic scheduling or want to inspect active tasks 
 - **Use a timezone for calendar jobs.** Set `zone` on daily and weekly jobs so DST and server locale changes do not move the schedule unexpectedly.
 - **Scale cautiously.** Every application instance runs its own scheduler. For jobs that must run once per cluster, run them on a dedicated worker instance or coordinate with a distributed lock.
 - **Watch timing in production.** Use [monitoring](./actuator.md) or your APM to verify job duration and failure rates.
-
-## Next steps
-
-- [Retry](./retry.md)
-- [Monitoring and actuator](./actuator.md)
-- [Events](../core-concepts/events.md)

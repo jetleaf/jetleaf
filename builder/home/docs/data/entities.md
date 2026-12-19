@@ -192,9 +192,3 @@ final class MoneyConverter extends BaseTypeConverter {
 ```
 
 Built-in converters cover `bool`, `DateTime`, `Enum`, numeric widening, and identity conversion. Register custom converters through `DataConfigurer.configureTypeConverters` or directly on the registry.
-
-## Next steps
-
-- [Repositories](./repositories.md)
-- [Migrations](./migrations.md)
-- [Data overview](./overview.md)

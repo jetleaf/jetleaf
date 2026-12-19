@@ -169,9 +169,3 @@ When the current directory (or `--root`) contains a `pubspec.yaml` with a `works
 - `jl status` prints status for every member.
 - `jl stop` stops every member when no file is given.
 - `jl run` resolves the member that owns the entry file and runs there.
-
-## Next steps
-
-- [Hot reload](../core-concepts/hot-reload.md)
-- [AOT compilation](../core-concepts/aot.md)
-- [CLI reference](../reference/cli.md)

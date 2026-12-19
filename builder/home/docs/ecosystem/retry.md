@@ -170,9 +170,3 @@ Annotated methods remain the recommended default because the annotation supplies
 - **Scheduling**: retry a failing step inside a scheduled job so a transient outage does not skip an entire interval.
 - **Transactions**: be careful retrying inside an active transaction. If the whole transactional unit should be retried, place `@Retryable` on the method that starts the transaction, not on a helper that joins it.
 - **Timeouts**: always set connection timeouts on `RestConfig` or the underlying client so one attempt cannot block forever.
-
-## Next steps
-
-- [REST client](../web/rest-client.md)
-- [Scheduling](./scheduling.md)
-- [Monitoring and actuator](./actuator.md)

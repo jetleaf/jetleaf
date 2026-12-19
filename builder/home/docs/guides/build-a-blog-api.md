@@ -709,11 +709,3 @@ jl build
 dart compile exe bin/main.dart -o build/blog_api
 ./build/blog_api --server.port=8080
 ```
-
-## Next steps
-
-- [Authentication](./authentication.md) — protect write endpoints with roles and JWT bearer tokens.
-- [Testing](./testing.md) — write unit and end-to-end tests for the service and controller layers.
-- [Deployment](./deployment.md) — profiles, containers, and production hardening.
-- [Error handling](../web/error-handling.md) — exception resolvers, HTML error pages, and custom handlers.
-- [Jetson](../ecosystem/jetson.md) — customize JSON field names and output.

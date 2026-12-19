@@ -180,15 +180,6 @@ sidebar_position: 3
 
 One or two sentences: what this page is and who it is for.
 
-## What you will learn
-
-- ...
-- ...
-
-## Prerequisites
-
-- ...
-
 ## Body
 
 ...
@@ -196,15 +187,10 @@ One or two sentences: what this page is and who it is for.
 ## Summary
 
 ...
-
-## Next
-
-- [Next page](../path.md)
-- [Related reference](../reference/x.md)
 ```
 
-Small pages may omit "What you will learn" or "Prerequisites". They never omit
-the intro or the next links.
+Pages never include "What you will learn", "Prerequisites", "Next steps" or an
+edit link. The intro does that job.
 
 ## Writing rules
 
@@ -345,7 +331,6 @@ Before a page is merged:
 - [ ] Expected output is shown where it matters.
 - [ ] No marketing adjectives, no "simply" or "just".
 - [ ] Internal links resolve.
-- [ ] Next links exist.
 - [ ] The page has no placeholders.
 - [ ] Length follows the topic, not a template.
 

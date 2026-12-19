@@ -15,20 +15,6 @@ The module is optional. A CLI application never imports it. It is also built for
 AOT: routes, handlers and message converters are generated at build time, so the
 server does no reflection when it starts.
 
-## What you will learn
-
-- How to declare a controller and start the server.
-- What the web module provides and where each part is documented.
-- How one request moves from the socket to a handler and back.
-- Which server settings have defaults you should know.
-
-## Prerequisites
-
-- Dart 3.9 or newer.
-- A Jetleaf project with `jetleaf` and `jetleaf_web`.
-- [Your first application](../getting-started/first-application.md) if you have
-  not built one yet.
-
 ## Your first endpoint
 
 Add the package:
@@ -173,9 +159,3 @@ If no converter can write the negotiated type, the server responds with
 - CORS and CSRF are opt-in.
 - The web layer is request/response. For streaming transports, see the SSE and
   WebSocket packages in the ecosystem.
-
-## Next
-
-- [Controllers](./controllers.md)
-- [Request handling](./request-handling.md)
-- [Error handling](./error-handling.md)

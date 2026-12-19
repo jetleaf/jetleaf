@@ -146,9 +146,3 @@ final repo = RepositoryFactorySupport(
 
 final users = await repo.findAll();
 ```
-
-## Next steps
-
-- [Queries](./queries.md)
-- [Transactions](./transactions.md)
-- [Entities](./entities.md)

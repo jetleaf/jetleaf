@@ -226,10 +226,3 @@ Compile and run:
 dart compile exe bin/main.dart -o build/my_api
 ./build/my_api --server.port=9090
 ```
-
-## Next steps
-
-- [Project structure](./project-structure.md) — conventions that keep larger apps organized.
-- [Dependency injection](../core-concepts/dependency-injection.md) — qualifiers, scopes, and optional dependencies.
-- [Web controllers](../web/controllers.md) — path variables, validation, headers, and responses.
-- [Build a blog API](../guides/build-a-blog-api.md) — a full tutorial with persistence and error handling.

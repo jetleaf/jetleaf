@@ -213,9 +213,3 @@ try {
 ```
 
 Do not include raw parser output or stack traces in user-facing errors.
-
-## Next steps
-
-- [Web overview](../web/overview.md)
-- [JTL templates](./jtl.md)
-- [Validation](./validation.md)

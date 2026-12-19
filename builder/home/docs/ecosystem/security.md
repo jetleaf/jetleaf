@@ -481,10 +481,3 @@ Never log raw credentials, passwords, or complete tokens from events.
 | CSRF rejects a valid request | Missing double-submit cookie/header | Send the CSRF cookie value in the configured header, or disable CSRF only for pure bearer-token APIs. |
 | Password checks always fail | Hash produced by another algorithm | Use the delegating encoder and keep `{id}` prefixes. |
 | JWT verification fails | Issuer, audience, or clock skew mismatch | Match `JwtValidator` settings to the token issuer. |
-
-## Next steps
-
-- [Authentication guide](../guides/authentication.md)
-- [Error handling](../web/error-handling.md)
-- [Middleware and filters](../web/middleware.md)
-- [Caching and rate limiting](../ecosystem/resource.md)
