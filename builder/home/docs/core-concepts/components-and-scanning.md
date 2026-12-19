@@ -7,6 +7,17 @@ description: Stereotype annotations, custom meta-annotations, component scanning
 
 During startup Jetleaf scans your application package for classes that should become pods. This page explains which annotations make a class discoverable, how to shape the scan, and how to register pods conditionally.
 
+## How scanning works
+
+1. `jl build` analyzes the package and records every class, annotation, constructor, field and method in the generated registries.
+2. At startup the scanner reads `lib/_jetleaf/main/` instead of inspecting classes at runtime.
+3. Stereotype annotations and their meta-annotations produce candidate pod definitions.
+4. Include and exclude filters narrow the set.
+5. Conditions are evaluated against the environment and the definitions registered so far.
+6. Surviving definitions are instantiated by the container.
+
+The order matters. A condition sees only what has already been registered, and a class that is filtered out never reaches condition evaluation.
+
 ## Stereotype annotations
 
 Stereotypes are annotations that mark a class as a component. They are semantically specialized but share the same registration behavior.
@@ -23,7 +34,7 @@ Stereotypes are annotations that mark a class as a component. They are semantica
 
 Every stereotype accepts an optional pod name:
 
-```dart
+```dart title="lib/user_service.dart"
 @Service('userService')
 class UserService { /* ... */ }
 ```
@@ -34,14 +45,14 @@ If you omit the name, the decapitalized class name is used: `UserService` become
 
 Annotating the root application class with `@JetleafApplicationStarter()` enables component scanning for the package and its subpackages, and activates auto-configuration:
 
-```dart
+```dart title="lib/app.dart"
 @JetleafApplicationStarter()
 class MyApplication {}
 ```
 
 You can fine-tune scanning with `@ComponentScan` on a configuration class or the starter:
 
-```dart
+```dart title="lib/app_scan_config.dart"
 @ComponentScan(
   basePackages: ['package:my_api/src/services', 'package:my_api/src/controllers'],
   includeFilters: [
@@ -67,7 +78,7 @@ class AppScanConfig {}
 
 An annotation annotated with `@Component` (or another stereotype) becomes a stereotype itself. Components carrying it are discovered and carry the meta-annotations of the base stereotype. This is the foundation of Jetleaf's built-in annotations and is available to your own domain.
 
-```dart
+```dart title="lib/integration_adapter.dart"
 @Target({TargetKind.classType})
 @Component()
 class IntegrationAdapter extends ReflectableAnnotation {
@@ -91,7 +102,7 @@ Conditions control whether a component, configuration, or `@Pod` method is regis
 
 ### Property-based conditions
 
-```dart
+```dart title="lib/billing_service.dart"
 @Service()
 @ConditionalOnProperty(
   prefix: 'features',
@@ -103,7 +114,7 @@ class BillingService { /* registered only when features.billing.enabled=true */ 
 
 ### Profile conditions
 
-```dart
+```dart title="lib/database_services.dart"
 @Service()
 @Profile(['dev'])
 class DevDatabaseService implements DatabaseService { /* ... */ }
@@ -117,7 +128,7 @@ class DebugProbeService { /* ... */ }
 
 ### Pod and class presence
 
-```dart
+```dart title="lib/messaging_auto_configuration.dart"
 @Configuration()
 @ConditionalOnClass([ClassType<MessageBroker>()])
 class MessagingAutoConfiguration { /* ... */ }
@@ -133,11 +144,17 @@ Other available conditions include `@ConditionalOnMissingClass`, `@ConditionalOn
 
 Extend `WhenConditional` and implement the evaluation logic, or use `@Conditional` with a condition class for more complex cases. Conditions run with access to the environment and the pod metadata being evaluated.
 
+## Why conditions exist
+
+A library cannot assume every application has a message broker, a cache manager or a database driver. Conditions let a package contribute configuration only when its prerequisites are present, and let you replace a default by registering your own pod first.
+
+That is also why `@ConditionalOnMissingPod` is so common in auto-configuration: it makes the library's default a fallback, not a mandate.
+
 ## Importing configurations
 
 `@Import` pulls in configuration classes explicitly. This is useful for library configuration that should be activated by an application:
 
-```dart
+```dart title="lib/app_config.dart"
 @Configuration()
 @Import([ClassType<MetricsAutoConfiguration>()])
 class AppConfig { /* ... */ }
@@ -160,8 +177,20 @@ If a component is unexpectedly missing, check:
 
 `@Order(n)` controls ordering for components that participate in ordered pipelines — interceptors, event listeners, exit code generators, and collections of injected candidates. Lower values have higher precedence.
 
-```dart
+```dart title="lib/auth_interceptor.dart"
 @Service()
 @Order(10)
 class AuthenticationInterceptor implements HandlerInterceptor { /* ... */ }
 ```
+
+## When a component is missing
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The class is not discovered | No stereotype or meta-annotation | Add one |
+| It is outside the scan | Another package | Add `@ComponentScan` or `@Import` |
+| The condition is false | Active profile or property | Check the environment |
+| The registry is stale | The class was added or renamed | Run `jl build` |
+| The qualifier does not match | The pod name differs | Check the name or the qualifier |
+| Two pods have the same name | Duplicate definitions | Rename one or mark a `@Primary` |
+| A custom annotation does nothing | It is not meta-annotated with a stereotype | Annotate it with `@Component()` |
