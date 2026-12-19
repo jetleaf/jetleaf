@@ -15,9 +15,10 @@
     "write-heading-ids": "docusaurus write-heading-ids",
     "typecheck": "tsc --noEmit",
     "sync-packages": "node scripts/sync-packages.mjs",
-    "prestart": "npm run sync-packages && npm run sync-guides",
-    "prebuild": "npm run sync-packages && npm run sync-guides",
-    "sync-guides": "node scripts/sync-guides.mjs"
+    "prestart": "npm run sync-packages && npm run sync-guides && npm run sync-releases",
+    "prebuild": "npm run sync-packages && npm run sync-guides && npm run sync-releases",
+    "sync-guides": "node scripts/sync-guides.mjs",
+    "sync-releases": "node scripts/sync-releases.mjs"
   },
   "dependencies": {
     "@docusaurus/core": "3.10.2",
@@ -31,7 +32,10 @@
     "lucide-react": "^0.487.0",
     "prism-react-renderer": "^2.4.1",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "rehype-raw": "^7.0.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@docusaurus/module-type-aliases": "3.10.2",

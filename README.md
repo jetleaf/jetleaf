@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://cdn.jetleaf.hapnium.com/logo.png" alt="Jetleaf logo" width="96" />
+
 # Jetleaf
 
 **Enterprise-grade backend framework bringing dependency injection, configuration management, and application lifecycle to Dart.**
