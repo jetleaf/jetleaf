@@ -84,7 +84,7 @@ const docLinks = [
   {
     title: 'Guides',
     desc: 'Build a blog API, add authentication, deploy it.',
-    to: '/docs/guides/build-a-blog-api',
+    to: '/guides',
   },
 ];
 

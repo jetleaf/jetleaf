@@ -156,7 +156,7 @@ export default function PlatformSecurity() {
         </ul>
         <NextLinks
           links={[
-            { label: 'Authentication guide', to: '/docs/guides/authentication' },
+            { label: 'Authentication guide', to: '/docs/security/overview' },
             { label: 'Security reference', to: '/docs/security/overview' },
           ]}
         />

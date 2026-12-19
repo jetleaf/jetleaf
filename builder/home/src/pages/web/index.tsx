@@ -166,7 +166,7 @@ export default function Web() {
           <Link className={styles.primaryAction} to="/docs/web/overview">
             Web reference <ArrowRight size={15} />
           </Link>
-          <Link className={styles.secondaryAction} to="/docs/guides/build-a-blog-api">
+          <Link className={styles.secondaryAction} to="/guides">
             Build a blog API
           </Link>
         </div>

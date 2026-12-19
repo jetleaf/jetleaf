@@ -255,7 +255,7 @@ export default function Serverless() {
         <Link className={styles.primaryAction} to="/docs/core-concepts/lifecycle">
           Lifecycle reference <ArrowRight size={15} />
         </Link>
-        <Link className={styles.secondaryAction} to="/docs/guides/deployment">
+        <Link className={styles.secondaryAction} to="/docs/deployment/configuration">
           Deployment guide
         </Link>
       </div>

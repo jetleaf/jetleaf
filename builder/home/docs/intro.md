@@ -71,7 +71,7 @@ Read [AOT compilation](./core-concepts/aot.md) for the mechanics behind componen
 ## Where to go next
 
 - **New to Jetleaf?** Follow [Installation](./getting-started/installation.md) and [Your first application](./getting-started/first-application.md).
-- **Coming from Spring?** Read the [Spring to Jetleaf guide](./guides/spring-to-jetleaf.md).
-- **Building an HTTP API?** Start with the [Web overview](./web/overview.md) and the tutorial [Build a blog API](./guides/build-a-blog-api.md).
+- **Coming from Spring?** Read the [Platform](/platform).
+- **Building an HTTP API?** Start with the [Web overview](./web/overview.md) and the tutorial [Guides](/guides).
 - **Persisting data?** See [Data access overview](./data/overview.md).
 - **Curious how it works?** Read [AOT compilation](./core-concepts/aot.md) and [Architecture](./reference/architecture.md).

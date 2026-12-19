@@ -216,7 +216,7 @@ Future<Report> generate() async {
       },
     ],
     seeAlso: [
-      { label: 'Authentication', to: '/docs/guides/authentication' },
+      { label: 'Authentication', to: '/docs/security/overview' },
       { label: 'Security reference', to: '/docs/security/overview' },
     ],
   },

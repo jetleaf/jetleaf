@@ -122,19 +122,6 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
-      label: 'Guides',
-      link: { type: 'doc', id: 'guides/build-a-blog-api' },
-      items: [
-        'guides/build-a-blog-api',
-        'guides/authentication',
-        'guides/deployment',
-        'guides/testing',
-        'guides/performance',
-        'guides/spring-to-jetleaf',
-      ],
-    },
-    {
-      type: 'category',
       label: 'Tooling',
       link: { type: 'doc', id: 'tooling/proxy-generation' },
       items: [

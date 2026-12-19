@@ -116,4 +116,4 @@ Set `logging.type: json` in production if your collector parses JSON, and keep `
 | Schema changes on deploy | `ddl-auto: update` | Use `validate` and migrations |
 | Config works in shell, not in the service | The unit file has a different environment | Check the service's environment |
 
-For a complete deployment walkthrough, see the [deployment guide](../guides/deployment.md).
+For a complete deployment walkthrough, see the [containers guide](./containers.md).

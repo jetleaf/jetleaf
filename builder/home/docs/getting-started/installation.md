@@ -203,7 +203,7 @@ EXPOSE 8080
 CMD ["/app/server"]
 ```
 
-See the [Deployment guide](../guides/deployment.md) for profiles, configuration, and health checks in production.
+See the [Deployment configuration](../deployment/configuration.md) for profiles, configuration, and health checks in production.
 
 ## Troubleshooting
 

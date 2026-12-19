@@ -178,7 +178,7 @@ export default function PlatformData() {
         <NextLinks
           links={[
             { label: 'Data overview', to: '/docs/data/overview' },
-            { label: 'Build a blog API', to: '/docs/guides/build-a-blog-api' },
+            { label: 'Build a blog API', to: '/guides' },
           ]}
         />
       </PageSection>
