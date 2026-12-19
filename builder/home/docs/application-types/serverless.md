@@ -29,12 +29,13 @@ Keep the adapter at the edge:
 ```dart title="bin/handler.dart"
 Future<void> main(List<String> args) async {
   final context = await JetleafApplication.run(HandlerApplication(), args);
+  if (context == null) return;
 
   try {
-    final handler = await context!.getPod<EventHandler>('eventHandler');
+    final handler = await context.getPod<EventHandler>('eventHandler');
     await handler.handle(args);
   } finally {
-    await context!.close();
+    await context.close();
   }
 }
 ```

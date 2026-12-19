@@ -60,6 +60,8 @@ jetleaf:
 
 Bind to `0.0.0.0` inside a container, and `127.0.0.1` behind a same-host proxy. Use port `0` when you want the operating system to choose.
 
+The `jetleaf.web.csrf.enabled` key belongs to the web layer's own CSRF filter, which is opt-in. The `jetleaf_security` filter chain enables CSRF by default, so a token API must disable it there explicitly with `csrf((csrf) => csrf.disable())`.
+
 ## Combining with other subsystems
 
 The type only decides the outer runtime. Everything else composes normally:
@@ -80,12 +82,20 @@ A web application is a long-running process. In production it usually sits behin
 Start on port 0 so parallel tests do not collide, and close the context:
 
 ```dart title="test/api_test.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web/context.dart';
+import 'package:my_app/_jetleaf/main.dart' show registerGeneratedArtifacts;
+import 'package:my_app/my_app.dart';
+
 final app = JetleafApplication(MyApplication())
   ..setBannerMode(BannerMode.OFF)
   ..setAotRegistrar(registerGeneratedArtifacts);
 
 final context = await app.create(['--server.host=127.0.0.1', '--server.port=0']);
-final base = (context as ServerWebApplicationContext).getWebServer().getUri()!;
+if (context == null) throw StateError('The application did not start');
+
+final server = (context as ServerWebApplicationContext).getWebServer();
+final base = server.getUri()!;
 
 // call base.resolve('/api/articles')
 
@@ -104,4 +114,4 @@ await context.close();
 | Tests collide on a port | A fixed port | Use port 0 |
 | A function deployment times out | The web type keeps the process alive | Use the CLI type for functions |
 
-For the request pipeline itself, see [Web overview](../web/overview.md). For the non-web shape, see [Application types](./overview.md).
+For the request pipeline itself, see [Web overview](../web/overview.md), including [HTTPS](../web/overview.md#https) and protocol upgrades. For the non-web shape, see [Application types](./overview.md).

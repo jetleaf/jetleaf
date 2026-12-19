@@ -85,7 +85,7 @@ Design it for reruns:
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | A worker exits after startup | No schedule or subscription keeps it alive | Enable scheduling or open the source |
-| Runs overlap | `fixedRate` with slow work | Use `fixedDelay` or a lock |
+| Different jobs overlap | Many long jobs and a high concurrency | Lower concurrency, serialize, or use a lock |
 | The same job runs on every replica | No coordination | Run one instance or take a lock |
 | A batch job exits 0 after a failure | The exception was swallowed | Let it propagate or set the code |
 | Half the input is imported twice | Non-idempotent writes | Use keys or upserts |

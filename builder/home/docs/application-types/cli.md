@@ -47,7 +47,7 @@ The same argument list feeds two systems:
 - The **environment**, which treats `--key=value` as a configuration property. That is why `--server.port=9090` or `--jetleaf.profiles.active=prod` work without any code.
 - Your **runner**, which receives the raw strings and can parse them however it wants.
 
-Positional arguments are available through the environment as non-option arguments. A small tool can validate the list itself:
+Positional arguments are available through the environment under the `nonOptionArgs` key (comma-joined), and to an `ApplicationRunner` through `ApplicationArguments.getNonOptionArgs()`. A small tool can validate the list itself:
 
 ```dart title="lib/import_service.dart"
 Future<void> run(List<String> args) async {

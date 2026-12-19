@@ -62,6 +62,8 @@ final app = JetleafApplication(MyApplication())
 
 A worker is a CLI application whose work never ends on its own. A function is a CLI application whose context is created and closed per invocation.
 
+For a non-web process that must stay alive without a runner or subscription, call `setKeepAlive(true)` on the application. It registers a `KeepAlive` listener that holds the process until the context is closed.
+
 ## Runners and exit codes
 
 `CommandLineRunner` and `ApplicationRunner` run after the context is ready. Exit codes decide what the process reports to the shell or the platform:
