@@ -1,0 +1,85 @@
+/* Design tokens from DESIGN.md: Spring. Exported by hand from the pasted DESIGN.md.
+ * Font substitutions (recorded in DESIGN.md): Metropolis -> Montserrat,
+ * Consolas -> Source Code Pro. Work Sans and Open Sans are used verbatim.
+ */
+:root {
+  /* Colors (measured) */
+  --jl-color-primary: #0a0a0a;
+  --jl-color-accent: #22c55e;
+  --jl-color-accent-deep: #15803d;
+  --jl-color-link: #086dc3;
+  --jl-color-canvas: #ffffff;
+  --jl-color-surface-alt: #ebf2f2;
+  --jl-color-on-primary: #ffffff;
+  --jl-color-ink: #000000;
+  --jl-color-body: #b5b5b5;
+  --jl-color-hairline: #111111;
+  --jl-color-neutral-1: #4a4a4a;
+  --jl-color-neutral-2: #616161;
+  --jl-color-neutral-3: #999999;
+
+  /* Dark theme (derived by the design) */
+  --jl-color-dark-bg: #0f120c;
+  --jl-color-dark-surface: #1d201b;
+  --jl-color-dark-surface-raised: #292c27;
+  --jl-color-dark-text: #f9fcf7;
+  --jl-color-dark-text-muted: #a0a39e;
+  --jl-color-dark-border: #353833;
+  --jl-color-dark-accent: #22c55e;
+  --jl-color-dark-accent-fg: #0b0b0c;
+
+  /* Font families */
+  --jl-font-display-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-body-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-prose-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --jl-font-code-family: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Type scale */
+  --jl-text-display-lg: 60.8px;
+  --jl-leading-display-lg: 0.95;
+  --jl-font-weight-display-lg: 500;
+  --jl-text-display-md: 40px;
+  --jl-leading-display-md: 0.68;
+  --jl-text-heading-sm: 26.4px;
+  --jl-leading-heading-sm: 1.13;
+  --jl-text-heading-xs: 24px;
+  --jl-leading-heading-xs: 1.13;
+  --jl-text-body-xl: 24px;
+  --jl-leading-body-xl: 1.53;
+  --jl-text-body-lg: 16.8px;
+  --jl-leading-body-lg: 1.62;
+  --jl-text-body-md: 16px;
+  --jl-leading-body-md: 1.7;
+  --jl-text-body-sm: 15.2px;
+  --jl-leading-body-sm: 1.5;
+  --jl-text-body-xs: 12.8px;
+  --jl-leading-body-xs: 1.5;
+  --jl-text-button: 15.2px;
+  --jl-leading-button: 1.5;
+  --jl-text-label: 13px;
+  --jl-leading-label: 1.5;
+  --jl-text-caption: 12px;
+  --jl-leading-caption: 1.5;
+  --jl-text-code-sm: 14.4px;
+  --jl-leading-code-sm: 1.5;
+
+  /* Radius */
+  --jl-radius-none: 0px;
+  --jl-radius-xs: 6px;
+  --jl-radius-full: 9999px;
+
+  /* Spacing */
+  --jl-spacing-xxs: 4px;
+  --jl-spacing-xs: 12px;
+  --jl-spacing-sm: 16px;
+  --jl-spacing-md: 20px;
+  --jl-spacing-lg: 24px;
+  --jl-spacing-xl: 32px;
+  --jl-spacing-xxl: 48px;
+  --jl-spacing-xxxl: 56px;
+  --jl-spacing-section: 72px;
+  --jl-spacing-band: 80px;
+
+  /* Elevation (single tier) */
+  --jl-shadow-sm: rgba(108, 135, 135, 0.5) 0px 5px 30px 0px;
+}

@@ -1,0 +1,303 @@
+/* Platform overview */
+
+.pillars {
+  display: flex;
+  flex-direction: column;
+}
+
+.pillar {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 3rem;
+  padding: 2.4rem 0;
+  border-top: 1px solid var(--jl-border);
+}
+
+.pillar:last-child {
+  border-bottom: none;
+}
+
+.pillar:first-child {
+  border-top: none;
+}
+
+.pillarHead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+}
+
+.pillarNumber {
+  font-family: var(--jl-font-mono);
+  font-size: 0.7rem;
+  color: var(--jl-text-subtle);
+}
+
+.pillarTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--jl-text);
+}
+
+.pillarBody p {
+  margin: 0 0 0.8rem;
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--jl-text-muted);
+  max-width: 60ch;
+}
+
+.pillarLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--jl-font-display-family);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--jl-text);
+  text-decoration: none;
+  border-bottom: 2px solid var(--jl-brand);
+  padding-bottom: 2px;
+}
+
+.pillarLink:hover {
+  color: var(--jl-color-accent-deep);
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .pillar {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .areaList {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Alternate the pillar direction for rhythm */
+
+.pillar:nth-child(even) {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+}
+
+.pillar:nth-child(even) .pillarHead {
+  order: 2;
+}
+
+.pillar:nth-child(even) .pillarBody {
+  order: 1;
+}
+
+@media (max-width: 900px) {
+  .pillar:nth-child(even) {
+    grid-template-columns: 1fr;
+  }
+
+  .pillar:nth-child(even) .pillarHead,
+  .pillar:nth-child(even) .pillarBody {
+    order: 0;
+  }
+}
+
+/* Capability matrix */
+
+.areaList {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--jl-border);
+  border-left: 1px solid var(--jl-border);
+}
+
+.areaItem {
+  display: flex;
+  flex-direction: column;
+  min-height: 170px;
+  padding: 1.25rem 1.15rem;
+  border-right: 1px solid var(--jl-border);
+  border-bottom: 1px solid var(--jl-border);
+  text-decoration: none;
+  color: inherit;
+  transition: background 150ms ease;
+}
+
+.areaItem:hover {
+  background: var(--jl-surface);
+  text-decoration: none;
+}
+
+.areaTitle {
+  font-family: var(--jl-font-display-family);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--jl-text);
+}
+
+.areaDesc {
+  font-family: var(--jl-font-prose-family);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--jl-text-muted);
+  margin-top: 0.5rem;
+}
+
+.areaArrow {
+  margin-top: auto;
+  align-self: flex-end;
+  color: var(--jl-text-subtle);
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.areaItem:hover .areaArrow {
+  color: var(--jl-color-accent-deep);
+  transform: translateX(2px);
+}
+
+@media (max-width: 1100px) {
+  .areaList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .areaList {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+.pillarLeft {
+  min-width: 0;
+}
+
+.pillarCode {
+  margin-top: 1rem;
+}
+
+/* Pillar artwork */
+
+.art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  overflow: hidden;
+  background: transparent;
+}
+
+.artLogo {
+  width: 96px;
+  height: 96px;
+}
+
+.artOperator {
+  font-family: var(--jl-font-display-family);
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: var(--jl-text);
+}
+
+.blockGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 8px;
+}
+
+.block {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--jl-border-strong);
+}
+
+.blockActive {
+  width: 40px;
+  height: 40px;
+  background: var(--jl-brand);
+  border: 1px solid var(--jl-brand);
+  transform: rotate(12deg) scale(1.15);
+}
+
+.artMonogram {
+  font-family: var(--jl-font-display-family);
+  font-size: 7rem;
+  font-weight: 700;
+  letter-spacing: -0.07em;
+  line-height: 1;
+  color: var(--jl-text);
+}
+
+.artCheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--jl-brand);
+  color: #0a0a0a;
+  font-size: 2rem;
+}
+
+.chevrons {
+  width: 250px;
+  height: auto;
+}
+
+.chevrons path {
+  fill: none;
+  stroke: var(--jl-primary);
+  stroke-width: 8;
+}
+
+.chevrons path:nth-child(2) {
+  opacity: 0.65;
+}
+
+.chevrons path:nth-child(3) {
+  opacity: 0.35;
+}
+
+.shield {
+  width: 130px;
+  height: auto;
+}
+
+.shieldBody {
+  fill: var(--jl-text);
+}
+
+.shieldKey {
+  fill: var(--jl-brand);
+}
+
+.network {
+  width: 250px;
+  height: auto;
+}
+
+.network line {
+  stroke: var(--jl-text);
+  stroke-width: 2;
+}
+
+.network circle {
+  fill: var(--jl-text);
+}
+
+
+.dartLogo {
+  width: 112px;
+  height: 112px;
+}

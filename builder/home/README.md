@@ -1,11 +1,36 @@
+# Jetleaf documentation site
 
-  # Jetleaf Project Builder Plan
+The Docusaurus site for Jetleaf, deployed at https://jetleaf.hapnium.com.
 
-  This is a code bundle for Jetleaf Project Builder Plan. The original project is available at https://www.figma.com/design/BCEymmHjYosP2wk5RfyCEn/Jetleaf-Project-Builder-Plan.
+## Develop
 
-  ## Running the code
+```bash
+npm install
+npm run start
+```
 
-  Run `npm i` to install the dependencies.
+The dev server runs on http://localhost:3000.
 
-  Run `npm run dev` to start the development server.
-  
+## Build
+
+```bash
+npm run build
+```
+
+Static output is written to `build/`.
+
+## Typecheck
+
+```bash
+npm run typecheck
+```
+
+## Layout
+
+- `docs/` - documentation pages (Markdown/MDX)
+- `src/pages/` - standalone pages such as `/platform`, `/packages`, `/guides` and `/community`
+- `src/components/` - shared React components
+- `src/css/` - design tokens and theme overrides
+- `static/` - images and other static assets
+- `sidebars.ts` - documentation sidebar
+- `docusaurus.config.ts` - site configuration
