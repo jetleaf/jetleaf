@@ -7,7 +7,7 @@ description: "ApplicationType.NONE: runners, arguments, exit codes, keeping a wo
 
 `ApplicationType.NONE` is the shape with no HTTP server. The context starts, your entry point and runners execute, the exit code is determined, and the context closes.
 
-It is named `CLI` in the enum, but it covers command-line tools, migration jobs, workers and serverless functions.
+The enum value is `NONE` (`CLI` is its display name), and it covers command-line tools, migration jobs, workers and serverless functions.
 
 ```dart title="bin/main.dart"
 import 'package:jetleaf/jetleaf.dart';
@@ -15,7 +15,8 @@ import 'package:my_tool/my_tool.dart';
 
 void main(List<String> args) async {
   final context = await JetleafApplication.run(MyApplication(), args);
-  await JetleafApplication.exit(context!, []);
+  if (context == null) return;
+  await JetleafApplication.exit(context, []);
 }
 ```
 
@@ -77,7 +78,7 @@ class ImportFailure implements ExitCodeGenerator {
 // await JetleafApplication.exit(context, [ImportFailure()]);
 ```
 
-`JetleafApplication.exit` collects generators, publishes `ExitCodeEvent`, closes the context and returns the code. You can also map exceptions to codes with an exit code exception handler.
+`JetleafApplication.exit` collects generators, closes the context and returns the code; it publishes `ExitCodeEvent` only when the code is non-zero. You can also map exceptions to codes by implementing `ExitCodeExceptionHandler` (`int getExitCode(Exception exception)`).
 
 ## Workers
 

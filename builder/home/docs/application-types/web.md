@@ -15,10 +15,10 @@ Choose it when the application answers requests: a JSON API, a server-rendered s
 2. The context is created as a `ServerWebApplicationContext`.
 3. The server factory binds `server.host` and `server.port`.
 4. Filters, the dispatcher and the handler mapping are registered.
-5. Startup events and `@OnApplicationStarted` run.
-6. The server begins accepting connections.
+5. The server starts listening (inside context setup).
+6. `@OnApplicationStarted` and the startup events run.
 7. Runners execute after the server is listening.
-8. On `SIGINT` or `SIGTERM`, the server stops accepting, in-flight work drains, pods are destroyed in reverse order, and the process closes.
+8. On `SIGINT` or `SIGTERM`, the server closes with `force: true` (in-flight requests are not drained), pods are destroyed in reverse order, and the process closes.
 
 ```dart title="bin/main.dart"
 import 'package:jetleaf/jetleaf.dart';
@@ -26,7 +26,8 @@ import 'package:my_app/my_app.dart';
 
 void main(List<String> args) async {
   final context = await JetleafApplication.run(MyApplication(), args);
-  await JetleafApplication.exit(context!, []);
+  if (context == null) return;
+  await JetleafApplication.exit(context, []);
 }
 ```
 

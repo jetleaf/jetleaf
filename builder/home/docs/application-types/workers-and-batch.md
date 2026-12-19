@@ -36,7 +36,7 @@ class ExpiryJob {
 
 Notes that matter in production:
 
-- `fixedDelay` prevents overlap. `fixedRate` does not.
+- A single scheduled task never overlaps itself, with either `fixedDelay` or `fixedRate`. `fixedRate` keeps a start-to-start cadence and catches up immediately after an overrun; `fixedDelay` waits after completion. Overlap happens only between different tasks, bounded by the scheduler's concurrency.
 - Every replica schedules its own copy unless you coordinate with a lock or run one instance.
 - Close the scheduler and any subscription on shutdown, or the process will not exit.
 - Retry transient work inside the job with `@Retryable`, not by crashing the worker.

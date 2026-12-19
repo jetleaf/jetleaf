@@ -16,7 +16,7 @@ Jetleaf is not only a web framework. The same container runs an HTTP service, a 
 | Web | `ApplicationType.WEB` | Embedded HTTP server | Until shutdown |
 | CLI | `ApplicationType.NONE` | Your entry point and runners | Until the work completes or you stop it |
 
-"NONE" is named `CLI` in the enum, but it covers every non-web application: command-line tools, workers and functions.
+The enum value is `NONE`; `CLI` is its display name. It covers every non-web application: command-line tools, workers and functions.
 
 ## What the type changes
 
@@ -35,6 +35,8 @@ The detection order is:
 2. The `jetleaf.application.type` command-line argument or environment property.
 3. `ApplicationType.WEB` when the web package is present.
 4. `ApplicationType.NONE`.
+
+The property is parsed case-insensitively against the enum names `WEB` and `NONE`. Any other value, including `cli` or `batch`, falls back to `NONE`.
 
 In practice, importing `jetleaf_web` makes an application web. A CLI app that never imports it is a CLI app.
 
@@ -67,11 +69,12 @@ A worker is a CLI application whose work never ends on its own. A function is a 
 ```dart title="bin/main.dart"
 void main(List<String> args) async {
   final context = await JetleafApplication.run(MyApplication(), args);
-  await JetleafApplication.exit(context!, []);
+  if (context == null) return;
+  await JetleafApplication.exit(context, []);
 }
 ```
 
-If no `ExitCodeGenerator` is supplied, the exit code comes from the context and any registered generators.
+`exit` collects every `ExitCodeGenerator` pod plus the generators you pass, publishes `ExitCodeEvent` when the resulting code is non-zero, closes the context and returns the code.
 
 ## Testing each type
 
