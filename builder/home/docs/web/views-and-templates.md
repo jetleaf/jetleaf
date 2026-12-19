@@ -50,7 +50,7 @@ final class WelcomeView extends RenderableView {
 }
 ```
 
-The route is mapped with `GET` by default. Set a different method with the second/third arguments:
+The constructor is `WebView(route, [ignoreContextPath = false, method = HttpMethod.GET])`. The route is mapped with `GET` by default; pass the method as the third argument:
 
 ```dart title="lib/subscribe_view.dart"
 @WebView('/subscribe', false, HttpMethod.POST)
@@ -89,10 +89,14 @@ PageView('templates/users/profile')
   ..setRedirectStatus(HttpStatus.FORBIDDEN);
 ```
 
-- The first argument is the template path (file name without extension or with `.html`/`.jtl`, resolved by the template engine).
-- `addAttribute(name, value)` adds a model entry.
-- `setStatus` sets the HTTP status on success.
-- `setRedirectPath` / `setRedirectStatus` configure a fallback template when the primary cannot be resolved.
+- The constructor is `PageView(path, [status])`; the status defaults to `HttpStatus.OK`.
+- `addAttribute(name, value)` adds a model entry, and `addAllAttributes(Map)` adds several.
+- `setStatus` sets the HTTP status on success; `setStatusCode(int)` does the same with a numeric code.
+- `setPath` replaces the template path.
+- `setRedirectPath` / `setRedirectStatus` configure a fallback template when the primary cannot be resolved. The fallback is rendered with the redirect status (default `302 Found`); it is not an HTTP redirect.
+- `RedirectView(path)` is a `PageView` handled by the redirect return value handler, which sends a real `Location` response instead of rendering.
+
+Template paths are resolved by `AssetBuilder`, not by the template engine. A path is tried exactly, then with `.html` appended, then as a suffix, then as a unique file name. Only `.html` is appended implicitly; a `.jtl` template must be named exactly or found by suffix. Put templates where the asset loader can see them (typically under `resources/`).
 
 ## The `ViewContext`
 
@@ -101,14 +105,15 @@ PageView('templates/users/profile')
 | Method | Returns |
 | --- | --- |
 | `getPathVariable(name)` | Path variable value or `null`. |
-| `getQueryParam(name)` | Query parameter value or `null`. |
-| `getHeader(name)` | Request header value or `null`. |
+| `getQueryParam(name)` | Query parameter value or `null`. It also sees form parameters. |
+| `getHeader(name)` | Request header value or `null`. Multiple values are joined with commas. |
 | `getSessionAttribute(name)` | Session attribute or `null`. |
-| `getAttribute(name)` | Request attribute. |
-| `setViewAttribute(name, value)` | Add a model attribute to propagate to the template. |
-| `setViewAttributes(Map)` | Add several attributes at once. |
-| `getRequest()` | The underlying `ServerHttpRequest`. |
-| `getResponse()` | The underlying `ServerHttpResponse`. |
+| `getAttribute(name)` | Request attribute or `null`. |
+| `getCookie(name)` | Cookie value or `null`. |
+| `setViewAttributes(Map)` | Replace the model attributes propagated to the template. |
+| `getViewAttributes()` | An unmodifiable view of the model attributes. |
+
+`ViewContext` is an interface: `WebViewContext` is the framework implementation. It does not expose the underlying request or response, so a view that needs them should take `ServerHttpRequest` as a constructor dependency or read what it needs through the context.
 
 ## View controllers
 
@@ -144,7 +149,7 @@ Templates use `{{ expression }}` for escaped interpolation and blocks for contro
   <h1>{{heading}}</h1>
   <ul>
   {{#each articles}}
-    <li><a href="/articles/{{id}}">{{title}}</a></li>
+    <li><a href="/articles/{{this.id}}">{{this.title}}</a></li>
   {{/each}}
   </ul>
 </body>
@@ -153,8 +158,10 @@ Templates use `{{ expression }}` for escaped interpolation and blocks for contro
 
 - `{{ variable }}` HTML-escapes values by default, protecting against cross-site scripting when rendering user input.
 - Dotted paths such as `{{user.name}}` traverse maps and objects.
-- Filters transform values with `{{ value | filter }}`; register custom filters in the template engine's filter registry.
+- Inside `{{#each}}`, the current item is `this` and `@index`, `@first` and `@last` describe the iteration. Item fields are `{{this.field}}`, not `{{field}}`.
+- Filters transform values with `{{ value | filter }}`; built-in filters include `uppercase`, `lowercase`, `capitalize`, `join`, `length`, `urlencode` and `htmlescape`. Register custom filters in the template engine's filter registry.
 - Includes and conditionals compose layouts and partials. See the [JTL guide](../ecosystem/jtl.md) for the full template language and programmatic API.
+- The renderer handles one level of `{{#if}}`, `{{#each}}` and `{{> include}}` per block; there is no `{{else}}` and blocks do not nest arbitrarily.
 
 ## Standalone template rendering
 
@@ -166,7 +173,7 @@ final template = JtlTemplate('templates/email.jtl', {
   'name': 'Ada',
   'resetUrl': 'https://app.example.com/reset/abc',
 });
-final html = jtl.render(template, AssetResource(templateSource)).getRenderedContent();
+final html = jtl.render(template).getRenderedContent();
 ```
 
 ## Control flow in JTL
@@ -175,7 +182,7 @@ final html = jtl.render(template, AssetResource(templateSource)).getRenderedCont
 {{#if articles}}
   <ul>
   {{#each articles}}
-    <li>{{@index}}. <a href="/articles/{{slug}}">{{title}}</a></li>
+    <li>{{@index}}. <a href="/articles/{{this.slug}}">{{this.title}}</a></li>
   {{/each}}
   </ul>
 {{/if}}
@@ -194,7 +201,32 @@ PageView('templates/users/profile')
   ..setRedirectStatus(HttpStatus.FORBIDDEN);
 ```
 
-Without a fallback, a typo in a template path surfaces through the exception resolvers, which can look like a `500` rather than a `404`. Check the path before you check the controller.
+Without a fallback, a typo in a template path throws a `ViewResolutionException`, which the exception resolvers report as a `500`. Check the path before you check the controller.
+
+## Error pages
+
+`HtmlExceptionResolver` renders an error page when no controller advice or resolver writes a response. `ErrorPage` is a `PageView` that carries the status it represents:
+
+```dart title="lib/error_page.dart"
+final page = ErrorPage('/errors/teapot.html', HttpStatus.IM_A_TEAPOT);
+```
+
+`jetleaf_web` ships framework pages for common statuses: `ErrorPage.ERROR_NOT_FOUND_PAGE` (404), `ERROR_BAD_REQUEST_PAGE` (400), `ERROR_UNAUTHORIZED_PAGE` (401), `ERROR_FORBIDDEN_PAGE` (403), `ERROR_INTERNAL_SERVER_PAGE` (500), `ERROR_BAD_GATEWAY_PAGE` (502) and `ERROR_SERVICE_UNAVAILABLE_PAGE` (503). Every page except the 404 page falls back to it when its own template is missing.
+
+Register your own pages with an `ErrorPageRegistrar`:
+
+```dart title="lib/error_configuration.dart"
+@Configuration()
+class ErrorConfiguration implements ErrorPageRegistrar {
+  @override
+  void configure(ErrorPageRegistry registry) {
+    registry.addPage('errors/custom-400.html', HttpStatus.BAD_REQUEST);
+    registry.add(ErrorPage('errors/teapot.html', HttpStatus.IM_A_TEAPOT));
+  }
+}
+```
+
+`ErrorPageRegistry` exposes `add(ErrorPage)` and `addPage(String path, HttpStatus status)`. For a status, `ErrorPages.findPossibleErrorPage` consults application pages first, then resolved pages, then framework pages, and the resolver falls back to the 500 page. Application pages therefore override the built-ins for the same status.
 
 ## Static assets
 
@@ -202,7 +234,7 @@ Serve CSS, images, and client scripts from your resources or through a dedicated
 
 ## Security considerations
 
-- Rely on JTL's default HTML escaping for every untrusted value. Do not bypass it with raw output unless the value is trusted markup.
+- Rely on JTL's default HTML escaping for every untrusted value. The engine only skips its automatic escape when the `htmlescape` filter has already run, so never apply that filter to untrusted input.
 - Embed the CSRF token from the request attribute in forms when CSRF protection is enabled.
 - Keep view templates free of business rules; prepare data in the controller or service and pass it as attributes.
 
@@ -213,6 +245,6 @@ Serve CSS, images, and client scripts from your resources or through a dedicated
 | `500` for a page | Template path is wrong or the template is missing | Check the path and its extension |
 | Blank value in the page | Attribute was never added | Add it with `addAttribute` in the controller |
 | Markup appears as text | The value was escaped, correctly | Do not bypass escaping for user input |
-| XSS in a page | Raw output used on untrusted data | Escape by default and sanitize trusted markup |
+| XSS in a page | Untrusted data was marked as already escaped | Let JTL escape it, or sanitize it first |
 | Logic creeping into templates | Decisions made in JTL | Compute in the controller and pass the result |
 | JSON instead of HTML | Handler is in a `@RestController` | Use `@Controller` or a view class |

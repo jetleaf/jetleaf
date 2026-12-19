@@ -8,6 +8,8 @@ description: Make outbound HTTP calls with the injected RestClient, fluent Reque
 `jetleaf_web` includes a non-blocking HTTP client for calling other services: `RestClient`. An auto-configured `DefaultRestClient` pod is available for injection whenever `jetleaf_web` is on the classpath and no other `RestClient` pod exists.
 
 ```dart title="lib/user_directory.dart"
+import 'dart:convert';
+
 @Service()
 class UserDirectory {
   final RestClient _client;
@@ -18,7 +20,10 @@ class UserDirectory {
     final user = await _client
         .get()
         .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-        .execute((response) async => DirectoryUser.fromJson(await response.json()));
+        .execute((response) async {
+          final text = await response.getBody().readAsString();
+          return DirectoryUser.fromJson(jsonDecode(text));
+        });
     return user!;
   }
 }
@@ -44,11 +49,14 @@ final created = await _client
     .post()
     .uri('https://directory.internal/api/users')
     .header(HttpHeaders.CONTENT_TYPE, 'application/json')
-    .body({'name': 'Ada', 'email': 'ada@example.com'})
+    .body(jsonEncode({'name': 'Ada', 'email': 'ada@example.com'}))
     .execute((response) async {
-      return DirectoryUser.fromJson(await response.json());
+      final text = await response.getBody().readAsString();
+      return DirectoryUser.fromJson(jsonDecode(text));
     });
 ```
+
+`body(Object)` accepts anything, but only `String`, `List<int>`, `Uint8List` and `Stream<List<int>>` are written as-is. Any other object, including a `Map`, is sent as its `toString()`. Encode structured bodies yourself with `jsonEncode` and set `Content-Type`.
 
 ### URL templates
 
@@ -62,35 +70,42 @@ final tasks = await _client
       variables: {'project': 'jetleaf'},
       query: {'status': 'open', 'limit': '50'},
     )
-    .execute((response) async => (await response.jsonList()) as List<Object?>);
+    .execute((response) async {
+      final text = await response.getBody().readAsString();
+      return jsonDecode(text) as List<Object?>;
+    });
 ```
 
 Use `url('https://...')` for a fully formed URL. `withHeaders`, `withMappedHeaders`, `withHeaderBuilder`, `uriBuilder`, and `withInterceptors` configure a client instance; `DefaultRestClient` also picks up default configuration when managed by Jetleaf.
 
 ## Responses and extractors
 
-`execute` receives a `RestHttpResponse` and returns whatever your extractor returns. `exchange` returns a `ResponseBody<T>` so you can inspect the status and headers while decoding the body with the same extractor. `stream` returns the body as a stream.
+`execute` receives a `RestHttpResponse` and returns whatever your extractor returns. A `ResponseExtractor<T>` is `Future<T> Function(RestHttpResponse)`. `exchange` returns a `ResponseBody<T>` so you can inspect the status and headers while decoding the body with the same extractor. `stream` also takes an extractor and returns a single-element `Stream` of the extracted value; it is not a raw chunk stream.
 
 ```dart title="lib/user_directory.dart"
 final response = await _client
     .get()
     .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-    .exchange((res) async => DirectoryUser.fromJson(await res.json()));
+    .exchange((res) async {
+      final text = await res.getBody().readAsString();
+      return DirectoryUser.fromJson(jsonDecode(text));
+    });
 
 if (response.status == HttpStatus.OK) {
-  print(response.body?.email);
+  print(response.getBody()?.email);
 }
 ```
 
-`RestHttpResponse` exposes:
+`RestHttpResponse` implements `HttpInputMessage` and exposes:
 
 | Member | Purpose |
 | --- | --- |
-| `getStatusCode()` / `getStatus()` | Numeric and typed response status. |
+| `getStatus()` | The typed `HttpStatus`; use `getStatus().getCode()` for the number. |
 | `getHeaders()` | Response `HttpHeaders`. |
-| `getBody()` | Body stream; `readAsString()` for text. |
-| `json()` | Decode the body as JSON (throws on invalid JSON). |
-| `getBodyAsString()` | Convenience for reading the full body as text. |
+| `setHeaders(...)` | Replaces the headers. On the I/O implementation this is a no-op. |
+| `getBody()` | The body as an `InputStream`; `await getBody().readAsString()` for text. |
+
+There is no built-in JSON helper: read the body and decode it with `jsonDecode`. `ResponseBody` from `exchange` has a public `status` field and `getBody()` / `getHeaders()` accessors.
 
 ## Choosing an extractor
 

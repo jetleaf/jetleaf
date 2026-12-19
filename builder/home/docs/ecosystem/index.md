@@ -1,62 +1,54 @@
 ---
 title: Ecosystem overview
-description: Supporting packages for JSON/XML/YAML mapping, templating, scheduling, retries, validation, security, caching, and monitoring.
+description: "How the supporting Jetleaf packages compose with the core: serialization, templating, validation, scheduling, retry, caching, rate limiting and monitoring."
 ---
 
 # Ecosystem overview
 
-Jetleaf is split into packages. You add the capabilities your service needs, and the core container wires them through the same pod, configuration, and AOT model.
+The Jetleaf core is small on purpose. Everything beyond the container, the environment and the lifecycle is a package: web, data, security, serialization, templating, validation, scheduling, retry, caching, rate limiting and monitoring.
 
-| Package | Capability | Guide |
+This page explains how those packages fit together. Each one has its own page for its API.
+
+## The composition model
+
+Every ecosystem package follows the same pattern:
+
+1. Add the package to `pubspec.yaml`.
+2. Import the library you need.
+3. Enable its features, either automatically when the package is present, or with an `@Enable*` annotation.
+4. Run `jl build` so its annotations, pods and proxies enter the generated metadata.
+
+The core does not know which packages are installed. A package contributes its own pods and configuration, and the same application context wires them. That is why adding `jetleaf_security` changes nothing until you add a chain, and why adding `jetleaf_resource` changes nothing until you enable it.
+
+## What each package contributes
+
+| Package | Subsystem | Enable or import |
 | --- | --- | --- |
-| `jetson` | JSON, XML, and YAML object mapping, naming strategies, custom serializers | [Jetson](./jetson.md) |
-| `jtl` | JTL template language for server-rendered HTML and emails | [JTL templates](./jtl.md) |
-| `jetleaf_scheduling` | `@EnableScheduling`, `@Scheduled`, cron triggers, task scheduling | [Scheduling](./scheduling.md) |
-| `jetleaf_retry` | `@Retryable`, backoff policies, `@Recover` | [Retry](./retry.md) |
-| `jetleaf_validation` | Validation constraints on method parameters and fields | [Validation](./validation.md) |
-| `jetleaf_security` | Authentication, authorization, JWT, OAuth2/OIDC, filter chains | [Security](../security/overview.md) |
-| `jetleaf_resource` | Declarative caching, cache eviction, rate limiting | [Caching and rate limiting](./resource.md) |
-| `jetleaf_actuator` | Memory readings, performance tracking, monitoring reports | [Monitoring](./actuator.md) |
+| `jetleaf_web` | HTTP server, controllers, filters, views, REST client | Import; web auto-configuration |
+| `jetleaf_data` | Entities, repositories, transactions, migrations | Import a dialect; data auto-configuration |
+| `jetleaf_security` | Authentication, authorization, JWT, OAuth2, passwords | `@EnableWebSecurity`, `@EnableMethodSecurity` |
+| `jetson` | JSON, XML and YAML mapping | Import; converters use it |
+| `jtl` | Template language for HTML and email | Import; used by views and directly |
+| `jetleaf_validation` | Constraint annotations and validators | Import; `@Validated` |
+| `jetleaf_scheduling` | Cron, fixed-rate and fixed-delay tasks | `@EnableScheduling` |
+| `jetleaf_retry` | Declarative retries and recovery | Import; `@Retryable` |
+| `jetleaf_resource` | Caching and rate limiting | `@EnableResource` |
+| `jetleaf_actuator` | Performance and memory monitoring | Import; `@Monitor` |
 
-## Adding a package
-
-All ecosystem packages work with the `jetleaf` bundle. Add the one you need:
-
-```bash
-dart pub add jetson jtl
-dart pub add jetleaf_scheduling jetleaf_retry jetleaf_validation
-dart pub add jetleaf_security jetleaf_resource jetleaf_actuator
-```
-
-Then import it:
-
-```dart
-import 'package:jetson/jetson.dart';
-import 'package:jtl/jtl.dart';
-import 'package:jetleaf_scheduling/jetleaf_scheduling.dart';
-import 'package:jetleaf_retry/jetleaf_retry.dart';
-import 'package:jetleaf_validation/jetleaf_validation.dart';
-import 'package:jetleaf_security/jetleaf_security.dart';
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-import 'package:jetleaf_actuator/jetleaf_actuator.dart';
-```
-
-`pub` resolves the version that matches your SDK. If you pin versions, check the package's `pubspec.yaml` or the [installation page](../getting-started/installation.md) for the Jetleaf line you use. After adding annotation-based features such as `@Scheduled` or `@Validated`, run `jl build` so the generated AOT registry includes the new methods.
-
-## How they work together
+## How they depend on each other
 
 ```mermaid
 flowchart TB
-    W["jetleaf_web<br/>Controllers, filters, REST client"]
-    D["jetleaf_data<br/>Entities, repositories, transactions"]
-    S["jetleaf_security<br/>Filter chains, JWT, method security"]
-    J["jetson<br/>JSON / XML / YAML mapping"]
-    T["jtl<br/>Views and templates"]
-    R["jetleaf_resource<br/>Cache, rate limit"]
-    SC["jetleaf_scheduling<br/>@Scheduled tasks"]
-    RT["jetleaf_retry<br/>@Retryable"]
-    V["jetleaf_validation<br/>Constraints"]
-    A["jetleaf_actuator<br/>Monitoring and reports"]
+    W["jetleaf_web"]
+    D["jetleaf_data"]
+    S["jetleaf_security"]
+    J["jetson"]
+    T["jtl"]
+    R["jetleaf_resource"]
+    SC["jetleaf_scheduling"]
+    RT["jetleaf_retry"]
+    V["jetleaf_validation"]
+    A["jetleaf_actuator"]
 
     W --> J
     W --> T
@@ -71,9 +63,40 @@ flowchart TB
     RT -. "wraps any pod method" .-> W
 ```
 
-Typical combinations:
+The solid edges are compile-time dependencies. The dashed edges are behavior applied to arbitrary pod methods through proxies.
 
-- **REST API**: `jetleaf_web`, `jetson`, `jetleaf_data`, `jetleaf_validation`, `jetleaf_security`.
-- **Server-rendered site**: `jetleaf_web`, `jtl`, `jetleaf_validation`, with `jetleaf_security` form login or session authentication.
-- **Background worker**: `jetleaf_scheduling`, `jetleaf_retry`, `jetleaf_data`, `jetleaf_actuator`.
-- **API edge**: `jetleaf_web`, `jetleaf_security`, and `jetleaf_resource` for rate limiting.
+## Cross-cutting packages and proxies
+
+Validation, scheduling, retry, caching, rate limiting and method security all add behavior around a method call. They depend on generated proxies, which means:
+
+- The target class must be proxyable: not `final`, `sealed`, `base` or a `mixin class`.
+- The annotation must be processed, which usually means `@Enable*` plus `jl build`.
+- A self-invocation bypasses the proxy, so the annotation does nothing.
+
+If an annotation appears to be ignored, check the generated proxy before changing the annotation. The [proxy generation guide](/guides/guide/proxy-generation) explains the rules.
+
+## Version alignment
+
+The packages are published separately. Keep the Jetleaf line consistent across them, and let `pub` resolve the matching versions. A mixed set of versions is the usual cause of a pod that exists in one package and not another.
+
+Check the package page on pub.dev or the [installation page](../getting-started/installation.md) when you pin versions.
+
+## Choosing what to add
+
+- A REST API needs `jetleaf_web`, `jetson` (through web), `jetleaf_data`, `jetleaf_validation` and `jetleaf_security`.
+- A server-rendered site needs `jetleaf_web`, `jtl`, `jetleaf_validation`, and session-based security.
+- A CLI or worker needs the core plus `jetleaf_scheduling`, `jetleaf_retry` and whichever data access it uses.
+- An API edge adds `jetleaf_resource` for rate limiting and `jetleaf_actuator` for visibility.
+
+## What can go wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Annotation has no effect | Missing `@Enable*` | Add the enabling annotation |
+| Interceptor never runs | Stale build or a non-proxyable class | Rebuild and remove `final` |
+| Pod is missing | Package version mismatch | Align the Jetleaf versions |
+| Serialization fails | No converter for the media type | Register a converter or use Jetson |
+| Template not found | Wrong template root or extension | Check the path |
+| Scheduled task runs twice | More than one instance | Coordinate or run one scheduler |
+
+The web layer is documented in [Web](../web/overview.md), persistence in [Data](../data/overview.md), and identity in [Security](../security/overview.md).
