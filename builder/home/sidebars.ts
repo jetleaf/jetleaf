@@ -135,6 +135,14 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Tooling',
+      link: { type: 'doc', id: 'tooling/proxy-generation' },
+      items: [
+        'tooling/proxy-generation',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Reference',
       link: { type: 'doc', id: 'reference/annotations' },
       items: [
