@@ -27,7 +27,7 @@ final firstTrace = headers.getFirst('X-Trace-Id'); // String?
 - Map operations: `get(name)` (all values), `getFirst(name)`, `getOrEmpty(name)`, `getValuesAsList(name)`, `add(name, value)`, `addAll(name, values)`, `set(name, value)`, `setAll(map)`, `put`, `putIfAbsent`, `remove(name)`, `containsHeader(name)`, `containsHeaderValue(name, value)`, `getHeaderNames()`, `forEach(...)`, `clear()`.
 - Typed accessors include `getContentType` / `setContentType`, `getContentLength` / `setContentLength`, `getAccept` / `setAccept`, `getAcceptLanguage`, `getCacheControl` / `setCacheControl`, `getETag` / `setETag`, `getRange` / `setRange`, `getVary` / `setVary`, `getLocation` / `setLocation`, `getOrigin`, `setBasicAuth` and `setBearerAuth`.
 - `set` takes a `String?`. For a media type use `setContentType(MediaType.APPLICATION_JSON)`, not `set(CONTENT_TYPE, MediaType.APPLICATION_JSON)`.
-- `HttpHeaders.fromMap(map)` wraps the map for case-insensitive lookup. `HttpHeaders.EMPTY` is a shared read-only instance, and `ReadOnlyHttpHeaders` rejects mutation.
+- `HttpHeaders.fromMap(map)` copies a map into a case-insensitive store. `HttpHeaders.EMPTY` is a shared read-only instance, and `ReadOnlyHttpHeaders` rejects mutation.
 - `HttpHeaderBuilder` (concrete: `DefaultHttpHeaderBuilder`) builds headers fluently: `DefaultHttpHeaderBuilder()..contentType(...)..accept(...)..eTag(...)`.
 
 ## `MediaType`
@@ -91,6 +91,8 @@ final cookie = ResponseCookie(
 ## Sessions
 
 `ServerHttpRequest.getSession([create = true])` returns an `HttpSession?`. The session API is `getId()`, `getCreationTime()`, `getLastAccessedTime()`, `isNew()`, `touch()`, `getMaxInactiveInterval()` / `setMaxInactiveInterval(Duration)`, `getAttribute(name)` / `setAttribute(name, value)` / `removeAttribute(name)`, `getAttributeNames()`, `isExpired()`, `invalidate()` and `isValid()`. New sessions default to a 30-minute inactivity timeout, and `HttpSession.create()` makes one directly.
+
+Caveat: the I/O request implementation ignores `create` and wraps the native `dart:io` session in a new `HttpSession` on every call. The wrapper keeps its own attribute map, so attributes set through one call are not visible through the next. Read the session once per request and keep the reference.
 
 ## Message bodies
 

@@ -28,7 +28,7 @@ The web subsystem is a pipeline. Each part has one job.
 
 | Responsibility | What it does |
 | --- | --- |
-| Server runtime | Binds a socket, accepts connections, turns them into Jetleaf requests and responses, and stops gracefully. |
+| Server runtime | Binds a socket, accepts connections, turns them into Jetleaf requests and responses, and stops on context shutdown. |
 | Dispatcher | Receives a request, runs the chain, and finds a handler. |
 | Handler mapping | Decides which registered handler matches the method and path. |
 | Handler adapters | Invoke different handler styles: annotated controllers, framework handlers, route DSL handlers and web views. |
@@ -43,6 +43,8 @@ The web subsystem is a pipeline. Each part has one job.
 | Multipart | Parses file uploads and form parts. |
 | REST client | Makes outbound HTTP calls with the same configuration model. |
 
+The shared vocabulary of every layer - `HttpHeaders`, `MediaType`, `HttpStatus`, `HttpMethod`, cookies, sessions and message bodies - lives in the `http/` library and is covered in [HTTP primitives](./http-primitives.md).
+
 ## The HTTP server
 
 The server runtime is built around `WebServer` and `WebServerFactory`. The default implementation, `IoWebServer` through `IoWebServerFactory`, binds `server.host` and `server.port` from the environment and serves requests through the `ServerDispatcher`. After startup it exposes its bound URI through `getUri()` (it returns `null` before `start()`), which is how tests start an app on port 0 and discover the chosen port.
@@ -50,6 +52,40 @@ The server runtime is built around `WebServer` and `WebServerFactory`. The defau
 The server participates in the application lifecycle. It starts during context startup, and on shutdown it publishes a stopping event, closes the underlying `HttpServer` with `force: true`, runs an optional shutdown callback, and publishes a stopped event. Because the close is forced, in-flight requests are not drained; finish critical work before the context closes if that matters to you.
 
 Web-specific infrastructure is registered by auto-configuration. `ServerContext`, the dispatcher, the multipart resolver, the message converters, the handler mapping and the server factory are pods, and each can be replaced with your own definition when the defaults are wrong.
+
+### HTTPS
+
+Register an `IoWebServerSecurityContextFactory` pod to serve HTTPS. The factory returns a `dart:io` `SecurityContext` and decides whether to request a client certificate for mutual TLS:
+
+```dart title="lib/tls_config.dart"
+@Configuration()
+class TlsConfig {
+  @Pod()
+  IoWebServerSecurityContextFactory tls() => FileSecurityContextFactory();
+}
+
+class FileSecurityContextFactory implements IoWebServerSecurityContextFactory {
+  @override
+  SecurityContext createContext() {
+    final context = SecurityContext()
+      ..useCertificateChain('certificates/server.pem')
+      ..usePrivateKey(
+        'certificates/server.key',
+        password: Platform.environment['TLS_KEY_PASSWORD'],
+      );
+    return context;
+  }
+
+  @override
+  bool shouldRequestClientCertificate() => false;
+}
+```
+
+When the factory is present, the server binds with `HttpServer.bindSecure` and `getUri()` reports `https`.
+
+### Protocol upgrades
+
+A request that asks for a protocol upgrade (for example `Upgrade: websocket`) does not go through handler mapping. The dispatcher publishes `HttpUpgradedEvent(request, response)` on the event bus and returns, so a listener can take over the connection. `jetleaf_web` does not implement WebSocket itself; an extension or your own event listener does.
 
 ## Request processing, step by step
 
@@ -127,11 +163,11 @@ Both can run code around a request, and they are not interchangeable.
 - A **filter** is part of the outer chain. It runs for every request, before routing, and can wrap the request and response. CORS, CSRF and security filters live here. Use a filter for concerns that apply to the exchange itself: authentication, headers, compression, logging, request wrapping.
 - An **interceptor** runs inside the dispatcher around a matched handler. It has access to handler metadata and can use that to make decisions per route. Use an interceptor for route-aware concerns: authorization on a specific controller, timing a handler, adding model data.
 
-`OncePerRequestFilter` is the usual base for a filter that must not run twice on a forwarded request. `HandlerInterceptor` is the interface for the dispatcher-level hook. `WebConfigurer` registers both, along with CORS and other web customizations.
+`OncePerRequestFilter` is the usual base for a filter that must not run twice on a forwarded request. `HandlerInterceptor` is the abstract class for the dispatcher-level hooks. `WebConfigurer` registers both, along with CORS and other web customizations.
 
 ## Exception handling
 
-Exceptions from filters, argument resolution, conversion or the handler travel to the exception resolution layer. It consults controller advice first: a `@RestControllerAdvice` class with `@ExceptionHandler` methods that name the exception types they handle. If no advice matches, built-in resolvers produce a status and an error page or body.
+Exceptions from filters, argument resolution, conversion or the handler travel to the exception resolution layer. The built-in resolvers try controller advice first - `@RestControllerAdvice` for REST handlers, `@ControllerAdvice` for view handlers - using `@ExceptionHandler` methods that name the exception types they handle. If no advice matches, default handlers produce a status and an error page or body.
 
 This is where a domain exception becomes an HTTP response. A `NotFoundException` thrown by a service can become a `404` with a stable JSON shape, in one place, for every endpoint.
 
@@ -155,7 +191,7 @@ Views are a separate return path from serialization. The same dispatcher and fil
 
 ## Multipart
 
-`IoMultipartResolver` parses `multipart/form-data` requests into parts. `@RequestPart` binds a file as `MultipartFile` or a field as a plain part. Size limits, memory thresholds, buffering and the temporary directory are configuration properties, and parsing only happens when the request is actually multipart.
+`IoMultipartResolver` parses multipart requests into parts. `@RequestPart` binds a file as `MultipartFile` or a field as a plain part. Size limits, memory thresholds, buffering and the temporary directory are configuration properties, and parsing only happens for `POST` requests whose content type starts with `multipart/`.
 
 ## REST client
 

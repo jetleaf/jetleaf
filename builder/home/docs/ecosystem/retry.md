@@ -7,6 +7,22 @@ description: Wrap flaky operations with @Retryable, exponential and fixed backof
 
 `jetleaf_retry` adds declarative resilience to pod methods. Annotate a method with `@Retryable` to retry failed calls according to a backoff policy; annotate a companion method with `@Recover` to supply fallback behavior when attempts are exhausted.
 
+## How an attempt is retried
+
+1. The proxied method is called.
+2. On success, the value is returned.
+3. On a throwable, the exception is classified. `noRetryFor` wins over `retryFor`, and a type in neither list is not retried.
+4. The retry policy decides whether an attempt remains.
+5. The backoff policy computes the delay, with jitter when `random` is true.
+6. Listeners and statistics observe the attempt.
+7. On exhaustion, `@Recover` runs if a matching label exists. Otherwise the last exception is rethrown.
+
+## Idempotency
+
+Retrying is only safe when repeating the operation is safe. `GET`, `PUT` and `DELETE` are idempotent by contract. `POST` usually is not.
+
+If you retry a `POST`, give the request an idempotency key the server honors, or move the retry inside the operation so the side effect happens once.
+
 ## Add and import
 
 ```yaml title="pubspec.yaml"
@@ -23,7 +39,7 @@ The package is auto-configured when present. Annotation metadata for `@Retryable
 
 ## `@Retryable`
 
-```dart
+```dart title="lib/directory_client.dart"
 @Service()
 @RequiredAll()
 class DirectoryClient {
@@ -103,7 +119,7 @@ Retry only failures that are likely to be transient. A retried call should be sa
 
 A recovery method runs after the final attempt fails. Link it to the retryable method with the same `label`:
 
-```dart
+```dart title="lib/directory_client.dart"
 @Recover(label: 'directory-lookup')
 Future<DirectoryUser> lookupFallback(Exception error, String id) async {
   return _cache.get(id) ?? DirectoryUser.unknown(id);
@@ -133,7 +149,7 @@ The package defines a retry event and listener contracts so observability can be
 
 Pass listener instances to `@Retryable(listeners: [...])` or use `DefaultRetryExecutor` directly for retry logic outside annotated methods:
 
-```dart
+```dart title="lib/fetch_directory_user.dart"
 final class FetchDirectoryUser implements RetryCallback<DirectoryUser> {
   FetchDirectoryUser(this.client, this.id);
 
@@ -164,9 +180,27 @@ final result = await executor.execute(
 
 Annotated methods remain the recommended default because the annotation supplies the retry policy, backoff parameters, exception filters, and recovery wiring automatically.
 
+## Retry budgets
+
+`maxAttempts` times the maximum delay is the worst-case added latency. Keep that budget below the caller's own timeout, or the request will time out while the retry loop is still sleeping.
+
+With many concurrent clients, random jitter prevents synchronized retries and a retry storm against a struggling dependency.
+
 ## Combining with other features
 
 - **REST client**: retry around a `RestClient` call is the most common use. Keep the request idempotent when retrying non-GET methods.
 - **Scheduling**: retry a failing step inside a scheduled job so a transient outage does not skip an entire interval.
 - **Transactions**: be careful retrying inside an active transaction. If the whole transactional unit should be retried, place `@Retryable` on the method that starts the transaction, not on a helper that joins it.
 - **Timeouts**: always set connection timeouts on `RestConfig` or the underlying client so one attempt cannot block forever.
+
+## When retry disappoints
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| It never retries | `retryFor` is empty or names the wrong type | List the transient exceptions explicitly |
+| It retries a validation error | `retryFor` is too broad | Narrow it or add `noRetryFor` |
+| Duplicate side effects | A non-idempotent call was retried | Add an idempotency key |
+| The request times out before the retries finish | The retry budget exceeds the caller's timeout | Lower attempts or delays |
+| `@Recover` is never called | The label does not match | Use the same label |
+| The fallback throws | Recovery is not safe | Handle the failure inside it |
+| A retry storm hits the dependency | No jitter | Set `random: true` |

@@ -124,7 +124,7 @@ Path patterns support literal segments, `{variable}` placeholders, regex placeho
 ```
 
 - `*` matches one segment; `**` matches one or more segments (not zero).
-- Variable names must match `[a-zA-Z_][a-zA-Z0-9_]*`, must start with `/`, and the pattern may not contain `//` or nested braces. The maximum is 256 segments by default.
+- A pattern must start with `/` and may not contain `//` or nested braces. Variable names must match `[a-zA-Z_][a-zA-Z0-9_]*`. The maximum is 256 segments by default.
 - Placeholder names must match a `@PathVariable(value: 'name')` parameter, or the parameter name when `value` is omitted and metadata supplies it.
 - Trailing slashes are normalized away (except the root). Query strings are not part of path matching.
 - Matrix parameters are not stripped: `/users/42;color=red` yields `id == "42;color=red"`.
