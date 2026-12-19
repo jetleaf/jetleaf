@@ -85,4 +85,4 @@ Call the handler with a sample event in a test. Assert the result and assert tha
 | The function times out | A scheduler or long-lived client | Remove background work |
 | It works locally, fails deployed | The adapter or permissions differ | Test with the platform's emulator |
 
-For the general non-web shape see [CLI applications](./cli.md), and for the marketing overview see [/serverless](/serverless).
+For the general non-web shape see [CLI applications](../cli/overview.md), and for the marketing overview see [/serverless](/serverless).

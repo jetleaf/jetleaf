@@ -86,7 +86,7 @@ const config: Config = {
     announcementBar: {
       id: 'jetleaf-2x',
       content:
-        'Jetleaf 2.x is generally available. Read the <a href="/docs/release-notes">release notes</a> for what is new.',
+        'Jetleaf 2.x is generally available. Read the <a href="/docs/reference/release-notes">release notes</a> for what is new.',
       backgroundColor: '#22c55e',
       textColor: '#0a0a0a',
       isCloseable: true,
@@ -186,7 +186,7 @@ const config: Config = {
             { label: 'Packages', to: '/packages' },
             { label: 'Guides', to: '/guides' },
             { label: 'Annotation Reference', to: '/docs/reference/annotations' },
-            { label: 'Release Notes', to: '/docs/release-notes' },
+            { label: 'Release Notes', to: '/docs/reference/release-notes' },
             { label: 'Project Builder', href: 'https://create.jetleaf.hapnium.com' },
           ],
         },

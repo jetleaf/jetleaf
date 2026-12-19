@@ -57,75 +57,9 @@ class AuditRunner implements ApplicationRunner {
 
 Use `CommandLineRunner` when the raw list is enough, and `ApplicationRunner` when you want the parsed options.
 
-## ApplicationArguments
+## Arguments and exit codes
 
-```dart title="lib/audit_service.dart"
-Future<void> record(ApplicationArguments args) async {
-  final raw = args.getSourceArgs();
-  final options = args.getOptionNames();
-
-  if (args.containsOption('dry-run')) {
-    // no writes
-  }
-
-  final values = args.getOptionValues('format');
-  final format = (values == null || values.isEmpty) ? 'text' : values.first;
-  // ...
-}
-```
-
-- `getSourceArgs()` returns the exact strings passed to the application.
-- `getOptionNames()` returns the names of `--` options, without the dashes.
-- `containsOption(name)` tests whether one was supplied.
-- `getOptionValues(name)` returns its values, or null.
-- Positional arguments are exposed through the environment under `nonOptionArgs`.
-
-The same argument list feeds the environment. That is why `--server.port=9090` or `--jetleaf.profiles.active=prod` work with no code.
-
-## Exit codes
-
-```dart title="lib/import_failure.dart"
-class ImportFailure implements ExitCodeGenerator {
-  final int code;
-
-  const ImportFailure(this.code);
-
-  @override
-  int getExitCode() => code;
-}
-
-class ImportExceptionMapper implements ExitCodeExceptionHandler {
-  @override
-  int getExitCode(Exception exception) =>
-      exception is FormatException ? 65 : 1;
-}
-```
-
-`JetleafApplication.exit(context, generators)` collects the generators, publishes `ExitCodeEvent`, closes the context and returns the code. `ExitCodeGenerators` combines the results.
-
-```dart title="bin/main.dart"
-import 'dart:io';
-
-import 'package:jetleaf/jetleaf.dart';
-import 'package:my_tool/my_tool.dart';
-
-Future<void> main(List<String> args) async {
-  final context = await JetleafApplication.run(MyApplication(), args);
-  final code = await JetleafApplication.exit(context!, [const ImportFailure(2)]);
-  exitCode = code;
-}
-```
-
-Use `exitCode = code` rather than `exit(code)` so pending writes can flush.
-
-You can also observe the event:
-
-```dart title="lib/exit_logger.dart"
-@EventListener()
-void onExit(ExitCodeEvent event) {
-  print('Exiting with ${event.getExitCode()}');
-}
-```
+`ApplicationRunner` receives parsed `ApplicationArguments`, while `CommandLineRunner` receives the raw list. Exit codes are collected from `ExitCodeGenerator` instances when the application exits. Both are covered in [Arguments](./arguments.md) and [Exit codes](./exit-codes.md).
 
 ## Workers
 

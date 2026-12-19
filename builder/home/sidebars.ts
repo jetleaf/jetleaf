@@ -38,9 +38,18 @@ const sidebars: SidebarsConfig = {
       items: [
         'application-types/overview',
         'application-types/web',
-        'application-types/cli',
         'application-types/workers-and-batch',
         'application-types/serverless',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'CLI',
+      link: { type: 'doc', id: 'cli/overview' },
+      items: [
+        'cli/overview',
+        'cli/arguments',
+        'cli/exit-codes',
       ],
     },
     {
@@ -49,7 +58,6 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'web/overview' },
       items: [
         'web/overview',
-        'web/http-primitives',
         'web/controllers',
         'web/request-handling',
         'web/responses',
@@ -168,7 +176,6 @@ const sidebars: SidebarsConfig = {
         'reference/glossary',
       ],
     },
-    'release-notes',
   ],
 };
 

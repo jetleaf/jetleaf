@@ -5,15 +5,15 @@ description: Use JetleafRepository, CrudRepository, and paging interfaces, defin
 
 # Repositories
 
-A repository is an interface to an entity's persistence operations. Declare one by annotating a class with `@Repository()` and extending one of the repository contracts. Jetleaf supplies the implementation at build time, wiring each method to a generated repository proxy backed by the entity's `DatabaseClient` and `DatabaseDialect`.
+A repository is the entry point to an entity's persistence operations. Declare one by annotating a class with `@Repository()` and extending one of the repository contracts. Jetleaf supplies the behavior at runtime: the pod is discovered by component scan, a proxy dispatches each call, and the executor resolves the query against the entity's `DatabaseClient` and `DatabaseDialect`.
 
 ## The repository proxy
 
-A repository is an interface in your code and a generated proxy at runtime. The proxy records which method was called and with which arguments. The executor then decides between a CRUD operation, a derived query parsed from the method name, or a `@Query` declaration.
+A repository is a class (or interface) in your code and a runtime proxy in the container. The proxy records which method was called and with which arguments. The executor then decides between a CRUD operation, a derived query parsed from the method name, or a `@Query` declaration.
 
-That is why the method body is `query()` or `queryList()`: the body is not where the query is written. It is the typed entry point that lets the proxy capture the call. Returning the wrong shape, such as calling `queryList()` from a method declared to return one entity, is a type error.
+That is why the method body is `query()` or `queryList()`: the body is not where the query is written. It is the typed entry point that lets the proxy capture the call. Match the declared return type: `query()` returns `Future<T?>`, `queryList()` a `Future<List<T>>`, and `querySet()` a `Future<Set<T>>`.
 
-The entity and identifier generics tell the proxy which `EntityMetadata` and which [dialect](./dialects.md) to use.
+The entity generic `T` tells the proxy which `EntityMetadata` to use. The identifier generic `ID` is the id type; it does not select the [dialect](./dialects.md), which comes from the repository factory configuration.
 
 ## Repository hierarchy
 
@@ -23,7 +23,7 @@ The entity and identifier generics tell the proxy which `EntityMetadata` and whi
 | `CrudRepository<T, ID>` | `findById`, `findByProperty`, `existsById`, `findAll`, `findAllById`, `getCount`/`count`, `save`, `saveAll`, `deleteById`, `delete`, `deleteAllById`, `deleteAllByEntities`, `deleteAll`. |
 | `ListCrudRepository<T, ID>` | `CrudRepository` with `List`-returning `findAll`, `findAllById`, and `saveAll`. |
 | `PagingAndSortRepository<T, ID>` | Adds `findAllSorted(Sort)` and `findPage(Pageable)`. |
-| `ListPagingAndSortRepository<T, ID>` | `List`-returning paging and sorting. |
+| `ListPagingAndSortRepository<T, ID>` | Makes `findAllSorted` list-returning; `findPage` still returns `Page<T>`. |
 | `JetleafRepository<T, ID>` | Combines list CRUD and paging with `flush`, `saveAndFlush`, `saveAllAndFlush`, and `deleteAllInBatch`. |
 
 Most application repositories extend `JetleafRepository<T, ID>`.
@@ -37,24 +37,26 @@ class UserRepository extends JetleafRepository<User, String> {
 
   Future<List<User>> findByActiveTrueOrderByNameAsc() async => queryList();
 
-  Future<int> countByActiveTrue() async => query();
+  Future<int> countByActiveTrue() async => (await query()) ?? 0;
 
   @Query('UPDATE users SET active = :active WHERE id = :id', nativeQuery: true)
-  @Modifying(clearAutomatically: true)
-  Future<int> setActive(@Param('id') String id, @Param('active') bool active) async => query();
+  @Modifying()
+  Future<int> setActive(@Param('id') String id, @Param('active') bool active) async =>
+      (await query()) ?? 0;
 }
 ```
 
 - The method body calls `query()` or `queryList()`. The repository interceptor records the invoked method and its arguments, and the executor decides whether to run a derived query, a `@Query` declaration, or a CRUD operation based on the method name and annotations.
-- Generics `T` and `ID` identify the entity and its identifier type, so the repository resolves the right `EntityMetadata` and dialect.
+- `T` identifies the entity whose `EntityMetadata` is used; `ID` is the identifier type.
 - `@Repository()` classes are discovered by `DataAutoConfiguration`'s component scan.
+- A method that cannot be derived throws `QueryDerivationException` when called, not at build time.
 
 ### Abstract contracts and dynamic proxies
 
 If you prefer a pure interface with no method bodies, declare an `abstract interface class` and create a proxy with `RepositoryFactorySupport`:
 
 ```dart title="lib/user_query_contract.dart"
-abstract interface class UserQueryContract {
+abstract interface class UserQueryContract implements Repository<User, String> {
   Future<User?> findByEmail(String email);
   Future<List<User>> findByAgeGreaterThanEqual(int age);
   @Query('SELECT * FROM users WHERE email_address = :email', nativeQuery: true)
@@ -64,10 +66,12 @@ abstract interface class UserQueryContract {
 final users = RepositoryFactorySupport(
   client: client,
   dialect: const PostgreSqlDialect(),
-).createDynamic<dynamic>(UserQueryContract);
+).createDynamic<UserQueryContract>(UserQueryContract);
 
 final ada = await users.findByEmail('ada@example.com');
 ```
+
+The contract must extend or implement a generic repository type so the factory can infer the entity; otherwise `createDynamic` throws `EntityMappingException`.
 
 The dynamic proxy implements `noSuchMethod` and dispatches to the same derivation and query engine, but it is intended for dynamic call sites or tests. For production AOT builds, prefer annotated `@Repository()` classes or generated proxies.
 
@@ -86,8 +90,8 @@ The dynamic proxy implements `noSuchMethod` and dispatches to the same derivatio
 | `deleteAllById(ids)` | Deletes by identifiers. |
 | `deleteAll([entities])` | Deletes the given entities or all entities. |
 | `deleteAllByEntities(entities)` | Deletes an explicit collection of entities. |
-| `flush()` | Flushes pending changes (where the backing store supports it). |
-| `saveAndFlush(entity)` / `saveAllAndFlush(entities)` | Saves and immediately flushes. |
+| `flush()` | Reserved for flushing pending changes. It is currently a no-op in `SimpleJetleafRepository`. |
+| `saveAndFlush(entity)` / `saveAllAndFlush(entities)` | Saves and then flushes; equivalent to `save` while `flush` is a no-op. |
 | `deleteAllInBatch(entities)` | Deletes entities in one batch statement. |
 
 `save` handles auditing annotations (`@CreatedDate`, `@LastModifiedDate`, `@CreatedBy`, `@LastModifiedBy`) and optimistic locking (`@DataVersion`) automatically.
@@ -96,7 +100,9 @@ The dynamic proxy implements `noSuchMethod` and dispatches to the same derivatio
 
 `save` inserts when the identifier is unset and updates when it is set. Before writing, the runtime applies the auditing fields and increments `@DataVersion`. A versioned update that matches no row throws `OptimisticLockException`.
 
-`flush()` pushes pending work to the store where the backing store supports it. `saveAndFlush` combines the two. `deleteAllInBatch` issues one statement instead of one per entity.
+`flush()` is currently a no-op, so `saveAndFlush` behaves like `save`. `deleteAllInBatch` issues one statement instead of one per entity.
+
+A non-versioned update that matches no row silently returns the entity. Only a versioned update or delete throws `OptimisticLockException` when no row is affected.
 
 ## Paging and sorting
 
@@ -125,7 +131,7 @@ Sort.by([
 ]);
 ```
 
-`SortOrder.by(property)` defaults to ascending, and `SortOrder.desc(property)` / `SortOrder.asc(property)` set the direction explicitly. For page input end-to-end, accept a `Pageable` parameter on a handler and pass it to `findPage`. Keep `size` bounded in the handler to protect the database.
+`SortOrder.by(property)` defaults to ascending, and `SortOrder.desc(property)` / `SortOrder.asc(property)` set the direction explicitly. There is no built-in handler argument resolver for `Pageable`: construct the `PageRequest` where you need it, and keep `size` bounded to protect the database.
 
 ## Derived query methods
 
@@ -133,7 +139,7 @@ Any non-CRUD method declared on the repository is treated as a derived query bas
 
 | Prefix | Meaning |
 | --- | --- |
-| `find…`, `read…`, `get…`, `query…`, `search…` | Select entities (or a projection type). |
+| `find…`, `read…`, `get…`, `query…` | Select entities. |
 | `count…` | Return an `int` count. |
 | `exists…` | Return a `bool`. |
 | `delete…`, `remove…` | Delete matching rows and return the affected count. |
@@ -144,8 +150,8 @@ Properties, operators, `And`/`Or`, `OrderBy`, `Top`/`First` limits, `Distinct`, 
 Future<User?> findByEmail(String email) async => query();
 Future<List<User>> findByLastNameAndActiveTrue(String lastName) async => queryList();
 Future<List<User>> findTop5ByOrderByCreatedAtDesc() async => queryList();
-Future<int> countByActiveTrue() async => query();
-Future<bool> existsByEmail(String email) async => query();
+Future<int> countByActiveTrue() async => (await query()) ?? 0;
+Future<bool> existsByEmail(String email) async => (await query()) ?? false;
 ```
 
 ## Custom executors and manual wiring
@@ -165,7 +171,7 @@ final users = await repo.findAll();
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Method missing at runtime | Stale generated metadata | Run `jl build` |
+| Method missing at runtime | It is not declared on a scanned `@Repository` type, or the entity type is not registered | Check the declaration, the `@Repository` annotation and the scan |
 | Method cannot be derived | The name does not parse | Rename it or add `@Query` |
 | Type error in the method body | `query()` versus `queryList()` mismatch | Match the declared return type |
 | `OptimisticLockException` | The entity is stale | Reload it and retry |
