@@ -7,6 +7,26 @@ description: Constructor, field, and factory injection, qualifiers, properties, 
 
 Jetleaf supports constructor injection, field injection, property value injection, and factory-method injection. **Constructor injection is preferred**: it makes dependencies explicit, allows fields to be `final`, and keeps classes easy to test without the container.
 
+## How the container builds the graph
+
+At build time the scanner records every pod definition and its injection points: constructor parameters, annotated fields, `@Pod` method parameters and `@Value` expressions. At startup the context builds a dependency graph and instantiates singletons in dependency order. A missing or ambiguous edge fails there, before the application serves anything.
+
+Three things change when a pod is created:
+
+- Prototype pods are instantiated on each request for them, not once.
+- `@Lazy` postpones a singleton until it is first requested.
+- `ObjectProvider<T>` defers resolution to a call site without breaking the graph.
+
+## Injection points at a glance
+
+| Point | Syntax | Resolved |
+| --- | --- | --- |
+| Constructor | parameters | Automatically, or `@Autowired()` when there are several constructors |
+| Field | `@Autowired()` or `@RequiredAll()` | After construction |
+| Property | `@Value(\'#{key:default}\')` | From the environment, converted |
+| Factory method | `@Pod()` parameters | Like constructor parameters |
+| Collection | `List<T>` / `Iterable<T>` | All candidates, ordered |
+
 ## Constructor injection
 
 If a component has a single constructor, Jetleaf resolves every parameter from the container automatically. No annotation is needed on the constructor or its parameters.
@@ -245,4 +265,16 @@ final service = OrderService(
 );
 ```
 
-For integration tests that need real container semantics, see [Testing](../guides/testing.md).
+For integration tests that need real container semantics, see [Testing](/guides/guide/testing).
+
+## When injection fails
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Missing pod | Not scanned, wrong type, or a false condition | Check package scope, condition and type |
+| Ambiguous pod | Several candidates, none primary | Add `@Primary` or `@Qualifier` |
+| Circular dependency | Constructor cycle | Restructure, use `ObjectProvider`, or `@Lazy` |
+| `@Value` is empty | The key is missing and there is no default | Add `#{key:fallback}` |
+| Injected field is null | It was lazy and never requested | Remove `@Lazy` or resolve it |
+| Prototype state leaks | The class was expected to be a singleton | Check the scope |
+| Test passes but the app fails | The test wired the graph by hand | Use a real context for integration tests |
