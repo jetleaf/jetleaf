@@ -136,7 +136,7 @@ The effective default is `update` when a client and dialect are available. Set i
 
 ## AOT and generated infrastructure
 
-The repository proxies, entity metadata and query models are generated during `jl build`. The entry point imports the generated registrar, and the runtime reads those tables instead of reflecting. Adding an entity or a repository method requires a rebuild, and a stale build is the usual reason a new repository method is missing.
+The repository proxies, entity metadata and query models are generated during `jl build` (see [AOT compilation](../core-concepts/aot.md)). The entry point imports the generated registrar, and the runtime reads those tables instead of reflecting. Adding an entity or a repository method requires a rebuild, and a stale build is the usual reason a new repository method is missing.
 
 ## What can go wrong
 
@@ -148,5 +148,3 @@ The repository proxies, entity metadata and query models are generated during `j
 | Partial write after an exception | No transaction boundary | Add `@Transactional` around the use case |
 | Driver error at runtime | Client and dialect mismatch | Check the driver import and the dialect |
 | Values of the wrong type | No converter for a custom type | Register a `TypeConverter` |
-
-Inline references: [Entities](./entities.md), [Repositories](./repositories.md), [Queries](./queries.md), [Transactions](./transactions.md), [Migrations](./migrations.md), [Dialects](./dialects.md), and [AOT compilation](../core-concepts/aot.md).

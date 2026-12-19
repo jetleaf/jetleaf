@@ -7,9 +7,15 @@ description: Map Dart classes to database tables with @Entity, @Table, @Column, 
 
 An entity is a plain Dart class annotated with `@Entity()`. Jetleaf derives its metadata from the class's annotations and fields, then uses that metadata for queries, DDL generation, and result mapping. Fields are mutable properties initialized with defaults or a constructor.
 
+## How entity metadata is built
+
+Entity metadata is derived from the class and its annotations during `jl build`. The analyzer records the table, columns, identifiers, relationships, indexes and auditing fields, and registers them in the generated `EntityMetadataRegistry`.
+
+At runtime, repositories, `SchemaGenerator` and `SchemaSynchronizer` read that registry instead of reflecting. Two consequences follow: changing an annotation requires a rebuild, and renaming a field without regenerating leaves stale metadata behind.
+
 ## The `@Entity` class
 
-```dart
+```dart title="lib/user.dart"
 @Entity()
 @Table(name: 'users')
 class User {
@@ -48,7 +54,7 @@ By default, a class name maps to a snake_case table name and field names map to 
 
 Mark a field that must not be persisted with `@Transient()`:
 
-```dart
+```dart title="lib/user.dart"
 @Transient()
 String? cachedDisplayName;
 ```
@@ -66,7 +72,7 @@ Every entity needs an identifier field annotated with `@Id()`. Pair it with `@Ge
 
 `autoIncrement` and `identity` are database-generated; `uuid` and `snowflake` are assigned before insert. An entity may also manage its own ID without `@GeneratedValue`.
 
-```dart
+```dart title="lib/article.dart"
 @Entity()
 class Article {
   @Id()
@@ -90,7 +96,7 @@ Annotate fields to have Jetleaf populate audit timestamps and actors automatical
 
 Provide the current actor by registering an `AuditorAware` implementation:
 
-```dart
+```dart title="lib/security_auditor.dart"
 @Service()
 class SecurityAuditorAware implements AuditorAware<String> {
   @override
@@ -104,7 +110,7 @@ When a versioned update targets a stale version, the runtime throws `OptimisticL
 
 Declare single or composite indexes on the entity with `@Index` and `@Indexes`:
 
-```dart
+```dart title="lib/article.dart"
 @Entity()
 @Table(name: 'articles')
 @Indexes([
@@ -142,7 +148,7 @@ Relationship annotations describe associations between entities. They accept an 
 
 `CascadeType` values control cascaded operations, and `FetchType` selects eager or lazy loading.
 
-```dart
+```dart title="lib/models.dart"
 @Entity()
 @Table(name: 'comments')
 class Comment {
@@ -169,13 +175,19 @@ class Article {
 }
 ```
 
+## Owning side and fetch
+
+In a bidirectional relationship, one side owns the foreign key, usually the `@ManyToOne` side. The other side declares `mappedBy` with the name of the owning field.
+
+`FetchType` selects eager or lazy loading. Do not rely on lazily loaded data after the transaction or request has closed. For a list endpoint or a batch job, query exactly what the page needs with a [repository method](./queries.md) instead.
+
 ## Mapping metadata and type converters
 
 Entity metadata is available through the shared `EntityMetadataRegistry` (`get<T>()` or `getForType(Type)`) and returns `EntityMetadata<T>` with table name, columns, relationships, indexes, and fields. `SchemaGenerator` and `SchemaSynchronizer` consume this metadata to produce DDL.
 
-Values are converted between Dart and column types by `TypeConverter`s registered in the `TypeConverterRegistry`:
+Values are converted between Dart and column types by `TypeConverter`s registered in the `TypeConverterRegistry`. Each [dialect](./dialects.md) supplies the type mapping for its engine:
 
-```dart
+```dart title="lib/money_converter.dart"
 final class MoneyConverter extends BaseTypeConverter {
   const MoneyConverter();
 
@@ -192,3 +204,15 @@ final class MoneyConverter extends BaseTypeConverter {
 ```
 
 Built-in converters cover `bool`, `DateTime`, `Enum`, numeric widening, and identity conversion. Register custom converters through `DataConfigurer.configureTypeConverters` or directly on the registry.
+
+## What can go wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Schema validation fails | Annotation and database disagree | Generate and apply a [migration](./migrations.md) |
+| `id` is null after save | The dialect cannot read generated keys | Check the dialect and the client |
+| `OptimisticLockException` | A stale `@DataVersion` | Reload the entity and retry |
+| Column does not exist | Stale generated metadata | Run `jl build` |
+| Custom type reads back wrong | The converter is asymmetric | Handle both directions |
+| Unexpected table name | The snake_case default was assumed | Set `@Table(name: ...)` |
+| Relationship is empty | Wrong owning side or a closed session | Fix `mappedBy` and query explicitly |
