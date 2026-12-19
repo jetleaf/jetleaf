@@ -81,6 +81,7 @@ Built-in providers:
 | --- | --- |
 | `DaoAuthenticationProvider` | `UsernamePasswordAuthenticationToken` using a `UserDetailsService` and `PasswordEncoder`. |
 | `JwtTokenProvider` | Bearer JWTs when added to the manager; also issues tokens. |
+| `OAuth2ResourceServer` | Bearer JWTs verified against a JWK set or a supplied decoder. |
 | Custom `AuthenticationProvider` | Any token type you define. |
 
 ## Custom authentication

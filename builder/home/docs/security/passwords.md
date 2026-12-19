@@ -5,7 +5,7 @@ description: "Hash and verify passwords with the delegating encoder, upgrade old
 
 # Passwords
 
-Store a password hash, never the password. A hash is one-way, salted and deliberately slow. If the database leaks, the attacker still has to spend time per password, and identical passwords do not produce identical hashes.
+Store a password hash, never the password. A hash is one-way, salted and deliberately slow. It is hashing, not encryption: there is no key and no way to decrypt it back to the password. If the database leaks, the attacker still has to spend time per password, and identical passwords do not produce identical hashes.
 
 Jetleaf's encoder is a delegating one: each hash is prefixed with an algorithm id. The default is `{argon2id}`; a legacy row might be `{bcrypt}` or `{pbkdf2}`. That prefix is what lets you change algorithms without a flag day: old hashes keep verifying as long as their algorithm is still registered, and new hashes use the default algorithm.
 
@@ -65,6 +65,18 @@ final ok = await encoder.matchesAsync(rawPassword, account.passwordHash);
 ```
 
 `matchesAsync` is the one you want on every login. `encodeAsync` is for registration and password changes.
+
+The built-in encoders implement the async methods with `Isolate.run`, one isolate per operation rather than a pool. The `PasswordEncoder` interface defaults them to calling the synchronous methods, so a custom encoder that does not override them still blocks.
+
+## Configuring the delegating encoder
+
+`DelegatingPasswordEncoder(defaultId, encoders, {allowUnprefixedHashes = true})` is configurable:
+
+- `defaultId` is the algorithm written for new hashes.
+- `encoders` maps each `{id}` to its encoder.
+- `allowUnprefixedHashes` decides whether a value without a prefix is verified with the default encoder (default `true`).
+
+`upgradeEncoding` returns `true` for an unprefixed hash or one whose id is not the default, and throws for an unknown id. Removing an id from the map makes old hashes with that id unverifiable.
 
 ## Rules
 

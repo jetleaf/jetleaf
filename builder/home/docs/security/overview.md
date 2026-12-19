@@ -34,7 +34,7 @@ Getting that separation right is the difference between a 401 (not authenticated
 
 The subsystem has two enforcement points.
 
-**The web filter chain.** `SecurityFilterChain` pods are built with `HttpSecurity` and discovered by `FilterChainProxy`. Each chain declares a `securityMatcher` and an `order`, and the first matching chain handles the request. Inside a chain, authentication filters populate the security context, authorization rules decide whether the request may proceed, and entry points and access-denied handlers shape the 401 and 403 responses.
+**The web filter chain.** `SecurityFilterChain` pods are built with `HttpSecurity` and collected into `FilterChainProxy`. Each chain declares a `securityMatcher` and an `order` (both optional; the defaults are any request and `0`), and the first matching chain handles the request. If no chain matches, the request passes through unsecured. Inside a chain, authentication filters populate the security context, authorization rules decide whether the request may proceed, and entry points and access-denied handlers shape the 401 and 403 responses.
 
 **Method interception.** `@EnableMethodSecurity` activates generated proxies around annotated service methods. `@PreAuthorize`, `@PostAuthorize`, `@Secured` and `@RolesAllowed` are evaluated when the method is invoked, after the web layer has already produced a principal.
 
@@ -51,7 +51,7 @@ Between them sits the context: `SecurityContextHolder` holds the current authent
 7. The handler runs. Method interceptors may check again before a service call.
 8. The context is cleared when the request ends.
 
-If step 4 fails, the entry point writes the response. If step 6 or 7 denies, the access-denied handler writes it.
+If step 4 fails, the entry point writes a `401`. When step 6 denies an anonymous or remember-me caller, that is also a `401` through the entry point; an authenticated caller gets a `403` from the access-denied handler. Method-security denials (step 7) go through `SecurityExceptionResolver` with the same 401/403 split.
 
 ## Enabling it
 
@@ -89,7 +89,7 @@ The DSL covers CSRF, CORS, headers, session management, role hierarchy, authenti
 
 `ProviderManager` delegates to a list of providers. `DaoAuthenticationProvider` checks a user name and password against a `UserDetailsService` and a `PasswordEncoder`. `JwtTokenProvider.hmac` is both a token source and an `AuthenticationProvider`, so a bearer-token request can be authenticated by the same manager.
 
-Providers declare which authentication tokens they support. The manager asks each in turn and uses the first that supports the token.
+Providers declare which authentication tokens they support. The manager tries each supporting provider in turn and keeps the first non-null result; a provider can decline with `null` or fail with an exception, and the next one is tried.
 
 Read [Authentication](./authentication.md) for providers, custom authentication, user loading and events.
 

@@ -7,6 +7,12 @@ description: Serialize and deserialize JSON, XML, and YAML with Jetson's ObjectM
 
 **Jetson** is Jetleaf's object mapper. It converts Dart values and objects to JSON, XML, and YAML and back, and is the serializer behind `jetleaf_web`, JWT claims, and the generated configuration/metadata tooling.
 
+## How mapping works
+
+`ObjectMapper` is a facade over a registry of adapters keyed by `Class<T>`. Writing asks the registry for an adapter that handles the value's type, applies the naming strategy, and hands the result to a format generator. Reading does the reverse: the declared `Class<T>` selects the adapter, the parser produces a tree, and the adapter constructs the value.
+
+The format is a parameter, not a different mapper. JSON, XML and YAML share the adapter model and differ in the parser and generator.
+
 ## Add and import
 
 ```yaml title="pubspec.yaml"
@@ -61,6 +67,10 @@ final restored = mapper.readValueFromMap<Map<String, dynamic>>(
   Class<Map<String, dynamic>>(),
 );
 ```
+
+### Why `Class<T>`
+
+Dart does not need mirrors here, because the caller already knows the type. `readValue` takes a `Class<T>` because the target type cannot be recovered from a JSON string. Jetleaf's generated type metadata provides `Class<T>` without reflection, which is the same reason the container asks for explicit types.
 
 ### Choosing a format
 
@@ -213,3 +223,15 @@ try {
 ```
 
 Do not include raw parser output or stack traces in user-facing errors.
+
+## When mapping fails
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A mapping exception on valid JSON | The target type does not match the payload | Align the model and the payload |
+| Fields are missing after reading | The naming strategy differs between write and read | Use the same strategy on both |
+| An enum fails to parse | The name is unknown | Handle unknown values explicitly |
+| A date is shifted | Format or timezone | Serialize ISO-8601 in UTC |
+| A custom adapter is ignored | It is not registered for the target `Class<T>` | Register it on the mapper |
+| A stack trace reaches the client | The raw exception was returned | Wrap it in a `BadRequestException` |
+| Serialization loops forever | A circular object graph | Break the cycle or use a DTO |
