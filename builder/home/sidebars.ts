@@ -149,6 +149,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'cookbook/index',
         'cookbook/data/pagination',
+        'cookbook/http/file-uploads',
       ],
     },
     {

@@ -108,7 +108,7 @@ These are conventions, not restrictions. The tooling only assumes the generated 
 
 - Files and directories are `snake_case`.
 - Classes are `PascalCase`.
-- A pod's default name is the class name with only its first character lowercased, so `TaskService` becomes `taskService` (and `HTTPClient` becomes `hTTPClient`). A stereotype value (`@Service('x')`), `@Named`, or `@Pod` overrides it; duplicate names are disambiguated with a library alias.
+- A pod's default name decapitalizes the class name but preserves leading acronyms: `TaskService` becomes `taskService`, and `URLService` stays `URLService`. A stereotype value (`@Service('x')`), `@Named`, or `@Pod` overrides it, with `@Named` taking precedence; duplicate names are disambiguated with a library alias.
 - A generated proxy is named with the `$$JLInterfaced$$` prefix and lives under `lib/_jetleaf/proxies/`.
 
 ## Multiple entry points
