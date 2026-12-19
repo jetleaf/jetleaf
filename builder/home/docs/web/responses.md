@@ -178,7 +178,7 @@ Controller return values are serialized by converters backed by Jetson, Jetleaf'
 - Omits null values according to mapper configuration.
 - Pretty-prints by default (`jetleaf.jetson.pretty-print: true`); disable it in production if you care about payload size.
 
-Jetson is the mapping layer, not the negotiation layer. The converter asks Jetson to turn a Dart value into JSON after the response representation has already been chosen. See the [Jetson documentation](../ecosystem/jetson.md) for naming strategies, annotations and custom serializers.
+Jetson is the mapping layer, not the negotiation layer. The converter asks Jetson to turn a Dart value into JSON after the response representation has already been chosen. See the [Jetson documentation](../jetson/overview.md) for naming strategies, annotations and custom serializers.
 
 The built-in converters are:
 

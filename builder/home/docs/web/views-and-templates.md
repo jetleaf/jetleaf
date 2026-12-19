@@ -160,7 +160,7 @@ Templates use `{{ expression }}` for escaped interpolation and blocks for contro
 - Dotted paths such as `{{user.name}}` traverse maps and objects.
 - Inside `{{#each}}`, the current item is `this` and `@index`, `@first` and `@last` describe the iteration. Item fields are `{{this.field}}`, not `{{field}}`.
 - Filters transform values with `{{ value | filter }}`; built-in filters include `uppercase`, `lowercase`, `capitalize`, `join`, `length`, `urlencode` and `htmlescape`. Register custom filters in the template engine's filter registry.
-- Includes and conditionals compose layouts and partials. See the [JTL guide](../ecosystem/jtl.md) for the full template language and programmatic API.
+- Includes and conditionals compose layouts and partials. See the [JTL guide](../jtl/overview.md) for the full template language and programmatic API.
 - The renderer handles one level of `{{#if}}`, `{{#each}}` and `{{> include}}` per block; there is no `{{else}}` and blocks do not nest arbitrarily.
 
 ## Standalone template rendering

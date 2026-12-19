@@ -64,7 +64,7 @@ import 'package:jetleaf_security/annotation.dart';
 class App {}
 ```
 
-`@EnableWebSecurity()` installs the filter-chain infrastructure; `@EnableWebSecurity(debug: true)` adds verbose filter-chain diagnostics. `@EnableMethodSecurity()` activates method annotations, with `prePostEnabled: true` by default and `securedEnabled` / `jsr250Enabled` available for the other styles.
+`@EnableWebSecurity()` marks the application as web-security enabled (`debug: true` requests verbose filter-chain diagnostics). The filter-chain infrastructure itself comes from security auto-configuration. `@EnableMethodSecurity()` activates method annotations, with `prePostEnabled: true` by default and `securedEnabled` / `jsr250Enabled` available for the other styles.
 
 You still write the chain:
 
@@ -118,7 +118,7 @@ Read [JWT](./jwt.md) and [OAuth2 and OIDC](./oauth2-oidc.md).
 
 ## AOT and generated proxies
 
-Method security, transactional, caching and retry interception all depend on generated proxies. A class must be proxyable, and `jl build` must run after annotations change. A `@PreAuthorize` that appears to be ignored is usually a missing proxy or a stale build, not a bad expression. See [AOT compilation](../core-concepts/aot.md), which covers proxy generation.
+Method security, transactional, caching and retry interception all depend on generated proxies. A class must be proxyable, and `jl build` must run after annotations change. A `@PreAuthorize` that appears to be ignored is usually a missing proxy or a stale build, not a bad expression. See [AOT compilation](../core-concepts/aot.md) and [proxy generation](/guides/guide/proxy-generation).
 
 ## What can go wrong
 

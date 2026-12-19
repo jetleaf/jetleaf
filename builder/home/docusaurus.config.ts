@@ -173,8 +173,8 @@ const config: Config = {
           title: 'Ecosystem',
           items: [
             { label: 'Package Overview', to: '/docs/ecosystem' },
-            { label: 'Jetson', to: '/docs/ecosystem/jetson' },
-            { label: 'JTL Templates', to: '/docs/ecosystem/jtl' },
+            { label: 'Jetson', to: '/docs/jetson/overview' },
+            { label: 'JTL Templates', to: '/docs/jtl/overview' },
             { label: 'Security', to: '/docs/security/overview' },
             { label: 'Monitoring', to: '/docs/ecosystem/monitoring' },
           ],

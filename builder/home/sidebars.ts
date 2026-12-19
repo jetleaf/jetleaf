@@ -81,8 +81,6 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'ecosystem/index' },
       items: [
         'ecosystem/index',
-        'ecosystem/jetson',
-        'ecosystem/jtl',
         'ecosystem/scheduling',
         'ecosystem/retry',
         'ecosystem/validation',
@@ -90,6 +88,22 @@ const sidebars: SidebarsConfig = {
         'ecosystem/rate-limiting',
         'ecosystem/monitoring',
         'ecosystem/dart-and-flutter',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'Jetson',
+      link: { type: 'doc', id: 'jetson/overview' },
+      items: [
+        'jetson/overview',
+      ],
+    },
+    {
+      type: 'category',
+      label: 'JTL',
+      link: { type: 'doc', id: 'jtl/overview' },
+      items: [
+        'jtl/overview',
       ],
     },
     {
