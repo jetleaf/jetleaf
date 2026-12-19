@@ -9,9 +9,17 @@ Jetleaf includes a lightweight, decoupled event bus. Components publish events t
 
 ## How delivery works
 
-Listeners are discovered from generated metadata at startup. Each one declares the event type it handles, either from its method parameter or from `EventType<T>`. The bus keeps them sorted by `@Order` and, on publish, invokes every listener whose type accepts the event.
+Listener methods annotated with `@EventListener` are discovered at startup by `EventListenerMethodProcessor`, which scans pod definitions, reflects over their methods and wraps each one in an adapter. Pods that implement `ApplicationEventListener` are registered directly. Each listener declares the event type it handles, either from its method parameter or from `EventType<T>`.
 
-Delivery is synchronous by default: `publishEvent` awaits the listeners before it returns. An exception thrown by a listener reaches the publisher, so a listener that must not fail the caller has to catch and log.
+On publish, the bus invokes every listener whose type accepts the event, one at a time and awaited:
+
+- Direct `ApplicationEventListener` objects are sorted with `AnnotationAwareOrderComparator`.
+- `@EventListener` methods are wrapped in `ApplicationEventMethodAdapter`, whose order is fixed at `LOWEST_PRECEDENCE`; `@Order` on the declaring class does not change it.
+- The adapter invokes the method but does not await its result. An `async` listener method is therefore fire-and-forget, and its failure does not reach the publisher. An interface listener's `Future` is awaited, and its exception does reach the publisher.
+
+There is no asynchronous delivery mode and no event queue: `onEvent` runs listeners inline before returning.
+
+A listener registered both as a mapped listener and through the bus can be invoked twice.
 
 ## Defining an event
 
@@ -30,27 +38,29 @@ class OrderPlacedEvent extends ApplicationEvent {
 }
 ```
 
-`ApplicationEvent` stores the event `source` and a `timestamp` captured at construction. Context-specific events extend `ApplicationContextEvent`.
+`ApplicationEvent` stores the event `source` and an optional `timestamp`. If no timestamp is supplied, `getTimestamp()` returns the current time on each call. Context-specific events extend `ApplicationContextEvent`, whose `getSource()` returns the `ApplicationContext`.
 
 ## Publishing events
 
-Inject the application context or event bus and call `publishEvent`:
+Inject the application context and call `publishEvent`, or inject the event bus and call `onEvent`:
 
 ```dart title="lib/checkout_service.dart"
 @Service()
 class CheckoutService {
-  final ApplicationEventBus _events;
+  final ApplicationContext _context;
 
-  CheckoutService(this._events);
+  CheckoutService(this._context);
 
   Future<void> placeOrder(String orderId, double total) async {
     // ... process payment ...
-    _events.publishEvent(OrderPlacedEvent(orderId, total, this));
+    await _context.publishEvent(OrderPlacedEvent(orderId, total, this));
   }
 }
 ```
 
-Events are delivered after the current operation completes; listeners run before `publishEvent` returns for synchronous listeners.
+`ApplicationEventBus` has no `publishEvent`; its method is `onEvent(ApplicationEvent)`. The bus also exposes `addApplicationListener({listener, podName})`, `removeApplicationListener`, `removeApplicationListeners` and `removeAllListeners`.
+
+Listeners run before the publish call returns. There is no deferral to the end of the current operation.
 
 ## Listening for events
 
@@ -71,22 +81,26 @@ class OrderNotifications {
 }
 ```
 
-The parameter type determines what the listener receives. You can subscribe to multiple event types with separate methods.
+The parameter type determines what the listener receives. Subscribe to several event types with separate methods.
 
 ### Built-in events
 
 | Event | Raised when |
 | --- | --- |
-| `ContextSetupEvent` | The context is configured but not yet refreshed. |
-| `ContextRefreshedEvent` | Singletons are instantiated and the context is refreshed. |
+| `ContextSetupEvent` | Setup finished: singletons are instantiated and the lifecycle processor has run. |
+| `ContextReadyEvent` | The context is ready. |
 | `ContextStartedEvent` | The context is started. |
-| `ContextStoppedEvent` | The context is stopped. |
+| `ContextStoppedEvent` | The context is stopped (`context.stop()`). |
 | `ContextClosedEvent` | The context is closing. |
-| `ContextFailedEvent` | Context startup or refresh fails. |
-| `ExitCodeEvent` | Application exit code is being determined. |
-| `HotReloadEvent` / `HotRestartEvent` | Development hot reload / restart occurs. |
+| `CompletedInitializationEvent` | All singletons are initialized. |
+| `StartupEvent` | Startup completed; carries a `StartupTracker`. |
+| `ExitCodeEvent` | The application exit code is being determined. |
+| `AvailabilityEvent` | Readiness or liveness changes. |
+| `HotReloadEvent` / `HotRestartEvent` | Development hot reload or restart; each carries a delta. |
 | `RepositoryEvent` | Repository operations emit entity events (data module). |
 | `RetryEvent` | Retry attempts and exhaustion (retry module). |
+
+`ContextFailedEvent` and `ContextRestartedEvent` are defined, but nothing in the framework currently publishes them. There is no `ContextRefreshedEvent`.
 
 ```dart title="lib/lifecycle_observer.dart"
 @Service()
@@ -106,53 +120,25 @@ For infrastructure components, implement `ApplicationEventListener<E>`:
 @Service()
 class OrderProjection implements ApplicationEventListener<OrderPlacedEvent> {
   @override
-  void onApplicationEvent(OrderPlacedEvent event) {
+  Future<void> onApplicationEvent(OrderPlacedEvent event) async {
     // update read model
   }
 }
 ```
 
+`onApplicationEvent` returns `Future<void>`, and `supportsEventOf(event)` can narrow which events are accepted (it defaults to `event is E`).
+
 ## Ordering listeners
 
-When several listeners react to the same event and order matters, annotate them with `@Order(n)`. Lower values run first.
+`@Order(n)` only affects listeners registered as objects that the comparator sees, such as `ApplicationEventListener` implementations. It has no effect on `@EventListener` methods, whose adapter order is fixed.
 
-```dart title="lib/audit_listeners.dart"
-@Service()
-@Order(10)
-class AuditListener {
-  @EventListener()
-  void onOrder(OrderPlacedEvent event) { /* audit first */ }
-}
+If ordering between annotated listeners matters, make them interface listeners (and implement `Ordered` or use `PriorityOrdered`), or move the coordination into one listener.
 
-@Service()
-@Order(20)
-class LoyaltyPointsListener {
-  @EventListener()
-  void onOrder(OrderPlacedEvent event) { /* then loyalty */ }
-}
-```
+## Synchronous handling
 
-## Synchronous and asynchronous handling
+All delivery is synchronous in the publisher's flow. Keep listener work short. For long-running reactions, hand work to a scheduled task or an executor rather than blocking the publisher.
 
-By default listeners execute in the publisher's flow. Keep listener work short. For long-running reactions, hand work to a scheduled task or an executor rather than blocking the publisher. Application lifecycle listeners that need to run before traffic should stay synchronous and fast.
-
-## Async-safe publication example
-
-```dart title="lib/order_service.dart"
-@Service()
-class OrderService {
-  final ApplicationEventBus _events;
-
-  OrderService(this._events);
-
-  Future<void> ship(Order order) async {
-    await _finalizeShipment(order);
-    _events.publishEvent(OrderShippedEvent(order.id, this));
-  }
-}
-```
-
-If a listener throws, the exception propagates to the publisher. Decide deliberately whether failures should roll back the publishing operation; when they should not, catch and log inside the listener.
+An exception from an awaited listener propagates to the publisher and aborts the remaining dispatch. Decide deliberately whether failures should roll back the publishing operation; when they should not, catch and log inside the listener.
 
 ## Designing events
 
@@ -170,8 +156,9 @@ If a listener throws, the exception propagates to the publisher. Decide delibera
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Listener never runs | Stale build, or the parameter type does not match | Run `jl build` and check the type |
-| The publisher throws | A listener threw | Catch and log inside the listener |
-| Listener order is wrong | No `@Order` | Add it |
-| The event is handled twice | Both the annotation and the interface are registered | Keep one |
+| The publisher throws | An awaited listener threw | Catch and log inside the listener |
+| An async listener's error is lost | The adapter does not await it | Handle errors inside the method |
+| Listener order is wrong | `@Order` does not apply to `@EventListener` methods | Use an interface listener with `getOrder()` |
+| The event is handled twice | Registered as both a mapped listener and a bus listener | Register once |
 | The request is slow | Long synchronous listener | Hand the work to an executor or scheduler |
 | The event is lost after a crash | The bus is in-process | Use a broker or an outbox |

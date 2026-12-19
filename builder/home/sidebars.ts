@@ -144,6 +144,15 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Cookbook',
+      link: { type: 'doc', id: 'cookbook/index' },
+      items: [
+        'cookbook/index',
+        'cookbook/data/pagination',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Reference',
       link: { type: 'doc', id: 'reference/annotations' },
       items: [
