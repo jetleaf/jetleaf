@@ -7,6 +7,12 @@ description: Choose a SQL or document dialect, implement DatabaseClient, and poo
 
 `jetleaf_data` runs queries through a small set of infrastructure contracts: a `DatabaseDialect` that renders engine-specific queries and DDL, a `DatabaseClient` that executes them, and a `ConnectionFactory`/pool that provides connections. Implementations are supplied by the application or by integration packages; the core data package stays engine-agnostic.
 
+## The execution path
+
+A repository never talks to a socket. It asks the dialect to render a statement, hands that to the `DatabaseClient`, and the client, often a pooled connection, executes it. The dialect decides syntax, the client decides transport, and the pool decides concurrency.
+
+That separation is why the same repository code runs on SQLite in a test and PostgreSQL in production: only the dialect and the client change.
+
 ## Dialect isolation
 
 Concrete dialects are exported from dedicated libraries so unrelated engines never enter your import namespace:
@@ -57,7 +63,7 @@ Shared dialect contracts:
 
 Resolve a dialect by name or URL, or register your own:
 
-```dart
+```dart title="lib/dialects.dart"
 final registry = DialectRegistry.instance; // shared registry
 
 final dialect = registry.getDialect('postgres');
@@ -72,7 +78,7 @@ When the `DefaultDialectRegistry` is constructed with `defaults()`, the built-in
 
 A `DatabaseClient` is the execution boundary used by repositories, migrations, and transaction management. Implement it to adapt a driver such as `postgres`, `mysql_client`, `sqlite3`, or a MongoDB driver:
 
-```dart
+```dart title="lib/pg_database_client.dart"
 final class PgDatabaseClient extends DatabaseClient {
   PgDatabaseClient(this._connection);
 
@@ -111,7 +117,7 @@ final class PgDatabaseClient extends DatabaseClient {
 
 `DefaultConnectionPool` reuses `DatabaseClient` instances and bounds concurrency:
 
-```dart
+```dart title="lib/data_config.dart"
 final pool = DefaultConnectionPool(
   clientFactory: () async => PgDatabaseClient(await openConnection()),
   configuration: const PoolConfiguration(
@@ -141,11 +147,17 @@ Behavior:
 
 Implementations can also provide their own `ConnectionFactory` or `ConnectionPool`. The pool is accepted anywhere a `DatabaseClient` or `ConnectionFactory` is expected.
 
+## Sizing a pool
+
+`maxConnections` is a per-process cap, not a database cap. Total connections are `maxConnections` times the number of instances. Keep that below the database limit, and leave headroom for migrations and admin sessions.
+
+`connectionTimeout` is the backpressure signal. If checkouts time out, the transaction is too long or the pool is too small. Fix the first before raising the second.
+
 ## Configuring data with `DataConfigurer`
 
 Register a `DataConfigurer` subclass as a pod to customize engine wiring at startup:
 
-```dart
+```dart title="lib/data_config.dart"
 @Configuration()
 class DataSetup extends DataConfigurer {
   @override
@@ -176,3 +188,17 @@ class DataSetup extends DataConfigurer {
 - Use the dialect that matches the driver's placeholder style so generated SQL binds parameters correctly.
 - Import only the dialect library your application uses.
 - In tests, `SqliteDialect` over an in-memory driver gives fast, isolated persistence tests; production can target PostgreSQL or MySQL with the same repository code.
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Startup asks for a `DatabaseDialect` | None registered | Register the dialect that matches the driver |
+| Bind error or syntax error | Dialect does not match the client's placeholder style | Use the matching dialect |
+| `CannotGetDatabaseConnectionException` | Pool exhausted or transactions are long | Shorten transactions, then raise the cap |
+| Connections leak | A client was never returned | Check transaction boundaries and pool leases |
+| `UnsupportedOperationException` on a document call | Relational client with a document dialect | Implement the document operations |
+| Values of the wrong type | No type mapper or converter | Register a converter |
+| Tests touch a real database | Wrong profile or configuration | Run against in-memory SQLite |
+
+For the storage side see [Entities](./entities.md). For concurrency behavior see [Transactions](./transactions.md).
