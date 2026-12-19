@@ -28,6 +28,7 @@ const sidebars: SidebarsConfig = {
         'core-concepts/events',
         'core-concepts/aot',
         'core-concepts/hot-reload',
+        'core-concepts/logging',
       ],
     },
     {
