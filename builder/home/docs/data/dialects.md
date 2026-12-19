@@ -5,7 +5,7 @@ description: Choose a SQL or document dialect, implement DatabaseClient, and poo
 
 # Dialects, clients, and pooling
 
-`jetleaf_data` runs queries through a small set of infrastructure contracts: a `DatabaseDialect` that renders engine-specific queries and DDL, a `DatabaseClient` that executes them, and a `ConnectionFactory`/pool that provides connections. Implementations are supplied by the application or by integration packages; the core data package stays engine-agnostic.
+`jetleaf_data` runs queries through a small set of infrastructure contracts: a `DatabaseDialect` that renders engine-specific queries and DDL, a `DatabaseClient` that executes them, and a `ConnectionFactory`/pool that provides connections. The package ships four dialects but no database drivers: your application or an integration package supplies the `DatabaseClient` adapter.
 
 ## The execution path
 
@@ -46,9 +46,11 @@ Each dialect also has a matching type mapper (`PostgresTypeMapper`, `MySqlTypeMa
 
 Shared dialect contracts:
 
-- `DatabaseDialect` — base contract: `getName()`, `isRelational()`, identifier escaping, `renderQuery(QueryCriteria)`, DDL builders, and `getTypeMapper()`.
-- `SqlDialect` — relational-specific behavior, including placeholder style and `buildCreateTableQuery`, `buildCreateIndexQuery`, `buildDropTableQuery`, `buildAddColumnQuery`.
-- `DocumentDialect` — document query rendering and collection naming.
+- `DatabaseDialect` - the base contract: `getName()`, `isRelational()`, identifier escaping, `renderQuery(QueryCriteria)`, select/insert/update/delete builders, the DDL builders (`buildCreateTableQuery`, `buildCreateIndexQuery`, `buildDropTableQuery`), and `getTypeMapper()`.
+- `SqlDialect` - relational specifics: parameter style (`?` or `$n`), `supportsReturning()`, `supportsCreateIndexIfNotExists()`, `getUnboundedLimitLiteral()`, `hasInlineAutoIncrementPrimaryKey()`, qualified table names, `buildAddColumnQuery`, `buildInspectColumnsQuery`, and the SQL type mapper.
+- `DocumentDialect` - document rendering: `buildFilterDocument`, `buildSortDocument`, `buildInsertDocument`, `buildUpdateDocument`, `buildIdFilter`, plus the debug renderers `formatDebugDocument`/`debugDocument`.
+
+`renderQuery` returns a `RenderedQuery` with `getSql()`, `getParameters()`, `getDocument()`, `hasParameters()` and `hasDocument()`. For a document dialect, `getDocument()` is the executable filter and `getSql()` is a diagnostic, shell-style string.
 
 ## The dialect registry
 
@@ -72,7 +74,9 @@ final byUrl = registry.getDialectForUrl('jdbc:postgresql://localhost/app');
 registry.register('cockroachdb', CockroachDbDialect.new);
 ```
 
-When the `DefaultDialectRegistry` is constructed with `defaults()`, the built-in names are available. `DialectRegistry` pods registered in the application context are used by the repository factory. The default fallback dialect when none is configured is SQLite, the embedded zero-configuration option.
+When the `DefaultDialectRegistry` is constructed with `defaults()`, the built-in names are available. URL inference is case-insensitive substring matching: `postgres` → PostgreSQL, `mysql`/`mariadb` → MySQL, `sqlite`/`:memory:`/`file:` → SQLite, `mongo` → MongoDB; anything else throws.
+
+The registry is used for explicit name/URL lookups and by `DataConfigurer.configureDialects`. It is **not** how repositories pick a dialect: `DefaultRepositoryContext` resolves a `DatabaseDialect` pod, and when none is registered it silently falls back to `SqliteDialect`. That silent fallback is the usual reason a PostgreSQL app behaves like SQLite, so always register the dialect as a pod.
 
 ## Implementing `DatabaseClient`
 
@@ -115,7 +119,7 @@ final class PgDatabaseClient extends DatabaseClient {
 
 ## Connection pooling
 
-`DefaultConnectionPool` reuses `DatabaseClient` instances and bounds concurrency:
+`DefaultConnectionPool` leases connections created by a `clientFactory` and bounds concurrency. It implements `ConfigurableConnectionPool`, which is a `ConnectionFactory`: checkouts return a `PooledConnection` (a `DatabaseClient` lease) that you close to return it to the pool.
 
 ```dart title="lib/data_config.dart"
 final pool = DefaultConnectionPool(
@@ -141,15 +145,17 @@ final pool = DefaultConnectionPool(
 Behavior:
 
 - Checkouts beyond capacity wait up to `connectionTimeout`, then fail with `CannotGetDatabaseConnectionException`.
-- A `PooledConnection` delegates all client operations to its underlying connection.
-- When a lease returns to the pool, any uncommitted transaction is rolled back and idle connections are validated with `validationQuery` before reuse.
+- A `PooledConnection` delegates all client operations to its underlying connection. When a lease returns to the pool, any transaction the lease started is rolled back.
+- Idle connections are validated with `validationQuery` when they are checked out, and only when `validateOnCheckout` is true.
+- Idle connections are reused LIFO, new connections are opened lazily, and waiting checkouts are queued FIFO.
+- The pool exposes `getActiveCount()`, `getIdleCount()`, `getLiveCount()`, `isClosed()` and `validate()`, and can be reconfigured at runtime with `setConfiguration`, `setMaxConnections`, `setConnectionTimeout` and `setValidateOnCheckout`.
 - The pool implements `DisposablePod`, so it drains and closes connections when the application shuts down.
 
-Implementations can also provide their own `ConnectionFactory` or `ConnectionPool`. The pool is accepted anywhere a `DatabaseClient` or `ConnectionFactory` is expected.
+Implementations can also provide their own `ConnectionFactory` or `ConnectionPool`. A pool is accepted where a `ConnectionFactory`/`ConnectionPool` is expected (for example `RepositoryFactorySupport.pool`), not where a `DatabaseClient` is expected; the repository factory wraps it in a leasing client when it needs one.
 
 ## Sizing a pool
 
-`maxConnections` is a per-process cap, not a database cap. Total connections are `maxConnections` times the number of instances. Keep that below the database limit, and leave headroom for migrations and admin sessions.
+`maxConnections` is a cap per pool instance, not per process and not per database. Total connections are `maxConnections` times the number of pools (and application instances). Keep that below the database limit, and leave headroom for migrations and admin sessions.
 
 `connectionTimeout` is the backpressure signal. If checkouts time out, the transaction is too long or the pool is too small. Fix the first before raising the second.
 

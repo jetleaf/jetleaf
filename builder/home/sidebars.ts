@@ -125,6 +125,7 @@ const sidebars: SidebarsConfig = {
       label: 'Tooling',
       link: { type: 'doc', id: 'tooling/proxy-generation' },
       items: [
+        'tooling/jl-cli',
         'tooling/proxy-generation',
         'tooling/project-builder',
       ],
