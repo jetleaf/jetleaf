@@ -73,7 +73,7 @@ Validation, scheduling, retry, caching, rate limiting and method security all ad
 - The annotation must be processed, which usually means `@Enable*` plus `jl build`.
 - A self-invocation bypasses the proxy, so the annotation does nothing.
 
-If an annotation appears to be ignored, check the generated proxy before changing the annotation. The [proxy generation guide](/guides/guide/proxy-generation) explains the rules.
+If an annotation appears to be ignored, check the generated proxy before changing the annotation. [AOT compilation](../core-concepts/aot.md) explains the proxy rules.
 
 ## Version alignment
 

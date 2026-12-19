@@ -69,7 +69,7 @@ The order is the architecture. A filter can change the request before routing; a
 
 ## Handler mapping and adapters
 
-Controllers are discovered as pods and their mapping annotations are registered in the route registry. `RouteRegistryHandlerMapping` matches an incoming method and path against those registrations. Literal segments win over placeholders, and more specific patterns win over less specific ones. Registering the same method and path twice fails at startup rather than choosing one silently.
+Controllers are discovered as pods and their mapping annotations are registered in the route registry. `RouteRegistryHandlerMapping` matches an incoming method and path against those registrations. Literal segments win over placeholders, and patterns with fewer wildcards win over less specific ones. Registering the same method and path twice does not fail: the later handler replaces the earlier one, so keep routes unique.
 
 A match produces a handler, and an adapter invokes it. The adapter set is what lets one dispatcher serve different handler styles:
 
@@ -90,10 +90,10 @@ A handler method declares what it needs, and the resolver turns that declaration
 - `@CookieValue` reads a cookie.
 - `@RequestBody` deserializes the body.
 - `@RequestPart` reads a multipart part.
-- `@MatrixVariable`, `@SessionAttribute` and `@RequestAttribute` read their respective stores.
+- `@MatrixVariable` and `@RequestAttribute` read their respective stores. `@SessionAttribute` reads the session, but is currently declared method-target only.
 - A parameter of a server request or response type receives the raw objects.
 
-Conversion happens after extraction. The conversion service turns the string form into the declared type, including enums, dates, durations and collections. A missing required value or a failed conversion becomes a binding failure, which the exception layer reports as `400 Bad Request`.
+Conversion happens after extraction. The conversion service turns the string form into the declared type, including enums, dates, durations and collections. A missing path variable or a malformed body becomes `400 Bad Request`; most other binding failures (`InvalidArgumentException` from a missing query, header, cookie or from a failed conversion) become `500` unless advice maps them.
 
 Customization happens at the edges: a DTO with validation constraints for complex bodies, a `Converter` for a custom type, or your own resolver registration where the framework exposes it.
 
@@ -103,7 +103,7 @@ Request and response bodies are not strings. They are Dart objects in a particul
 
 Jetson supplies the default JSON mapping. The web package registers Jetson-based JSON, XML and YAML converters. That is Jetson's role in the web layer: the dispatcher decides which representation is wanted, and the converter uses Jetson to produce or parse the bytes.
 
-Content negotiation chooses the representation. The strategy considers the client's `Accept` header, the media types a mapping declares through `produces`, and what the converters can actually write. If none can be produced, the response is `406 Not Acceptable`. If a request body's `Content-Type` has no readable converter, it is `415 Unsupported Media Type`.
+Content negotiation chooses the representation. The strategy considers the client's `Accept` header, the media types declared through `@Produces` (or the handler's supported types), and falls back to JSON when nothing matches. There is no automatic `406 Not Acceptable`. If a request body's `Content-Type` has no readable converter, the framework throws `HttpMediaTypeNotSupportedException`, whose default status is `500`; map it to `415` in advice if that is what your API should return.
 
 ## Return value handling
 
@@ -114,10 +114,9 @@ A handler's return type chooses the response path:
 | A plain object from `@RestController` | Serialized body, `200 OK`. |
 | `ResponseBody<T>` | Explicit status, headers and body. |
 | `String` in a view controller | A view name. |
-| `PageView` | A template plus model attributes. |
-| `Renderable` | Rendered HTML. |
-| `void` | An empty response, or whatever the handler wrote directly. |
-| A redirect value | A `3xx` response with a `Location` header. |
+| `PageView` | A template plus model attributes, rendered as HTML. |
+| `void` / `null` | `204 No Content`, or whatever the handler already committed. |
+| `"redirect:/path"` or `RedirectView` | A redirect with a `Location` header. |
 
 `@ResponseStatus` sets a default status for a handler that returns normally. An explicit status in `ResponseBody` wins.
 
@@ -160,7 +159,7 @@ Views are a separate return path from serialization. The same dispatcher and fil
 
 ## REST client
 
-The outbound side uses `RestClient`. `RestConfig` controls connection timeout, idle timeout, user agent and connection limits. Requests use URL templates, and response extractors convert the reply. Interceptors apply cross-cutting behavior such as headers and logging. It is the same kind of client you would write by hand, but configured and injectable like the rest of the framework.
+The outbound side uses `RestClient`. `RestConfig` controls connection timeout, idle timeout, user agent, connection limits, automatic decompression and the encoding decoder. Requests use URL templates, and response extractors convert the reply. Interceptors apply cross-cutting behavior such as headers and logging. It is the same kind of client you would write by hand, but configured and injectable like the rest of the framework.
 
 ## Configuration
 

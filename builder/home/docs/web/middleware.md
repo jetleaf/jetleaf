@@ -62,10 +62,11 @@ class RequestIdFilter extends OncePerRequestFilter {
 }
 ```
 
-- `chain.next(request, response)` passes control downstream.
+- `chain.next(request, response)` passes control downstream and completes only when the rest of the chain and dispatch are done.
 - Not calling it short-circuits the request.
-- Code after `await chain.next(...)` runs after the response has been produced, which is where timing and logging belong.
+- Code after `await chain.next(...)` runs after the response has been produced, which is where timing and logging belong. If a downstream exception escapes, that code is skipped unless you wrap the call in `try`/`finally`.
 - A filter that writes the response and returns without calling `next` ends the request.
+- `OncePerRequestFilter` marks the request for the duration of the call and removes the marker in `finally`, so it guarantees one execution while the first call is still on the stack, not across a later re-dispatch.
 
 To reject a request:
 

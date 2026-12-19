@@ -11,19 +11,20 @@ Controllers are classes annotated with `@Controller` or `@RestController`. Metho
 
 A controller is a pod. Component scanning finds the stereotype annotation, and the generated AOT metadata records its class, mappings and handler methods. At startup the route registry is populated from that metadata.
 
-Two consequences follow:
+Three consequences follow:
 
-- A controller that is not scanned is not a controller, even if it has mapping annotations. Check the package scope and the generated registry.
-- Registering the same HTTP method and path twice fails at startup instead of choosing one silently.
+- A controller that is not scanned is not a controller, even if it has mapping annotations. Check the component-scan roots and the generated registry.
+- Registering the same HTTP method and path twice does not fail. The later registration replaces the earlier handler for that pattern and method, and the winner depends on registration order. Keep paths unique.
+- Because routes are generated, adding or renaming a mapping usually requires `jl build`. In development `jl dev` rebuilds; a stale build is the usual reason a new route returns `404`.
 
-Because routes are generated, adding or renaming a mapping requires `jl build` (or `jl dev`, which rebuilds). A stale build is the usual reason a new route returns `404`.
+Different methods on the same path coexist: `GET /api/users` and `POST /api/users` are separate entries.
 
 ## `@RestController` vs `@Controller`
 
 | Annotation | Return values | Typical use |
 | --- | --- | --- |
-| `@RestController` | Serialized directly to the response body (`ResponseBodyReturnValueHandler`). | JSON/XML/YAML APIs. |
-| `@Controller` | View controllers whose handlers return view names or `Renderable` views rendered as HTML. | Server-rendered HTML pages. |
+| `@RestController` | Handled by the configured return-value handlers: JSON for objects, maps and lists; text for `String`; `ResponseBody` for an explicit status and headers. | JSON/XML/YAML APIs. |
+| `@Controller` | `String` values are treated as view names and rendered as HTML; `PageView` renders a template. | Server-rendered HTML pages. |
 
 Both accept an optional base path and an optional `ignoreContextPath` flag:
 
@@ -47,7 +48,7 @@ class ArticleController {
   ArticleController(this._articles);
 
   @GetMapping()
-  Future<List<Article>> list(@RequestParam(required: false) String? tag) {
+  Future<List<Article>> list(@RequestParam(value: 'tag', required: false) String? tag) {
     return _articles.findByTag(tag);
   }
 
@@ -83,60 +84,69 @@ Each shorthand extends `RequestMapping` and fixes `method` (`HttpMethod.GET`, `P
 
 | Option | Meaning |
 | --- | --- |
-| `path` | Path pattern relative to the controller base path. Required for method mappings except root mappings, where the base path applies. |
-| `consumes` | Accepted request media types. A request with a different `Content-Type` is rejected with `415 Unsupported Media Type`. |
-| `produces` | Offered response media types for content negotiation. |
+| `path` | Path pattern relative to the controller base path. Optional: `@GetMapping()` maps the base path itself. |
+| `consumes` | Declared request media types. This does not reject requests; it only supplies a default `Content-Type` when the request has none. |
+| `produces` | Declared response media types. This does not drive negotiation either; use the separate `@Produces` annotation for that. |
 
-`@RequestMapping(method: HttpMethod.ANY, path: ...)` handles any method when needed.
+`RequestMapping.method` is required, and there is no `HttpMethod.ANY`. To handle several methods, declare one mapping per method or use a programmatic route.
 
 ## Handler method shape
 
 A handler method can declare:
 
-- Any supported request parameter annotation: `@PathVariable`, `@RequestParam`, `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`, `@MatrixVariable`, `@SessionAttribute`, `@RequestAttribute`.
-- `ServerHttpRequest` and `ServerHttpResponse` directly.
-- A validated DTO via `@RequestBody() @Validated()`.
+- Any supported request parameter annotation: `@PathVariable`, `@RequestParam`, `@RequestHeader`, `@CookieValue`, `@RequestBody`, `@RequestPart`, `@MatrixVariable`, `@RequestAttribute`, `@SessionAttribute` (declared method-target only for now).
+- `ServerHttpRequest`, `ServerHttpResponse`, `WebRequest`, a `View` context or a `PageView` directly.
 
 It can return:
 
-- A plain object for serialization (in a `@RestController`).
+- A plain object, `Map` or `List` for JSON serialization (in a `@RestController`).
 - `ResponseBody<T>` for an explicit status and headers.
-- `void` or `Future<void>` when it writes the response itself.
-- A view name, `PageView`, or `Renderable` (in a `@Controller`).
+- `void` or `Future<void>` when it writes the response itself; with nothing written the result is `204 No Content`.
+- A `String`, which is written verbatim for a REST controller, or treated as a view name in a `@Controller`.
+- `PageView` (rendered as a template) in a `@Controller`.
+- `"redirect:/path"` or a `RedirectView` for a redirect.
 
 The adapter picks the return value handler from the return type. A method that returns `String` in a REST controller writes text, not JSON. Return a `Map` or an object when you mean JSON.
 
+`Renderable` is not a controller return type. It is the contract implemented by `@WebView` classes, covered in [Views and templates](./views-and-templates.md).
+
 ## Path patterns
 
-Path patterns support literal segments and `{variable}` placeholders:
+Path patterns support literal segments, `{variable}` placeholders, regex placeholders and wildcards:
 
 ```text
 /api/articles
 /api/articles/{id}
+/api/articles/{id:[0-9]+}
 /api/articles/{articleId}/comments/{commentId}
+/api/files/**
+/api/files/*
 ```
 
-- Placeholder names must match a `@PathVariable(value: 'name')` parameter (or the parameter name when `value` is omitted and the name is available in metadata).
-- Literal segments take precedence over placeholders, and more specific patterns win over less specific ones when several routes match.
-- Registering two handlers for the same method and path fails at startup.
-- Trailing slashes are normalized. Query strings are not part of path matching.
+- `*` matches one segment; `**` matches one or more segments (not zero).
+- Variable names must match `[a-zA-Z_][a-zA-Z0-9_]*`, must start with `/`, and the pattern may not contain `//` or nested braces. The maximum is 256 segments by default.
+- Placeholder names must match a `@PathVariable(value: 'name')` parameter, or the parameter name when `value` is omitted and metadata supplies it.
+- Trailing slashes are normalized away (except the root). Query strings are not part of path matching.
+- Matrix parameters are not stripped: `/users/42;color=red` yields `id == "42;color=red"`.
 
 ### Matching precedence
 
-When several routes match, the more specific one wins:
+When several patterns match, `PathPatternParser.matchBest` ranks them by:
 
-1. An exact method match beats a mapping declared with `HttpMethod.ANY`.
-2. A literal segment beats a placeholder: `/articles/latest` beats `/articles/{id}`.
-3. A longer, more specific pattern beats a shorter one.
+1. Fewer wildcard segments (so `*` and `**` lose to literal or variable segments).
+2. Higher specificity score: literal `10000`, variable `100`, `*` `50`, `**` `1`.
+3. Static patterns are compared by exact string equality before patterned ones.
+
+A regex placeholder is a variable segment, so it does not outrank a plain placeholder. Ties are not a stable contract: do not rely on registration order or on regex specificity. Make patterns unambiguous instead.
 
 ```text
 GET /api/articles/latest
 
 /api/articles/latest   <- matched
-/api/articles/{id}     <- not invoked
+/api/articles/{id}     <- not invoked (literal outranks variable)
 ```
 
-Do not rely on registration order. Make the patterns unambiguous, and remember that a placeholder with a regex (`{id:[0-9]+}`) is more specific than one without.
+You can tune matching with `WebConfigurer.configurePathPatternParser`: `caseInsensitive`, `optionalTrailingSlash` and `strict`. `strict` is currently stored but not applied, and case-insensitive matching does not affect exact static routes.
 
 ### Regex path variables
 
@@ -147,7 +157,7 @@ A placeholder may include a regular expression to constrain the segment:
 Article getByNumericId(@PathVariable(value: 'id') String id) => _articles.findById(id);
 ```
 
-If the segment does not match, the route does not match and Jetleaf responds with `404`.
+The regex is anchored at both ends. If the segment does not match, the route does not match and Jetleaf responds with `404`.
 
 ## Mapping annotations on the class
 
@@ -162,7 +172,13 @@ class OrderController {
 }
 ```
 
-Method-level paths are appended to the class-level path. Method-level mappings override the class method for their specific endpoints.
+Method-level paths are concatenated to the class-level path. A method-level mapping whose HTTP method differs from the class-level method is a startup error (`BadRequestException`), not an override. Class-level `consumes` and `produces` are inherited only when the method-level lists are empty.
+
+Paths are concatenated literally, not joined with a separator. Start every mapping path with `/`.
+
+## `@Produces`
+
+`@Produces([MediaType.APPLICATION_XML])` on a class or method declares the response media types used by content negotiation, and is what enables the XML and YAML return value handlers. It is separate from `RequestMapping.produces`.
 
 ## Status codes with `@ResponseStatus`
 
@@ -176,11 +192,11 @@ Future<ImportJob> startImport(@RequestBody() ImportRequest request) {
 }
 ```
 
-`@ResponseStatus` sets the default status; returning a `ResponseBody` with an explicit status takes precedence.
+`@ResponseStatus` is applied before the return value handler runs, so it overwrites a status the handler set imperatively. A `ResponseBody` with an explicit status, or a `PageView` status, still wins.
 
 ## CORS per controller
 
-`@CrossOrigin` configures CORS for one controller or method without touching global configuration:
+`@CrossOrigin` configures CORS metadata for one controller or method:
 
 ```dart title="lib/public_controller.dart"
 @RestController('/api/public')
@@ -194,11 +210,13 @@ Future<ImportJob> startImport(@RequestBody() ImportRequest request) {
 class PublicController {}
 ```
 
-Global CORS is covered in [Middleware](./middleware.md#cors).
+Fields are `origins`, `methods` (`List<HttpMethod>`), `allowedHeaders`, `exposedHeaders`, `allowCredentials` and `maxAge` (default 1800 seconds). The dispatcher applies the annotation after routing, and the current implementation writes the `Access-Control-*` values to the request headers rather than the response. Use the CORS filter for headers a browser must receive. See [Middleware](./middleware.md#cors).
 
 ## Validation on request bodies
 
-Add `jetleaf_validation` constraints to DTOs and annotate the body parameter with `@Validated()` to validate request bodies before the controller method runs:
+`jetleaf_web` does not depend on `jetleaf_validation` and does not validate arguments itself. `@Validated()` on a parameter is not enough: validation happens only if your application installs the validation interceptor (AOP), and `ConstraintViolationException` is not an `HttpException`, so without advice it becomes `500`.
+
+If you use validation, add constraints to the DTO and map violations in a `@RestControllerAdvice`:
 
 ```dart title="lib/article_controller.dart"
 class CreateArticle {
@@ -212,33 +230,46 @@ class CreateArticle {
 }
 
 @PostMapping(path: '/')
-Future<Article> create(
-  @RequestBody() @Validated() CreateArticle draft,
-) {
+Future<Article> create(@RequestBody() CreateArticle draft) {
   return _articles.create(draft.title, draft.body);
 }
 ```
 
-A validation failure throws `ConstraintViolationException`, which is reported by the built-in exception resolver as `400 Bad Request`. See [Validation](../ecosystem/validation.md).
+```dart title="lib/api_exception_handler.dart"
+@ExceptionHandler([ClassType<ConstraintViolationException>()])
+ResponseBody<Map<String, Object>> invalid(ConstraintViolationException ex) =>
+    ResponseBody.of(HttpStatus.UNPROCESSABLE_ENTITY, {
+      'error': 'validation_failed',
+      'violations': ex.report.getViolations().map((v) => v.getMessage()).toList(),
+    });
+```
+
+See [Validation](../ecosystem/validation.md).
 
 ## Programmatic routes
 
-For cases where annotations are not enough, such as dynamic route registration from data, register routes through the router:
+For cases where annotations are not enough, such as dynamic route registration from data, implement `RouterRegistrar` (a pod) and register routes into the `RouterRegistry` it receives:
 
 ```dart title="lib/health_routes.dart"
 @Service()
-class HealthRoutes {
-  final RouterRegistry _routes;
-
-  HealthRoutes(this._routes) {
-    _routes.add(RouterBuilder()..get('/healthz', (request) {
+class HealthRoutes implements RouterRegistrar {
+  @override
+  void register(RouterRegistry registry) {
+    registry.add(get('/healthz', (request) {
       return ResponseBody.ok({'status': 'UP'});
     }));
   }
 }
 ```
 
-`RouterBuilder` exposes `get`, `post`, `put`, `patch`, `delete`, `getX`, `postX`, and so on; `group(prefix, router)` nests routes under a prefix and `and(other)` combines routers. Programmatic routes participate in the same filter chain, interceptors, and content negotiation as annotated controllers.
+The routing API is:
+
+- `RouterBuilder([pathPrefix, ignoreContextPath])` with `route(Route, handler)`, `routeX(Route, (request, response) => ...)`, `child`, `childX`, `and(other)`, `group(prefix, router)`, `noContextPath(bool)` and `build()`.
+- Top-level DSL helpers `get`, `post`, `put`, `patch`, `delete` (and the `X` variants) that create a `RouterBuilder` with one route. Route classes are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `HEAD`.
+
+`RouterBuilder` ignores the application context path by default, unlike controller annotations. Call `noContextPath(false)` to include it.
+
+Programmatic routes participate in the same filter chain, interceptors and content negotiation as annotated controllers. You can also register a `RouterBuilder` pod, or add routes through `WebConfigurer.addViews(RouterBuilder)`.
 
 ## Error handling
 
@@ -246,7 +277,7 @@ Exceptions thrown from handler methods are resolved by controller advice and exc
 
 ```dart title="lib/article_controller.dart"
 @GetMapping(path: '/{id}')
-Future<ResponseBody<Article>> get(@PathVariable(value: 'id') String id) async {
+Future<ResponseBody<Object>> get(@PathVariable(value: 'id') String id) async {
   final article = await _articles.findById(id);
   if (article == null) {
     return ResponseBody.of(HttpStatus.NOT_FOUND, {'error': 'Article not found'});
@@ -255,16 +286,17 @@ Future<ResponseBody<Article>> get(@PathVariable(value: 'id') String id) async {
 }
 ```
 
-Prefer throwing an `HttpException` (for example `NotFoundException`) and handling it centrally so every endpoint produces a consistent error shape. See [Error handling](./error-handling.md).
+Use `ResponseBody<Object>` (or a shared error DTO) when success and error bodies have different types. Prefer throwing an `HttpException` (for example `NotFoundException`) and handling it centrally so every endpoint produces a consistent error shape. See [Error handling](./error-handling.md).
 
 ## Common failures
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `404` for a new route | Stale generated registry | Run `jl build` |
-| Startup fails with a duplicate route | Two handlers for the same method and path | Remove or narrow one |
-| `405 Method Not Allowed` | Path matches, method does not | Add the method or change the mapping |
-| `415 Unsupported Media Type` | `Content-Type` not in `consumes` | Send the right type or widen `consumes` |
-| `406 Not Acceptable` | `Accept` not in `produces` | Offer the type or change the client |
-| `400` for a path variable | Conversion failed | Send a value the declared type accepts |
+| `404` for a known path with the wrong method | The route registry matches the method exactly | Use the declared method |
+| `405 Method Not Allowed` | A custom mapping returned a handler for another method | Align the mapping or use the right method |
+| `500` for a conversion failure | `InvalidArgumentException` is not an `HttpException` | Map it in advice |
+| `500` for a body | Unsupported `Content-Type` (`HttpMediaTypeNotSupportedException`) | Register a converter or map it to `415` |
+| `500` for a missing query/header/cookie | `InvalidArgumentException` | Use `required: false` or map it in advice |
 | Handler never runs | A filter short-circuited the request | Check filter order and logs |
+| Wrong route wins | Patterns overlap and tie | Make the patterns unambiguous |

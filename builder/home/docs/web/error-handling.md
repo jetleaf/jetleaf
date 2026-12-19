@@ -11,38 +11,44 @@ Jetleaf separates error handling from endpoint logic. Handlers throw typed excep
 
 An exception can come from argument resolution, type conversion, message conversion, the handler itself, or a return value handler. The dispatcher catches it and hands it to exception resolution.
 
-Resolution is a chain:
+Resolution is a single ordered chain of `ExceptionResolver` instances:
 
-1. **Controller advice.** `@RestControllerAdvice` and `@ControllerAdvice` classes are searched for an `@ExceptionHandler` method whose declared types match the exception.
-2. **Registered resolvers.** Any `ExceptionResolver` pods that can handle the exception, in `@Order` sequence.
-3. **Built-in resolvers.** The REST resolver for API responses, the HTML resolver for view responses.
+1. `RestExceptionResolver` and `HtmlExceptionResolver` are registered as resolvers, alongside any custom `ExceptionResolver` pods.
+2. Each resolver decides whether it applies: the REST resolver handles REST handlers or a JSON response, the HTML resolver handles view handlers or an HTML response.
+3. Inside `RestExceptionResolver`, `@RestControllerAdvice` classes are searched for an `@ExceptionHandler`/`@Catch` method whose declared types match the exception; then the built-in REST handler produces a default response. `HtmlExceptionResolver` does the same with `@ControllerAdvice`, then the registered `ErrorPages`.
 
-The first step that can handle the exception writes the response. If nothing handles it, the exception becomes a `500`, the stack trace is logged, and the body is kept generic.
+The first resolver to return `true` wins. If nothing resolves the exception, the dispatcher rethrows it and the server logs it; the dispatcher does not write a generic `500` body at that point.
 
-Advice is consulted before resolvers, so a domain handler in advice is usually enough. A resolver is for mapping that applies across many controllers or for exceptions raised where advice is not in scope.
+Advice is therefore not a separate stage before resolvers: it is consulted inside the two built-in resolvers. A custom resolver is for mapping that applies across many controllers or for exceptions raised where advice is not in scope.
 
 ## HTTP exceptions
 
 `jetleaf_web` ships a family of exceptions that already carry an HTTP status:
 
-| Exception | Status |
+| Exception | Default status |
 | --- | --- |
 | `BadRequestException` | `400 Bad Request` |
+| `PathVariableException` | `400 Bad Request` |
+| `HttpMessageNotReadableException` | `400 Bad Request` |
 | `UnauthorizedException` | `401 Unauthorized` |
 | `ForbiddenException` | `403 Forbidden` |
 | `NotFoundException` | `404 Not Found` |
 | `MethodNotAllowedException` | `405 Method Not Allowed` |
+| `NotAcceptableException` | `406 Not Acceptable` |
 | `RequestTimeoutException` | `408 Request Timeout` |
 | `ConflictException` | `409 Conflict` |
 | `PayloadTooLargeException` | `413 Payload Too Large` |
 | `UnsupportedMediaTypeException` | `415 Unsupported Media Type` |
-| `NotAcceptableException` | `406 Not Acceptable` |
 | `TooManyRequestsException` | `429 Too Many Requests` |
 | `InternalServerErrorException` | `500 Internal Server Error` |
+| `HttpMediaTypeNotSupportedException` | `500 Internal Server Error` |
+| `MultipartException` (and `MaxUploadSize*`) | `500 Internal Server Error` |
 | `BadGatewayException` | `502 Bad Gateway` |
 | `ServiceUnavailableException` | `503 Service Unavailable` |
 | `GatewayTimeoutException` | `504 Gateway Timeout` |
 | `HttpException` | Any status via `statusCode` |
+
+A status is a default, not a guarantee: a handler or advice may set another one.
 
 Throw them from services or controllers:
 
@@ -59,9 +65,11 @@ Future<Article> get(@PathVariable(value: 'id') String id) async {
 
 `HttpException` carries `statusCode`, `message`, optional `uri`, `details`, and an optional `originalException`/`originalStackTrace`. The built-in REST exception resolver converts them to a JSON error body with the matching status.
 
+Note the gap: `HttpMediaTypeNotSupportedException` (thrown when no converter can read a request body) defaults to `500`, not `415`. `UnsupportedMediaTypeException` is the 415 exception, but the framework does not throw it on its own. Map what you need in advice.
+
 ## Controller advice
 
-`@RestControllerAdvice` declares a class whose `@ExceptionHandler` methods apply to REST controllers. Without selector attributes, advice applies globally; narrow it with `assignableTypes`, `annotations`, or `basePackages`.
+`@RestControllerAdvice` declares a class whose `@ExceptionHandler` methods apply to REST controllers. Without selector attributes, advice applies globally within its controller kind: REST advice advises only `@RestController` classes, and `@ControllerAdvice` advises only `@Controller` and `@WebView` classes.
 
 ```dart title="lib/api_exception_handler.dart"
 @RestControllerAdvice()
@@ -92,14 +100,24 @@ class ApiExceptionHandler {
 }
 ```
 
-`@ExceptionHandler` accepts a list of types using `ClassType<T>()` (or type names). A handler method receives the thrown exception as a parameter and returns a `ResponseBody` or any value the return value handlers understand.
+`@ExceptionHandler` takes a single `Object`: a type, a `ClassType<T>()`, an iterable of them, or `null` to infer the type from the handler method's parameter. A handler method receives the thrown exception as a parameter and returns a `ResponseBody` or any value the return value handlers understand.
+
+`@Catch` is an alternative with the same value forms:
+
+```dart
+@Catch([ClassType<DomainRuleException>()])
+ResponseBody<Object> domain(DomainRuleException ex) => ResponseBody.of(
+  HttpStatus.CONFLICT,
+  {'error': ex.code, 'message': ex.message},
+);
+```
+
+It is scanned on methods; a class-level `@Catch` is declared but not honored by the advice pipeline.
 
 ### Scoping advice
 
 ```dart title="lib/advice_scoping.dart"
-@RestControllerAdvice(
-  basePackages: ['package:my_api/src/orders'],
-)
+@RestControllerAdvice(basePackages: ['my_api.orders'])
 class OrderExceptionHandler {}
 
 @RestControllerAdvice(
@@ -109,13 +127,17 @@ class OrderExceptionHandler {}
 class OrderControllerAdvice {}
 ```
 
-- `basePackages` restricts advice to controllers in matching packages.
-- `annotations` restricts to controllers carrying the listed annotations.
-- `assignableTypes` restricts to controllers assignable to the listed types.
+- `assignableTypes` restricts advice to controllers assignable to the listed types.
+- `basePackages` compares the controller's package name exactly; it is not a prefix match, so list the exact package.
+- `annotations` restricts advice to controllers carrying one of the listed annotations.
+
+The selectors are prioritized, not combined: `assignableTypes` is checked first, `basePackages` only when it is empty, and `annotations` only when both are empty.
+
+Advice is resolved after routing. A routing failure such as 404 or 405 has no controller, so it always uses the default advice.
 
 ### Handling framework exceptions
 
-Validation failures, binding errors, and conversion failures are routed through the same mechanism. Add handlers for validation exceptions to produce a field-level error payload:
+Validation failures, binding errors, and conversion failures are not all `HttpException`s. `InvalidArgumentException` (missing query/header/cookie/session/attribute, conversion failure) and `ConstraintViolationException` are plain runtime exceptions and become `500` unless you handle them. Add advice for the ones you care about:
 
 ```dart title="lib/api_exception_handler.dart"
 @ExceptionHandler([ClassType<ConstraintViolationException>()])
@@ -125,9 +147,17 @@ Future<ResponseBody<Map<String, Object>>> validation(ConstraintViolationExceptio
     'violations': ex.report.getViolations().map((v) => v.getMessage()).toList(),
   });
 }
+
+@ExceptionHandler([ClassType<InvalidArgumentException>()])
+Future<ResponseBody<Map<String, Object>>> invalidArgument(InvalidArgumentException ex) async {
+  return ResponseBody.of(HttpStatus.BAD_REQUEST, {
+    'error': 'invalid_argument',
+    'message': ex.message,
+  });
+}
 ```
 
-If no advice matches, the built-in `RestExceptionResolver` produces the default error response for known HTTP exceptions, and unknown exceptions become `500 Internal Server Error` with the stack trace logged and hidden from the response body.
+If no advice matches, the built-in `RestExceptionResolver` produces the default error response for the HTTP exception, and non-HTTP exceptions are wrapped into a `500 Internal Server Error`.
 
 ## View controllers and error pages
 
@@ -138,48 +168,60 @@ If no advice matches, the built-in `RestExceptionResolver` produces the default 
 class PageExceptionHandler {
   @ExceptionHandler([ClassType<NotFoundException>()])
   PageView notFound(NotFoundException ex) {
-    return PageView('errors/404')
+    return PageView('error/404')
       ..addAttribute('message', ex.message)
       ..setStatus(HttpStatus.NOT_FOUND);
   }
 }
 ```
 
-`HtmlExceptionResolver` renders HTML error pages from templates such as `errors/404`, `errors/500`, and the generic error views with status and request information.
+`HtmlExceptionResolver` renders an HTML error page when nothing else handled the exception. It looks up an `ErrorPage` by status, and falls back to `ErrorPage.ERROR_INTERNAL_SERVER_PAGE`. The framework's default template names are `error/{code}` (singular), with bundled pages under `jetleaf_web/resources/error_pages/{code}.html` and `resources/errors/error-{code}.html`.
+
+No error pages are registered by default, so an unhandled HTML exception usually renders the 500 page. Register your own with `ErrorPageRegistrar`; see [Views and templates](./views-and-templates.md#error-pages).
+
+Because content negotiation defaults to JSON, the REST resolver normally runs even for view controllers. HTML error pages are reached when the response is already `text/html` or the handler declares `@Produces([MediaType.TEXT_HTML])`.
 
 ## Custom exception resolvers
 
-For cross-cutting error mapping outside controller advice, implement `ExceptionResolver` and register it as a pod. The `ExceptionResolverManager` orders resolvers and asks each in turn whether it `canResolve` and to `resolve` the exception:
+For cross-cutting error mapping outside controller advice, implement `ExceptionResolver` and register it as a pod:
 
 ```dart title="lib/domain_exception_resolver.dart"
 @Service()
 @Order(0)
 class DomainExceptionResolver implements ExceptionResolver {
   @override
-  bool canResolve(ServerHttpRequest request, ServerHttpResponse response, Object exception) =>
-      exception is DomainRuleException;
+  List<MediaType> getSupportedMediaTypes() => [MediaType.APPLICATION_JSON];
 
   @override
-  Future<void> resolve(ServerHttpRequest request, ServerHttpResponse response, Object exception) async {
-    final ex = exception as DomainRuleException;
+  Future<bool> resolve(
+    ServerHttpRequest request,
+    ServerHttpResponse response,
+    HandlerMethod? handler,
+    Object ex,
+    StackTrace st,
+  ) async {
+    if (ex is! DomainRuleException) {
+      return false;
+    }
+
     response.setStatus(HttpStatus.CONFLICT);
-    response.getHeaders().set(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON);
-    response.getBody().writeString('{"error":"${ex.code}","message":"${ex.message}"}');
+    response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+    await response.getBody().writeString('{"error":"${ex.code}","message":"${ex.message}"}');
+    return true;
   }
 }
 ```
 
 ## How a resolver is chosen
 
-`ExceptionResolverManager` sorts resolvers by `@Order` and asks each one `canResolve(request, response, exception)`. The first `true` wins and its `resolve` method is awaited.
+`ExceptionResolverManager` sorts resolvers with `AnnotationAwareOrderComparator` and asks each one in turn. The contract is `List<MediaType> getSupportedMediaTypes()` and `Future<bool> resolve(request, response, handler, exception, stackTrace)`. The first resolver that returns `true` wins.
 
-```dart title="lib/domain_exception_resolver.dart"
-@Order(0)
-bool canResolve(ServerHttpRequest request, ServerHttpResponse response, Object exception) =>
-    exception is DomainRuleException;
-```
+Ordering has two quirks worth knowing:
 
-Be specific in `canResolve`. A resolver that claims every exception swallows the framework's own error handling. Register with a low order only when you intend to run before the built-ins.
+- Grouping happens before numeric sorting: `PriorityOrdered`, then `Ordered`, then plain classes with `@Order`. A class with only `@Order` sorts after every `Ordered` resolver.
+- `Ordered.HIGHEST_PRECEDENCE` is the largest positive int, and sorting is ascending, so the built-in resolvers (which declare it) run last. Use a low order value, or implement `Ordered`, to run before them.
+
+Be specific in your resolver. A resolver that claims every exception swallows the framework's own error handling.
 
 ## Error response shape
 
@@ -198,23 +240,26 @@ Keep internal details out of production responses. Log the full exception and st
 
 ## Validation and binding errors
 
-| Failure | Default status |
-| --- | --- |
-| Missing required query parameter or header | `400 Bad Request` |
-| Invalid path variable or conversion failure | `400 Bad Request` |
-| Malformed request body | `400 Bad Request` |
-| Unsupported request `Content-Type` | `415 Unsupported Media Type` |
-| Unacceptable response representation | `406 Not Acceptable` |
-| Constraint validation failure | `400 Bad Request` (override with advice to use `422`) |
-| Unhandled exception | `500 Internal Server Error` |
+| Failure | Exception | Default status |
+| --- | --- | --- |
+| Missing required query parameter, header, cookie, session or request attribute | `InvalidArgumentException` | `500` |
+| Missing path variable | `PathVariableException` | `400` |
+| Conversion failure | `InvalidArgumentException` | `500` |
+| Malformed request body | `HttpMessageNotReadableException` | `400` |
+| Unsupported request `Content-Type` | `HttpMediaTypeNotSupportedException` | `500` |
+| Constraint validation failure | `ConstraintViolationException` | `500` |
+| Missing required multipart part | `MultipartException` | `500` |
+| Unhandled exception | wrapped as `HttpException` | `500` |
+
+Override them with advice when a `400`, `415` or `422` is the right answer for your API.
 
 ## Common mistakes
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Advice never runs | Controller not matched by the advice selectors | Check `basePackages`, `annotations` and `assignableTypes` |
-| `500` instead of `400` | The exception is raised before the handler, e.g. during binding | Handle the binding exception in advice |
+| `500` instead of `400` | The exception is not an `HttpException` | Handle it in advice |
 | Stack trace in the response | Returning `ex.toString()` | Log the exception and return a code and a safe message |
-| Every error becomes your shape | `canResolve` is too broad | Narrow it to your exception types |
-| HTML endpoint returns JSON | `@RestControllerAdvice` applied to a view controller | Use `@ControllerAdvice` for view responses |
+| Every error becomes your shape | The resolver claims everything | Narrow it to your exception types |
+| HTML endpoint returns JSON | REST resolution wins by default | Declare `@Produces([MediaType.TEXT_HTML])` or set the response type |
 | Each endpoint has a different shape | Advice is scattered per controller | Centralize the mapping |

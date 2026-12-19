@@ -17,7 +17,7 @@ dependencies:
   jetleaf_scheduling: ^2.1.2
 ```
 
-```dart
+```dart title="lib/app.dart"
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_scheduling/jetleaf_scheduling.dart';
 
@@ -28,7 +28,7 @@ class Application {}
 
 ## The `@Scheduled` annotation
 
-```dart
+```dart title="lib/sync_service.dart"
 @Service()
 @RequiredAll()
 class SyncService {
@@ -105,12 +105,48 @@ The `CronType` enum supplies common schedules:
 
 There is also a `@Cron` annotation accepting `expression:`, `type:`, and `zone:` for explicitly cron-marked methods:
 
-```dart
+```dart title="lib/digest_service.dart"
 @Cron(type: CronType.WEEKDAYS_AT_9AM)
 Future<void> sendDigest() async {
   await _mailer.sendDailyDigest();
 }
 ```
+
+## Cron gotchas
+
+Cron has six fields and Sunday is 0. Two things surprise people:
+
+- Day-of-month and day-of-week can both be restricted. Do not assume they AND together; test the expression if the behavior matters.
+- A calendar job without `zone` follows the server timezone, and a daylight-saving change can move or skip a run. Set `zone` for daily and weekly jobs.
+
+Validate a new expression against a real trigger before shipping it. A cron that never fires looks exactly like a job with no work to do.
+
+## Scheduler configuration
+
+```yaml title="resources/application.yaml"
+jetleaf:
+  scheduler:
+    maxConcurrency: 10
+    queueCapacity: 1000
+    timezone: UTC
+```
+
+| Property | Default | Meaning |
+| --- | --- | --- |
+| `jetleaf.scheduler.maxConcurrency` | `10` | Maximum tasks running at once. |
+| `jetleaf.scheduler.queueCapacity` | `1000` | Pending tasks the scheduler queues. |
+| `jetleaf.scheduler.timezone` | System zone | Default zone for triggers. |
+| `jetleaf.scheduler.name-prefix` | Framework default | Prefix for task names. |
+
+## Threading and overlap
+
+Scheduled methods run on the scheduler's executor, not on the request that registered them.
+
+- `fixedRate` measures from start to start. If a run outlasts the interval, another can start while the first is still running, up to `maxConcurrency`.
+- `fixedDelay` measures from completion to start, so a method never overlaps itself.
+- A long job occupies a slot. With a low `maxConcurrency`, slow jobs starve the others.
+
+Use `fixedDelay` or an in-process guard when overlap is unsafe.
 
 ## How execution is managed
 
@@ -142,3 +178,17 @@ Use these when you need programmatic scheduling or want to inspect active tasks 
 - **Use a timezone for calendar jobs.** Set `zone` on daily and weekly jobs so DST and server locale changes do not move the schedule unexpectedly.
 - **Scale cautiously.** Every application instance runs its own scheduler. For jobs that must run once per cluster, run them on a dedicated worker instance or coordinate with a distributed lock.
 - **Watch timing in production.** Use [monitoring](./actuator.md) or your APM to verify job duration and failure rates.
+
+## When a job misbehaves
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The job never runs | No `@EnableScheduling`, or a stale build | Enable it and run `jl build` |
+| The job runs twice | More than one instance schedules it | Run one worker or take a lock |
+| Runs overlap | `fixedRate` with a slow job | Use `fixedDelay` or a guard |
+| Wrong local time | No `zone`, or a DST change | Set the IANA zone |
+| Pending jobs pile up | Slow jobs or a small queue | Fix the job speed or raise the capacity |
+| One failure stops the work | The exception was not handled | Log and catch inside the job |
+| Duplicate task names | Name generator collision | Configure a prefix |
+
+For failures that need another attempt, use [Retry](./retry.md). For observing job duration, see [Monitoring](./actuator.md).
