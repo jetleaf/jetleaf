@@ -7,6 +7,20 @@ description: Handle exceptions consistently with HTTP exceptions, @RestControlle
 
 Jetleaf separates error handling from endpoint logic. Handlers throw typed exceptions; controller advice, exception resolvers, and built-in handlers convert them into consistent HTTP responses. For JSON APIs, `@RestControllerAdvice` plus `@ExceptionHandler` is the primary mechanism.
 
+## The error pipeline
+
+An exception can come from argument resolution, type conversion, message conversion, the handler itself, or a return value handler. The dispatcher catches it and hands it to exception resolution.
+
+Resolution is a chain:
+
+1. **Controller advice.** `@RestControllerAdvice` and `@ControllerAdvice` classes are searched for an `@ExceptionHandler` method whose declared types match the exception.
+2. **Registered resolvers.** Any `ExceptionResolver` pods that can handle the exception, in `@Order` sequence.
+3. **Built-in resolvers.** The REST resolver for API responses, the HTML resolver for view responses.
+
+The first step that can handle the exception writes the response. If nothing handles it, the exception becomes a `500`, the stack trace is logged, and the body is kept generic.
+
+Advice is consulted before resolvers, so a domain handler in advice is usually enough. A resolver is for mapping that applies across many controllers or for exceptions raised where advice is not in scope.
+
 ## HTTP exceptions
 
 `jetleaf_web` ships a family of exceptions that already carry an HTTP status:
@@ -32,7 +46,7 @@ Jetleaf separates error handling from endpoint logic. Handlers throw typed excep
 
 Throw them from services or controllers:
 
-```dart
+```dart title="lib/article_controller.dart"
 @GetMapping(path: '/{id}')
 Future<Article> get(@PathVariable(value: 'id') String id) async {
   final article = await _articles.findById(id);
@@ -49,7 +63,7 @@ Future<Article> get(@PathVariable(value: 'id') String id) async {
 
 `@RestControllerAdvice` declares a class whose `@ExceptionHandler` methods apply to REST controllers. Without selector attributes, advice applies globally; narrow it with `assignableTypes`, `annotations`, or `basePackages`.
 
-```dart
+```dart title="lib/api_exception_handler.dart"
 @RestControllerAdvice()
 class ApiExceptionHandler {
   @ExceptionHandler([ClassType<NotFoundException>()])
@@ -82,7 +96,7 @@ class ApiExceptionHandler {
 
 ### Scoping advice
 
-```dart
+```dart title="lib/advice_scoping.dart"
 @RestControllerAdvice(
   basePackages: ['package:my_api/src/orders'],
 )
@@ -103,7 +117,7 @@ class OrderControllerAdvice {}
 
 Validation failures, binding errors, and conversion failures are routed through the same mechanism. Add handlers for validation exceptions to produce a field-level error payload:
 
-```dart
+```dart title="lib/api_exception_handler.dart"
 @ExceptionHandler([ClassType<ConstraintViolationException>()])
 Future<ResponseBody<Map<String, Object>>> validation(ConstraintViolationException ex) async {
   return ResponseBody.of(HttpStatus.UNPROCESSABLE_ENTITY, {
@@ -119,7 +133,7 @@ If no advice matches, the built-in `RestExceptionResolver` produces the default 
 
 `@ControllerAdvice` (not `@RestControllerAdvice`) handles exceptions for view controllers and returns views or `PageView` templates:
 
-```dart
+```dart title="lib/page_exception_handler.dart"
 @ControllerAdvice()
 class PageExceptionHandler {
   @ExceptionHandler([ClassType<NotFoundException>()])
@@ -137,7 +151,7 @@ class PageExceptionHandler {
 
 For cross-cutting error mapping outside controller advice, implement `ExceptionResolver` and register it as a pod. The `ExceptionResolverManager` orders resolvers and asks each in turn whether it `canResolve` and to `resolve` the exception:
 
-```dart
+```dart title="lib/domain_exception_resolver.dart"
 @Service()
 @Order(0)
 class DomainExceptionResolver implements ExceptionResolver {
@@ -155,11 +169,23 @@ class DomainExceptionResolver implements ExceptionResolver {
 }
 ```
 
+## How a resolver is chosen
+
+`ExceptionResolverManager` sorts resolvers by `@Order` and asks each one `canResolve(request, response, exception)`. The first `true` wins and its `resolve` method is awaited.
+
+```dart title="lib/domain_exception_resolver.dart"
+@Order(0)
+bool canResolve(ServerHttpRequest request, ServerHttpResponse response, Object exception) =>
+    exception is DomainRuleException;
+```
+
+Be specific in `canResolve`. A resolver that claims every exception swallows the framework's own error handling. Register with a low order only when you intend to run before the built-ins.
+
 ## Error response shape
 
 A consistent error body makes clients easier to write and logs easier to search. A recommended shape:
 
-```json
+```json title="error response"
 {
   "error": "not_found",
   "message": "Article 42 not found",
@@ -181,3 +207,21 @@ Keep internal details out of production responses. Log the full exception and st
 | Unacceptable response representation | `406 Not Acceptable` |
 | Constraint validation failure | `400 Bad Request` (override with advice to use `422`) |
 | Unhandled exception | `500 Internal Server Error` |
+
+## Common mistakes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Advice never runs | Controller not matched by the advice selectors | Check `basePackages`, `annotations` and `assignableTypes` |
+| `500` instead of `400` | The exception is raised before the handler, e.g. during binding | Handle the binding exception in advice |
+| Stack trace in the response | Returning `ex.toString()` | Log the exception and return a code and a safe message |
+| Every error becomes your shape | `canResolve` is too broad | Narrow it to your exception types |
+| HTML endpoint returns JSON | `@RestControllerAdvice` applied to a view controller | Use `@ControllerAdvice` for view responses |
+| Each endpoint has a different shape | Advice is scattered per controller | Centralize the mapping |
+
+## Related documentation
+
+- [Web overview](./overview.md)
+- [Responses](./responses.md)
+- [Controllers](./controllers.md)
+- [Validation](../ecosystem/validation.md)
