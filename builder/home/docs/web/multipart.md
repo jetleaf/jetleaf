@@ -15,6 +15,12 @@ The parser is `IoMultipartResolver`. It reads the request in configurable
 buffers, keeps small parts in memory and writes larger files to a temporary
 directory, so an upload limit is a real limit rather than a suggestion.
 
+## How a multipart request is parsed
+
+A multipart body is a sequence of parts separated by a boundary declared in the `Content-Type` header. Each part has its own headers (name, filename, content type) and its own bytes.
+
+`IoMultipartResolver` reads the body in `buffer-size` chunks. A part smaller than `file.size.threshold` stays in memory; a larger one is written to `upload.directory`. `max.upload.size` limits the whole body and `max.upload.size.per.file` limits one file part. Parsing happens only for `multipart/form-data`.
+
 ## A first upload endpoint
 
 ```dart title="lib/upload_controller.dart"
@@ -55,6 +61,13 @@ curl -i -X POST http://localhost:8080/files/upload \
 
 `consumes` matters. A request with a different `Content-Type` is rejected with
 `415 Unsupported Media Type` before the handler runs.
+
+## Required, optional and JSON parts
+
+- Declare a `@RequestPart` parameter nullable when the part is optional.
+- `MultipartFile` is for file parts, `Part` for the rest.
+- A `Map<String, dynamic>` binds a JSON part when that part declares a JSON content type.
+- The part name and the content type come from the client. Validate both.
 
 ## Reading a part
 
@@ -105,6 +118,18 @@ Raise the limits deliberately. A 50 MB default is generous for an image and
 small for a video, and every byte is a resource an unauthenticated client can
 spend.
 
+## Testing an upload
+
+`curl` is enough to check the endpoint end to end:
+
+```bash title="terminal"
+curl -i -X POST http://localhost:8080/files/upload \
+  -F 'logo=@logo.png' \
+  -F 'metadata={"source":"web"};type=application/json'
+```
+
+In a test, start the app on an ephemeral port and send a multipart body with a boundary. Assert the status and the returned metadata, and add one test for a request that exceeds a limit.
+
 ## Handling failures
 
 Too-large uploads throw `MaxUploadSizeExceededException` or
@@ -132,3 +157,21 @@ class UploadAdvice {
 - Store uploads outside the served web root, or serve them through an
   authorization check.
 - Authenticate the endpoint before parsing a large body where possible.
+
+## Common mistakes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `415 Unsupported Media Type` | Request is not multipart or the mapping lacks `consumes` | Send `multipart/form-data` and declare it |
+| `400` for a part | Parameter is non-nullable and the part is missing | Make it nullable or send the part |
+| `413 Payload Too Large` | A limit was exceeded | Raise the limit deliberately or shrink the upload |
+| Large file in memory | `getBytes()` on a big part | Use `transferTo` or stream the part |
+| File written outside the directory | The client filename was used as a path | Generate the stored name |
+| Temp files accumulate | The upload directory is never cleaned | Move or delete parts after processing |
+
+## Related documentation
+
+- [Web overview](./overview.md)
+- [Request handling](./request-handling.md)
+- [Responses](./responses.md)
+- [Middleware](./middleware.md)
