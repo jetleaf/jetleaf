@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
       items: [
         'application-types/overview',
         'application-types/web',
+        'application-types/cli',
       ],
     },
     {
