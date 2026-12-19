@@ -168,10 +168,3 @@ class UploadAdvice {
 | Large file in memory | `getBytes()` on a big part | Use `transferTo` or stream the part |
 | File written outside the directory | The client filename was used as a path | Generate the stored name |
 | Temp files accumulate | The upload directory is never cleaned | Move or delete parts after processing |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Request handling](./request-handling.md)
-- [Responses](./responses.md)
-- [Middleware](./middleware.md)

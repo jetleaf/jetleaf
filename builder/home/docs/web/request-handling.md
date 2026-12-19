@@ -264,11 +264,3 @@ Map<String, Object?> debug(ServerHttpRequest request, ServerHttpResponse respons
 | Empty list | Query key does not match | Check the repeated parameter name |
 | Validation ignored | `@Validated` missing on the body | Add it to the parameter |
 | Header missing | Case or name mismatch | Header names are case-insensitive, names are not |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Controllers](./controllers.md)
-- [Responses](./responses.md)
-- [Multipart](./multipart.md)
-- [Validation](../ecosystem/validation.md)

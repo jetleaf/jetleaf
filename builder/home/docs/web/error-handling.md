@@ -218,10 +218,3 @@ Keep internal details out of production responses. Log the full exception and st
 | Every error becomes your shape | `canResolve` is too broad | Narrow it to your exception types |
 | HTML endpoint returns JSON | `@RestControllerAdvice` applied to a view controller | Use `@ControllerAdvice` for view responses |
 | Each endpoint has a different shape | Advice is scattered per controller | Centralize the mapping |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Responses](./responses.md)
-- [Controllers](./controllers.md)
-- [Validation](../ecosystem/validation.md)

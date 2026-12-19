@@ -208,11 +208,3 @@ For large files, stream chunks instead of buffering the whole file. Always set `
 | Status is `200` for a create | No explicit status | `ResponseBody.of(HttpStatus.CREATED, value)` |
 | Headers missing | Set after the body was written | Set status and headers first |
 | Binary response is corrupt | No `Content-Type` or wrong encoding | Write bytes and set the media type |
-
-## Related documentation
-
-- [Controllers](./controllers.md)
-- [Request handling](./request-handling.md)
-- [Error handling](./error-handling.md)
-- [Views and templates](./views-and-templates.md)
-- [Jetson](../ecosystem/jetson.md)

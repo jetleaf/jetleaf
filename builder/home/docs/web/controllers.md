@@ -268,11 +268,3 @@ Prefer throwing an `HttpException` (for example `NotFoundException`) and handlin
 | `406 Not Acceptable` | `Accept` not in `produces` | Offer the type or change the client |
 | `400` for a path variable | Conversion failed | Send a value the declared type accepts |
 | Handler never runs | A filter short-circuited the request | Check filter order and logs |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Request handling](./request-handling.md)
-- [Responses](./responses.md)
-- [Middleware](./middleware.md)
-- [Error handling](./error-handling.md)

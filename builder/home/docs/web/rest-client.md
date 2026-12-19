@@ -211,10 +211,3 @@ Because `RestClient` is injected through constructors, tests can substitute a fa
 | Calls hang | No connection timeout in `RestConfig` | Set `connectionTimeout` |
 | Headers missing | They were set on another client instance | Configure default headers or interceptors |
 | Tests hit the network | No fake or local server | Inject a fake `RestClient` |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Responses](./responses.md)
-- [Error handling](./error-handling.md)
-- [Retry](../ecosystem/retry.md)

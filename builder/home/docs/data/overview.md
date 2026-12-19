@@ -1,31 +1,44 @@
 ---
 title: Data overview
-description: "Persist entities and run queries with jetleaf_data: dialect isolation, declarative repositories, transactions, and schema management."
+description: "The architecture of jetleaf_data: entity metadata, repository proxies, query derivation, dialect rendering, client execution, transactions and schema management."
 ---
 
 # Data overview
 
-`jetleaf_data` is the persistence layer. It maps annotated Dart classes to tables or documents, derives queries from repository method names, runs them through a `DatabaseClient`, and coordinates transactions. Like the rest of the framework, it works in AOT builds without runtime reflection.
+`jetleaf_data` is Jetleaf's persistence subsystem. It maps annotated Dart objects to rows or documents, derives queries from repository method names, renders statements through a database dialect, executes them through a client, and coordinates transactions and schema changes.
 
-## Add the package
+It is a package, not a database driver. Jetleaf owns the programming model and the engine-independent behavior. You supply the connection to the database.
 
-```yaml title="pubspec.yaml"
-dependencies:
-  jetleaf: ^2.1.2
-  jetleaf_data: ^2.1.2
-```
+## What the subsystem is responsible for
 
-Most applications import the core library plus the library for the single dialect they use:
+| Responsibility | Component |
+| --- | --- |
+| Describing entities, columns, relationships and auditing | Entity metadata |
+| Turning repository declarations into callable methods | Repository context and generated proxies |
+| Parsing method names and annotations into a query model | Query derivation |
+| Turning the query model into engine-specific statements | Database dialect |
+| Executing statements and reading results | `DatabaseClient` or `ConnectionPool` |
+| Delimiting work that must commit or roll back together | Transaction interceptor and manager |
+| Creating or validating tables from entity metadata | Schema synchronization |
+| Applying versioned schema changes | Migration runner |
+| Converting property and column values | Type converter registry |
 
-```dart
-import 'package:jetleaf/jetleaf.dart';
-import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/postgres.dart'; // or mysql.dart, sqlite.dart, mongo.dart
-```
+## How a repository call flows
 
-## Why separate dialect imports?
+1. A service calls a method on a `@Repository` pod.
+2. The pod is a generated proxy. The repository context knows every declared method and its derived query.
+3. The method name, or an explicit `@Query`, becomes a query model: operation, predicate, ordering and paging.
+4. The call's arguments are bound to the query parameters.
+5. The active `DatabaseDialect` renders the model as a statement for its engine.
+6. The `DatabaseClient` executes the statement with bound parameters.
+7. Result rows are mapped back to entity instances through entity metadata and the type converters.
+8. If the method is `@Transactional`, the transaction interceptor opened the boundary before step 1 and commits or rolls back after step 7.
 
-Database engines are isolated. The default library exports only engine-agnostic contracts: repositories, entity metadata, query derivation, transactions, migrations, and the `DatabaseDialect` abstraction. Concrete dialects live in their own libraries:
+Query derivation happens at build time, not per request. That is why a repository method that cannot be derived is a build problem, and why renaming a method can change behavior.
+
+## Dialect isolation
+
+The default library exports only engine-agnostic contracts. Concrete dialects live in their own libraries:
 
 | Import | Contains |
 | --- | --- |
@@ -37,25 +50,19 @@ Database engines are isolated. The default library exports only engine-agnostic 
 | `package:jetleaf_data/sql.dart` | SQL dialect contracts only. |
 | `package:jetleaf_data/document.dart` | Document dialect contracts only. |
 
-An application backed by MongoDB never imports PostgreSQL symbols, and an application using MySQL never imports document-store symbols. See [Dialects](./dialects.md) for details.
+An application backed by MongoDB never imports PostgreSQL symbols. See [Dialects](./dialects.md) for the rendering model and how to implement a dialect.
 
-## How persistence is wired
+## Bring a client
 
-`DataAutoConfiguration` registers the data infrastructure automatically:
+Jetleaf does not ship a driver for every database. Register a `DatabaseClient` or a `ConnectionPool` from the driver you use. When a `ConnectionFactory` pod exists, Jetleaf creates a `DataSourceTransactionManager` automatically. Otherwise register a `PlatformTransactionManager` yourself.
 
-- A `RepositoryContext` for repository definitions and method interception.
-- A shared `DialectRegistry`, `EntityMetadataRegistry`, and `TypeConverterRegistry`.
-- A `TransactionalMethodInterceptor` for [`@Transactional`](./transactions.md).
-- A `TransactionManagerBinder` that connects the interceptor to a `PlatformTransactionManager`.
+Dialects are registered as pods too. A missing dialect is a startup failure, not a silent fallback.
 
-You supply the database client. When a `ConnectionFactory` pod exists, the transaction manager is a `DataSourceTransactionManager` automatically. Otherwise register an explicit `PlatformTransactionManager` pod. See [Transactions](./transactions.md).
+## Entities and repositories
 
-## Your first entity and repository
-
-```dart
+```dart title="lib/user_repository.dart"
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/postgres.dart';
 
 @Entity()
 @Table(name: 'users')
@@ -82,9 +89,7 @@ class UserRepository extends JetleafRepository<User, String> {
 }
 ```
 
-Save and query it from a service:
-
-```dart
+```dart title="lib/user_service.dart"
 @Service()
 @RequiredAll()
 class UserService {
@@ -103,11 +108,15 @@ class UserService {
 }
 ```
 
-Custom repository methods such as `findByEmail` and `findByNameContaining` are derived from their names at build time and dispatched through the repository proxy. See [Repositories](./repositories.md) and [Queries](./queries.md).
+Entity mapping is covered in [Entities](./entities.md), the repository model in [Repositories](./repositories.md), and derived versus explicit queries in [Queries](./queries.md).
+
+## Transactions
+
+`@Transactional` marks a method whose work must commit or roll back as one unit. The interceptor is generated, so a self-invocation inside the same object bypasses it. See [Transactions](./transactions.md) for propagation, isolation and rollback rules.
 
 ## Schema management
 
-Entity metadata can generate DDL directly, and the schema can be synchronized with the database according to `jetleaf.data.ddl-auto`:
+Entity metadata can generate DDL, and the schema can be synchronized according to `jetleaf.data.ddl-auto`:
 
 ```yaml title="resources/application.yaml"
 jetleaf:
@@ -118,20 +127,26 @@ jetleaf:
 | Mode | Behavior |
 | --- | --- |
 | `none` | No automatic DDL synchronization. |
-| `validate` | Verifies all `@Entity` tables and columns exist; throws `MigrationException` on mismatch. |
+| `validate` | Verifies all entity tables and columns exist; throws on mismatch. |
 | `update` | Creates missing tables and indexes and adds new entity columns. |
 | `create` | Drops and recreates entity tables on startup. |
 | `create-drop` | Creates tables on startup and drops them on shutdown. |
 
-For production, use versioned [`Migration`](./migrations.md) classes with `MigrationRunner` and set `ddl-auto: validate` or `none`.
+The effective default is `update` when a client and dialect are available. Set it explicitly. Use `validate` or `none` in production and apply [migrations](./migrations.md) as a release step.
 
-## What the data module provides
+## AOT and generated infrastructure
 
-| Capability | Where to read |
-| --- | --- |
-| Entity, column, relationship, index, and auditing annotations | [Entities and mapping](./entities.md) |
-| Repository hierarchy, custom repositories, paging and sorting | [Repositories](./repositories.md) |
-| Derived queries, JQL, native `@Query`, `@Modifying`, `@Param` | [Queries](./queries.md) |
-| `@Transactional`, transaction managers, propagation and isolation | [Transactions](./transactions.md) |
-| `Migration`, `MigrationRunner`, `SchemaGenerator`, `SchemaSynchronizer` | [Migrations](./migrations.md) |
-| SQL and document dialects, clients, connection pools | [Dialects](./dialects.md) |
+The repository proxies, entity metadata and query models are generated during `jl build`. The entry point imports the generated registrar, and the runtime reads those tables instead of reflecting. Adding an entity or a repository method requires a rebuild, and a stale build is the usual reason a new repository method is missing.
+
+## What can go wrong
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Startup fails asking for a `DatabaseDialect` | No dialect pod | Register one from the matching dialect library |
+| Repository method is missing | Stale generated metadata | Run `jl build` |
+| Production tables changed unexpectedly | `ddl-auto: update` | Use `validate` or `none` and migrate |
+| Partial write after an exception | No transaction boundary | Add `@Transactional` around the use case |
+| Driver error at runtime | Client and dialect mismatch | Check the driver import and the dialect |
+| Values of the wrong type | No converter for a custom type | Register a `TypeConverter` |
+
+Inline references: [Entities](./entities.md), [Repositories](./repositories.md), [Queries](./queries.md), [Transactions](./transactions.md), [Migrations](./migrations.md), [Dialects](./dialects.md), and [AOT compilation](../core-concepts/aot.md).

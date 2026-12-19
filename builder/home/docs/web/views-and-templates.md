@@ -216,11 +216,3 @@ Serve CSS, images, and client scripts from your resources or through a dedicated
 | XSS in a page | Raw output used on untrusted data | Escape by default and sanitize trusted markup |
 | Logic creeping into templates | Decisions made in JTL | Compute in the controller and pass the result |
 | JSON instead of HTML | Handler is in a `@RestController` | Use `@Controller` or a view class |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Controllers](./controllers.md)
-- [Responses](./responses.md)
-- [Error handling](./error-handling.md)
-- [JTL](../ecosystem/jtl.md)

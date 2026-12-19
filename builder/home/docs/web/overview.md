@@ -213,15 +213,3 @@ void main(List<String> args) async {
 ```
 
 This is why a change to a controller annotation requires a rebuild: the route and the handler metadata are generated, not discovered by reflection. When a web behavior is missing at runtime, check the generated registry and the proxy for that component before changing the annotation.
-
-## Related documentation
-
-- [Controllers](./controllers.md)
-- [Request handling](./request-handling.md)
-- [Responses](./responses.md)
-- [Middleware](./middleware.md)
-- [Error handling](./error-handling.md)
-- [REST client](./rest-client.md)
-- [Views and templates](./views-and-templates.md)
-- [Multipart](./multipart.md)
-- [AOT compilation](../core-concepts/aot.md)

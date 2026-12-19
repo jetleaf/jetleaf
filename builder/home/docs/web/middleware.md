@@ -242,11 +242,3 @@ CSRF is disabled by default. Enable it for cookie-authenticated browser sessions
 | CORS blocked in the browser | Origin or credentials misconfigured | Check `allowed-origins` and `allow-credentials` |
 | CSRF 403 on an API | CSRF enabled for a token API | Disable it or send the token |
 | Auth filter order wrong | Filter sorted after security | Use `@Order` or `addFilterBefore` |
-
-## Related documentation
-
-- [Web overview](./overview.md)
-- [Controllers](./controllers.md)
-- [Error handling](./error-handling.md)
-- [Security](../ecosystem/security.md)
-- [Configuration properties](../reference/configuration-properties.md)
