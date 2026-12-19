@@ -362,7 +362,7 @@ Notes:
 
 - `csrf` is disabled because these endpoints are token-only and no cookies are used. For browser cookie sessions, keep CSRF enabled.
 - `hasRole('ADMIN')` checks for the `ROLE_ADMIN` authority. Use `hasAuthority('REPORT_READ')` for exact authority strings.
-- For browser clients on another origin, add `cors` configuration to the chain. See [Authorization - Filter chains](../security/authorization.md#filter-chains).
+- For browser clients on another origin, add `cors` configuration to the chain. See [Authorization - Filter chains](../security/authorization.md).
 - Add health checks or public read endpoints under `/api/public/**`, or give them their own chain with an earlier order.
 
 ## 6. Protect service methods
