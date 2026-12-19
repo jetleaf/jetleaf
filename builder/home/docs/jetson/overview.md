@@ -17,7 +17,7 @@ The format is a parameter, not a different mapper. JSON, XML and YAML share the 
 
 ```yaml title="pubspec.yaml"
 dependencies:
-  jetson: ^2.1.2
+  jetson: ^2.1.1
 ```
 
 ```dart

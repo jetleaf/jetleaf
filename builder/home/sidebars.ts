@@ -11,6 +11,7 @@ const sidebars: SidebarsConfig = {
         'getting-started/installation',
         'getting-started/first-application',
         'getting-started/project-structure',
+        'getting-started/workspaces',
         'getting-started/cli',
       ],
     },

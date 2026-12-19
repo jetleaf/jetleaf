@@ -154,7 +154,11 @@ print(processInfo.getDartVersion());
 print(processInfo.getLocalHostName());
 print(processInfo.getCurrentResidentSetSizeMemory());
 print(processInfo.getMaxResidentSetSizeMemory());
+print(processInfo.getFreedMemory());
+print(processInfo.getLocaleName());
 ```
+
+The resident-set values are passed straight from `ProcessInfo` and are in **bytes**, even though the interface documentation describes megabytes. Divide by `1024 * 1024` before displaying them as MB.
 
 ## MonitoringReport
 
