@@ -76,7 +76,7 @@ dependencies:
   shared: ^0.1.0
 ```
 
-`resolution: workspace` is what makes the member part of the shared resolution. Without it, pub treats it as a separate package.
+`resolution: workspace` is what makes the member part of the shared resolution; pub rejects a listed member without it. The `jl` tooling only reads the `workspace:` list, so it will still build a member that pub would reject.
 
 Resolve once, from the root:
 
@@ -90,13 +90,25 @@ When the current directory or `--root` contains a `pubspec.yaml` with a `workspa
 
 | Command | Behavior |
 | --- | --- |
-| `jl build` | Builds every member sequentially. |
-| `jl dev` | Boots one manager per member. |
-| `jl status` | Prints status for every member. |
+| `jl build` | Builds every member sequentially and returns `1` if any fails. |
+| `jl proxy` | Emits proxies for every member. |
+| `jl dev` | Boots one manager per member, sequentially, waiting for each to be ready. |
+| `jl status` | Prints a heading and status for every member. |
 | `jl stop` | Stops every member when no file is given. |
 | `jl run <file>` | Resolves the member that owns the entry file and runs there. |
+| `jl test --all` | Runs every member's tests in sequence. |
+| `jl test <file>` | Routes the file to its owning member. |
+
+Two caveats:
+
+- `jl build` at the root does not build the root package itself, only the members listed under `workspace:`.
+- `jl daemon` is not workspace-aware, and bare `jl test` (without `--all` or a file) does not fan out.
 
 Each member keeps its own `.jetleaf/` and `lib/_jetleaf/`. Generated output is never shared across members, because each has its own source tree.
+
+## How members are detected
+
+The root is any `pubspec.yaml` with a `workspace:` section. The tooling reads that list with a simple line parser: an indented `- entry` block list, or an inline `[a, b]` list, with comments and quotes accepted. Glob patterns are not expanded, and an entry that does not exist on disk or has no `pubspec.yaml` is silently skipped. Running inside a member is treated as a single-project run.
 
 ## Dependency direction
 
@@ -116,7 +128,8 @@ Resolve and build from the root so one command covers the workspace:
 ```bash title="terminal"
 dart pub get
 jl build --test
-dart test
+# dart test only covers the package in the current directory:
+for member in packages/* apps/*; do (cd "$member" && dart test); done
 jl build
 ```
 
@@ -127,7 +140,7 @@ Then compile each deployable entry separately. A workspace has one resolution bu
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | A member resolves an old package | It lacks `resolution: workspace` | Add it |
-| Two lockfiles disagree | `dart pub get` was run inside a member | Run it at the root |
+| Two lockfiles disagree | A member lacks `resolution: workspace`, or a pre-workspace lockfile remains | Add `resolution: workspace` and resolve once at the root |
 | `jl build` builds only one app | It was run inside a member | Run it at the workspace root |
 | A shared package imports Jetleaf | The dependency direction is inverted | Move the code to the server |
 | Generated code collides | Members share a directory | Give each member its own `lib/_jetleaf/` |

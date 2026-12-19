@@ -150,6 +150,7 @@ const sidebars: SidebarsConfig = {
         'deployment/configuration',
         'deployment/containers',
         'deployment/cloud',
+        'deployment/health-checks',
       ],
     },
     {

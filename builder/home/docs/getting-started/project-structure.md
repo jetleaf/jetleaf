@@ -13,7 +13,7 @@ Three rules drive the layout:
 
 - **Keep the public surface small.** The barrel exports what other packages may use. Everything else lives under `lib/src/`.
 - **Separate generated from handwritten.** `lib/_jetleaf/` is build output, `.jetleaf/` is a cache. Neither is source.
-- **Keep resources at the project root.** Files in `resources/` are read at runtime. Files in `lib/` are compiled into the package.
+- **Keep resources out of compiled source.** Files under `resources/`, `assets/`, `lib/resources/` or `lib/assets/` are read at runtime; plain `.dart` files in `lib/` are compiled into the package.
 
 ## Standard layout
 
@@ -24,14 +24,20 @@ my_api/
 ├── lib/
 │   ├── my_api.dart                # Package exports
 │   ├── _jetleaf/                  # Generated: do not edit by hand
-│   │   ├── main.dart              # Generated AOT registrar
-│   │   └── main/
-│   │       ├── registry.g.dart
-│   │       └── my_api/
-│   │           ├── registry_constructors.g.dart
-│   │           ├── registry_fields.g.dart
-│   │           ├── registry_methods.g.dart
-│   │           └── registry_types.g.dart
+│   │   ├── main.dart              # Facade: re-exports main/registry.g.dart
+│   │   ├── test.dart              # Facade for the test registries
+│   │   ├── main/
+│   │   │   ├── registry.g.dart
+│   │   │   ├── registry_annotations.g.dart
+│   │   │   ├── registry_sdk_types.g.dart   # when SDK types are used
+│   │   │   └── my_api/                     # one directory per scanned package
+│   │   │       ├── registry_pods.g.dart
+│   │   │       ├── registry_types.g.dart
+│   │   │       ├── registry_constructors.g.dart
+│   │   │       ├── registry_fields.g.dart
+│   │   │       └── registry_methods.g.dart
+│   │   ├── test/                  # The same shape for test registries
+│   │   └── proxies/               # Generated interception proxies
 │   └── src/
 │       ├── config/
 │       │   └── app_config.dart
@@ -77,7 +83,7 @@ export 'src/models/task.dart';
 export 'src/services/task_service.dart';
 ```
 
-Entry points live in `bin/` and import the generated registrar from `package:my_api/_jetleaf/main.dart`.
+Entry points are discovered in `bin/`, `lib/` and `test/`. A `void main()` marked `@JetleafEntry()` or `@JetleafTest()` is an entry, and in `lib/` a file containing both `JetleafApplication.run(` and `JetleafApplicationStarter` is detected automatically. Importing the generated registrar from `package:my_api/_jetleaf/main.dart` is a convention for production entries, not a requirement.
 
 ## Where does a file go?
 
@@ -102,7 +108,7 @@ These are conventions, not restrictions. The tooling only assumes the generated 
 
 - Files and directories are `snake_case`.
 - Classes are `PascalCase`.
-- A pod's default name is the decapitalized class name, so `TaskService` becomes `taskService`.
+- A pod's default name is the class name with only its first character lowercased, so `TaskService` becomes `taskService` (and `HTTPClient` becomes `hTTPClient`). A stereotype value (`@Service('x')`), `@Named`, or `@Pod` overrides it; duplicate names are disambiguated with a library alias.
 - A generated proxy is named with the `$$JLInterfaced$$` prefix and lives under `lib/_jetleaf/proxies/`.
 
 ## Multiple entry points
@@ -120,19 +126,21 @@ Each is its own `JetleafApplication`, and `ApplicationType` is detected per entr
 
 ## Configuration and resources
 
-By default Jetleaf loads configuration from `resources/application.*` in the working directory, plus profile-specific variants:
+Jetleaf loads configuration from every resource root of the current package and its dependencies, primarily `resources/application.*`, plus profile-specific variants:
 
 ```text
 resources/
 ├── application.yaml
-├── application-dev.yaml
+├── application-dev.yaml      # or application_dev.yaml
 ├── application-prod.yaml
 ├── application.properties
 └── banners/
-    └── production.txt
+    └── production.txt        # only used when banner.location points here
 ```
 
-See [Configuration properties](../reference/configuration-properties.md) for the full resolution order and naming rules.
+Supported formats are `.yaml`/`.yml`, `.json`, `.properties`, `application*.dart` and `.env` files. A file's profile is the last `-` or `_` segment of its name, so both separators work. The active profile comes from `jetleaf.profiles.active` (or `jetleaf.profiles.default`, or the environment/CLI), and `banner.location`, `banner.text` and `BannerMode` control the startup banner.
+
+See [Configuration properties](../reference/configuration-properties.md) for the full resolution order and naming rules (that page is still a stub).
 
 ## Generated output
 
@@ -143,13 +151,17 @@ Two directories are written by Jetleaf tooling:
 | `.jetleaf/` | Scan cache, binary metadata, runtime manifests, VM state | No. Add to `.gitignore`. |
 | `lib/_jetleaf/` | Generated Dart registry and proxy files imported by your app | Usually no. Regenerate on build or in CI before compiling. |
 
-The generated registry is ordinary Dart source. It is deterministic for a given source tree, so teams that prefer committing generated code can do so, but the recommended workflow is to generate it during `jl build` and before `dart compile exe`.
+`jl build` writes the main registries (`main.dart` and `main/`). `jl build --test` also writes `test.dart` and `test/`. A test that imports `package:my_api/_jetleaf/main.dart` needs the main registry to exist as well.
+
+The generated registry is ordinary Dart source and is stable for a given source tree, so teams that prefer committing generated code can do so, but the recommended workflow is to generate it during `jl build` and before `dart compile exe`. It is not byte-for-byte deterministic across years or filesystems: the header stamps the current year and library aliases follow discovery order.
 
 ```gitignore title=".gitignore"
-.jetleaf/
-lib/_jetleaf/
-build/
+**/.jetleaf/
+**/_jetleaf/
+**/build/
 ```
+
+The globs matter in a workspace, where each member has its own `.jetleaf/` and `lib/_jetleaf/`.
 
 :::tip
 `jl build --root .` handles a pub workspace root and processes every member sequentially, each with its own `.jetleaf/` and `lib/_jetleaf/` output.
@@ -215,9 +227,14 @@ test/
 Mark test entry points with `@JetleafTest()` to include them in the resident VM runner:
 
 ```dart
+import 'package:jetleaf_core/lang.dart';
+import 'package:test/test.dart';
+
 @JetleafTest()
 void main() {
-  // ...
+  test('example', () {
+    // ...
+  });
 }
 ```
 
@@ -228,7 +245,7 @@ See [Testing](/guides/guide/testing) for strategies and examples.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | A generated change disappears | `lib/_jetleaf/` was edited | Edit the source and rebuild |
-| Configuration is not found at runtime | The file is under `lib/` | Move it to `resources/` |
+| Configuration is not found at runtime | The file is outside every resource root | Move it to `resources/`, `lib/resources/`, `assets/` or `lib/assets/` |
 | The public API keeps growing | Everything is exported | Export only the intended surface |
 | A CLI entry starts a web server | One entry is used for both | Use separate entries |
 | A test is hard to find | It does not mirror `lib/src` | Mirror the path under `test/` |
