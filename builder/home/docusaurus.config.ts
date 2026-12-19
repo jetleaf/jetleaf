@@ -120,6 +120,11 @@ const config: Config = {
           position: 'left',
         },
         {
+          to: '/projects',
+          label: 'Projects',
+          position: 'left',
+        },
+        {
           type: 'dropdown',
           label: 'Guides',
           position: 'left',
@@ -184,6 +189,7 @@ const config: Config = {
           items: [
             { label: 'Platform', to: '/platform' },
             { label: 'Packages', to: '/packages' },
+            { label: 'Projects', to: '/projects' },
             { label: 'Guides', to: '/guides' },
             { label: 'Annotation Reference', to: '/docs/reference/annotations' },
             { label: 'Release Notes', to: '/docs/reference/release-notes' },
