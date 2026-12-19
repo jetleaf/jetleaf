@@ -3,11 +3,15 @@ title: Authorization
 description: Filter chains, URL rules, protection filters, sessions, custom filters, entry points and the security context.
 ---
 
-# Filter chains
+# Authorization
+
+Authorization decides what an authenticated caller may do. It runs at two levels: URL rules inside a security filter chain, and method annotations inside the container. This page covers the chain. For service-level checks see [Method security](./method-security.md).
+
+## Filter chains
 
 A `SecurityFilterChain` defines which URLs it secures, the filters it contains, and the authorization rules. Declare each chain as a `@Pod`; the framework's `FilterChainProxy` discovers all of them and selects the first matching chain by order.
 
-```dart
+```dart title="lib/web_security_config.dart"
 @Configuration()
 class WebSecurityConfig {
   @Pod()
@@ -52,6 +56,15 @@ class WebSecurityConfig {
 }
 ```
 
+## How a request is authorized
+
+1. `FilterChainProxy` selects the first chain whose `securityMatcher` accepts the request, by `order`.
+2. Authentication filters populate the `SecurityContext`.
+3. The authorization filter evaluates the rules, first match wins.
+4. If the rule needs authentication and there is none, the entry point writes `401`.
+5. If the caller is authenticated but denied, the access-denied handler writes `403`.
+6. The request proceeds to the dispatcher.
+
 ## Authorization rules
 
 Rules are evaluated first-match-wins. Terminals include:
@@ -78,7 +91,7 @@ Scope rules with `requestMatcher(path, {method: 'GET'})` or `requestMatchers([..
 
 ## Sessions
 
-```dart
+```dart title="lib/web_security_config.dart"
 ..sessionManagement((session) =>
     session.sessionCreationPolicy(SessionCreationPolicy.ifRequired))
 ```
@@ -96,7 +109,7 @@ Stateful policies add session-fixation protection: successful login migrates att
 
 Extend `SecurityFilter` and override `order` and `doFilter`, then place it with `addFilterBefore`/`addFilterAfter`:
 
-```dart
+```dart title="lib/api_key_authentication_filter.dart"
 final class ApiKeyAuthenticationFilter extends SecurityFilter {
   ApiKeyAuthenticationFilter(this.authenticationManager);
 
@@ -128,7 +141,7 @@ final class ApiKeyAuthenticationFilter extends SecurityFilter {
 
 Place it before `AuthenticationFilter`:
 
-```dart
+```dart title="lib/web_security_config.dart"
 ..addFilterBefore(ApiKeyAuthenticationFilter(manager), AuthenticationFilter)
 ```
 
@@ -136,7 +149,7 @@ Place it before `AuthenticationFilter`:
 
 Customize error responses per chain:
 
-```dart
+```dart title="lib/web_security_config.dart"
 ..exceptionHandling((exceptions) {
   exceptions.authenticationEntryPoint(
     const BearerAuthenticationEntryPoint(realm: 'orders-api'),
@@ -147,11 +160,18 @@ Customize error responses per chain:
 
 The default web error handling is described in [Error handling](../web/error-handling.md).
 
+## `401` versus `403`
+
+- `401 Unauthorized` means there is no valid authentication. The entry point writes it, usually with a `WWW-Authenticate` header.
+- `403 Forbidden` means the identity is known and the rule denied it. The access-denied handler writes it.
+
+If you see a `403` where you expected `401`, the caller is authenticated but lacks the authority. Check `hasRole` versus `hasAuthority` before changing the chain.
+
 ## Security context
 
 The active identity lives in a zone-local context accessible through `SecurityContextHolder`:
 
-```dart
+```dart title="lib/report_service.dart"
 final auth = SecurityContextHolder.getContext().authentication;
 if (auth == null || !auth.isAuthenticated) {
   throw InsufficientAuthenticationException();
@@ -162,3 +182,18 @@ final authorities = auth.authorities;
 ```
 
 `SecurityContextHolderFilter` loads, binds, saves, and clears the context for each request. In background work started outside a request, bind the context explicitly with `SecurityContextHolder.runWithContext(...)`.
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Every API request is 401 | No provider, or the wrong chain matched | Check the manager and the chain order |
+| A valid admin gets 403 | `hasAuthority('ADMIN')` instead of `hasRole('ADMIN')` | Use the right terminal |
+| Public route is blocked | The protected chain has a lower order | Give the public chain a lower order |
+| Browser preflight fails | CORS is not configured or ordered | Add `cors(...)` and the right order |
+| 403 on a token API | CSRF is enabled | Disable it, or send the token |
+| Session survives logout | The session was not invalidated | Check the logout handling |
+| Context is null in background work | No context bound outside a request | Use `SecurityContextHolder.runWithContext` |
+| Role hierarchy is ignored | It was not passed to the chain | Add `..roleHierarchy(...)` |
+
+For the error response itself see [Error handling](../web/error-handling.md), and for the filters around this chain see [Middleware](../web/middleware.md).
