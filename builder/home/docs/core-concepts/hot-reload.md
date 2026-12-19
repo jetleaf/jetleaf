@@ -7,6 +7,16 @@ description: Fast development loops with jl dev, the Jetleaf VM manager, Refresh
 
 Jetleaf's development mode keeps your application in a warm VM so you can edit code and see the result in well under a second, without losing the entire process.
 
+## The pieces
+
+- The **manager process** from `jl dev` owns discovery, watching and the warm VMs.
+- A **warm VM** runs one entry point and keeps compiled libraries and long-lived resources alive.
+- The **watcher** turns file changes into a `HotReloadDelta`.
+- The **coordinator** decides between reload and restart.
+- The **pod factory** refreshes affected singletons, runs processors and publishes events.
+
+That is why a reload can be faster than a fresh `dart run`: most of the process never stops.
+
 ## Starting development mode
 
 ```bash
@@ -64,7 +74,7 @@ Describes what changed: modified class names, added or removed declarations, mod
 
 Pods in the refresh scope are recreated when they are affected by a reload. Use it for objects that cache configuration or derive values from code that may change:
 
-```dart
+```dart title="lib/feature_flags.dart"
 @Service()
 @RefreshScope()
 class FeatureFlags {
@@ -78,7 +88,7 @@ class FeatureFlags {
 
 Long-lived infrastructure implements `RefreshablePod` to apply changes in place rather than being recreated:
 
-```dart
+```dart title="lib/route_registry.dart"
 @Service()
 class RouteRegistry implements RefreshablePod {
   @override
@@ -95,6 +105,17 @@ Processors implement `ReloadAwarePodProcessor` when they need to update generate
 ### `HotRestartEvent`
 
 When a restart is needed, the context publishes `HotRestartEvent` before triggering a full refresh. Components that need to flush state before losing it can listen with `@EventListener()`.
+
+## When a restart is required
+
+A reload patches what it can. Changes that alter the structure of the application, or that the runtime cannot apply safely, fall back to a restart:
+
+- Dependency or `pubspec.yaml` changes.
+- Changes that require regenerated structural metadata.
+- A class that cannot be refreshed in place.
+- A failed reload.
+
+A restart keeps the VM warm but resets in-memory application state. If a change behaves strangely after a reload, restart before debugging it.
 
 ## What survives a reload
 
@@ -117,3 +138,14 @@ When a restart is needed, the context publishes `HotRestartEvent` before trigger
 ## Programmatic control
 
 Application contexts expose `triggerHotReload(delta)` and `triggerHotRestart([delta])`, and coordinate through `HotReloadCoordinator`. The tooling calls these automatically; embedded hosts and custom runners can trigger them too.
+
+## When reload misbehaves
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A change is not visible | Stale generated metadata, or the file is not watched | Restart `jl dev` |
+| Old state still appears | A singleton kept its fields | Mark it `@RefreshScope` |
+| A reload error is printed | The reload could not be applied | Read the log, then restart |
+| The port changed | A restart rebound the socket | Expected; reload preserves it where supported |
+| Memory grows over many reloads | Retained state in singletons | Restart periodically |
+| A test entry is missing | No `@JetleafTest` | Annotate its `main` |
