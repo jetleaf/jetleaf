@@ -13,13 +13,12 @@ This page explains the document path and its boundaries.
 
 An `@Entity` maps a Dart class to a collection document. `MongoDialect` renders repository query models as document filters and uses collection names in place of table names. `MongoTypeMapper` maps Dart types to document values.
 
-The relational features that depend on DDL do not apply:
+The relational features that depend on DDL mostly do not apply:
 
-- No `CREATE TABLE`, `ALTER TABLE` or schema synchronization.
-- `ddl-auto` modes are skipped for document databases.
-- Migrations are for statements, not for a schema that lives in the application.
-
-Indexes are created in MongoDB itself, not through entity metadata.
+- Automatic schema synchronization is skipped for document dialects, so `ddl-auto` has no effect.
+- `MongoDialect` can still *render* commands: `buildCreateTableQuery` returns `db.createCollection(...)`, `buildDropTableQuery` returns a drop, and `buildCreateIndexQuery` returns a real `createIndex(...)`. A `SchemaGenerator` or a migration can apply them; `AutoSchemaSynchronizer` does not.
+- Entity indexes are not applied automatically. Render them from `EntityIndex` metadata or create them in MongoDB yourself.
+- Migrations still call `MigrationOperations.execute`, so document migrations are statement-oriented and run without a transaction (see below).
 
 ## Register the dialect
 
@@ -35,7 +34,9 @@ class MongoConfig {
 }
 ```
 
-Only the MongoDB library is imported. The PostgreSQL, MySQL and SQLite symbols never enter the namespace, which is the point of [dialect isolation](./dialects.md).
+The snippet imports the Jetleaf core/data libraries and the Mongo dialect library. The PostgreSQL, MySQL and SQLite dialect symbols never enter the namespace, which is the point of [dialect isolation](./dialects.md).
+
+Registering a `DatabaseDialect` pod is the selection mechanism. Without one, repositories silently fall back to SQLite.
 
 ## Implement the document client
 
@@ -47,7 +48,7 @@ The dialect renders filters. The client executes them. Extend `DatabaseClient` a
 - `deleteDocuments`
 - `countDocuments`
 
-Their default implementations throw `UnsupportedOperationException`, so a relational client will fail clearly rather than silently. A driver package such as `mongo_dart` supplies the connection; the adapter belongs to your application, as it does for every database.
+Their default implementations throw `UnsupportedOperationException`, so an incomplete client fails clearly rather than silently. `findDocuments` accepts `sort`, `limit` and `skip`. A driver package such as `mongo_dart` supplies the connection (a URL like `mongodb://host:27017/db`); the adapter belongs to your application, as it does for every database. The dialect's `getSql()` output is a shell-style diagnostic string; `getDocument()` is the filter that actually executes.
 
 ## Entities and repositories
 
@@ -70,10 +71,10 @@ class Article {
 }
 
 @Repository()
-class ArticleRepository extends JetleafRepository<Article, String> {
-  Future<Article?> findBySlug(String slug) async => query();
+abstract class ArticleRepository extends JetleafRepository<Article, String> {
+  Future<Article?> findBySlug(String slug);
 
-  Future<List<Article>> findByTitleContaining(String text) async => queryList();
+  Future<List<Article>> findByTitleContaining(String text);
 }
 ```
 
@@ -85,9 +86,9 @@ The [query grammar](./queries.md) is the same. The dialect turns the resulting p
 | --- | --- | --- |
 | Schema | Tables, columns, DDL | Collections, documents, no DDL |
 | Joins | Supported by JQL and native SQL | Not applicable; embed or duplicate data for the read |
-| Migrations | Applied to the schema | Applied as data or index operations |
+| Migrations | Applied to the schema inside a transaction | `up()` still runs `execute()`; bookkeeping is stored as documents, without a transaction |
 | Transactions | Managed by the transaction manager | Depends on the deployment and the client |
-| Indexes | Entity metadata and migrations | Created in MongoDB |
+| Indexes | Entity metadata and migrations | Rendered by `MongoDialect`, not applied automatically |
 
 Transactions are the important caveat. MongoDB transactions require a deployment that supports them (replica sets or sharded clusters) and a client that implements the transaction methods. Check both before relying on `@Transactional` for the document path. See [Transactions](./transactions.md) for the interceptor model.
 
@@ -95,7 +96,7 @@ Transactions are the important caveat. MongoDB transactions require a deployment
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Startup asks for a `DatabaseDialect` | No MongoDB dialect registered | Register `MongoDialect` |
+| Repositories silently use SQLite | No `MongoDialect` pod registered | Register `MongoDialect` |
 | `UnsupportedOperationException` | The client does not implement document operations | Implement them in your adapter |
 | Query returns nothing | Wrong collection name or filter field | Check the entity and property names |
 | Nested data is missing | The document shape differs from the entity fields | Align the entity with the stored shape |

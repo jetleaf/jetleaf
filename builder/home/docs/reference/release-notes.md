@@ -1,49 +1,71 @@
 ---
 title: Release notes
-description: Where Jetleaf release notes live, how the packages are versioned, and what to check before upgrading.
+description: What changed in Jetleaf 2.x, from the unified core in 2.0.0 to hot reload, direct dart run and the 2.1.x tooling fixes.
 ---
 
 # Release notes
 
-Jetleaf publishes each package separately, so there is no single release note for the whole framework. This page explains where the notes are and how to upgrade safely.
+Notes for the Jetleaf 2.x line, summarized from the package changelog. Each package publishes its own full changelog on pub.dev.
 
-## Where the notes are
+## 2.1.2
 
-| Source | What it has |
-| --- | --- |
-| pub.dev package pages | The changelog for each package, version by version |
-| GitHub releases | Tags and release summaries for the repository |
-| The repository changelog | Changes across packages for a release line |
+- Tooling bumped to `jetleaf_tools: ^1.1.3`. Package sources stay in the AOT reachability graph even when an application does not import them, fixing web boot for newly generated projects.
+- No framework API changes.
 
-Because the packages resolve together, read the changelog of every package you upgrade, not only `jetleaf`.
+## 2.1.1
 
-## Versioning
+- Tooling bumped to `jetleaf_tools: ^1.1.2`. The `1.1.0` and `1.1.1` archives omitted `lib/src/builder/`, which broke `jl build` in fresh projects.
+- No framework API changes.
 
-Each package follows semantic versioning on its own:
+## 2.1.0
 
-- Patch: fixes that do not change the API.
-- Minor: new API, backward compatible.
-- Major: breaking API changes.
+**Added**
 
-A package can be on a different major than another. `jetleaf_security` is on 1.x while `jetleaf_web` is on 2.x. That is expected.
+- Hot reload and hot restart: `HotReloadDelta`, `HotReloadEvent`, `RefreshablePod`, `ReloadAwarePodProcessor`, `@RefreshScope`, `RefreshPodScope`, `HotReloadCoordinator`, `HotRestartEvent`, and `triggerHotReload` / `triggerHotRestart` on the context, with package hooks in web, data, scheduling and JTL.
+- Direct `dart run` and IDE run/debug support. In development, `JetleafApplication` wires the generated registrar itself, so `jl run` is optional.
+- `MissingAotRegistrarException`, thrown in production or AOT builds when no registrar is supplied.
+- Clear diagnostics when a web app boots without `lib/_jetleaf/main.dart` or with a stale `.jetleaf/` cache.
+- `--jetleaf.application.type=none` to boot a CLI application.
+- Fail-fast context creation instead of silently downgrading a web app to a non-web context.
+- Test VM AOT rehydration, so `jl test` registers `lib/_jetleaf/test.dart` in the test isolate.
+- Test scan parity: test scans include test entries, production scans skip them.
 
-The SDK constraints matter too:
+**Fixed**
 
-| Consumer | SDK |
-| --- | --- |
-| Runtime packages | `^3.9.0` |
-| `jetleaf_tools` | `^3.13.0` |
+- Shutdown signal hooks are cancelled on context restart.
+- `logging.steps` values wrapped in brackets are normalized.
 
-An upgrade that raises an SDK constraint requires a newer Dart SDK, not only a newer package.
+**Changed**
 
-## Before you upgrade
+- `JetleafApplication.run` now takes `{scanConfiguration, aotRegistrar}` as named optional parameters instead of positional ones.
+- "dart:mirrors" and "mirror-free" were replaced by "runtime reflection" in the docs and comments.
+- Dependency bumps across the Jetleaf packages.
 
-1. Read the changelog of every package in the dependency set.
-2. Run `dart pub outdated` and resolve the set together.
-3. Run `dart pub get` at the workspace root, not inside a member.
-4. Run `jl build`, because annotations and proxies may have changed.
-5. Run the tests.
-6. Compile once, because some problems only appear in an AOT binary.
+## 2.0.0
+
+**Breaking changes**
+
+- The split runtime packages (`jetleaf_pod`, `jetleaf_lang`, `jetleaf_env`, `jetleaf_logging`, `jetleaf_convert`, `jetleaf_utils`) were unified into `jetleaf_core`.
+- Library entry points are now `package:jetleaf/jetleaf.dart` and submodules such as `core.dart`, `pod.dart`, `env.dart`, `logging.dart`, `convert.dart`, `utils.dart` and `lang.dart`.
+- `jetleaf_tools` replaced the legacy build runners with the AOT `jl build` and `jl dev` workflow.
+- The minimum Dart SDK constraint is `^3.9.0`.
+
+**Highlights**
+
+- A unified `JetleafApplication` bootstrap with zero-config AST scanning through `runScan` and `RuntimeScannerConfiguration`.
+- `ApplicationType.WEB` and `ApplicationType.NONE` for web, CLI and batch applications.
+- Compile-time AOT synthesis of constructor and member dispatch tables that survive `dart compile exe`.
+- Multi-package workspace support across the Jetleaf packages.
+- Unified lifecycle processing for `@PostConstruct`, `@PreDestroy`, `@OnApplicationReady` and `@OnApplicationStarting`.
+- Hierarchical configuration for properties, YAML, JSON, environment variables and CLI arguments, with profiles.
+- Sample projects for CLI apps, resources and runtime scanning.
+
+## Pending
+
+Changes recorded in the release tracker but not yet published:
+
+- `jetleaf_core`: `MaterializedLibrary` type-hierarchy APIs, SDK type registry metadata, and matching for synthesized Dart SDK error types in AOT.
+- `jetleaf_tools`: SDK type registry generation with the analyzer, binary cache manifest validation, and several `jl dev` reload fixes.
 
 ## Upgrading
 
@@ -54,14 +76,6 @@ dart test
 dart compile exe bin/main.dart -o build/server
 ```
 
-If an upgrade breaks at runtime, the usual causes are a version mismatch between packages, stale generated code, or a dependency that no longer supports AOT.
+If something breaks after an upgrade, the usual causes are a version mismatch between packages, stale generated code, or a dependency that does not support AOT. Delete `.jetleaf/` and `lib/_jetleaf/` and rebuild before debugging the code.
 
-## After an upgrade
-
-- Check the generated code is current: delete `.jetleaf/` and `lib/_jetleaf/` and rebuild.
-- Check the `README` and the [installation page](../getting-started/installation.md) for SDK changes.
-- If a package disappeared or was renamed, check the [packages page](/packages).
-
-## Pinning
-
-Pin the dependency set with the workspace lockfile and commit it. A deploy should use the versions that were tested, not whatever resolves on release day.
+Pin the dependency set with the workspace lockfile and commit it, so a deploy uses the versions that were tested.

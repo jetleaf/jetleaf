@@ -97,13 +97,17 @@ print('Skipped: ${result.getSkipped().length}');
 
 `MigrationRunner` guarantees:
 
-- **Bookkeeping** in the `jetleaf_schema_migrations` table, storing version, description, checksum, and `applied_at`.
-- **Ordering**: pending migrations run in ascending version order, each inside a transaction.
+- **Bookkeeping** in the `jetleaf_schema_migrations` table (or a collection of the same name for document stores), storing version, description, checksum, and `applied_at`. The SQL schema is `version VARCHAR(255) PRIMARY KEY`, `description VARCHAR(1024)`, `checksum VARCHAR(64) NOT NULL`, `applied_at TEXT NOT NULL`.
+- **Ordering**: pending migrations run in ascending version order. For SQL dialects each migration, including its bookkeeping row, runs in its own transaction; document dialects run it without a transaction.
 - **Idempotency**: migrations already recorded are skipped on subsequent runs.
-- **Integrity**: changing an already-applied migration's statements changes its checksum and aborts the run with `MigrationException`.
+- **Integrity**: changing an already-applied `SqlMigration`'s statements changes its checksum and aborts the run with `MigrationException`.
 - **Duplicate detection**: two migrations with the same version abort before anything is applied.
 
-`validate(migrations)` checks applied versions and checksums without applying new migrations. `MigrationRunResult` exposes `getApplied()`, `getSkipped()`, and `getTotal()`. The runner works with SQL dialects and document clients that implement the required execution contract.
+The checksum is FNV-1a over the version plus the statements. For a custom `Migration` that executes SQL inside `up()`, only the version and runtime type are hashed, so editing the SQL in `up()` is **not** detected. Only `SqlMigration` statement edits are.
+
+`validate(migrations)` returns the `MigrationVersion`s whose recorded checksum differs from the supplied migration. It does not detect supplied migrations that are missing from the database or extra applied versions, and it does not throw; inspect the returned list. `MigrationRunResult` exposes `getApplied()`, `getSkipped()`, and `getTotal()`.
+
+Migrations are up-only: there is no `down`, undo or revert API, and the only rollback is within a failed SQL migration. There is also no migration lock, so run a single migrator at a time. Each migration is its own transaction, so earlier migrations stay applied if a later one fails.
 
 ## Generating DDL from entities
 
@@ -143,7 +147,7 @@ jetleaf:
 | `validate` | Verifies tables and columns exist; throws `MigrationException` on mismatch. |
 | `update` | Creates missing tables and indexes, adds newly introduced columns with `ALTER TABLE`. Default when a database client and dialect are available. |
 | `create` | Drops and recreates entity tables on startup. |
-| `create-drop` | Creates on startup and drops on shutdown. |
+| `create-drop` | Drops and recreates entity tables on startup, then drops them on shutdown. |
 
 Synchronization can also be driven directly:
 
@@ -170,7 +174,15 @@ print('Created indexes: ${report.getIndexesCreated()}');
 | CI integration tests | `create-drop` on an ephemeral database. |
 | Staging and production | Versioned `Migration`s applied before deploy, with `ddl-auto: validate` or `none`. |
 
-Automatic DDL cannot rename or drop columns safely, and drops in `create` are destructive. Keep production changes explicit and reviewed as migrations.
+Automatic DDL cannot rename or drop columns safely, and drops in `create` and `create-drop` are destructive.
+
+Caveats of the automatic path:
+
+- `update` inspects columns only. It does not detect removed or renamed columns, changed types or dropped indexes. When a table already exists it re-issues every `CREATE INDEX`; on MySQL, which has no `CREATE INDEX IF NOT EXISTS`, a second startup can fail on an existing index.
+- `validate` checks table existence and column names, not types, nullability, indexes or extra columns.
+- Synchronization silently does nothing when no client/pool or no dialect is registered, so a misconfigured app can appear to have run it.
+
+Keep production changes explicit and reviewed as migrations.
 
 ## A safe release sequence
 
@@ -195,4 +207,4 @@ Rolling deployments run old and new code at once. A destructive migration breaks
 
 ## Migrations with a pool
 
-In production, run migrations with the same connection configuration as the application, using a leased connection or a dedicated pool. Run them as a deployment step or a startup task before serving traffic, and ensure only one process runs them at a time.
+`MigrationRunner(DatabaseClient client, DatabaseDialect dialect)` takes a client, not a pool. In production, lease a `PooledConnection` from your pool (or pass a dedicated client), close it yourself when the run finishes, deploy migrations as a step before serving traffic, and ensure only one process runs them at a time.

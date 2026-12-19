@@ -1,107 +1,151 @@
 ---
 title: CLI applications
-description: "ApplicationType.NONE: runners, arguments, exit codes, keeping a worker alive, and how a CLI app differs from a web app."
+description: "The CLI runtime classes: JetleafApplication, ApplicationType, CommandLineRunner, ApplicationRunner, ApplicationArguments, ExitCodeGenerator and the exit-code pipeline."
 ---
 
 # CLI applications
 
 `ApplicationType.NONE` is the shape with no HTTP server. The context starts, your entry point and runners execute, the exit code is determined, and the context closes.
 
-The enum value is `NONE` (`CLI` is its display name), and it covers command-line tools, migration jobs, workers and serverless functions.
+It is named `CLI` in the enum, but it covers command-line tools, migration jobs, workers and serverless functions.
 
-```dart title="bin/main.dart"
-import 'package:jetleaf/jetleaf.dart';
-import 'package:my_tool/my_tool.dart';
+## The classes
 
-void main(List<String> args) async {
-  final context = await JetleafApplication.run(MyApplication(), args);
-  if (context == null) return;
-  await JetleafApplication.exit(context, []);
-}
-```
+| Class or interface | Package | Role |
+| --- | --- | --- |
+| `JetleafApplication` | `jetleaf` | Bootstraps the app, creates the context, runs and exits. |
+| `ApplicationType` | `jetleaf_core` | `WEB` or `NONE` (named CLI). |
+| `CommandLineRunner` | `jetleaf_core` | `run(List<String> args)` after the context is ready. |
+| `ApplicationRunner` | `jetleaf_core` | `run(ApplicationArguments args)` with parsed arguments. |
+| `ApplicationArguments` | `jetleaf_core` | Raw args, option names and values, non-option args. |
+| `ExitCodeGenerator` | `jetleaf_core` | Supplies one process exit code. |
+| `ExitCodeExceptionHandler` | `jetleaf_core` | Maps an exception to an exit code. |
+| `ExitCodeEvent` | `jetleaf_core` | Published while the code is being determined. |
+| `ExitCodeGenerators` | `jetleaf_core` | Collects generators and computes the final code. |
 
-## The runner
+## Runners
 
-`CommandLineRunner` receives the raw argument list. `ApplicationRunner` receives parsed `ApplicationArguments`.
+Both interfaces are plain pod contracts. `@Order(n)` decides their sequence, lower first.
 
-```dart title="lib/my_application.dart"
-@JetleafApplicationStarter()
-class MyApplication implements CommandLineRunner {
-  final ImportService _import;
+```dart title="lib/report_runner.dart"
+@Service()
+@Order(10)
+class ReportRunner implements CommandLineRunner {
+  final ReportService _reports;
 
-  MyApplication(this._import);
+  ReportRunner(this._reports);
 
   @override
   Future<void> run(List<String> args) async {
-    await _import.run(args);
+    await _reports.generate(args);
+  }
+}
+
+@Service()
+@Order(20)
+class AuditRunner implements ApplicationRunner {
+  final AuditService _audit;
+
+  AuditRunner(this._audit);
+
+  @override
+  Future<void> run(ApplicationArguments args) async {
+    await _audit.record(args.getSourceArgs());
   }
 }
 ```
 
-Runners are ordinary pods. Dependencies are injected, and they run after the context is ready. In a web app they run after the server starts listening; in a CLI app they are the main work.
+Use `CommandLineRunner` when the raw list is enough, and `ApplicationRunner` when you want the parsed options.
 
-## Arguments
+## ApplicationArguments
 
-The same argument list feeds two systems:
+```dart title="lib/audit_service.dart"
+Future<void> record(ApplicationArguments args) async {
+  final raw = args.getSourceArgs();
+  final options = args.getOptionNames();
 
-- The **environment**, which treats `--key=value` as a configuration property. That is why `--server.port=9090` or `--jetleaf.profiles.active=prod` work without any code.
-- Your **runner**, which receives the raw strings and can parse them however it wants.
-
-Positional arguments are available through the environment under the `nonOptionArgs` key (comma-joined), and to an `ApplicationRunner` through `ApplicationArguments.getNonOptionArgs()`. A small tool can validate the list itself:
-
-```dart title="lib/import_service.dart"
-Future<void> run(List<String> args) async {
-  if (args.isEmpty) {
-    stderr.writeln('Usage: my_tool <file> [--dry-run]');
-    exitCode = 64;
-    return;
+  if (args.containsOption('dry-run')) {
+    // no writes
   }
 
-  final file = args.first;
-  final dryRun = args.contains('--dry-run');
+  final values = args.getOptionValues('format');
+  final format = (values == null || values.isEmpty) ? 'text' : values.first;
   // ...
 }
 ```
 
-For more than a few flags, use a Dart argument-parsing package inside the runner.
+- `getSourceArgs()` returns the exact strings passed to the application.
+- `getOptionNames()` returns the names of `--` options, without the dashes.
+- `containsOption(name)` tests whether one was supplied.
+- `getOptionValues(name)` returns its values, or null.
+- Positional arguments are exposed through the environment under `nonOptionArgs`.
+
+The same argument list feeds the environment. That is why `--server.port=9090` or `--jetleaf.profiles.active=prod` work with no code.
 
 ## Exit codes
 
-A process exit code tells CI, a scheduler or a shell what happened. Use `0` for success and a documented non-zero value for each failure class.
-
 ```dart title="lib/import_failure.dart"
 class ImportFailure implements ExitCodeGenerator {
+  final int code;
+
+  const ImportFailure(this.code);
+
   @override
-  int getExitCode() => 2;
+  int getExitCode() => code;
 }
 
-// await JetleafApplication.exit(context, [ImportFailure()]);
+class ImportExceptionMapper implements ExitCodeExceptionHandler {
+  @override
+  int getExitCode(Exception exception) =>
+      exception is FormatException ? 65 : 1;
+}
 ```
 
-`JetleafApplication.exit` collects generators, closes the context and returns the code; it publishes `ExitCodeEvent` only when the code is non-zero. You can also map exceptions to codes by implementing `ExitCodeExceptionHandler` (`int getExitCode(Exception exception)`).
+`JetleafApplication.exit(context, generators)` collects the generators, publishes `ExitCodeEvent`, closes the context and returns the code. `ExitCodeGenerators` combines the results.
+
+```dart title="bin/main.dart"
+import 'dart:io';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:my_tool/my_tool.dart';
+
+Future<void> main(List<String> args) async {
+  final context = await JetleafApplication.run(MyApplication(), args);
+  final code = await JetleafApplication.exit(context!, [const ImportFailure(2)]);
+  exitCode = code;
+}
+```
+
+Use `exitCode = code` rather than `exit(code)` so pending writes can flush.
+
+You can also observe the event:
+
+```dart title="lib/exit_logger.dart"
+@EventListener()
+void onExit(ExitCodeEvent event) {
+  print('Exiting with ${event.getExitCode()}');
+}
+```
 
 ## Workers
 
-A worker is a CLI app whose work does not end on its own. It stays alive because it has scheduled tasks or an open subscription, not because of the application type.
-
-- Add `@EnableScheduling` for timed work.
-- Close subscriptions and schedulers on shutdown, or the process will not exit.
-- Handle `SIGTERM` through the normal context shutdown.
+A worker is a CLI app whose work does not end on its own. It stays alive because it has scheduled tasks or an open subscription, not because of the application type. Close them on shutdown or the process will not exit.
 
 ## Testing
 
-Test the runner method directly with fakes. Then test the compiled binary once for argument parsing and exit codes. The second test is what catches a tool that always exits `0`.
+Test the runner method directly with fakes. Test the compiled binary once for argument parsing and the exit code. The second test is what catches a tool that always exits 0.
 
 ## What can go wrong
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | The process exits immediately | No runner and no pending work | Add a runner or await the work |
-| The process never exits | A subscription, timer or pool is still open | Close it on shutdown |
-| `--flag` has no effect | The runner does not parse it | Read it in the runner, or use it as a property |
-| A property flag is ignored | It has the wrong key | Check the exact property name |
+| The process never exits | A subscription, timer or pool is open | Close it on shutdown |
+| An option is ignored | The runner does not read it | Parse it or use it as a property |
+| An option is not in `getOptionNames` | It was passed positionally | Use `--name=value` |
 | The exit code is always 0 | No generator is collected | Use `JetleafApplication.exit` |
-| Arguments are missing | `main` did not forward `args` | Pass them to `run` |
+| The exit code is unexpected | Several generators ran | Inspect `ExitCodeGenerators` |
+| A runner is skipped | Order or registration | Check `@Order` and scanning |
 | A scheduled worker stops | Scheduling is not enabled | Add `@EnableScheduling` |
 
-For the type selection itself, see [Application types](./overview.md). For the scheduler, see [Scheduling](../ecosystem/scheduling.md).
+For the type-selection rules see [Application types](./overview.md), and for scheduling see [Scheduling](../ecosystem/scheduling.md).

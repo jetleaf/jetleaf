@@ -109,13 +109,21 @@ final class PgDatabaseClient extends DatabaseClient {
 | --- | --- |
 | `query(sql, {parameters})` | Run a statement returning rows as a `QueryResult`. |
 | `execute(sql, {parameters})` | Run a mutation or DDL statement and return affected rows. |
-| `beginTransaction()`, `commitTransaction()`, `rollbackTransaction()` | Transaction control on the connection. |
+| `supportsSql()` / `supportsDocuments()` | Declare what the client can do (defaults `true` / `false`). |
+| `isValid([validationQuery = 'SELECT 1'])` | Probe the connection. |
+| `beginTransaction()`, `commitTransaction()`, `rollbackTransaction()` | Transaction control. They are **no-ops by default**, not abstract, so a client that does not override them silently has no transactions. |
 | `setReadOnly(bool)` | Request a read-only session where supported. |
 | `getLastInsertId()` / `lastInsertId()` | Last generated numeric key. |
-| `insertDocument`, `updateDocuments`, `deleteDocuments`, `findDocuments`, `countDocuments` | Document-store operations, defaulting to `UnsupportedOperationException`. |
+| `insertDocument(collection, document)` | Insert and return the stored document. |
+| `updateDocuments(collection, filter, update)` | Update matching documents, returning the count. |
+| `deleteDocuments(collection, filter)` | Delete matching documents, returning the count. |
+| `findDocuments(collection, filter, {sort, limit, skip})` | Read matching documents. |
+| `countDocuments(collection, filter)` | Count matching documents. |
 | `close()` | Release resources. |
 
-`QueryResult` wraps rows (each a `Map<String, Object?>`), affected rows, and total rows. Use `getRows()`, `getAffectedRows()`, `isEmpty()`, `isNotEmpty()`, `getLength()`, `getFirst()`, and `getSingle()`.
+The document methods default to `UnsupportedOperationException`; override them in your adapter.
+
+`QueryResult` wraps rows (each a `Map<String, Object?>`), affected rows, and total rows. Use `getRows()`, `getAffectedRows()`, `getTotalRows()`, `isEmpty()`, `isNotEmpty()`, `getLength()`, `getFirst()`, and `getSingle()`, or the constructors `QueryResult.fromRows`, `QueryResult.affected` and `QueryResult.empty`.
 
 ## Connection pooling
 
@@ -207,11 +215,11 @@ class DataSetup extends DataConfigurer {
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| Startup asks for a `DatabaseDialect` | None registered | Register the dialect that matches the driver |
+| Repositories silently behave like SQLite | No `DatabaseDialect` pod registered | Register the dialect that matches the driver |
 | Bind error or syntax error | Dialect does not match the client's placeholder style | Use the matching dialect |
 | `CannotGetDatabaseConnectionException` | Pool exhausted or transactions are long | Shorten transactions, then raise the cap |
 | Connections leak | A client was never returned | Check transaction boundaries and pool leases |
-| `UnsupportedOperationException` on a document call | Relational client with a document dialect | Implement the document operations |
+| `UnsupportedOperationException` on a document call | The `DatabaseClient` adapter does not implement the document operations | Override them in your adapter |
 | Values of the wrong type | No type mapper or converter | Register a converter |
 | Tests touch a real database | Wrong profile or configuration | Run against in-memory SQLite |
 
