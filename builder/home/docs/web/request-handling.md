@@ -7,6 +7,14 @@ description: Bind path variables, query parameters, headers, cookies, request bo
 
 Jetleaf resolves controller method parameters from the HTTP request using annotation-driven resolvers. Parameters are extracted, validated, and converted to the declared Dart type before the handler is invoked.
 
+## How a parameter is resolved
+
+For each handler parameter, the resolver context chooses a resolver from the parameter's annotation and Dart type. The resolver extracts a raw value from the request, the conversion service converts it to the declared type, and validation runs when the parameter is marked `@Validated`.
+
+Nullability is part of the contract. A required parameter that is missing, or a value that cannot be converted, raises a binding exception. The exception resolver turns that into `400 Bad Request`. Optional parameters must be nullable.
+
+There are three customization points: a `Converter` for a custom type, a validated DTO for a complex body, and `WebConfigurer` where the framework exposes resolver registration.
+
 ## Supported parameter annotations
 
 | Annotation | Source | Example |
@@ -23,7 +31,7 @@ Jetleaf resolves controller method parameters from the HTTP request using annota
 
 ## Path variables
 
-```dart
+```dart title="lib/user_controller.dart"
 @GetMapping(path: '/{id}')
 Future<User> getUser(@PathVariable(value: 'id') String id) => _users.findById(id);
 ```
@@ -32,7 +40,7 @@ The annotation's `value` names the path placeholder. If omitted, the parameter n
 
 ## Query parameters
 
-```dart
+```dart title="lib/task_controller.dart"
 @GetMapping()
 Future<List<Task>> list(
   @RequestParam(value: 'status', required: false) String? status,
@@ -49,7 +57,7 @@ Future<List<Task>> list(
 
 ## Request headers and cookies
 
-```dart
+```dart title="lib/session_controller.dart"
 @GetMapping(path: '/me')
 Future<User> me(
   @RequestHeader(value: 'Authorization') String authorization,
@@ -65,7 +73,7 @@ Header names are matched case-insensitively. Use `required: false` with a nullab
 
 `@RequestBody` deserializes the request body into the parameter type. With `jetleaf_web`, Jetson converts JSON (and XML or YAML when configured) using the declared type:
 
-```dart
+```dart title="lib/user_controller.dart"
 class CreateUser {
   @NotBlank()
   final String name;
@@ -92,7 +100,7 @@ Future<ResponseBody<User>> create(
 
 To make a body optional, declare it nullable:
 
-```dart
+```dart title="lib/preview_controller.dart"
 @PostMapping(path: '/preview')
 Map<String, dynamic> preview(@RequestBody() Map<String, dynamic>? payload) =>
     {'received': payload != null};
@@ -102,7 +110,7 @@ Map<String, dynamic> preview(@RequestBody() Map<String, dynamic>? payload) =>
 
 Add `@RequestPart` parameters to accept multipart form data. `MultipartFile` represents an uploaded file, and `Part` represents a generic part.
 
-```dart
+```dart title="lib/upload_controller.dart"
 @PostMapping(path: '/upload', consumes: [MediaType.MULTIPART_FORM_DATA])
 Future<ResponseBody<Map<String, Object>>> upload(
   @RequestPart(value: 'logo') MultipartFile? logo,
@@ -233,7 +241,7 @@ If conversion fails, the resolver throws a binding exception that maps to `400 B
 
 For advanced cases, inject `ServerHttpRequest` and `ServerHttpResponse` directly into the handler:
 
-```dart
+```dart title="lib/debug_controller.dart"
 @GetMapping(path: '/debug')
 Map<String, Object?> debug(ServerHttpRequest request, ServerHttpResponse response) {
   response.getHeaders().set(HttpHeaders.CACHE_CONTROL, 'no-store');
@@ -244,3 +252,23 @@ Map<String, Object?> debug(ServerHttpRequest request, ServerHttpResponse respons
   };
 }
 ```
+
+## Common mistakes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `400` on an optional parameter | Non-nullable type with `required: false` | Make the Dart type nullable |
+| Wrong value bound | Annotation names a different key | Check `value:` against the URL or header |
+| Body is `null` | No body or no `Content-Type` | Send a body with the right type |
+| `415` for a body | Unsupported `Content-Type` | Send JSON or register a converter |
+| Empty list | Query key does not match | Check the repeated parameter name |
+| Validation ignored | `@Validated` missing on the body | Add it to the parameter |
+| Header missing | Case or name mismatch | Header names are case-insensitive, names are not |
+
+## Related documentation
+
+- [Web overview](./overview.md)
+- [Controllers](./controllers.md)
+- [Responses](./responses.md)
+- [Multipart](./multipart.md)
+- [Validation](../ecosystem/validation.md)
