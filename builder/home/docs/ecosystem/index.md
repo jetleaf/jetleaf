@@ -18,7 +18,7 @@ Every ecosystem package follows the same pattern:
 3. Enable its features, either automatically when the package is present, or with an `@Enable*` annotation.
 4. Run `jl build` so its annotations, pods and proxies enter the generated metadata.
 
-The core does not know which packages are installed. A package contributes its own pods and configuration, and the same application context wires them. That is why adding `jetleaf_security` changes nothing until you add a chain, and why adding `jetleaf_resource` changes nothing until you enable it.
+The core does not know which packages are installed. A package contributes its own pods and configuration, and the same application context wires them. That is why adding `jetleaf_security` installs a default filter chain (which denies by default until you define your own chains), and why adding `jetleaf_resource` changes nothing until you enable it.
 
 ## What each package contributes
 
@@ -39,31 +39,37 @@ The core does not know which packages are installed. A package contributes its o
 
 ```mermaid
 flowchart TB
-    W["jetleaf_web"]
-    D["jetleaf_data"]
-    S["jetleaf_security"]
+    C["jetleaf_core"]
     J["jetson"]
     T["jtl"]
-    R["jetleaf_resource"]
+    W["jetleaf_web"]
+    S["jetleaf_security"]
+    A["jetleaf_actuator"]
+    D["jetleaf_data"]
+    V["jetleaf_validation"]
     SC["jetleaf_scheduling"]
     RT["jetleaf_retry"]
-    V["jetleaf_validation"]
-    A["jetleaf_actuator"]
+    R["jetleaf_resource"]
 
+    J --> C
+    T --> C
     W --> J
     W --> T
-    W --> D
-    W --> S
-    W --> R
-    W --> V
-    D --> V
-    S --> J
-    R --> A
-    SC -. "runs any pod method" .-> D
-    RT -. "wraps any pod method" .-> W
+    S --> W
+    A --> J
+    D --> C
+    V --> C
+    SC --> C
+    RT --> C
+    R --> C
+
+    SC -. "wraps any pod method" .-> C
+    RT -. "wraps any pod method" .-> C
+    V -. "wraps any pod method" .-> C
+    R -. "wraps any pod method" .-> C
 ```
 
-The solid edges are compile-time dependencies. The dashed edges are behavior applied to arbitrary pod methods through proxies.
+The solid edges are compile-time dependencies from each package's `pubspec.yaml`. The dashed edges are behavior applied to arbitrary pod methods through proxies; they are shown against the core because that is where the container and proxy mechanism live.
 
 ## Cross-cutting packages and proxies
 

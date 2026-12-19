@@ -7,6 +7,16 @@ description: Render HTML and text with the Jetleaf Template Language — interpo
 
 **JTL** (Jetleaf Template Language) is a small server-side template engine for HTML pages, fragments, and text such as emails. It is used by view controllers and `@WebView` classes in `jetleaf_web`, and can also be used standalone.
 
+## How rendering works
+
+1. `JtlTemplate(location, attributes)` pairs a template location with the model.
+2. The asset builder resolves the template source: an `AssetResource`, application resources, or your own store.
+3. The renderer parses the source and consults the `TemplateCache` by location.
+4. The variable resolver walks dotted paths across maps and objects for each `{{ ... }}`.
+5. The expression evaluator resolves `{{#if ...}}` conditions.
+6. Filters transform values in order.
+7. Escaped output is written into a `SourceCode`, returned by `render`.
+
 ## Add and import
 
 ```yaml title="pubspec.yaml"
@@ -22,7 +32,7 @@ When `jetleaf_web` is present, its auto-configuration registers JTL components (
 
 ## Rendering a template
 
-```dart
+```dart title="lib/welcome_renderer.dart"
 final jtl = JtlFactory();
 
 const templateHtml = '''
@@ -63,7 +73,7 @@ print(source.getRenderedContent());
 
 ### Conditions
 
-```html
+```html title="templates/nav.jtl"
 {{#if user.isAdmin}}
   <a href="/admin">Admin</a>
 {{/if}}
@@ -82,7 +92,7 @@ Inside a loop these context variables are available:
 | `@first` | `true` for the first item. |
 | `@last` | `true` for the last item. |
 
-```html
+```html title="templates/users.jtl"
 <ul>
 {{#each users}}
   <li class="{{#if @first}}first{{/if}}">
@@ -96,7 +106,7 @@ Inside a loop these context variables are available:
 
 Register filters on the `TemplateFilterRegistry`:
 
-```dart
+```dart title="lib/filters.dart"
 final jtl = JtlFactory();
 final filters = jtl.getFilterRegistry();
 
@@ -109,7 +119,7 @@ filters.registerFilter('money', (value) {
 
 Use them in templates:
 
-```html
+```html title="templates/product.jtl"
 <p>{{user.name | upper}}</p>
 <p>Total: {{order.totalCents | money}}</p>
 ```
@@ -135,7 +145,7 @@ Implement the template contracts (`TemplateRenderer`, `TemplateCache`, `Template
 
 ### With `PageView`
 
-```dart
+```dart title="lib/home_controller.dart"
 @Controller()
 class HomeController {
   @GetMapping(path: '/')
@@ -151,7 +161,7 @@ The template path is resolved by JTL's asset resolution (from application resour
 
 Render a template to a string and pass it to your mail transport:
 
-```dart
+```dart title="lib/email_service.dart"
 Future<String> resetEmail(String name, String resetUrl) async {
   final jtl = JtlFactory();
   final template = JtlTemplate('templates/email/reset', {
@@ -169,3 +179,18 @@ Future<String> resetEmail(String name, String resetUrl) async {
 - Render URLs and attributes through variables rather than concatenating untrusted input into the template source.
 - When CSRF protection is enabled, expose the request's CSRF token as an attribute and include it in forms.
 - Treat templates as presentation only; enforce authorization in controllers or method security.
+
+## When a template misbehaves
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Values render as empty | The attribute is missing or the path is wrong | Check the model shape |
+| HTML tags appear as text | Escaping did the right thing | Only bypass it for trusted markup |
+| A condition is never true | The path or the truthiness of the value is wrong | Check what the evaluator receives |
+| A loop renders once | The value is not a list | Pass a list |
+| A filter is not applied | It is not registered | Register it in the filter registry |
+| Template not found | Wrong location or template root | Check the asset builder |
+| Output is stale after an edit | Cached by location | Clear the cache in development |
+| A user can inject HTML | A raw filter was applied to user input | Keep escaping on |
+
+For the web return-value side see [Views and templates](../web/views-and-templates.md), and for standalone email rendering see the example above.

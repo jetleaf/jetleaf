@@ -96,7 +96,7 @@ Rules are evaluated first-match-wins. Terminals include:
 | `permitAll()` | Always. |
 | `denyAll()` | Never. |
 | `authenticated()` | The caller is authenticated and is neither anonymous nor remember-me. |
-| `hasRole('ADMIN')` | The caller has `ROLE_ADMIN`. `hasRole` adds the `ROLE_` prefix. |
+| `hasRole('ADMIN')` | The caller has `ROLE_ADMIN`. `hasRole` adds the `ROLE_` prefix unless it is already present. |
 | `hasAnyRole([...])` | The caller has any of the prefixed roles. |
 | `hasAuthority('REPORT_READ')` | The caller has the exact authority string. |
 | `hasAnyAuthority([...])` | The caller has any of the exact authority strings. |
@@ -270,6 +270,19 @@ await SecurityContextHolder.runWithContext(() async {
   await doWork();
 });
 ```
+
+## The context repository
+
+The context repository is the storage contract behind the session policy:
+
+```dart
+abstract interface class SecurityContextRepository {
+  DeferredSecurityContext loadDeferredContext(ServerHttpRequest request);
+  Future<void> saveContext(SecurityContext context, ServerHttpRequest request, ServerHttpResponse response);
+}
+```
+
+`DeferredSecurityContext` runs its loader at most once and turns a `null` result into an empty context. `HttpSessionSecurityContextRepository` stores the context under `JETLEAF_SECURITY_CONTEXT`, loads it only when a `JSESSIONID` cookie is present, and treats anonymous authentication as empty. `NullSecurityContextRepository` loads an empty context and saves nothing. The current `HttpSecurity` builder selects between those two from the session policy; it has no DSL hook for a custom repository, so a different store (Redis, for example) requires replacing the filter chain assembly.
 
 ## Common failures
 
