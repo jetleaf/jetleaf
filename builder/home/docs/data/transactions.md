@@ -7,11 +7,17 @@ description: Declare transactional boundaries with @Transactional, choose propag
 
 Persistent work that spans several repository calls should commit or roll back as one unit. Jetleaf provides declarative transactions with `@Transactional` and a programmatic API through `PlatformTransactionManager`.
 
+## The transaction lifecycle
+
+The interceptor is a generated proxy around the annotated method. On entry it asks the `TransactionManagerBinder` for the `PlatformTransactionManager`, obtains a `TransactionStatus`, and binds it to a forked `Zone`. On exit it commits if the method returned and the status is not rollback-only, or rolls back if it threw or was marked rollback-only. The connection returns to the pool after either outcome.
+
+The `Zone` binding is what lets repository calls deeper in the call graph join the same transaction, including across `await` boundaries. It is also why a direct self-call bypasses the boundary: the proxy is never entered.
+
 ## `@Transactional`
 
 Annotate a method or an entire class:
 
-```dart
+```dart title="lib/transfer_service.dart"
 @Service()
 class TransferService {
   final AccountRepository _accounts;
@@ -58,7 +64,7 @@ If the method throws, the transaction rolls back and the exception propagates. I
 
 The ambient transaction is tracked in a forked `Zone`. `requiresNew` truly suspends the outer transaction, and a `rollbackOnly` mark on a joined participant propagates to the outermost owner so the whole unit rolls back.
 
-```dart
+```dart title="lib/audit_service.dart"
 @Transactional(propagation: Propagation.requiresNew)
 Future<void> writeAudit(AuditEntry entry) async {
   await _audits.save(entry);
@@ -80,11 +86,15 @@ In this example the audit entry commits even if the caller's transaction later r
 
 Use the weakest level that meets your consistency requirements. The database engine must support the requested level.
 
+## Read-only transactions
+
+`readOnly: true` marks the transaction read-only with the manager and can pass a hint to the driver. It is not a guarantee that writes fail. Use it for multi-query reads, and keep real writes out of those methods.
+
 ## Rollback rules
 
 By default, `Exception` and `Error` roll back the transaction. Use `rollbackFor` and `noRollbackFor` to refine this when a checked failure should not undo successful writes, or when a custom error should force rollback:
 
-```dart
+```dart title="lib/report_service.dart"
 @Transactional(
   rollbackFor: [ClassType<DomainException>()],
   noRollbackFor: [ClassType<DuplicateNotificationException>()],
@@ -106,7 +116,7 @@ Future<Report> buildReport(ReportRequest request) async {
 
 To use an explicit manager, register it as a pod:
 
-```dart
+```dart title="lib/transaction_config.dart"
 @Configuration()
 class TransactionConfig {
   @Pod()
@@ -121,7 +131,7 @@ class TransactionConfig {
 
 When you need fine-grained control, inject `PlatformTransactionManager` and use `DefaultTransactionDefinition`:
 
-```dart
+```dart title="lib/import_service.dart"
 @Service()
 class ImportService {
   final PlatformTransactionManager _tx;
