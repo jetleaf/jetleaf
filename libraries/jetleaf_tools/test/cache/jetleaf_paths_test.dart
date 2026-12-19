@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:jetleaf_tools/src/cache/jetleaf_paths.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:test/test.dart';
 import '../helpers/aot_test_setup.dart' show ensureTestAotRegisteredSync;

@@ -12,7 +12,6 @@ import 'package:vm_service/vm_service.dart' show LibraryRef;
 import 'package:vm_service/vm_service_io.dart';
 
 import '../cache/indexer/build_command.dart' as builder;
-import '../cache/jetleaf_paths.dart';
 import '../cache/manager/cacheable_manager.dart';
 import '../utils/utils.dart';
 
@@ -135,7 +134,7 @@ Directory resolveProjectRoot([Directory? explicitRoot]) {
   final cwd = Directory.current.absolute;
   try {
     final scriptUri = Platform.script;
-    if (scriptUri.scheme == 'file' && scriptUri.path.endsWith('.dart')) {
+    if (scriptUri.scheme == 'file' && scriptUri.path.endsWith(Constant.DART_FILE_EXTENSION)) {
       final scriptFile = File.fromUri(scriptUri).absolute;
       if (p.isWithin(cwd.path, scriptFile.path) || !File(p.join(cwd.path, Constant.PUBSPEC_YAML_FILE_NAME)).existsSync()) {
         var dir = scriptFile.parent;
@@ -326,7 +325,7 @@ bool _hasSourceNewerThan(Directory root, DateTime baseline, {
     for (final entity in dir.listSync(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final rel = p.relative(entity.path, from: root.path);
-      if (rel.startsWith(generatedPrefix) || rel.endsWith('.g.dart')) {
+      if (rel.startsWith(generatedPrefix) || rel.endsWith(Constant.GENERATED_FILE_EXTENSION)) {
         continue;
       }
 
@@ -443,7 +442,7 @@ Future<void> _syncAndBindIsolateAotRegistry({
       } else if (reloadSources && startedWebServer && !forTests && !isRunningFromDill && Platform.environment['JETLEAF_BOOTSTRAPPED'] != '1') {
         final isolate = await service.getIsolate(isolateId);
         currentRootUri = isolate.rootLib?.uri;
-        shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith('package:'));
+        shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith(Constant.PACKAGE_URI_PREFIX));
       }
 
       if (bindRegistrar && !shouldBootstrapChild) {
@@ -464,7 +463,7 @@ Future<void> _syncAndBindIsolateAotRegistry({
             .timeout(const Duration(seconds: 10));
         } else if (!forTests && !isRunningFromDill && Platform.environment['JETLEAF_BOOTSTRAPPED'] != '1') {
           currentRootUri = isolate.rootLib?.uri;
-          shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith('package:'));
+          shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith(Constant.PACKAGE_URI_PREFIX));
         }
       }
     } finally {
@@ -577,8 +576,8 @@ Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(String uriString
     File? entryFile;
     if (uriString.startsWith('file:')) {
       entryFile = File.fromUri(Uri.parse(uriString));
-    } else if (uriString.startsWith('package:')) {
-      final parts = uriString.substring('package:'.length).split('/');
+    } else if (uriString.startsWith(Constant.PACKAGE_URI_PREFIX)) {
+      final parts = uriString.substring(Constant.PACKAGE_URI_PREFIX.length).split('/');
       if (parts.length > 1) {
         entryFile = File(p.join(root.path, Constant.LIB, parts.skip(1).join(p.separator)));
       }

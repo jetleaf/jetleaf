@@ -71,7 +71,7 @@ final class AotTypeRegistryWriter extends AotSubRegistrarWriter {
       if (!isValidDartIdentifier(cleanClassName)) continue;
 
       final libraryUri = component.getLibrary().getUri();
-      if (libraryUri.isEmpty || libraryUri.startsWith('dart:') || libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) || libraryUri.endsWith('.g.dart')) {
+      if (libraryUri.isEmpty || libraryUri.startsWith(Constant.DART_URI_PREFIX) || libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) || libraryUri.endsWith(Constant.GENERATED_FILE_EXTENSION)) {
         continue;
       }
 

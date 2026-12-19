@@ -80,7 +80,7 @@ abstract final class EntryWriter {
   String stubSlugFor(String entryKey) => entryKey
       .replaceAll('/', '__')
       .replaceAll('\\', '__')
-      .replaceAll('.dart', '');
+      .replaceAll(Constant.DART_FILE_EXTENSION, '');
 
   /// Resolves the stub file for [entryKey] under [projectRoot].
   ///
@@ -450,7 +450,7 @@ ${Constant.BANNER_ART.trim()}
   /// so the generated entry never goes stale when internal files move.
   /// **Returns:** the `jl` import line.
   String _ensureImport() =>
-      "import 'dart:async';\n"
+      "import '${Constant.DART_ASYNC_LIBRARY}';\n"
       "import 'package:jetleaf_tools/jetleaf_tools.dart' as jl;";
 
   /// Imports used by the parked VM command server.
@@ -613,11 +613,11 @@ Future<void> _jlCommandServer() async {
     await file.parent.create(recursive: true);
     // Built-in templates place imports after the generated header. Keep this
     // fallback for future templates without moving imports above the header.
-    final withImport = content.contains('dart:async')
+    final withImport = content.contains(Constant.DART_ASYNC_LIBRARY)
         ? content
         : content.replaceFirst(
             RegExp(r'(?=import )'),
-            "import 'dart:async';\n",
+            "import '${Constant.DART_ASYNC_LIBRARY}';\n",
           );
     await file.writeAsString(withImport);
   }

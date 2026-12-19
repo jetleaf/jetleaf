@@ -15,46 +15,88 @@
 import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../../repository.dart';
-import '../core/zone_repository_invocation_holder.dart';
-import '../paging/page.dart';
-import '../paging/pageable.dart';
-import '../paging/sort.dart';
+import '../../../repository.dart';
+import '../../core/zone_repository_invocation_holder.dart';
+import '../../paging/page.dart';
+import '../../paging/pageable.dart';
+import '../../paging/sort.dart';
 
 /// {@template jetleaf_default_repository_executor}
-/// Default production implementation of [RepositoryExecutor] backed by
+/// Default production implementation of [RepositoryExecutor], backed by
 /// [RepositoryFactorySupport].
 ///
-/// [DefaultRepositoryExecutor] bridges JetLeaf's class-based repository
+/// [DefaultRepositoryExecutor] connects Jetleaf's class-based repository
 /// hierarchy ([Repository], [CrudRepository], [ListCrudRepository],
 /// [PagingAndSortRepository], [ListPagingAndSortRepository],
-/// [JetleafRepository]) with the entity-mapping, dialect, and query-derivation
+/// [JetleafRepository]) with the entity-mapping, dialect and query-derivation
 /// engine in [SimpleJetleafRepository] and [DynamicRepositoryProxy].
 ///
-/// ### Capabilities
-/// - **CRUD, Paging & Batch Operations**: Delegates all standard repository
-///   methods (`findById`, `findAll`, `save`, `delete`, `findPage`, `flush`,
-///   `deleteAllInBatch`, etc.) to the entity's [SimpleJetleafRepository].
-/// - **Intercepted Custom Methods (`query()`, `queryList()`, `querySet()`)**:
-///   When a custom method on a `@Repository`-annotated class is intercepted by
-///   `RepositoryMethodInterceptor`, the active [MethodInvocation] is bound in
-///   [ZoneRepositoryInvocationHolder]. Calling `query()` or `queryList()` inside
-///   that method automatically parses the method name via `PartTree` (or reads
-///   its `@Query` annotation), binds the invocation arguments, and executes the
-///   query against the configured dialect and client.
+/// ### Two entry paths
+/// 1. **Direct executor methods.** [findById], [findAll], [save], [delete],
+///    [findPage], [deleteAllInBatch] and the rest resolve the entity's
+///    [SimpleJetleafRepository] through [_repoFor] and call it.
+/// 2. **Query entry points.** When a custom method on a `@Repository` class is
+///    intercepted by `RepositoryMethodInterceptor`, the active
+///    [MethodInvocation] is bound in [ZoneRepositoryInvocationHolder]. A call
+///    to `query()`, `queryList()` or `querySet()` inside that method reaches
+///    [execute] or [executeIterable], which dispatch the bound invocation
+///    through [_dispatchInvocation]: the method name is parsed (or its
+///    `@Query` read), the arguments are bound, and the query runs against the
+///    configured dialect and client.
+///
+/// ### Entity resolution
+/// The target entity type comes from the repository passed to the executor, or
+/// from the invocation target. It must be a concrete type: a `dynamic` or
+/// `Object` entity yields no result. Metadata, the simple repository, the
+/// client and the dialect are all obtained from the factory.
+///
+/// ### Configuration
+/// The executor holds one [RepositoryFactorySupport]. Register your own
+/// executor subclass as a pod to change client or dialect selection; see
+/// [getFactory] for the backing configuration.
 /// {@endtemplate}
 class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
   /// Reflective class descriptor for [DefaultRepositoryExecutor].
   static final Class<DefaultRepositoryExecutor> CLASS = Class<DefaultRepositoryExecutor>(null, PackageNames.DATA);
 
+  /// The factory that supplies entity metadata, simple repositories, the
+  /// database client and the dialect for every operation.
+  ///
+  /// [DefaultRepositoryExecutor] holds one factory for its lifetime. It is
+  /// used by:
+  ///
+  /// - [_repoFor], which creates or looks up the entity's
+  ///   [SimpleJetleafRepository];
+  /// - [_dispatchInvocation], which reads the metadata registry, the simple
+  ///   repository, the effective client and the dialect from it;
+  /// - [getFactory], which exposes it to callers.
+  ///
+  /// It is also part of the executor's equality: two executors are equal when
+  /// they wrap the same factory.
   final RepositoryFactorySupport _factory;
 
   /// {@macro jetleaf_default_repository_executor}
   const DefaultRepositoryExecutor(this._factory);
 
   /// Returns the backing [RepositoryFactorySupport].
+  ///
+  /// Use it to reach the configured [DatabaseClient], [DatabaseDialect],
+  /// [EntityMetadataRegistry] or [TypeConverterRegistry] from code that already
+  /// holds the executor, for example a custom [RepositoryExecutor] subclass or
+  /// a test.
   RepositoryFactorySupport getFactory() => _factory;
 
+  /// Returns the [SimpleJetleafRepository] that performs operations for
+  /// [repository].
+  ///
+  /// Two cases:
+  ///
+  /// - When the generic [T] is concrete (not `dynamic` or `Object`), it calls
+  ///   `createSimple<T, ID>()`. The factory caches simple repositories by
+  ///   entity type, so repeated calls share one instance.
+  /// - Otherwise it reads the entity type from the repository and calls
+  ///   `createForType`, casting the result. Use this when only the runtime
+  ///   repository knows its entity type.
   SimpleJetleafRepository<T, ID> _repoFor<T, ID>(Repository<T, ID> repository) {
     if (T != dynamic && T != Object) {
       return _factory.createSimple<T, ID>();
@@ -94,10 +136,27 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return <T>[result as T];
   }
 
-  Future<dynamic> _dispatchInvocation(
-    MethodInvocation<dynamic> invocation,
-    Repository<dynamic, dynamic>? repository,
-  ) async {
+  /// Builds a proxy for [invocation] and runs the derived or declared query.
+  ///
+  /// Resolution steps:
+  ///
+  /// 1. The target is [repository] when supplied, otherwise the invocation's
+  ///    target.
+  /// 2. The entity type is read from the target when it is a [Repository]. A
+  ///    `null`, `dynamic` or `Object` type returns `null`: there is no entity
+  ///    to map.
+  /// 3. Entity metadata comes from the factory's metadata registry, and the
+  ///    simple repository is created for the entity type.
+  /// 4. A [DynamicRepositoryProxy] is built for the method's declaring class
+  ///    with the factory's effective client and dialect.
+  /// 5. Arguments are normalized: positional arguments stay a list, and named
+  ///    arguments are converted from `String` keys to [Symbol] keys, the form
+  ///    [DynamicRepositoryProxy.invokeMethod] expects.
+  ///
+  /// Returns whatever the proxy returns: an entity, a list, a count, `null`,
+  /// and so on. Exceptions from query derivation, conversion or the database
+  /// propagate to the caller.
+  Future<dynamic> _dispatchInvocation(MethodInvocation<dynamic> invocation, Repository<dynamic, dynamic>? repository) async {
     final target = repository ?? invocation.getTarget();
     final method = invocation.getMethod();
     final entityType = target is Repository ? target.getType() : null;
@@ -119,7 +178,9 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     final positional = args?.getPositionalArguments() ?? const <Object?>[];
     final namedStrings = args?.getNamedArguments() ?? const <String, Object?>{};
     final namedSymbols = <Symbol, Object?>{
-      for (final entry in namedStrings.entries) Symbol(entry.key): entry.value,
+      for (final entry in namedStrings.entries) ...{
+        Symbol(entry.key): entry.value
+      },
     };
 
     return proxy.invokeMethod(method, positional, namedSymbols);

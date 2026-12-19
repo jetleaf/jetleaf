@@ -130,7 +130,7 @@ final class JetleafWatcher {
     }
     if (normalized.endsWith(Constant.PUBSPEC_YAML_FILE_NAME)) return false;
     if (normalized.endsWith('package_config.json')) return false;
-    if (normalized.endsWith('.dart')) return false;
+    if (normalized.endsWith(Constant.DART_FILE_EXTENSION)) return false;
     if (_watchedAssetExtensions.any(normalized.endsWith)) return false;
     // Everything else is tool noise or an editor swap/backup file
     // (`.file.dart.swp`, `.!12345!file.dart`, `file.dart~`).

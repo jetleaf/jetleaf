@@ -85,7 +85,7 @@ library;
 export 'src/builder/runtime_builder.dart';
 export 'src/builder/runtime_manifest.dart';
 export 'src/utils/jetleaf_json.dart';
-export 'src/cache/jetleaf_paths.dart';
+export 'package:jetleaf_core/cache.dart' show JetleafPaths;
 export 'src/cli/jl_cli.dart';
 export 'src/builder/reachability.dart';
 export 'src/builder/build_arg.dart';
@@ -99,7 +99,6 @@ export 'src/runner/run_scan.dart';
 export 'src/runner/test_scan.dart';
 
 export 'src/generator/library_generator.dart';
-export 'src/generator/mock_library_generator.dart';
 export 'src/generator/default_library_generator.dart';
 
 export 'src/scanner/application_runtime_scanner.dart';

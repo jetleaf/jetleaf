@@ -1,0 +1,277 @@
+import 'dart:io';
+
+import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
+import 'package:analyzer/dart/analysis/results.dart';
+import 'package:analyzer/dart/analysis/utilities.dart' show parseString;
+import 'package:analyzer/dart/ast/ast.dart';
+import 'package:path/path.dart' as p;
+
+import '../repository/emitter/default_repository_source_emitter.dart';
+import '../repository/emitter/repository_source_emitter.dart';
+import '../repository/manifest/json_repository_manifest_writer.dart';
+import '../repository/manifest/repository_manifest_writer.dart';
+import '../repository/repository_diagnostic.dart';
+import '../repository/resolver/default_repository_contract_resolver.dart';
+import '../repository/resolver/repository_contract_resolver.dart';
+import '../repository/scanner/default_repository_source_scanner.dart';
+import '../repository/scanner/repository_source_scanner.dart';
+import 'aot_sub_registrar_writer.dart';
+import 'package:jetleaf_core/lang.dart' hide ClassDeclaration;
+
+/// {@template jetleaf_tools_aot_data_proxy_writer}
+/// AOT writer that emits concrete implementations for abstract repository
+/// contracts.
+///
+/// ### Responsibilities
+/// - Resolves every abstract class under the project `lib/` with the analyzer.
+/// - Keeps declarations that inherit a Jetleaf repository root.
+/// - Emits one concrete implementation per contract into
+///   `lib/_jetleaf/proxies/data/`.
+/// - Validates the generated source before writing it.
+/// - Records every artifact in the repository manifest.
+///
+/// ### Why no pod registry change is required
+/// The generated class is concrete and carries a normalized
+/// `@Repository('<podName>')` annotation. After the build rediscovers files,
+/// the existing pod registry writer registers it like any hand-written
+/// repository. The abstract contract itself stays non-instantiable.
+///
+/// ### Replaceable collaborators
+/// Resolution, source emission and manifest persistence are injected through
+/// [resolver], [emitter] and [manifestWriter]. A project can provide its own
+/// implementation (for example a different generated class shape or a YAML
+/// manifest) without changing this writer.
+///
+/// ### Generated layout
+/// ```text
+/// lib/_jetleaf/proxies/data/
+/// └── user_repository_user_repository.proxy.dart
+///
+/// .jetleaf/proxy/
+/// └── repository_manifest.json
+/// ```
+/// {@endtemplate}
+final class AotDataProxyWriter extends AotSubRegistrarWriter {
+  /// Resolves a declaration into a repository contract model.
+  final RepositoryContractResolver resolver;
+
+  /// Emits the concrete implementation source.
+  final RepositorySourceEmitter emitter;
+
+  /// Persists the manifest of generated artifacts.
+  final RepositoryManifestWriter manifestWriter;
+
+  /// Discovers the source files to analyze.
+  final RepositorySourceScanner scanner;
+
+  /// {@macro jetleaf_tools_aot_data_proxy_writer}
+  ///
+  /// All collaborators default to the framework implementations; supply your
+  /// own to replace resolution, emission, manifest persistence or source
+  /// discovery.
+  const AotDataProxyWriter({
+    this.resolver = const DefaultRepositoryContractResolver(),
+    this.emitter = const DefaultRepositorySourceEmitter(),
+    this.manifestWriter = const JsonRepositoryManifestWriter(),
+    this.scanner = const DefaultRepositorySourceScanner(),
+  });
+
+  /// Generates repository implementations for [projectRoot].
+  ///
+  /// Every Dart file under `lib/` is analyzed except the generated
+  /// `_jetleaf` tree, `.g.dart` files and `.freezed.dart` files. A file is
+  /// written only when the contract resolves completely, the emitter produces
+  /// valid source, and the source parses without syntax errors; otherwise the
+  /// diagnostics are forwarded to [log] and nothing is written.
+  ///
+  /// [packageName] is used to build the `package:` URI of each generated file.
+  /// [roots] identifies the repository contracts to recognize; it defaults to
+  /// the roots shipped by `jetleaf_data`.
+  ///
+  /// Returns the number of implementation files written.
+  Future<int> emitProjectDataProxies({
+    required Directory projectRoot,
+    required String packageName,
+    required void Function(String) log,
+    List<ContractRoot> roots = RepositoryContractRoots.ALL,
+  }) async {
+    final root = projectRoot.absolute;
+    final libDir = Directory(p.join(root.path, 'lib'));
+    if (!await libDir.exists()) return 0;
+
+    final outputDir = Directory(
+      p.join(
+        libDir.path,
+        Constant.JETLEAF_GENERATED_DIR_NAME,
+        Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME,
+        Constant.DATA_PROXY_DIR_NAME,
+      ),
+    );
+    if (await outputDir.exists()) {
+      await outputDir.delete(recursive: true);
+    }
+    await outputDir.create(recursive: true);
+
+    final collection = AnalysisContextCollection(includedPaths: [root.path]);
+    final artifacts = <RepositoryManifestArtifact>[];
+    var written = 0;
+
+    try {
+      final files = await scanner.scan(libDir);
+      for (final filePath in files) {
+        final result = await collection
+          .contextFor(filePath)
+          .currentSession
+          .getResolvedUnit(filePath);
+        if (result is! ResolvedUnitResult) continue;
+
+        final relativePath = p.relative(filePath, from: libDir.path);
+
+        for (final declaration in result.unit.declarations.whereType<ClassDeclaration>()) {
+          final element = declaration.declaredFragment?.element;
+          if (element == null || !element.isAbstract) continue;
+
+          // Repository generation is scoped to the project being built. The
+          // workspace scan also yields dependency packages (including
+          // jetleaf_data's own generic contracts); generating for them would
+          // write proxies for other packages and report irrelevant errors.
+          final libraryUri = element.library.uri;
+          final isProjectLibrary =
+              libraryUri.toString().startsWith(
+                    '${Constant.PACKAGE_URI_PREFIX}$packageName/',
+                  ) ||
+                  (libraryUri.isScheme('file') &&
+                      p.isWithin(root.path, libraryUri.toFilePath()));
+          if (!isProjectLibrary) continue;
+
+          // A repository root is infrastructure, not an application
+          // repository; never generate an implementation for it.
+          if (roots.any((contractRoot) => contractRoot.matches(element))) continue;
+
+          final resolution = resolver.resolve(
+            element,
+            typeSystem: result.typeSystem,
+            roots: roots,
+            location: SourceLocation.fromNode(
+              node: declaration,
+              lineInfo: result.lineInfo,
+              uri: relativePath.split(p.separator).join('/'),
+            ),
+          );
+
+          if (!resolution.isValid) {
+            _logDiagnostics(
+              resolution.diagnostics,
+              log,
+              skipUnrelated: true,
+            );
+            continue;
+          }
+
+          final model = resolution.model!;
+          final base = relativePath.substring(
+            0,
+            relativePath.length - Constant.DART_FILE_EXTENSION.length,
+          );
+          final proxyRelative = p.join(
+            Constant.JETLEAF_GENERATED_DIR_NAME,
+            Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME,
+            Constant.DATA_PROXY_DIR_NAME,
+            '${base}_${_toSnakeCase(model.contract.name)}'
+            '${Constant.PROXY_FILE_EXTENSION}',
+          );
+          final proxyPath = p.join(libDir.path, proxyRelative);
+          final proxyUriPath = p.split(proxyRelative).join('/');
+          final implementationLibraryUri = '${Constant.PACKAGE_URI_PREFIX}$packageName/$proxyUriPath';
+
+          final emission = emitter.emit(
+            model: model,
+            implementationLibraryUri: implementationLibraryUri,
+          );
+
+          if (!emission.isValid) {
+            _logDiagnostics(emission.diagnostics, log);
+            continue;
+          }
+
+          // Parse-only validation catches malformed generated syntax. Type
+          // errors are caught by the build's resolved-source verification
+          // step once the pipeline integration lands.
+          final parsed = parseString(
+            content: emission.source!,
+            path: proxyPath,
+            throwIfDiagnostics: false,
+          );
+          if (parsed.errors.isNotEmpty) {
+            log(
+              '  data-proxy: generated source for ${model.contract} is not '
+              'valid Dart: '
+              '${parsed.errors.take(3).map((error) => error.message).join(' | ')}',
+            );
+            continue;
+          }
+
+          final proxyFile = File(proxyPath);
+          await proxyFile.parent.create(recursive: true);
+          await proxyFile.writeAsString(emission.source!);
+
+          artifacts.add(
+            RepositoryManifestArtifact(
+              source: relativePath.split(p.separator).join('/'),
+              contract: model.contract.toString(),
+              implementation: emission.implementationClassName,
+              output: proxyUriPath,
+              podName: model.podName,
+            ),
+          );
+          written++;
+        }
+      }
+    } finally {
+      collection.dispose();
+    }
+
+    await manifestWriter.write(
+      outputDirectory: JetleafPaths.proxyDir(root),
+      artifacts: artifacts,
+    );
+
+    return written;
+  }
+
+  /// Forwards error diagnostics to [log].
+  ///
+  /// When [skipUnrelated] is true, `JDR001` diagnostics are omitted: the
+  /// writer scans every abstract class, and most are unrelated infrastructure
+  /// rather than attempted repository contracts.
+  void _logDiagnostics(
+    List<RepositoryDiagnostic> diagnostics,
+    void Function(String) log, {
+    bool skipUnrelated = false,
+  }) {
+    for (final diagnostic in diagnostics) {
+      if (skipUnrelated && diagnostic.code == RepositoryDiagnosticCodes.NOT_A_REPOSITORY_CONTRACT) {
+        continue;
+      }
+      log('  data-proxy: ${diagnostic.format()}');
+    }
+  }
+
+  /// Converts [input] from PascalCase/camelCase to snake_case.
+  ///
+  /// Used for generated file names, for example
+  /// `UserRepository` -> `user_repository`.
+  static String _toSnakeCase(String input) {
+    final buffer = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final character = input[i];
+      if (character.toUpperCase() == character && character.toLowerCase() != character) {
+        if (i > 0) buffer.write('_');
+        buffer.write(character.toLowerCase());
+      } else {
+        buffer.write(character);
+      }
+    }
+    return buffer.toString();
+  }
+}

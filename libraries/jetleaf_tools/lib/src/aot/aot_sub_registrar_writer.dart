@@ -52,19 +52,13 @@ abstract class AotSubRegistrarWriter {
   ///
   /// Prevents shadowing or generating redundant reflective dispatchers for universal
   /// Dart root members: `toString`, `hashCode`, `noSuchMethod`, `runtimeType`, and `==`.
-  static const Set<String> skippedMemberNames = {
-    'toString',
-    'hashCode',
-    'noSuchMethod',
-    'runtimeType',
-    '==',
-  };
+  static const Set<String> skippedMemberNames = Constant.OBJECT_MEMBERS;
 
   /// Extracts the package name from a package URI
   /// (`package:pkg/lib/...` → `pkg`), or `null` for non-package URIs.
   static String? packageNameFromUri(String uri) {
-    if (!uri.startsWith('package:')) return null;
-    final rest = uri.substring('package:'.length);
+    if (!uri.startsWith(Constant.PACKAGE_URI_PREFIX)) return null;
+    final rest = uri.substring(Constant.PACKAGE_URI_PREFIX.length);
     final slash = rest.indexOf('/');
     if (slash <= 0) return null;
     return rest.substring(0, slash);
@@ -105,9 +99,7 @@ abstract class AotSubRegistrarWriter {
             final source = entry?.toString() ?? '';
             final match = RegExp(anchorPattern).firstMatch(source);
             if (match == null) continue;
-            final anchor = components
-                .where((c) => c.getName() == match.group(1))
-                .firstOrNull;
+            final anchor = components.where((c) => c.getName() == match.group(1)).firstOrNull;
             if (anchor == null) continue;
             final pkg = packageNameFromUri(anchor.getLibrary().getUri());
             if (pkg != null) roots.add(pkg);
@@ -151,9 +143,9 @@ abstract class AotSubRegistrarWriter {
   /// interpolation into `'…'` sections of emitted source.
   String escapeDartStringLiteral(String value) {
     return value
-        .replaceAll('\\', '\\\\')
-        .replaceAll("'", "\\'")
-        .replaceAll('\$', r'\$');
+      .replaceAll('\\', '\\\\')
+      .replaceAll("'", "\\'")
+      .replaceAll('\$', r'\$');
   }
 
   /// Validates whether [name] is a syntactically legal Dart identifier.
@@ -256,27 +248,9 @@ abstract class AotSubRegistrarWriter {
   void writeGeneratedHeader(StringBuffer buffer, String targetDescription, {
     String? partOf,
   }) {
-    final year = DateTime.now().year;
     buffer.writeln('''// ignore_for_file: type=lint, unused_import, unused_local_variable, unnecessary_cast, avoid_redundant_argument_values, depend_on_referenced_packages, implementation_imports, invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member, invalid_use_of_internal_member, deprecated_member_use, unnecessary_non_null_assertion, duplicate_import, prefer_final_fields, library_prefixes, unnecessary_underscores, unnecessary_import, lines_longer_than_80_chars, avoid_dynamic_calls, inference_failure_on_function_invocation, unnecessary_nullable_for_final_variable_declarations, non_constant_identifier_names, avoid_shadowing_type_parameters
 //
-${Constant.BANNER_ART.trim()}
-//
-// AUTO-GENERATED: $targetDescription
-// Do not edit manually.
-//
-// ---------------------------------------------------------------------------
-// Jetleaf Framework
-//
-// Copyright (c) $year Hapnium & Jetleaf Contributors
-//
-// Licensed under the MIT License. See LICENSE file in the root of the jetleaf project
-//
-// This file is part of the Jetleaf Framework, a modern, modular backend
-// framework for Dart.
-//
-// For documentation and usage, visit:
-// https://jetleaf.hapnium.com/docs
-// ---------------------------------------------------------------------------''');
+${Constant.getHeader(description: targetDescription)}''');
     if (partOf != null) {
       buffer.writeln();
       buffer.writeln("part of '$partOf';");

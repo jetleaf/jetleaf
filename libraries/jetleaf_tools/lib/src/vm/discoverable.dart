@@ -47,7 +47,7 @@ abstract final class Discoverable extends EntryWriter {
       for (final raw in only) {
         final abs = p.isAbsolute(raw) ? p.normalize(raw) : p.normalize(p.join(projectRoot.path, raw));
         final file = File(abs);
-        if (!abs.endsWith('.dart') || !await file.exists()) {
+        if (!abs.endsWith(Constant.DART_FILE_EXTENSION) || !await file.exists()) {
           onWarning?.call('scoped path skipped (not a Dart file): $raw');
           continue;
         }
@@ -66,7 +66,7 @@ abstract final class Discoverable extends EntryWriter {
       final dir = Directory(p.join(projectRoot.path, sub));
       if (!await dir.exists()) continue;
       await for (final entity in dir.list(recursive: true, followLinks: false)) {
-        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (entity is! File || !entity.path.endsWith(Constant.DART_FILE_EXTENSION)) continue;
         try {
           final record = await _scanEntryFile(projectRoot, entity, onWarning);
           if (record != null) found.add(record);

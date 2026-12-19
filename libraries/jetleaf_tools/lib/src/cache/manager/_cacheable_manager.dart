@@ -83,9 +83,7 @@ final class _CacheableManager extends CacheableManager {
 
     final candidates = <(int size, File file)>[];
     for (final entity in dir.listSync()) {
-      if (entity is File &&
-          entity.path.contains('/${_cacheFilePrefix}_') &&
-          entity.path.endsWith(_cacheFileSuffix)) {
+      if (entity is File && entity.path.contains('/${_cacheFilePrefix}_') && entity.path.endsWith(_cacheFileSuffix)) {
         candidates.add((entity.lengthSync(), entity));
       }
     }
@@ -105,8 +103,7 @@ final class _CacheableManager extends CacheableManager {
   }
 
   @override
-  Future<void> invalidate(
-    Directory projectRoot, {
+  Future<void> invalidate(Directory projectRoot, {
     String configFingerprint = 'default',
     bool forTests = false,
   }) async {
@@ -123,9 +120,7 @@ final class _CacheableManager extends CacheableManager {
 
     Map<String, int> cachedEntries = {};
     for (final entity in dir.listSync()) {
-      if (entity is File &&
-          entity.path.contains('/${_cacheFilePrefix}_') &&
-          entity.path.endsWith(_cacheFileSuffix)) {
+      if (entity is File && entity.path.contains('/${_cacheFilePrefix}_') && entity.path.endsWith(_cacheFileSuffix)) {
         try {
           final data = entity.readAsBytesSync();
           final result = CacheSerializer.deserialize(data);

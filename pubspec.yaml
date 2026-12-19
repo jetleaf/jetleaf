@@ -40,6 +40,7 @@ workspace:
   - example
   - builder/server
   - sample_projects/ultimate
+  - sample_projects/data_proxy_app
   - sample_projects/cli_app
   - sample_projects/resource_app
   - sample_projects/scanner_app

@@ -53,9 +53,9 @@ Type? resolvePublicDartType(String uri, String className) {
     return null;
   }
 
-  if (uri.startsWith('dart:core') || uri.startsWith('dart.core')) {
+  if (uri.startsWith(Constant.DART_CORE_LIBRARY) || uri.startsWith('dart.core')) {
     return _resolveCorePublicType(className);
-  } else if (uri.startsWith('dart:async') || uri.startsWith('dart.async')) {
+  } else if (uri.startsWith(Constant.DART_ASYNC_LIBRARY) || uri.startsWith('dart.async')) {
     return _resolveAsyncPublicType(className);
   } else if (uri.startsWith('dart:collection') || uri.startsWith('dart.collection')) {
     return _resolveCollectionPublicType(className);

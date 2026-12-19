@@ -26,6 +26,9 @@ import 'vm/discoverable_test.dart' as discoverable_test;
 import 'vm/entry_writer_test.dart' as entry_writer_test;
 import 'vm/jetleaf_vm_file_test.dart' as jetleaf_vm_file_test;
 import 'vm/packages_json_test.dart' as packages_json_test;
+import 'repository/repository_contract_resolver_test.dart' as repository_contract_resolver_test;
+import 'repository/aot_data_proxy_writer_test.dart' as aot_data_proxy_writer_test;
+import 'repository/aot_data_proxy_integration_test.dart' as aot_data_proxy_integration_test;
 
 void main() {
   group('aot/aot_proxy_writer', () {
@@ -105,5 +108,14 @@ void main() {
   });
   group('vm/packages_json', () {
     packages_json_test.main();
+  });
+  group('repository/contract_resolver', () {
+    repository_contract_resolver_test.main();
+  });
+  group('repository/aot_data_proxy_writer', () {
+    aot_data_proxy_writer_test.main();
+  });
+  group('repository/aot_data_proxy_integration', () {
+    aot_data_proxy_integration_test.main();
   });
 }

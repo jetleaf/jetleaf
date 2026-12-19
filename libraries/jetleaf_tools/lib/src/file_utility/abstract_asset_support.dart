@@ -290,7 +290,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
         packageName,
         (filePath, extension) {
           // Skip Dart files
-          if (extension == '.dart') return false;
+          if (extension == Constant.DART_FILE_EXTENSION) return false;
           
           // Skip ignored extensions
           final extensionsToIgnore = configuration.assetExtensionsToIgnoreSearch;
@@ -460,7 +460,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     final extensionsToSearch = configuration.assetExtensionsToSearch;
     
     // Skip Dart files
-    if (extension == '.dart') return false;
+    if (extension == Constant.DART_FILE_EXTENSION) return false;
     
     // Skip ignored extensions
     if (extensionsToIgnore.any((ext) => _matchesExtension(ext, filePath, fileName, extension))) {

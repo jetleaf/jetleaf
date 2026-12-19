@@ -10,6 +10,7 @@ import '../vm/control_client.dart';
 import '../vm/jetleaf_vm.dart';
 import '../cache/indexer/build_command.dart' as builder;
 import 'jl_command.dart';
+import 'package:jetleaf_core/lang.dart';
 
 /// {@template run_command}
 /// `jl run <file> [args...]` — runs an app entry in its warm VM.
@@ -355,7 +356,7 @@ Examples:
 
       for (final match in importPattern.allMatches(content)) {
         final rawImport = match.group(1);
-        if (rawImport == null || rawImport.startsWith('dart:') || rawImport.startsWith('package:')) {
+        if (rawImport == null || rawImport.startsWith(Constant.DART_URI_PREFIX) || rawImport.startsWith(Constant.PACKAGE_URI_PREFIX)) {
           continue;
         }
 

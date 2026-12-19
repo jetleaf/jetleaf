@@ -134,7 +134,6 @@ import 'registrar.dart';
 /// - [MockRuntimeScanner]
 /// - [RuntimeScannerConfiguration]
 /// - [Runtime]
-/// - [InternalMockLibraryGenerator]
 Future<RuntimeScannerSummary> runTestScan({
   List<String> packagesToExclude = const [],
   List<String> filesToLoad = const [],

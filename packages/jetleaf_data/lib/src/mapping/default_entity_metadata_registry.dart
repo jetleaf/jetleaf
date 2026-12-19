@@ -77,7 +77,11 @@ final class DefaultEntityMetadataRegistry with EqualsAndHashCode implements Conf
   EntityMetadata<T> get<T>() {
     return synchronized(_cache, () {
       final cached = _cache[T];
-      if (cached != null) {
+      // A cached entry may have been created through [getForType] as
+      // `EntityMetadata<dynamic>`. Generic metadata is invariant, so casting
+      // it to `EntityMetadata<T>` would fail; rebuild it with the precise
+      // type instead of reusing the mismatched instance.
+      if (cached != null && cached.getEntityType() == T) {
         return cached as EntityMetadata<T>;
       }
 

@@ -5,10 +5,11 @@ const List<int> _kMagic = [0x4A, 0x4C, 0x42, 0x43]; // "JLBC"
 
 /// Current cache format version.
 ///
-/// v3 adds a per-component kind tag (class/enum/mixin). v2 bins are
-/// rejected with a clear message: every v2 bin containing an enum or
-/// mixin is unloadable anyway (the reader consumed all components as
-/// bare classes, desyncing the stream at the first non-class entry).
+/// The reader rejects every other version: v1 has a dedicated "no longer
+/// supported" message, and any other mismatch reports the expected and actual
+/// versions. Version 3 introduced the per-component kind tag
+/// (class/enum/mixin); without it the reader consumed enums and mixins as bare
+/// classes and desynchronized the stream at the first non-class entry.
 const int _kVersion = 4;
 
 /// Component kind tags (written before each component).

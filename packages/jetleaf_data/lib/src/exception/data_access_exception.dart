@@ -18,8 +18,7 @@ import 'package:jetleaf_core/lang.dart';
 /// Root exception class for all **data access and persistence errors** thrown
 /// by the JetLeaf Data module.
 ///
-/// Mirrors Spring Data's `DataAccessException` hierarchy, providing callers
-/// with a store-agnostic exception model across relational SQL and document
+/// Provides callers with a store-agnostic exception model across relational SQL and document
 /// databases while preserving the underlying driver [cause].
 ///
 /// ### Usage Example

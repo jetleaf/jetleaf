@@ -14,10 +14,9 @@ import '../cache/indexer/declaration_builder.dart';
 import '../cache/indexer/file_discovery.dart';
 import '../aot/aot_proxy_writer.dart';
 import '../cache/manager/cacheable_manager.dart';
-import '../cache/scanner/cache_scanners.dart';
+import '../cache/writer/cacheable_writer.dart';
 import '../cache/source_manifest.dart';
 import '../aot/aot_registrar_writer.dart';
-import '../cache/jetleaf_paths.dart';
 import '../utils/jetleaf_json.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../utils/utils.dart';
@@ -745,13 +744,13 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// **Returns:** the package name, or `unknown` when unreadable.
   static String _resolvePackageName(Directory dir) {
     try {
-      for (final line in File('${dir.path}/pubspec.yaml').readAsLinesSync()) {
+      for (final line in File('${dir.path}/${Constant.PUBSPEC_YAML_FILE_NAME}').readAsLinesSync()) {
         if (line.trimLeft().startsWith('name:')) {
           return line.split(':').last.trim();
         }
       }
     } catch (_) {}
-    return 'unknown';
+    return Constant.UNKNOWN_PACKAGE_NAME;
   }
 
   // ------------------------------------------------------------ boot flow

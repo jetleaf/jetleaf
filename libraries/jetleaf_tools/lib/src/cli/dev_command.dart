@@ -8,6 +8,7 @@ import '../utils/utils.dart';
 import '../utils/workspace.dart';
 import '../vm/jetleaf_vm.dart';
 import 'jl_command.dart';
+import 'package:jetleaf_core/lang.dart';
 
 /// {@template dev_command}
 /// `jl dev` — starts the [JetleafVM] manager for a project.
@@ -101,7 +102,7 @@ Examples:
     final only = _flagValues(args, '--path');
     for (final raw in only) {
       final file = File(p.isAbsolute(raw) ? raw : p.join(dir.path, raw));
-      if (!raw.endsWith('.dart') || !await file.exists()) {
+      if (!raw.endsWith(Constant.DART_FILE_EXTENSION) || !await file.exists()) {
         _error(machine, 'scoped path not found: $raw');
         return 1;
       }

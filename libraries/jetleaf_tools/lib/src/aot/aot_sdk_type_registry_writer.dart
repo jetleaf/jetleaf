@@ -203,8 +203,8 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
   /// in scope without an import. Other entries map to a stable `sdk_`-prefixed
   /// alias emitted by [write] in [SdkTypeRegistryResult.importLines].
   static const Map<String, String> _sdkLibraries = {
-    'dart:core': '',
-    'dart:async': 'sdk_async',
+    Constant.DART_CORE_LIBRARY: '',
+    Constant.DART_ASYNC_LIBRARY: 'sdk_async',
     'dart:collection': 'sdk_collection',
     'dart:convert': 'sdk_convert',
     'dart:io': 'sdk_io',
@@ -255,9 +255,7 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
   ///   // Add result.partPath as a part and result.functionName() to _initRuntime.
   /// }
   /// ```
-  Future<SdkTypeRegistryResult?> write({
-    required Directory generatedRootDir,
-  }) async {
+  Future<SdkTypeRegistryResult?> write({required Directory generatedRootDir}) async {
     final sdkLibDir = locateSdkLibDirectory();
     if (sdkLibDir == null) return null;
 
@@ -266,13 +264,16 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
 
     final usedLibraries = <String>{};
     for (final entry in entries) {
-      if (entry.libraryUri != 'dart:core') usedLibraries.add(entry.libraryUri);
-      if (entry.superClassLibraryUri case final uri? when uri != 'dart:core') {
+      if (entry.libraryUri != Constant.DART_CORE_LIBRARY) {
+        usedLibraries.add(entry.libraryUri);
+      }
+
+      if (entry.superClassLibraryUri case final uri? when uri != Constant.DART_CORE_LIBRARY) {
         usedLibraries.add(uri);
       }
 
       for (final uri in entry.interfaceLibraryUris) {
-        if (uri != 'dart:core') {
+        if (uri != Constant.DART_CORE_LIBRARY) {
           usedLibraries.add(uri);
         }
       }
@@ -297,7 +298,7 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
 
       final args = StringBuffer("$typeExpr, '${entry.qualifiedName}'");
       if (entry.superClassName case final superName?) {
-        final superUri = entry.superClassLibraryUri ?? 'dart:core';
+        final superUri = entry.superClassLibraryUri ?? Constant.DART_CORE_LIBRARY;
         args.write(', superClass: ${typeExpression(superUri, superName)}');
       }
 
@@ -305,8 +306,8 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
         final interfaces = <String>[];
         for (var i = 0; i < entry.interfaceNames.length; i++) {
           final uri = i < entry.interfaceLibraryUris.length
-              ? entry.interfaceLibraryUris[i]
-              : 'dart:core';
+            ? entry.interfaceLibraryUris[i]
+            : Constant.DART_CORE_LIBRARY;
           interfaces.add(typeExpression(uri, entry.interfaceNames[i]));
         }
         args.write(', interfaces: const [${interfaces.join(', ')}]');
@@ -429,7 +430,7 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
       final files = dir
           .listSync(recursive: true)
           .whereType<File>()
-          .where((file) => file.path.endsWith('.dart'))
+          .where((file) => file.path.endsWith(Constant.DART_FILE_EXTENSION))
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
@@ -461,8 +462,8 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
             .map((type) => type.name.lexeme)
             .toList(growable: false) ?? const <String>[];
           final mixins = declaration.withClause?.mixinTypes
-              .map((type) => type.name.lexeme)
-              .toList(growable: false) ?? const <String>[];
+            .map((type) => type.name.lexeme)
+            .toList(growable: false) ?? const <String>[];
 
           rawClasses['$owningLibrary.$name'] = _RawSdkClass(
             name: name,
@@ -488,7 +489,7 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
       if (name == null) return null;
       final sameLib = byLibrary[owner.libraryUri]?[name];
       if (sameLib != null) return sameLib.qualifiedName;
-      final core = byLibrary['dart:core']?[name];
+      final core = byLibrary[Constant.DART_CORE_LIBRARY]?[name];
       if (core != null) return core.qualifiedName;
       final candidates = bySimpleName[name];
       if (candidates != null && candidates.length == 1) {
@@ -539,7 +540,7 @@ final class AotSdkTypeRegistryWriter extends AotSubRegistrarWriter {
           superLibrary = resolved.libraryUri;
         } else if (name == 'Object') {
           superName = 'Object';
-          superLibrary = 'dart:core';
+          superLibrary = Constant.DART_CORE_LIBRARY;
         }
       }
 

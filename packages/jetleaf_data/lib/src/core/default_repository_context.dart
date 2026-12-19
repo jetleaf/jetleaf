@@ -30,8 +30,8 @@ import '../mapping/default_type_converter_registry.dart';
 import '../mapping/entity_metadata_registry.dart';
 import '../mapping/type_converter_registry.dart';
 import '../migration/schema_synchronizer.dart';
-import '../repository/default_repository_executor.dart';
-import '../repository/repository_executor.dart';
+import '../repository/executor/default_repository_executor.dart';
+import '../repository/executor/repository_executor.dart';
 import '../repository/repository_factory_support.dart';
 import 'repository_context.dart';
 

@@ -4,8 +4,19 @@ import 'package:jetleaf_core/lang.dart';
 
 // ====================================================== SUBCLASS ENTRY ===================================================
 
+/// {@template jetleaf_tools_subclass_entry}
 /// A single entry in the subclass graph: maps a parent qualified name
 /// to its direct children.
+///
+/// The entry describes one edge set of the runtime type hierarchy. Children
+/// include subclasses, interface implementors and mixin users, so a consumer
+/// can answer "what types extend or implement this type?" without scanning all
+/// declarations again.
+///
+/// Entries are value objects ([EqualsAndHashCode]) and support three
+/// representations: JSON for the runtime manifest, and a compact binary form
+/// for the cache.
+/// {@endtemplate}
 class SubClassEntry with EqualsAndHashCode {
   /// The qualified name of the parent class.
   final String parentQualifiedName;
@@ -13,18 +24,21 @@ class SubClassEntry with EqualsAndHashCode {
   /// The qualified names of direct children (subclasses, implementors, mixers).
   final List<String> childQualifiedNames;
 
+  /// {@macro jetleaf_tools_subclass_entry}
   const SubClassEntry({
     required this.parentQualifiedName,
     required this.childQualifiedNames,
   });
 
   /// Creates a [SubClassEntry] from a JSON map.
+  ///
+  /// Expects `parentQualifiedName` as a string and `childQualifiedNames` as a
+  /// list of strings. Missing or mistyped entries throw, because a corrupt
+  /// manifest must not be interpreted silently.
   factory SubClassEntry.fromJson(Map<String, dynamic> json) {
     return SubClassEntry(
       parentQualifiedName: json['parentQualifiedName'] as String,
-      childQualifiedNames: (json['childQualifiedNames'] as List<dynamic>)
-          .map((e) => e as String)
-          .toList(),
+      childQualifiedNames: (json['childQualifiedNames'] as List<dynamic>).map((e) => e as String).toList(),
     );
   }
 
@@ -35,6 +49,9 @@ class SubClassEntry with EqualsAndHashCode {
   };
 
   /// Serializes this entry to a compact binary format.
+  ///
+  /// Layout: parent string, one byte for the child count, then each child
+  /// string. Strings are length-prefixed UTF-8 (see `_writeString`).
   List<int> serialize() {
     final bytes = <int>[];
     _writeString(bytes, parentQualifiedName);
@@ -47,6 +64,9 @@ class SubClassEntry with EqualsAndHashCode {
 
   /// Deserializes a [SubClassEntry] from binary data starting at [offset].
   /// Returns the entry and the new offset.
+  ///
+  /// The input is trusted: malformed data can throw `RangeError` or
+  /// `FormatException`, which cache readers catch.
   static (SubClassEntry, int) deserialize(List<int> data, int offset) {
     final (parentQn, newOffset) = _readString(data, offset);
     final childCount = data[newOffset];
@@ -63,13 +83,23 @@ class SubClassEntry with EqualsAndHashCode {
     );
   }
 
+  /// {@macro jetleaf_tools_subclass_entry}
   @override
   List<Object?> equalizedProperties() => [parentQualifiedName, childQualifiedNames];
 }
 
 // =================================================== ANNOTATED METHOD ENTRY ================================================
 
+/// {@template jetleaf_tools_annotated_method_entry}
 /// A single entry representing a method annotated with a specific annotation.
+///
+/// The runtime uses it to find methods by annotation without reflecting over
+/// every declaration: the class and method are stored as simple names, and
+/// [uri] identifies the library that declares the class so the entry can be
+/// resolved unambiguously.
+///
+/// Entries are value objects and support JSON and compact binary forms.
+/// {@endtemplate}
 class AnnotatedMethodEntry with EqualsAndHashCode {
   /// The simple name of the annotation.
   final String annotationName;
@@ -83,6 +113,7 @@ class AnnotatedMethodEntry with EqualsAndHashCode {
   /// The URI of the library containing the class.
   final String uri;
 
+  /// {@macro jetleaf_tools_annotated_method_entry}
   const AnnotatedMethodEntry({
     required this.annotationName,
     required this.className,
@@ -91,6 +122,9 @@ class AnnotatedMethodEntry with EqualsAndHashCode {
   });
 
   /// Creates an [AnnotatedMethodEntry] from a JSON map.
+  ///
+  /// Expects string values for `annotationName`, `className`, `methodName` and
+  /// `uri`. Missing or mistyped entries throw.
   factory AnnotatedMethodEntry.fromJson(Map<String, dynamic> json) {
     return AnnotatedMethodEntry(
       annotationName: json['annotationName'] as String,
@@ -109,6 +143,9 @@ class AnnotatedMethodEntry with EqualsAndHashCode {
   };
 
   /// Serializes this entry to a compact binary format.
+  ///
+  /// Layout: `annotationName`, `className`, `methodName`, `uri`, each as a
+  /// length-prefixed UTF-8 string (see `_writeString`).
   List<int> serialize() {
     final bytes = <int>[];
     _writeString(bytes, annotationName);
@@ -119,6 +156,9 @@ class AnnotatedMethodEntry with EqualsAndHashCode {
   }
 
   /// Deserializes an [AnnotatedMethodEntry] from binary data starting at [offset].
+  ///
+  /// Reads the four strings in serialization order and returns the entry plus
+  /// the offset immediately after it. Malformed input can throw.
   static (AnnotatedMethodEntry, int) deserialize(List<int> data, int offset) {
     final (annotationName, off1) = _readString(data, offset);
     final (className, off2) = _readString(data, off1);
@@ -135,13 +175,24 @@ class AnnotatedMethodEntry with EqualsAndHashCode {
     );
   }
 
+  /// {@macro jetleaf_tools_annotated_method_entry}
   @override
   List<Object?> equalizedProperties() => [annotationName, className, methodName, uri];
 }
 
 // ==================================================== RUNTIME HINT ENTRY ==================================================
 
-/// A single entry representing a RuntimeHint or RuntimeHintProvider implementation.
+/// {@template jetleaf_tools_runtime_hint_entry}
+/// A single entry representing a `RuntimeHint` or `RuntimeHintProvider`
+/// implementation.
+///
+/// Runtime hints teach the AOT runtime how to materialize otherwise
+/// non-reifiable generic types. [type] records which of the two contracts the
+/// class implements so the runtime can treat it as a direct hint or as a
+/// provider that produces hints.
+///
+/// Entries are value objects and support JSON and compact binary forms.
+/// {@endtemplate}
 class RuntimeHintEntry with EqualsAndHashCode {
   /// The qualified name of the class.
   final String qualifiedName;
@@ -149,9 +200,11 @@ class RuntimeHintEntry with EqualsAndHashCode {
   /// The simple name of the class.
   final String name;
 
-  /// The type of hint: 'direct' for RuntimeHint, 'provider' for RuntimeHintProvider.
+  /// The type of hint: `direct` for `RuntimeHint`, `provider` for
+  /// `RuntimeHintProvider`.
   final String type;
 
+  /// {@macro jetleaf_tools_runtime_hint_entry}
   const RuntimeHintEntry({
     required this.qualifiedName,
     required this.name,
@@ -159,6 +212,9 @@ class RuntimeHintEntry with EqualsAndHashCode {
   });
 
   /// Creates a [RuntimeHintEntry] from a JSON map.
+  ///
+  /// Expects string values for `qualifiedName`, `name` and `type`. Missing or
+  /// mistyped entries throw.
   factory RuntimeHintEntry.fromJson(Map<String, dynamic> json) {
     return RuntimeHintEntry(
       qualifiedName: json['qualifiedName'] as String,
@@ -175,6 +231,9 @@ class RuntimeHintEntry with EqualsAndHashCode {
   };
 
   /// Serializes this entry to a compact binary format.
+  ///
+  /// Layout: `qualifiedName`, `name`, `type`, each as a length-prefixed UTF-8
+  /// string (see `_writeString`).
   List<int> serialize() {
     final bytes = <int>[];
     _writeString(bytes, qualifiedName);
@@ -184,6 +243,9 @@ class RuntimeHintEntry with EqualsAndHashCode {
   }
 
   /// Deserializes a [RuntimeHintEntry] from binary data starting at [offset].
+  ///
+  /// Reads the three strings in serialization order and returns the entry plus
+  /// the offset immediately after it. Malformed input can throw.
   static (RuntimeHintEntry, int) deserialize(List<int> data, int offset) {
     final (qualifiedName, off1) = _readString(data, offset);
     final (name, off2) = _readString(data, off1);
@@ -198,6 +260,7 @@ class RuntimeHintEntry with EqualsAndHashCode {
     );
   }
 
+  /// {@macro jetleaf_tools_runtime_hint_entry}
   @override
   List<Object?> equalizedProperties() => [qualifiedName, name, type];
 }
@@ -205,6 +268,12 @@ class RuntimeHintEntry with EqualsAndHashCode {
 // ================================================== HELPER FUNCTIONS =====================================================
 
 /// Writes a length-prefixed UTF-8 string to [bytes].
+///
+/// The length is encoded big-endian in one byte when it is below 128, and in
+/// two bytes otherwise: `0x80 | (length >> 8)` followed by `length & 0xFF`.
+/// This supports lengths up to 32767 bytes.
+///
+/// [bytes] is mutated in place; [value] is UTF-8 encoded.
 void _writeString(List<int> bytes, String value) {
   final encoded = utf8.encode(value);
   // Use variable-length encoding for string length
@@ -219,6 +288,13 @@ void _writeString(List<int> bytes, String value) {
 
 /// Reads a length-prefixed UTF-8 string from [data] starting at [offset].
 /// Returns the string and the new offset.
+///
+/// Decodes the same one/two-byte length scheme as `_writeString`, then UTF-8
+/// decodes the payload. The returned offset points immediately after the
+/// string.
+///
+/// The input is trusted: malformed data can throw `RangeError` or
+/// `FormatException`, which cache readers are expected to catch.
 (String, int) _readString(List<int> data, int offset) {
   final lengthByte = data[offset];
   int stringLength;

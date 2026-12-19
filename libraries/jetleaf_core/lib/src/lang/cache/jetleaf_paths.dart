@@ -22,16 +22,16 @@ abstract final class JetleafPaths {
   JetleafPaths._();
 
   /// The canonical workspace directory name.
-  static const String dirName = Constant.WORKSPACE_DIR_NAME;
+  static const String DIR_NAME = Constant.WORKSPACE_DIR_NAME;
 
   /// The cache directory name inside the workspace.
-  static const String cacheDirName = Constant.CACHE_DIR_NAME;
+  static const String CACHE_DIR_NAME = Constant.CACHE_DIR_NAME;
 
   /// The application cache name.
-  static const String mainDirName = Constant.MAIN_DIR_NAME;
+  static const String MAIN_DIR_NAME = Constant.MAIN_DIR_NAME;
 
   /// The test cache name.
-  static const String testDirName = Constant.TEST_DIR_NAME;
+  static const String TEST_DIR_NAME = Constant.TEST_DIR_NAME;
 
   /// Returns the canonical `.jetleaf` workspace directory.
   static Directory workspaceDir(Directory projectRoot) => Directory(p.join(projectRoot.path, Constant.WORKSPACE_DIR_NAME));
@@ -46,10 +46,10 @@ abstract final class JetleafPaths {
   static File file(Directory projectRoot, String name) => File(p.join(workspaceDir(projectRoot).path, name));
 
   /// Returns the application cache directory.
-  static Directory dir(Directory projectRoot) => Directory(p.join(workspaceDir(projectRoot).path, cacheDirName, mainDirName));
+  static Directory dir(Directory projectRoot) => Directory(p.join(workspaceDir(projectRoot).path, CACHE_DIR_NAME, MAIN_DIR_NAME));
 
   /// Returns the test cache directory.
-  static Directory testDir(Directory projectRoot) => Directory(p.join(workspaceDir(projectRoot).path, cacheDirName, testDirName));
+  static Directory testDir(Directory projectRoot) => Directory(p.join(workspaceDir(projectRoot).path, CACHE_DIR_NAME, TEST_DIR_NAME));
 
   /// Returns an application or test cache directory.
   static Directory cacheDir(Directory projectRoot, {bool forTests = false}) => forTests ? testDir(projectRoot) : dir(projectRoot);

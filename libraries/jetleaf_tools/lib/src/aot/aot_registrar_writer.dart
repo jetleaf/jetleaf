@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../cache/jetleaf_paths.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'aot_annotation_registry_writer.dart';
 import 'aot_sdk_type_registry_writer.dart';
@@ -123,6 +122,23 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     this._annotationWriter = const AotAnnotationRegistryWriter(),
   });
 
+  /// Whether [libraryUri] belongs to generated registry output that must not
+  /// be registered as an application component.
+  ///
+  /// Everything under `lib/_jetleaf/` is excluded except generated data
+  /// repository implementations: those are ordinary pods that must be
+  /// registered so they can be injected by their contract type.
+  bool _isExcludedGeneratedRegistry(String libraryUri) {
+    if (!libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
+      return false;
+    }
+    return !libraryUri.contains(
+      '/${Constant.JETLEAF_GENERATED_DIR_NAME}/'
+      '${Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME}/'
+      '${Constant.DATA_PROXY_DIR_NAME}/',
+    );
+  }
+
   /// Generates the complete modular AOT registry files under `lib/_jetleaf/` from [components].
   ///
   /// ### Orchestration Workflow:
@@ -171,7 +187,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
           !_testFileUsesAotRegistry(libraryUri, testFileUsesRegistryCache)) {
         continue;
       }
-      if (libraryUri.isNotEmpty && !libraryUri.startsWith('dart:') && !libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) && !libraryUri.endsWith('.g.dart') && !libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
+      if (libraryUri.isNotEmpty && !libraryUri.startsWith(Constant.DART_URI_PREFIX) && !libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) && !libraryUri.endsWith(Constant.GENERATED_FILE_EXTENSION) && !_isExcludedGeneratedRegistry(libraryUri)) {
         if (!libraryAliases.containsKey(libraryUri)) {
           libraryAliases[libraryUri] = 'p${libraryAliases.length}';
         }
@@ -196,14 +212,14 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
         final dartFiles = libDir
           .listSync(recursive: true)
           .whereType<File>()
-          .where((f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart') && !f.path.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/'));
+          .where((f) => f.path.endsWith(Constant.DART_FILE_EXTENSION) && !f.path.endsWith(Constant.GENERATED_FILE_EXTENSION) && !f.path.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/'));
         for (final file in dartFiles) {
           try {
             final content = file.readAsStringSync();
             final importMatches = RegExp(r"""^\s*import\s+['"](package:[^'"]+)['"]""", multiLine: true).allMatches(content);
             for (final m in importMatches) {
               final uri = m.group(1);
-              if (uri != null && !uri.endsWith('.g.dart') && !uri.contains('/src/') && !uri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/') && !libraryAliases.containsKey(uri)) {
+              if (uri != null && !uri.endsWith(Constant.GENERATED_FILE_EXTENSION) && !uri.contains('/src/') && !uri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/') && !libraryAliases.containsKey(uri)) {
                 libraryAliases[uri] = 'p${libraryAliases.length}';
               }
             }
@@ -456,19 +472,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     final facadeName = forTests ? 'test.dart' : 'main.dart';
     final facadeFile = File('${facadeDir.path}/$facadeName');
     await facadeFile.writeAsString('''
-// ---------------------------------------------------------------------------
-// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
-//
-// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
-//
-// This source file is part of the Jetleaf Framework and is protected
-// under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the Jetleaf license.
-//
-// For licensing terms, see the LICENSE file in the root of this project.
-// ---------------------------------------------------------------------------
-//
-// 🔧 Powered by Hapnium — the Dart backend engine 🍃
+${Constant.getHeader()}
 
 /// Jetleaf ${forTests ? 'test' : 'production'} artifact registry exports.
 ///
@@ -542,8 +546,8 @@ Future<Object?> _resolveConfigValue<T>(PodFactory factory, String expression, Cl
   /// - `'package:jetleaf_core/core.dart'` -> `'jetleaf_core'`
   /// - `'file:///some/path/file.dart'` -> [fallbackPackageName]
   String _extractPackageName(String libraryUri, String fallbackPackageName) {
-    if (libraryUri.startsWith('package:')) {
-      final withoutScheme = libraryUri.substring('package:'.length);
+    if (libraryUri.startsWith(Constant.PACKAGE_URI_PREFIX)) {
+      final withoutScheme = libraryUri.substring(Constant.PACKAGE_URI_PREFIX.length);
       final slashIndex = withoutScheme.indexOf('/');
       if (slashIndex > 0) {
         return withoutScheme.substring(0, slashIndex);
@@ -584,8 +588,8 @@ Future<Object?> _resolveConfigValue<T>(PodFactory factory, String expression, Cl
       for (final match in importPattern.allMatches(content)) {
         final rawImport = match.group(1);
         if (rawImport == null ||
-            rawImport.startsWith('dart:') ||
-            rawImport.startsWith('package:')) {
+            rawImport.startsWith(Constant.DART_URI_PREFIX) ||
+            rawImport.startsWith(Constant.PACKAGE_URI_PREFIX)) {
           continue;
         }
         final resolvedUri = Uri.parse(fileUri).resolve(rawImport).toString();

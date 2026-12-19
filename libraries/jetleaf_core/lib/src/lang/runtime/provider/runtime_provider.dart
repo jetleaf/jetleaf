@@ -6,8 +6,6 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../../cache/serializer/cacheable_serializer.dart';
-import '../../cache/jetleaf_paths.dart';
 import 'package:jetleaf_core/lang.dart';
 
 part '_material_library.dart';

@@ -34,7 +34,7 @@
 ///
 /// ### 🗂️ Cache Management & Scanners
 /// - [CacheableManager] — orchestrates cache invalidation, pruning, and persistence.
-/// - [CacheScanner] — reads and writes cached metadata during build phases.
+/// - [CacheableScanner] — shared read/write contract for cached metadata during build phases.
 /// - [SubClassEntry] — indexed hierarchy entry mapping parents to subclasses.
 ///
 /// ### 📁 Paths & Locations
@@ -69,17 +69,21 @@
 /// ```
 library;
 
-// Serializer (public API + helpers)
-export 'src/cache/serializer/cacheable_serializer.dart';
-export 'src/cache/serializer/helpers.dart';
+// Shared cache primitives now live in jetleaf_core.
+export 'package:jetleaf_core/cache.dart'
+    show
+        CacheableSerializer,
+        CacheSerializer,
+        CacheDiff,
+        CacheDeserializationResult,
+        IndexedLibraryMeta,
+        JetleafPaths;
 
 // Manager (public API + diff)
 export 'src/cache/manager/cacheable_manager.dart';
 
-// Scanner hierarchy (cache read/write)
-export 'src/cache/scanner/cache_scanners.dart';
+// Scanner hierarchy (shared contract, write path, read path)
+export 'src/cache/scanner/cacheable_scanner.dart';
+export 'src/cache/writer/cacheable_writer.dart';
+export 'src/cache/reader/cacheable_reader.dart';
 export 'src/cache/scanner/cache_models.dart';
-
-// Utilities
-export 'src/cache/jetleaf_paths.dart';
-export 'src/cache/models.dart';
