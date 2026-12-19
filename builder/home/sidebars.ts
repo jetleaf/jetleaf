@@ -150,6 +150,7 @@ const sidebars: SidebarsConfig = {
         'cookbook/index',
         'cookbook/data/pagination',
         'cookbook/http/file-uploads',
+        'cookbook/http/cors-csrf',
       ],
     },
     {
