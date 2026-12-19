@@ -39,6 +39,7 @@ const sidebars: SidebarsConfig = {
         'application-types/overview',
         'application-types/web',
         'application-types/cli',
+        'application-types/workers-and-batch',
       ],
     },
     {

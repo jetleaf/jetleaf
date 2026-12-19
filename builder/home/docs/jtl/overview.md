@@ -21,7 +21,7 @@ description: Render HTML and text with the Jetleaf Template Language — interpo
 
 ```yaml title="pubspec.yaml"
 dependencies:
-  jtl: ^2.1.2
+  jtl: ^2.1.0
 ```
 
 ```dart
