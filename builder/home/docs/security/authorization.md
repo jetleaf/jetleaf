@@ -87,7 +87,7 @@ Scope rules with `requestMatcher(path, {method: 'GET'})` or `requestMatchers([..
 - **CSRF** is enabled on stateful browser chains. Keep it on for cookie authentication; disable it only on token-only APIs with `csrf((csrf) => csrf.disable())`. With double-submit cookies, clients must send the CSRF cookie value in the configured header.
 - **CORS** is added when configured through `cors(...)` with a `CorsConfiguration`.
 - **Security headers** are set with `headers(SecurityHeadersConfig(...))`.
-- **Rate limiting** for filter-chain requests uses `RateLimitConfig(capacity, refillTokens, refillPeriod, trustedProxies)`. For per-method quotas, see [Rate limiting](../ecosystem/rate-limiting.md).
+- **Rate limiting** for filter-chain requests uses `RateLimitConfig(capacity: 60, refillTokens: 60, refillPeriod: Duration(minutes: 1), trustedProxies: {...})`. The constructor is all named; `maxBuckets` (10000) and a custom `keyExtractor` are also available. For per-method quotas, see [Rate limiting](../ecosystem/rate-limiting.md).
 
 ## Sessions
 
@@ -99,11 +99,11 @@ Scope rules with `requestMatcher(path, {method: 'GET'})` or `requestMatchers([..
 | Policy | Context storage | Behavior |
 | --- | --- | --- |
 | `stateless` | `NullSecurityContextRepository` | Never reads or writes a session. Use for bearer-token APIs. |
-| `never` | Session-backed, no creation | Reads an existing session only. |
-| `ifRequired` | Session-backed | Creates a session when the security context changes. |
-| `always` | Session-backed | Always creates a session. |
+| `never` | Session-backed, no creation | Uses an existing session (reads it and writes the context back), but never creates one. |
+| `ifRequired` | Session-backed | Creates a session when a non-empty security context must be saved. |
+| `always` | Session-backed | Currently behaves like `ifRequired`: the builder gives both `allowSessionCreation: true`, and the repository only creates a session when it saves a non-empty context. |
 
-Stateful policies add session-fixation protection: successful login migrates attributes to a fresh session, invalidates the old one, and issues a new `JSESSIONID` cookie.
+Non-stateless policies add session-fixation protection on any successful authentication: when a session already exists, its attributes are migrated to a fresh session, the old session is invalidated, and a new `JSESSIONID` cookie is issued (`HttpOnly`, `SameSite=Lax`, path `/`, without `Secure`). It is a no-op when there is no existing session.
 
 ## Custom filters
 
@@ -193,7 +193,7 @@ final authorities = auth.authorities;
 | Browser preflight fails | CORS is not configured or ordered | Add `cors(...)` and the right order |
 | 403 on a token API | CSRF is enabled | Disable it, or send the token |
 | Session survives logout | The session was not invalidated | Check the logout handling |
-| Context is null in background work | No context bound outside a request | Use `SecurityContextHolder.runWithContext` |
+| Authentication is null in background work | No context bound outside a request | Use `SecurityContextHolder.runWithContext` |
 | Role hierarchy is ignored | It was not passed to the chain | Add `..roleHierarchy(...)` |
 
 For the error response itself see [Error handling](../web/error-handling.md), and for the filters around this chain see [Middleware](../web/middleware.md).

@@ -266,7 +266,7 @@ The session policy chooses the context repository: `stateless` uses `NullSecurit
 
 ```dart
 await SecurityContextHolder.runWithContext(() async {
-  SecurityContextHolder.getContext().authentication = auth;
+  SecurityContextHolder.setContext(SecurityContext(auth));
   await doWork();
 });
 ```

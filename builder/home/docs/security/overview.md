@@ -106,7 +106,7 @@ Session management is per chain: `stateless`, `never`, `ifRequired` or `always`.
 - A bearer-token API is usually `stateless` with CSRF disabled.
 - A browser app with cookie authentication needs a session policy that allows the session, CSRF enabled, and CORS configured for the client origin.
 
-CORS and CSRF are disabled by default in the web layer. Enabling them without configuring them is not protection.
+CORS is disabled until configured. CSRF protection, by contrast, is enabled by default on every chain, so token-only APIs usually disable it explicitly. Enabling either without configuring it is not protection.
 
 Read [Authorization](./authorization.md) for chains, URL rules, protection filters, sessions, custom filters and entry points.
 

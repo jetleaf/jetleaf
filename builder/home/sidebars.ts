@@ -89,6 +89,7 @@ const sidebars: SidebarsConfig = {
         'ecosystem/caching',
         'ecosystem/rate-limiting',
         'ecosystem/monitoring',
+        'ecosystem/dart-and-flutter',
       ],
     },
     {
