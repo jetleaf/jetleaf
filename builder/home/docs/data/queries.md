@@ -10,11 +10,17 @@ Jetleaf supports two ways to define queries on a repository:
 1. **Derived queries** — the method name itself describes the predicate, ordering, and result limit.
 2. **Declared queries** — annotate the method with `@Query`, written in JQL (Jetleaf Query Language) or native SQL/document syntax.
 
+## How a method becomes a statement
+
+When a repository method is invoked, the proxy hands its name and arguments to the query engine. The name is parsed into a query model: subject, predicate tree, ordering and limit. A `@Query` method skips parsing and uses the declared statement, in JQL or native form.
+
+The [dialect](./dialects.md) renders the model into a statement with placeholders, the arguments are bound, the client executes it, and rows are mapped to the declared return type. Derived queries are resolved at build time, so a name that cannot be parsed is a build error rather than a runtime surprise.
+
 ## Derived queries
 
 A derived query starts with a subject keyword, followed by the predicate and optional ordering or limiting clauses:
 
-```dart
+```dart title="lib/user_repository.dart"
 Future<User?> findByEmail(String email) async => query();
 Future<List<User>> findByLastNameAndFirstName(String lastName, String firstName) async => queryList();
 Future<List<User>> findByAgeGreaterThanEqualAndActiveTrue(int minAge) async => queryList();
@@ -64,7 +70,7 @@ Derived query parameters bind positionally to predicate parts in the order they 
 
 JQL is a compact, portable query syntax for declared queries. It deliberately supports only entity mapping, conditions, ordering, and basic aggregates:
 
-```dart
+```dart title="lib/user_repository.dart"
 @Query('SELECT u FROM User u WHERE u.lastName = :name ORDER BY u.firstName ASC')
 Future<List<User>> findOrdered(@Param('name') String name) async => queryList();
 
@@ -89,7 +95,7 @@ JQL intentionally does not support joins or engine-specific functions. When a qu
 
 Set `nativeQuery: true` to send the statement to the engine with parameters bound:
 
-```dart
+```dart title="lib/user_repository.dart"
 @Query(
   'SELECT * FROM users WHERE email_address = :email',
   nativeQuery: true,
@@ -109,7 +115,7 @@ Use the placeholder style supported by your dialect or let the binder normalize 
 
 Annotate `INSERT`, `UPDATE`, and `DELETE` declared queries with `@Modifying()`:
 
-```dart
+```dart title="lib/user_repository.dart"
 @Modifying(clearAutomatically: true)
 @Query(
   'UPDATE User u SET u.active = :active WHERE u.email = :email',
@@ -128,9 +134,29 @@ Future<int> updateActive(
 
 `@Param('name')` binds a method argument to a `:name` placeholder in a `@Query` statement. Each parameter in the declaration needs a matching placeholder and unique name. Parameters can be optional when the query uses them in a nullable-safe way.
 
+## Projections
+
+A native query can return a subset of columns instead of an entity. Return `Map<String, Object?>`, a Dart record, or a projection class whose fields match the selected columns.
+
+Entity returns use the entity metadata and its type converters. Projections do not: the column names and Dart types must match what the query selects.
+
 ## Reading query results
 
 - Return `T?` for a single optional result, `T` when missing rows should error, or `List<T>` / `Set<T>` for collections.
 - Use `query()` for single values, `queryList()` for lists, and `queryIterable()` for lazy iterables where supported.
 - Entity rows are mapped using `EntityRowMapper` and the entity's `TypeConverter`s.
 - Return `Map<String, Object?>` or a Dart record/projection class when you need a subset of columns from a native query.
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Method cannot be derived | A typo or an unsupported operator | Rename it or use `@Query` |
+| Argument count mismatch | `Between` or `In` consumes a different number of arguments | Match the method signature to the grammar |
+| Cast error when reading | The return type does not match the selected rows | Correct the return type |
+| Injection risk | Input interpolated into SQL text | Bind it with `@Param` |
+| Modifying query returns 0 | No transaction, or the filter matched nothing | Wrap it in `@Transactional` and check the predicate |
+| Stale data after an update | Tracked state not cleared | `@Modifying(clearAutomatically: true)` |
+| JQL join fails | JQL does not support joins | Write a native query |
+
+For the entity side see [Entities](./entities.md), and for the transaction boundary around modifying queries see [Transactions](./transactions.md).
