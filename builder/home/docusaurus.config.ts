@@ -14,6 +14,8 @@ const config: Config = {
   projectName: 'jetleaf',
 
   onBrokenLinks: 'throw',
+
+  clientModules: ['./src/clientModules/d3Transition.js'],
   onBrokenAnchors: 'warn',
 
   markdown: {

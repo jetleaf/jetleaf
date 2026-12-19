@@ -48,17 +48,17 @@ void main(List<String> args) async {
 
 ## How an application boots
 
-```mermaid
-flowchart TD
-    A["main()"] --> B["Load args, environment, profiles"]
-    B --> C["Scan components"]
-    C --> D["Register pod definitions"]
-    D --> E["Create singletons"]
-    E --> F["Start web server and runners"]
-    F --> G["Publish ready events"]
-    G --> H["Serve traffic"]
-    H --> I["Close context"]
-```
+<div class="boot-sequence">
+  <div class="boot-step"><span class="boot-index">01</span><div><strong>main()</strong><p>Entry point starts</p></div></div>
+  <div class="boot-step"><span class="boot-index">02</span><div><strong>Load environment</strong><p>Arguments, profiles, properties</p></div></div>
+  <div class="boot-step"><span class="boot-index">03</span><div><strong>Scan components</strong><p>Generated metadata is read</p></div></div>
+  <div class="boot-step"><span class="boot-index">04</span><div><strong>Register pods</strong><p>Definitions and conditions</p></div></div>
+  <div class="boot-step"><span class="boot-index">05</span><div><strong>Create singletons</strong><p>Wiring and post-construct</p></div></div>
+  <div class="boot-step"><span class="boot-index">06</span><div><strong>Start server and runners</strong><p>Web, CLI or worker</p></div></div>
+  <div class="boot-step"><span class="boot-index">07</span><div><strong>Publish ready</strong><p>Ready events and hooks</p></div></div>
+  <div class="boot-step"><span class="boot-index">08</span><div><strong>Serve traffic</strong><p>Requests or scheduled work</p></div></div>
+  <div class="boot-step"><span class="boot-index">09</span><div><strong>Close context</strong><p>Pre-destroy and cleanup</p></div></div>
+</div>
 
 Read [AOT compilation](./core-concepts/aot.md) for the mechanics behind component scanning and generated registries, or start with the [installation guide](./getting-started/installation.md).
 
