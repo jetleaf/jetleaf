@@ -35,6 +35,7 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'web/overview' },
       items: [
         'web/overview',
+        'web/http-primitives',
         'web/controllers',
         'web/request-handling',
         'web/responses',

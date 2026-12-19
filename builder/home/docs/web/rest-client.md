@@ -5,7 +5,7 @@ description: Make outbound HTTP calls with the injected RestClient, fluent Reque
 
 # REST client
 
-`jetleaf_web` includes a non-blocking HTTP client for calling other services: `RestClient`. An auto-configured `DefaultRestClient` pod is available for injection whenever `jetleaf_web` is on the classpath and no other `RestClient` pod exists.
+`jetleaf_web` includes a non-blocking HTTP client for calling other services: `RestClient`. An auto-configured `RestClient` pod backed by `DefaultRestClient` is available for injection whenever `jetleaf_web` is on the classpath and no other `RestClient` pod exists.
 
 ```dart title="lib/user_directory.dart"
 import 'dart:convert';
@@ -32,6 +32,8 @@ class UserDirectory {
 ## The client stack
 
 `RestClient` is the interface. `DefaultRestClient` is the auto-configured implementation, built from `RestConfig`. Interceptors wrap each request, and the transport performs the HTTP exchange and returns a `RestHttpResponse`.
+
+The package has two layers. `rest/` holds the interfaces and value types: `RestClient`, `RequestSpec`, `RestHttpRequest`, `RestHttpResponse`, `ResponseExtractor`, `RestInterceptor` and `RestExecutor`. `io_rest/` holds the `dart:io` implementation: `DefaultRestClient`, `DefaultRestExecutor`, `IoRestHttpRequest`, `IoRestHttpResponse` and `RestConfig`.
 
 Because the client is a pod, every layer is replaceable: register your own `RestClient`, your own `RestConfig`, or your own interceptors. Register a custom client with `@Primary` when more than one exists.
 
@@ -113,7 +115,7 @@ The three extractors serve different needs:
 
 - `execute(extractor)` returns whatever the extractor returns. Use it when the body is the only thing you care about.
 - `exchange(extractor)` returns a `ResponseBody<T>` with the status, headers and decoded body. Use it when the status changes the meaning of the body.
-- `stream()` returns the body as a stream. Use it for large or incremental responses.
+- `stream(extractor)` returns a single-element `Stream` of the extracted value. For a large or incremental body, read `response.getBody()` directly instead.
 
 If a non-2xx response is already exceptional for your caller, `execute` plus a throw is simpler. If the caller must branch on `404` versus `500`, `exchange` keeps that information.
 
@@ -125,12 +127,15 @@ The client returns every HTTP response rather than throwing on 4xx/5xx, so you d
 final result = await _client
     .get()
     .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
-    .exchange((res) async => StockLevel.fromJson(await res.json()));
+    .exchange((res) async {
+      final text = await res.getBody().readAsString();
+      return StockLevel.fromJson(jsonDecode(text));
+    });
 
 if (result.status != HttpStatus.OK) {
   throw ServiceUnavailableException('Inventory service returned ${result.status.getCode()}');
 }
-return result.body!;
+return result.getBody()!;
 ```
 
 Network failures throw exceptions from the transport layer. Combine the client with [`@Retryable`](../ecosystem/retry.md) for transient faults and with a circuit-breaker pattern in the calling service for sustained failures.
@@ -151,12 +156,15 @@ Future<StockLevel> stockFor(String sku) async {
   final result = await _client
       .get()
       .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
-      .exchange((res) async => StockLevel.fromJson(await res.json()));
+      .exchange((res) async {
+        final text = await res.getBody().readAsString();
+        return StockLevel.fromJson(jsonDecode(text));
+      });
 
   if (result.status != HttpStatus.OK) {
     throw UpstreamUnavailableException(result.status.getCode());
   }
-  return result.body!;
+  return result.getBody()!;
 }
 ```
 
@@ -169,7 +177,7 @@ Register interceptors on a `RestClient` to add auth tokens, tracing headers, or 
 ```dart title="lib/internal_client_config.dart"
 @Configuration()
 class InternalClientConfig {
-  @Pod('directoryClient')
+  @Pod(value: 'directoryClient')
   RestClient directoryClient(RestConfig config) {
     return DefaultRestClient(config)
       ..withMappedHeaders({
@@ -184,7 +192,17 @@ class InternalClientConfig {
 }
 ```
 
-An interceptor implements `RestInterceptor` and can inspect or modify requests before execution and observe responses afterward.
+An interceptor implements `RestInterceptor`, with three hooks:
+
+```dart
+Future<void> beforeExecution(RestHttpRequest request);
+Future<void> aroundExecution(RestHttpRequest request);
+Future<void> afterExecution(RestHttpResponse response);
+```
+
+All `beforeExecution` hooks run first, then the body is written, then all `aroundExecution` hooks, then the request executes (unless an interceptor already produced a response), then all `afterExecution` hooks, and finally the extractor runs.
+
+`withInterceptors(...)` and `withHeaders(...)` replace the current configuration, while `withMappedHeaders(...)` and `withHeaderBuilder(...)` add to it.
 
 ## Low-level configuration
 
@@ -197,7 +215,7 @@ const RestConfig(
   autoUncompress: true,
   userAgent: 'OrdersService/1.0',
   maxConnectionsPerHost: 8,
-  encodingDecoder: Utf8EncodingDecoder(),
+  encodingDecoder: BasicEncodingDecoder(),
 )
 ```
 
@@ -208,7 +226,7 @@ const RestConfig(
 | `autoUncompress` | `true` | Decompress gzip/deflate responses. |
 | `userAgent` | HTTP client default | `User-Agent` header sent with requests. |
 | `maxConnectionsPerHost` | `6` | Parallel connection cap per host. |
-| `encodingDecoder` | required | Decodes response bodies from bytes. |
+| `encodingDecoder` | required | Decodes response bodies from bytes. `BasicEncodingDecoder` handles UTF-8/ASCII/latin-1; `Base64EncodingDecoder` is the other built-in. |
 
 When you only need the auto-configured client, inject `RestClient`. Register your own `RestClient` pod (with `@Primary` if multiple) to customize defaults.
 

@@ -19,8 +19,8 @@ That relationship matters:
 - The server is a component of the application context, not a separate process.
 - Web configuration comes from the same environment and profiles as the rest of the app.
 - Web components are pods with the same scopes and lifecycle hooks.
-- Server startup and shutdown follow the context lifecycle, including graceful shutdown.
-- The dispatcher publishes server events on the application event bus.
+- Server startup and shutdown follow the context lifecycle.
+- The server publishes lifecycle events (`ServerStartingEvent`, `ServerStartedEvent`, `ServerStoppingEvent`, `ServerStoppedEvent`) on the application event bus; the dispatcher publishes `HttpUpgradedEvent` for protocol upgrades.
 
 ## Architecture at a glance
 
@@ -45,9 +45,9 @@ The web subsystem is a pipeline. Each part has one job.
 
 ## The HTTP server
 
-The server runtime is built around `WebServer` and `WebServerFactory`. The default implementation, `IoWebServer` through `IoWebServerFactory`, binds `server.host` and `server.port` from the environment and serves requests through the `ServerDispatcher`. It also exposes its bound URI, which is how tests start an app on port 0 and discover the chosen port.
+The server runtime is built around `WebServer` and `WebServerFactory`. The default implementation, `IoWebServer` through `IoWebServerFactory`, binds `server.host` and `server.port` from the environment and serves requests through the `ServerDispatcher`. After startup it exposes its bound URI through `getUri()` (it returns `null` before `start()`), which is how tests start an app on port 0 and discover the chosen port.
 
-The server participates in the application lifecycle. It starts when the context is ready, and on shutdown it stops accepting connections, drains in-flight work, and releases the socket as part of the context's orderly close.
+The server participates in the application lifecycle. It starts during context startup, and on shutdown it publishes a stopping event, closes the underlying `HttpServer` with `force: true`, runs an optional shutdown callback, and publishes a stopped event. Because the close is forced, in-flight requests are not drained; finish critical work before the context closes if that matters to you.
 
 Web-specific infrastructure is registered by auto-configuration. `ServerContext`, the dispatcher, the multipart resolver, the message converters, the handler mapping and the server factory are pods, and each can be replaced with your own definition when the defaults are wrong.
 
@@ -187,13 +187,13 @@ jetleaf:
 | --- | --- | --- |
 | `server.host` | `localhost` | Bind address. |
 | `server.port` | `8080` | TCP port. |
-| `server.context-path` | `/` | Prefix for every route. |
+| `server.context-path` | `/` (web environment) | Prefix for every route. `ServerContext.SERVER_CONTEXT_PATH` itself is `""`; the standard web environment supplies `/`. |
 | `jetleaf.web.cors.enabled` | `false` | Enable the CORS filter. |
 | `jetleaf.web.csrf.enabled` | `false` | Enable CSRF enforcement. |
 | `jetleaf.web.multipart.max.upload.size` | 50 MB | Whole multipart request. |
 | `jetleaf.web.multipart.max.upload.size.per.file` | 10 MB | One file part. |
 
-CORS and CSRF are opt-in because their correct configuration depends on the deployment. Enable CORS deliberately for browser clients, and CSRF for cookie-based sessions.
+CORS and CSRF are opt-in because their correct configuration depends on the deployment. Enable CORS deliberately for browser clients, and CSRF for cookie-based sessions. The multipart page lists the remaining upload properties, and middleware covers the CORS and CSRF keys in detail.
 
 ## AOT and generated infrastructure
 

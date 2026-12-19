@@ -21,6 +21,22 @@ import 'package:jetleaf_validation/jetleaf_validation.dart';
 
 `ValidationAutoConfiguration` registers the `ValidationFactory` pod and activates interception for `@Validated`, `@Valid`, and constraint annotations. Run `jl build` after changing annotations so generated metadata includes them.
 
+## Three ways validation runs
+
+- **At the web boundary.** A `@RequestBody` parameter marked `@Validated()` is validated during argument resolution, before the controller method runs.
+- **On a service method.** `@Validated()` on a method or parameter is intercepted by a generated proxy.
+- **Programmatically.** `ValidationFactory().validate(...)` returns a report you can inspect.
+
+All three use the same constraints and produce the same report.
+
+## How the pieces fit
+
+Constraint annotations become metadata during `jl build`. At runtime the validator reads that metadata, runs each constraint's `ConstraintValidator`, and collects violations into a `ValidationReport`. It either returns the report or throws `ConstraintViolationException`.
+
+Groups filter which constraints run. `@Valid` decides whether nested objects are visited. A constraint with no group belongs to `DefaultGroup`.
+
+Because the metadata is generated, a newly added constraint needs a rebuild before it is enforced.
+
 ## Constraints
 
 | Annotation | Applies to | Passes when |
@@ -40,7 +56,7 @@ import 'package:jetleaf_validation/jetleaf_validation.dart';
 
 Every constraint accepts `message:` to override its default message and `groups:` to assign validation groups:
 
-```dart
+```dart title="lib/create_user.dart"
 class CreateUser {
   @NotBlank()
   String name;
@@ -73,7 +89,7 @@ class CreateUser {
 
 `@Validated` marks a method or parameter for interception:
 
-```dart
+```dart title="lib/user_service.dart"
 @Service()
 class UserService {
   @Validated()
@@ -100,7 +116,7 @@ In `jetleaf_web`, request-body DTOs with constraints are validated during argume
 
 By default validation does not recurse into nested objects. Annotate a field or parameter with `@Valid()` to cascade validation to the nested object's constraints:
 
-```dart
+```dart title="lib/order_request.dart"
 class OrderRequest {
   @Valid()
   @NotNull()
@@ -128,7 +144,7 @@ class ShippingAddress {
 
 Groups let one model carry different rules for different operations. Pass group classes to `@Validated` or set `groups:` on a constraint:
 
-```dart
+```dart title="lib/account.dart"
 final class CreateGroup {}
 final class UpdateGroup {}
 
@@ -158,7 +174,7 @@ Constraints without explicit groups belong to `DefaultGroup`. When a validation 
 
 `ValidationFactory` is the validator pod (`jetleaf.validation.factory`). You can validate programmatically:
 
-```dart
+```dart title="lib/account_validator.dart"
 final validator = ValidationFactory();
 final report = validator.validate(user, Class<User>(), {ClassType<CreateGroup>()});
 
@@ -173,7 +189,7 @@ final emailErrors = report.getViolationsForProperty('email');
 
 When a `@Validated` method is intercepted, a failed report is thrown as `ConstraintViolationException` with the `report` property. In a service or advice handler:
 
-```dart
+```dart title="lib/user_service.dart"
 try {
   await _users.register(draft);
 } on ConstraintViolationException catch (e) {
@@ -188,7 +204,7 @@ try {
 
 Define an annotation by extending `WhenValidating`, then implement a `ConstraintValidator<Annotation, ValueType>` and attach it with `@Constraint([...])`:
 
-```dart
+```dart title="lib/strong_password.dart"
 @Target({TargetKind.field, TargetKind.parameter})
 @Constraint([StrongPasswordConstraintValidator()])
 final class StrongPassword extends WhenValidating {
@@ -210,3 +226,17 @@ final class StrongPasswordConstraintValidator
 Use `@StrongPassword()` on fields or method parameters like any built-in constraint. Validators should be stateless and thread-safe. `message` supports property interpolation such as `{min}` and `{max}` through `getMessage(properties)`.
 
 `@Constraint` takes a list of validators. Built-in constraints and custom annotations can each carry multiple validators when one rule needs several checks.
+
+## Common failures
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Validation never runs | No `@Validated()`, or a stale build | Add it and run `jl build` |
+| Nested fields are skipped | No `@Valid()` on the field | Add `@Valid()` |
+| Group constraints are ignored | The wrong group was passed | Pass the group to `@Validated` |
+| `null` passes `@Email` | `null` is valid unless required | Combine with `@NotNull()` |
+| A custom validator is not called | `@Constraint` is missing | Attach the validator |
+| `500` instead of `400` or `422` | No advice handler for the exception | Add an `@ExceptionHandler` |
+| Constraints do nothing on a self-call | The proxy was bypassed | Call through another pod |
+
+For the HTTP side see [Request handling](../web/request-handling.md), and for the error response see [Error handling](../web/error-handling.md).

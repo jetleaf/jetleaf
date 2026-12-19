@@ -118,7 +118,7 @@ Read [JWT](./jwt.md) and [OAuth2 and OIDC](./oauth2-oidc.md).
 
 ## AOT and generated proxies
 
-Method security, transactional, caching and retry interception all depend on generated proxies. A class must be proxyable, and `jl build` must run after annotations change. A `@PreAuthorize` that appears to be ignored is usually a missing proxy or a stale build, not a bad expression. See [AOT compilation](../core-concepts/aot.md) and [proxy generation](/guides/guide/proxy-generation).
+Method security, transactional, caching and retry interception all depend on generated proxies. A class must be proxyable, and `jl build` must run after annotations change. A `@PreAuthorize` that appears to be ignored is usually a missing proxy or a stale build, not a bad expression. See [AOT compilation](../core-concepts/aot.md), which covers proxy generation.
 
 ## What can go wrong
 
