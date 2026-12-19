@@ -144,6 +144,14 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Deployment',
+      link: { type: 'doc', id: 'deployment/configuration' },
+      items: [
+        'deployment/configuration',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Reference',
       link: { type: 'doc', id: 'reference/annotations' },
       items: [
