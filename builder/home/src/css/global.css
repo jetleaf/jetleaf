@@ -158,48 +158,50 @@
 }
 
 
-/* Boot sequence block grid (docs/intro.md) */
+/* Boot sequence diagram (docs/intro.md) */
 
-.boot-sequence {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
+.boot-diagram {
+  overflow-x: auto;
   margin: 1.5rem 0;
 }
 
-.boot-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.9rem;
-  border: 1px solid var(--jl-border);
-  background: var(--jl-canvas);
-}
-
-.boot-index {
-  font-family: var(--jl-font-mono);
-  font-size: 0.66rem;
-  color: var(--jl-primary);
-  padding-top: 0.2rem;
-}
-
-.boot-step strong {
+.boot-diagram svg {
   display: block;
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+
+.boot-node {
+  fill: var(--jl-canvas);
+  stroke: var(--jl-border);
+  stroke-width: 1;
+}
+
+.boot-node-index {
+  fill: var(--jl-primary);
+  font-family: var(--jl-font-mono);
+  font-size: 10px;
+}
+
+.boot-node-text {
+  fill: var(--jl-text);
   font-family: var(--jl-font-display-family);
-  font-size: 0.86rem;
-  color: var(--jl-text);
-  margin-bottom: 0.15rem;
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.boot-step p {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--jl-text-muted);
+.boot-node-sub {
+  fill: var(--jl-text-muted);
+  font-family: var(--jl-font-mono);
+  font-size: 10.5px;
 }
 
-@media (max-width: 700px) {
-  .boot-sequence {
-    grid-template-columns: 1fr;
-  }
+.boot-edge {
+  stroke: var(--jl-border-strong);
+  stroke-width: 1;
+}
+
+.boot-arrowhead {
+  fill: var(--jl-border-strong);
 }
