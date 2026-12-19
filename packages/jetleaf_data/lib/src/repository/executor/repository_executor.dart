@@ -52,6 +52,17 @@ import '../../../repository.dart';
 /// receives the [Repository] it operates on, so one executor can serve many
 /// repositories.
 ///
+/// ### Implementation contract
+/// - Every method receives the [Repository] it acts on. Do not cache one
+///   repository inside the executor; one executor serves many.
+/// - Calls must be safe to run concurrently for different repositories.
+/// - Absent data is not an error: return `null`, an empty iterable, `false`
+///   or `0` instead of throwing.
+/// - Results are entity instances of the repository's entity type, not raw
+///   rows.
+/// - `T` is the entity type, `ID` the identifier type, and `S` a subtype of
+///   `T` preserved by the save methods.
+///
 /// ### Error handling
 /// The defaults never throw. An implementation that talks to a store should
 /// report failures as a `DataAccessException` subtype rather than a raw driver
@@ -103,6 +114,10 @@ abstract class RepositoryExecutor {
   /// ```dart
   /// final user = await executor.execute<User>(users);
   /// ```
+  ///
+  /// ### See Also
+  /// - [executeIterable] for methods that return several rows.
+  /// - [Repository.query], the API that calls this method.
   Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async => null;
 
   /// Executes the current repository invocation and returns multiple results
@@ -117,6 +132,15 @@ abstract class RepositoryExecutor {
   /// ### Returns
   /// An iterable of results, empty when there is no invocation or no result.
   /// The default returns an empty iterable.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final users = await executor.executeIterable<User>(users);
+  /// ```
+  ///
+  /// ### See Also
+  /// - [execute] for single-result methods.
+  /// - [Repository.queryIterable], the API that calls this method.
   Future<Iterable<T>> executeIterable<T>([Repository<dynamic, dynamic>? repository]) async => const [];
 
   /// Finds an entity by its [id].
@@ -128,6 +152,11 @@ abstract class RepositoryExecutor {
   /// ### Returns
   /// The matching entity, or `null` when none exists. The default returns
   /// `null`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final user = await executor.findById<User, String>('user-1', users);
+  /// ```
   Future<T?> findById<T, ID>(ID id, Repository<T, ID> repository) async => null;
 
   /// Finds a single entity by a given [property].
@@ -141,6 +170,16 @@ abstract class RepositoryExecutor {
   ///
   /// ### Returns
   /// The first matching entity, or `null`. The default returns `null`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final user = await executor.findByProperty<User, String>(
+  ///   'email',
+  ///   false,
+  ///   users,
+  ///   'ada@example.com',
+  /// );
+  /// ```
   Future<T?> findByProperty<T, ID>(String property, bool ignoreCase, Repository<T, ID> repository, [Object? value]) async => null;
 
   /// Checks whether an entity with the given [id] exists.
@@ -151,6 +190,13 @@ abstract class RepositoryExecutor {
   ///
   /// ### Returns
   /// `true` when a matching entity exists. The default returns `false`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// if (await executor.existsById<User, String>('user-1', users)) {
+  ///   // present
+  /// }
+  /// ```
   Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) async => false;
 
   /// Retrieves all entities from [repository].
@@ -158,6 +204,15 @@ abstract class RepositoryExecutor {
   /// ### Returns
   /// An iterable of every entity, empty when the repository is empty. The
   /// default returns an empty iterable.
+  ///
+  /// ### Behavior
+  /// The result is unbounded. Implementations may return rows in storage
+  /// order; use [findAllSorted] or [findPage] when order or size matters.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final all = await executor.findAll<User, String>(users);
+  /// ```
   Future<Iterable<T>> findAll<T, ID>(Repository<T, ID> repository) async => const [];
 
   /// Retrieves all entities matching [ids].
@@ -169,6 +224,14 @@ abstract class RepositoryExecutor {
   ///
   /// ### Returns
   /// An iterable of matching entities. The default returns an empty iterable.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final some = await executor.findAllById<User, String>(
+  ///   ['user-1', 'user-2'],
+  ///   users,
+  /// );
+  /// ```
   Future<Iterable<T>> findAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async => const [];
 
   /// Returns the total number of entities in [repository].
@@ -176,6 +239,11 @@ abstract class RepositoryExecutor {
   /// ### Returns
   /// The row count. The default returns `0`, which is indistinguishable from
   /// an empty repository.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final total = await executor.getCount<User, String>(users);
+  /// ```
   Future<int> getCount<T, ID>(Repository<T, ID> repository) async => 0;
 
   /// Saves [entity] to [repository].
@@ -190,6 +258,15 @@ abstract class RepositoryExecutor {
   ///
   /// ### Type parameters
   /// [S] keeps the caller's concrete entity type.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final saved = await executor.save<User, String, User>(user, users);
+  /// ```
+  ///
+  /// ### See Also
+  /// - [saveAll] for a collection.
+  /// - [saveAndFlush] when the write must reach the store immediately.
   Future<S> save<T, ID, S extends T>(S entity, Repository<T, ID> repository) async => entity;
 
   /// Saves multiple [entities] to [repository].
@@ -197,18 +274,35 @@ abstract class RepositoryExecutor {
   /// ### Returns
   /// The saved entities. The default returns an empty iterable and persists
   /// nothing.
+  ///
+  /// ### Behavior
+  /// Implementations should preserve the iteration order of [entities]. Saving
+  /// is not necessarily atomic; wrap it in a transaction when the whole set
+  /// must succeed or fail together.
   Future<Iterable<S>> saveAll<T, ID, S extends T>(Iterable<S> entities, Repository<T, ID> repository) async => const [];
 
   /// Flushes pending changes for [repository].
   ///
   /// Call this when buffered writes must reach the store before the next read
   /// or before the surrounding transaction ends. The default does nothing.
+  ///
+  /// ### See Also
+  /// - [saveAndFlush] and [saveAllAndFlush], which call it after saving.
   Future<void> flush<T, ID>(Repository<T, ID> repository) async {}
 
   /// Saves [entity] and flushes immediately.
   ///
+  /// ### Returns
+  /// The saved instance, as returned by [save].
+  ///
+  /// ### Behavior
   /// The default implementation calls [save] and then [flush], returning the
   /// saved instance. Override it when the store can make the pair atomic.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final saved = await executor.saveAndFlush<User, String, User>(user, users);
+  /// ```
   Future<S> saveAndFlush<T, ID, S extends T>(S entity, Repository<T, ID> repository) async {
     final saved = await save<T, ID, S>(entity, repository);
     await flush<T, ID>(repository);
@@ -217,8 +311,20 @@ abstract class RepositoryExecutor {
 
   /// Saves [entities] and flushes immediately.
   ///
+  /// ### Returns
+  /// The saved entities as a [List], in iteration order.
+  ///
+  /// ### Behavior
   /// The default implementation calls [saveAll], flushes and returns the
   /// results as a [List]. Override it when the store can make the pair atomic.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final saved = await executor.saveAllAndFlush<User, String, User>(
+  ///   [ada, grace],
+  ///   users,
+  /// );
+  /// ```
   Future<List<S>> saveAllAndFlush<T, ID, S extends T>(Iterable<S> entities, Repository<T, ID> repository) async {
     final saved = List<S>.from(await saveAll<T, ID, S>(entities, repository));
     await flush<T, ID>(repository);
@@ -229,49 +335,99 @@ abstract class RepositoryExecutor {
   ///
   /// The default does nothing. Implementations should treat an unknown id as a
   /// no-op rather than an error.
+  ///
+  /// ### See Also
+  /// - [deleteEntity] when you already hold the entity.
+  /// - [deleteAllById] for several ids in one statement.
   Future<void> deleteById<T, ID>(ID id, Repository<T, ID> repository) async {}
 
   /// Deletes [entity].
   ///
   /// The default does nothing. Implementations typically require the entity's
   /// identifier and may check an optimistic-lock version.
+  ///
+  /// ### See Also
+  /// - [deleteById] when you only have the identifier.
+  /// - [deleteAllEntities] for a collection.
   Future<void> deleteEntity<T, ID>(T entity, Repository<T, ID> repository) async {}
 
   /// Deletes every entity whose id is in [ids].
   ///
   /// The default does nothing. Implementations usually issue one statement for
   /// the whole set.
+  ///
+  /// ### See Also
+  /// - [deleteAllEntities] for entity instances.
+  /// - [deleteAllInBatch] for a single-statement delete by entity.
   Future<void> deleteAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async {}
 
   /// Deletes each entity in [entities].
   ///
   /// The default does nothing. Implementations usually delete them one at a
   /// time; [deleteAllInBatch] is the single-statement variant.
+  ///
+  /// ### See Also
+  /// - [deleteAllInBatch] for a batch delete by identifier.
+  /// - [deleteAll] for every entity.
   Future<void> deleteAllEntities<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
   /// Deletes [entities] in a single batch statement.
   ///
   /// The default does nothing. Implementations remove rows by identifier, so
   /// entities without an identifier are typically skipped.
+  ///
+  /// ### See Also
+  /// - [deleteAllEntities] for the entity-by-entity variant.
+  /// - [deleteAllById] when you only have identifiers.
   Future<void> deleteAllInBatch<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
   /// Deletes all entities managed by [repository].
   ///
   /// The default does nothing. Implementations should treat this as removing
   /// every row or document, not as deleting a supplied collection.
+  ///
+  /// **Warning:** this is destructive and cannot be undone.
+  ///
+  /// ### See Also
+  /// - [deleteAllEntities] to delete a known collection.
+  /// - [deleteAllById] or [deleteAllInBatch] to delete by identifier.
   Future<void> deleteAll<T, ID>(Repository<T, ID> repository) async {}
 
   /// Returns all entities sorted according to [sort].
   ///
+  /// ### Parameters
+  /// - [sort]: the ordering to apply.
+  /// - [repository]: the repository to read from.
+  ///
   /// ### Returns
   /// Every entity in the requested order. The default returns an empty
   /// iterable.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final byName = await executor.findAllSorted<User, String>(
+  ///   Sort.by([SortOrder.asc('name')]),
+  ///   users,
+  /// );
+  /// ```
   Future<Iterable<T>> findAllSorted<T, ID>(Sort sort, Repository<T, ID> repository) async => const [];
 
   /// Returns a page of entities according to [pageable].
   ///
+  /// ### Parameters
+  /// - [pageable]: the zero-based page number, page size and sort.
+  /// - [repository]: the repository to read from.
+  ///
   /// ### Returns
   /// A page with the requested content and totals. The default returns
   /// [Page.empty].
+  ///
+  /// ### Example
+  /// ```dart
+  /// final page = await executor.findPage<User, String>(
+  ///   PageRequest.of(0, 20, Sort.by([SortOrder.asc('email')])),
+  ///   users,
+  /// );
+  /// ```
   Future<Page<T>> findPage<T, ID>(Pageable pageable, Repository<T, ID> repository) async => Page.empty();
 }

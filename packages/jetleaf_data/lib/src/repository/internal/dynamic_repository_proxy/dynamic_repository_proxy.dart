@@ -14,23 +14,25 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../dialect/database_dialect.dart';
-import '../../dialect/document_dialect.dart';
-import '../../dialect/sql_dialect.dart';
-import '../../driver/database_client.dart';
-import '../../driver/entity_row_mapper.dart';
-import '../../exception/data_access_exception.dart';
-import '../../mapping/entity_metadata.dart';
-import '../../paging/page_request.dart';
-import '../../paging/pageable.dart';
-import '../../paging/simple_page.dart';
-import '../../paging/sort.dart';
-import '../../query/parameter_binder.dart';
-import '../../query/part_tree.dart';
-import '../../query/query_criteria.dart';
-import '../../query/query_method.dart';
-import '../../transaction/zone_transaction_holder.dart';
-import 'simple_jetleaf_repository.dart';
+import '../../../dialect/database_dialect.dart';
+import '../../../dialect/document_dialect.dart';
+import '../../../dialect/sql_dialect.dart';
+import '../../../driver/database_client.dart';
+import '../../../driver/entity_row_mapper.dart';
+import '../../../exception/data_access_exception.dart';
+import '../../../mapping/entity_metadata.dart';
+import '../../../paging/page_request.dart';
+import '../../../paging/pageable.dart';
+import '../../../paging/simple_page.dart';
+import '../../../paging/sort.dart';
+import '../../../query/parameter_binder.dart';
+import '../../../query/part_tree.dart';
+import '../../../query/query_criteria.dart';
+import '../../../query/query_method.dart';
+import '../../../transaction/zone_transaction_holder.dart';
+import '../simple_jetleaf_repository.dart';
+import 'repository_crud_dispatcher.dart';
+import 'repository_query_text.dart';
 
 /// {@template jetleaf_dynamic_repository_proxy}
 /// A runtime, `noSuchMethod`-based proxy and method dispatcher for a
@@ -45,15 +47,12 @@ import 'simple_jetleaf_repository.dart';
 /// - `DefaultRepositoryExecutor` when executing custom methods on
 ///   `@Repository`-annotated classes intercepted by `RepositoryMethodInterceptor`.
 /// {@endtemplate}
-final class DynamicRepositoryProxy {
+final class DynamicRepositoryProxy extends RepositoryQueryText {
   /// Reflective class descriptor for [DynamicRepositoryProxy].
   static final Class<DynamicRepositoryProxy> CLASS = Class<DynamicRepositoryProxy>(null, PackageNames.DATA);
 
   final Class<dynamic> _repositoryClass;
-  final EntityMetadata<dynamic> _metadata;
   final DatabaseClient _client;
-  final DatabaseDialect _dialect;
-  final SimpleJetleafRepository<dynamic, Object?> _simple;
   final ParameterBinder _binder = ParameterBinder();
 
   /// {@macro jetleaf_dynamic_repository_proxy}
@@ -64,25 +63,27 @@ final class DynamicRepositoryProxy {
     required DatabaseDialect dialect,
     SimpleJetleafRepository<dynamic, Object?>? simple,
   })  : _repositoryClass = repositoryClass,
-        _metadata = metadata,
         _client = client,
-        _dialect = dialect,
-        _simple = simple ?? SimpleJetleafRepository<dynamic, Object?>(metadata, client, dialect);
+        super(
+          simple: simple ?? SimpleJetleafRepository<dynamic, Object?>(metadata, client, dialect),
+          metadata: metadata,
+          dialect: dialect,
+        );
 
   /// Returns the reflective [Class] of the proxied repository contract.
   Class<dynamic> getRepositoryClass() => _repositoryClass;
 
   /// Returns the [EntityMetadata] for the proxied entity.
-  EntityMetadata<dynamic> getMetadata() => _metadata;
+  EntityMetadata<dynamic> getMetadata() => metadata;
 
   /// Returns the fallback [DatabaseClient].
   DatabaseClient getClient() => _client;
 
   /// Returns the [DatabaseDialect] producing SQL or document queries.
-  DatabaseDialect getDialect() => _dialect;
+  DatabaseDialect getDialect() => dialect;
 
   /// Returns the underlying [SimpleJetleafRepository].
-  SimpleJetleafRepository<dynamic, Object?> getSimpleRepository() => _simple;
+  SimpleJetleafRepository<dynamic, Object?> getSimpleRepository() => simple;
 
   @override
   String toString() => 'DynamicRepositoryProxy<${_repositoryClass.getName()}>';
@@ -125,12 +126,12 @@ final class DynamicRepositoryProxy {
     Map<Symbol, Object?> named = const {},
   ]) async {
     final memberName = method.getName();
-    final crud = await _dispatchCrud(memberName, positional);
-    if (crud != _NotHandled.instance) {
+    final crud = await dispatchCrud(memberName, positional);
+    if (crud != RepositoryCrudDispatcher.notHandled) {
       return crud;
     }
 
-    final queryMethod = QueryMethod.of(method, _metadata);
+    final queryMethod = QueryMethod.of(method, metadata);
     final ordered = ParameterBinder.normalizeArguments(
       positional,
       named,
@@ -150,8 +151,8 @@ final class DynamicRepositoryProxy {
     List<Object?> positional,
     Map<Symbol, Object?> named,
   ) async {
-    final crud = await _dispatchCrud(memberName, positional);
-    if (crud != _NotHandled.instance) {
+    final crud = await dispatchCrud(memberName, positional);
+    if (crud != RepositoryCrudDispatcher.notHandled) {
       return crud;
     }
 
@@ -163,59 +164,6 @@ final class DynamicRepositoryProxy {
     }
 
     return invokeMethod(method, positional, named);
-  }
-
-  // =========================================================================
-  // CRUD dispatch
-  // =========================================================================
-
-  Future<dynamic> _dispatchCrud(String name, List<Object?> positional) async {
-    dynamic single() => positional.isNotEmpty ? positional[0] : null;
-
-    switch (name) {
-      case 'findById':
-        return _simple.findById(single() as Object);
-      case 'existsById':
-        return _simple.existsById(single() as Object);
-      case 'findAll':
-        return _simple.findAll();
-      case 'findAllById':
-        return _simple.findAllById((single() as Iterable).cast<Object>());
-      case 'save':
-        return _simple.save(single());
-      case 'saveAll':
-        return _simple.saveAll((single() as Iterable).cast());
-      case 'saveAndFlush':
-        return _simple.saveAndFlush(single());
-      case 'saveAllAndFlush':
-        return _simple.saveAllAndFlush((single() as Iterable).cast());
-      case 'deleteById':
-        return _simple.deleteById(single() as Object);
-      case 'delete':
-        return _simple.delete(single());
-      case 'deleteAllById':
-        return _simple.deleteAllById((single() as Iterable).cast<Object>());
-      case 'deleteAllByEntities':
-        return _simple.deleteAllByEntities((single() as Iterable).cast());
-      case 'deleteAll':
-        return positional.isEmpty
-            ? _simple.deleteAll()
-            : _simple.deleteAll((single() as Iterable).cast());
-      case 'deleteAllInBatch':
-      case 'deleteInBatch':
-        return _simple.deleteAllInBatch((single() as Iterable).cast());
-      case 'flush':
-        return _simple.flush();
-      case 'getCount':
-      case 'count':
-        return _simple.count();
-      case 'findAllSorted':
-        return _simple.findAllSorted(single() as Sort);
-      case 'findPage':
-        return _simple.findPage(single() as Pageable);
-      default:
-        return _NotHandled.instance;
-    }
   }
 
   // =========================================================================
@@ -237,15 +185,15 @@ final class DynamicRepositoryProxy {
     );
 
     if (tree.isCount()) {
-      return _simple.executeQueryCount(tree, bound.getPositional());
+      return simple.executeQueryCount(tree, bound.getPositional());
     }
 
     if (tree.isExists()) {
-      return _simple.executeQueryExists(tree, bound.getPositional());
+      return simple.executeQueryExists(tree, bound.getPositional());
     }
 
     if (tree.isDelete()) {
-      return _simple.executeQueryDelete(tree, bound.getPositional());
+      return simple.executeQueryDelete(tree, bound.getPositional());
     }
 
     switch (queryMethod.getReturnKind()) {
@@ -260,7 +208,7 @@ final class DynamicRepositoryProxy {
         final rows = await _fetchMapped(criteria);
         if (rows.length > 1) {
           throw IncorrectResultSizeDataAccessException(
-            'Expected at most one ${_metadata.getSimpleName()} for ${queryMethod.getName()}, got ${rows.length}',
+            'Expected at most one ${metadata.getSimpleName()} for ${queryMethod.getName()}, got ${rows.length}',
             1,
             rows.length,
           );
@@ -288,9 +236,9 @@ final class DynamicRepositoryProxy {
         );
         final rows = await _fetchMapped(criteria);
         final total = queryMethod.getReturnKind() == ReturnKind.page
-          ? await _simple.countByCriteria(
+          ? await simple.countByCriteria(
               QueryCriteria.count(
-                metadata: _metadata,
+                metadata: metadata,
                 predicate: tree.getPredicate(),
                 values: bound.getPositional(),
               ),
@@ -298,13 +246,13 @@ final class DynamicRepositoryProxy {
           : rows.length;
         return SimplePage<dynamic>(rows, effectivePageable, total);
       case ReturnKind.count:
-        return _simple.executeQueryCount(tree, bound.getPositional());
+        return simple.executeQueryCount(tree, bound.getPositional());
       case ReturnKind.exists:
-        return _simple.executeQueryExists(tree, bound.getPositional());
+        return simple.executeQueryExists(tree, bound.getPositional());
       case ReturnKind.scalar:
-        return _simple.executeQueryCount(tree, bound.getPositional());
+        return simple.executeQueryCount(tree, bound.getPositional());
       case ReturnKind.void$:
-        await _simple.executeQueryDelete(tree, bound.getPositional());
+        await simple.executeQueryDelete(tree, bound.getPositional());
         return null;
     }
   }
@@ -321,7 +269,7 @@ final class DynamicRepositoryProxy {
         : (sort ?? tree.getSort());
 
     return QueryCriteria.select(
-      metadata: _metadata,
+      metadata: metadata,
       predicate: tree.getPredicate(),
       values: values,
       sort: selectSort,
@@ -334,28 +282,28 @@ final class DynamicRepositoryProxy {
   }
 
   Future<List<dynamic>> _fetchMapped(QueryCriteria criteria) async {
-    if (_dialect is DocumentDialect) {
-      final documentDialect = _dialect;
+    if (dialect is DocumentDialect) {
+      final documentDialect = dialect as DocumentDialect;
       final documents = await _getAmbientClient().findDocuments(
-        _metadata.getTableName(),
+        metadata.getTableName(),
         documentDialect.buildFilterDocument(criteria),
         sort: criteria.getSort().isSorted()
-            ? documentDialect.buildSortDocument(criteria.getSort(), _metadata)
+            ? documentDialect.buildSortDocument(criteria.getSort(), metadata)
             : null,
         limit: criteria.getLimit(),
         skip: criteria.getOffset(),
       );
 
-      final mapper = EntityRowMapper<dynamic>(_metadata);
+      final mapper = EntityRowMapper<dynamic>(metadata);
       return [for (final document in documents) mapper.mapRow(document)];
     }
 
-    final rendered = (_dialect as SqlDialect).renderQuery(criteria);
+    final rendered = (dialect as SqlDialect).renderQuery(criteria);
     final result = await _getAmbientClient().query(
       rendered.getSql(),
       parameters: rendered.getParameters(),
     );
-    final mapper = EntityRowMapper<dynamic>(_metadata);
+    final mapper = EntityRowMapper<dynamic>(metadata);
     return [for (final row in result.getRows()) mapper.mapRow(row)];
   }
 
@@ -380,8 +328,8 @@ final class DynamicRepositoryProxy {
 
     final sql = declared.nativeQuery
         ? declared.value
-        : _translateJql(declared.value);
-    final expanded = _expandNamedParameters(sql, bound.getNamed());
+        : translateJql(declared.value);
+    final expanded = expandNamedParameters(sql, bound.getNamed());
 
     if (queryMethod.isModifying()) {
       final affected = await _getAmbientClient().execute(
@@ -398,7 +346,7 @@ final class DynamicRepositoryProxy {
       expanded.sql,
       parameters: expanded.parameters,
     );
-    final mapper = EntityRowMapper<dynamic>(_metadata);
+    final mapper = EntityRowMapper<dynamic>(metadata);
 
     switch (queryMethod.getReturnKind()) {
       case ReturnKind.single:
@@ -433,137 +381,9 @@ final class DynamicRepositoryProxy {
     }
   }
 
-  /// Translates a JQL statement into SQL (JQL-lite).
-  String _translateJql(String jql) {
-    final sqlDialect = _dialect as SqlDialect;
-    var sql = jql;
-
-    final entityMatch = RegExp(
-      r'\b(FROM|UPDATE|DELETE)(?:\s+FROM)?\s+([A-Za-z_][A-Za-z0-9_]*)(\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*))?',
-      caseSensitive: false,
-    ).firstMatch(sql);
-
-    String? alias;
-    if (entityMatch != null) {
-      final verb = entityMatch.group(1)!.toUpperCase();
-      final keyword = verb == 'DELETE' ? 'DELETE FROM' : verb;
-      alias = entityMatch.group(4);
-
-      if (alias != null &&
-          const {
-            'WHERE',
-            'ORDER',
-            'GROUP',
-            'SET',
-            'LEFT',
-            'INNER',
-            'JOIN',
-            'ON',
-            'UNION',
-          }.contains(alias.toUpperCase())) {
-        alias = null;
-      }
-
-      final table = sqlDialect.qualifiedTable(_metadata);
-      final replacement =
-          alias != null ? '$keyword $table AS $alias' : '$keyword $table';
-      sql = sql.replaceRange(entityMatch.start, entityMatch.end, replacement);
-    }
-
-    if (alias != null) {
-      for (final column in _metadata.getColumns()) {
-        final pattern = RegExp(
-          '\\b${RegExp.escape(alias)}\\.${RegExp.escape(column.getProperty())}\\b',
-          caseSensitive: false,
-        );
-        sql = sql.replaceAll(
-          pattern,
-          '$alias.${_dialect.escapeIdentifier(column.getName())}',
-        );
-      }
-    }
-
-    for (final column in _metadata.getColumns()) {
-      final pattern = RegExp(
-        r'(?<![\w.:"])' +
-            RegExp.escape(column.getProperty()) +
-            r'(?![\w.:"])',
-        caseSensitive: false,
-      );
-      sql = sql.replaceAll(
-        pattern,
-        _dialect.escapeIdentifier(column.getName()),
-      );
-    }
-
-    final entityPattern =
-        RegExp(r'\b' + RegExp.escape(_metadata.getSimpleName()) + r'\b');
-    if (entityPattern.hasMatch(sql)) {
-      sql = sql.replaceAll(entityPattern, sqlDialect.qualifiedTable(_metadata));
-    }
-
-    if (alias != null) {
-      final selectMatch =
-          RegExp(r'\bSELECT\s+(DISTINCT\s+)?', caseSensitive: false)
-              .firstMatch(sql);
-      final fromIndex = sql.toLowerCase().indexOf(' from ');
-      if (selectMatch != null && fromIndex > selectMatch.end) {
-        final projection = _metadata
-            .getSelectColumns()
-            .map((column) => _dialect.escapeIdentifier(column.getName()))
-            .join(', ');
-        final before = sql.substring(0, fromIndex);
-        final after = sql.substring(fromIndex);
-        final selectList = before.substring(selectMatch.end).replaceAllMapped(
-              RegExp(r'(?<![\w.])' + RegExp.escape(alias) + r'(?![\w.])'),
-              (_) => projection,
-            );
-        sql = '${before.substring(0, selectMatch.end)}$selectList$after';
-      }
-    }
-
-    return sql;
-  }
-
-  /// Expands `:name` placeholders into positional bindings in order of appearance.
-  ({String sql, List<Object?> parameters}) _expandNamedParameters(
-    String sql,
-    Map<String, Object?> named,
-  ) {
-    final parameters = <Object?>[];
-    final dollarStyle = _dialect is SqlDialect &&
-        _dialect.getParameterStyle() == SqlParameterStyle.dollarNumbered;
-    final buffer = StringBuffer();
-
-    var last = 0;
-    for (final match in RegExp(r':([A-Za-z_][A-Za-z0-9_]*)').allMatches(sql)) {
-      buffer.write(sql.substring(last, match.start));
-      final name = match.group(1)!;
-      if (!named.containsKey(name)) {
-        throw QueryDerivationException(
-          'No argument bound for parameter ":$name"',
-          methodName: name,
-        );
-      }
-
-      parameters.add(named[name]);
-      buffer.write(dollarStyle ? '\$${parameters.length}' : '?');
-      last = match.end;
-    }
-
-    buffer.write(sql.substring(last));
-    return (sql: buffer.toString(), parameters: parameters);
-  }
-
   static String _symbolName(Symbol symbol) {
     final raw = symbol.toString();
     final match = RegExp(r'Symbol\("([A-Za-z_][A-Za-z0-9_]*)"\)').firstMatch(raw);
     return match?.group(1) ?? (raw.startsWith('#') ? raw.substring(1) : raw);
   }
-}
-
-final class _NotHandled {
-  static const _NotHandled instance = _NotHandled._();
-
-  const _NotHandled._();
 }

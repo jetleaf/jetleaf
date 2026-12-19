@@ -121,6 +121,26 @@ class IncorrectResultSizeDataAccessException extends DataAccessException {
   int? getActualSize() => actualSize;
 }
 
+/// {@template jetleaf_empty_result_exception}
+/// Thrown when a query that must return exactly one value returns nothing.
+///
+/// This is the cardinality counterpart of
+/// [IncorrectResultSizeDataAccessException]: zero rows for a required single
+/// result is an error, while zero rows for a nullable single result yields
+/// `null`. The shared executor throws it so generated and hand-written
+/// repositories behave identically.
+/// {@endtemplate}
+class EmptyResultDataAccessException extends DataAccessException {
+  /// The expected number of rows, normally `1`.
+  final int expectedSize;
+
+  /// {@macro jetleaf_empty_result_exception}
+  EmptyResultDataAccessException(super.message, [this.expectedSize = 1]);
+
+  /// Returns the expected number of rows.
+  int getExpectedSize() => expectedSize;
+}
+
 /// {@template jetleaf_cannot_get_connection_exception}
 /// Thrown when a connection cannot be acquired from a `ConnectionFactory` or
 /// `ConnectionPool` (for example, when the pool is closed or checkout times out).

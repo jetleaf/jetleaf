@@ -1,0 +1,137 @@
+part of "repository_factory_support.dart";
+
+/// {@template jetleaf_pool_leasing_client}
+/// A [DatabaseClient] facade that leases one connection per operation from a
+/// [ConnectionPool].
+///
+/// It is used when repositories are configured with a pool rather than a fixed
+/// client. Every call acquires a [PooledConnection], runs the operation and
+/// closes (returns) the lease in a `finally`, so a failure never keeps a
+/// connection checked out.
+///
+/// ### Contract and invariants
+/// - Every operation runs on exactly one leased connection.
+/// - The lease is always returned, whether the operation succeeds or throws.
+/// - The facade owns no connection itself; the pool does.
+/// - Errors from the leased connection propagate unchanged.
+///
+/// ### Limitations
+/// - Each operation gets its own connection, and the transaction methods are
+///   no-ops. A transaction cannot span several calls made through this client;
+///   lease one connection yourself when you need that.
+/// - It reports support for both SQL and document operations and forwards each
+///   call to the leased connection, so the leased connection decides what
+///   actually works.
+///
+/// ### See Also
+/// - [ConnectionPool] and [PooledConnection].
+/// - [RepositoryFactorySupport.getEffectiveClient], which creates it.
+/// {@endtemplate}
+final class _PoolLeasingClient extends DatabaseClient {
+  /// The pool connections are leased from.
+  ///
+  /// It is shared by every facade instance and is never closed by this class.
+  final ConnectionPool _pool;
+
+  /// Creates a leasing client over [pool].
+  ///
+  /// ### Parameters
+  /// - [pool]: the pool to lease from. It must already be configured.
+  _PoolLeasingClient(this._pool);
+
+  /// Runs [body] with one leased connection from [_pool].
+  ///
+  /// ### Parameters
+  /// - [body]: the operation to run. It receives the leased connection and
+  ///   must not keep it beyond the returned future.
+  ///
+  /// ### Returns
+  /// Whatever [body] returns.
+  ///
+  /// ### Behavior
+  /// Acquires a connection, awaits [body], and closes the lease in a
+  /// `finally`, returning it to the pool even when [body] throws. The result
+  /// or error is propagated unchanged.
+  Future<T> _withLease<T>(
+    Future<T> Function(PooledConnection lease) body,
+  ) async {
+    final lease = await _pool.getConnection();
+    try {
+      return await body(lease);
+    } finally {
+      await lease.close();
+    }
+  }
+
+  @override
+  bool supportsDocuments() => true;
+
+  @override
+  bool supportsSql() => true;
+
+  @override
+  Future<QueryResult> query(String sql, {
+    List<Object?> parameters = const [],
+  }) => _withLease((lease) => lease.query(sql, parameters: parameters));
+
+  @override
+  Future<int> execute(
+    String sql, {
+    List<Object?> parameters = const [],
+  }) => _withLease((lease) => lease.execute(sql, parameters: parameters));
+
+  @override
+  Future<void> beginTransaction() async {}
+
+  @override
+  Future<void> commitTransaction() async {}
+
+  @override
+  Future<void> rollbackTransaction() async {}
+
+  @override
+  Future<void> setReadOnly(bool readOnly) async {}
+
+  @override
+  Future<Map<String, Object?>> insertDocument(
+    String collection,
+    Map<String, Object?> document,
+  ) => _withLease((lease) => lease.insertDocument(collection, document));
+
+  @override
+  Future<int> updateDocuments(
+    String collection,
+    Map<String, Object?> filter,
+    Map<String, Object?> update,
+  ) => _withLease((lease) => lease.updateDocuments(collection, filter, update));
+
+  @override
+  Future<int> deleteDocuments(
+    String collection,
+    Map<String, Object?> filter,
+  ) => _withLease((lease) => lease.deleteDocuments(collection, filter));
+
+  @override
+  Future<List<Map<String, Object?>>> findDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) => _withLease((lease) => lease.findDocuments(
+    collection,
+    filter,
+    sort: sort,
+    limit: limit,
+    skip: skip,
+  ));
+
+  @override
+  Future<int> countDocuments(
+    String collection,
+    Map<String, Object?> filter,
+  ) => _withLease((lease) => lease.countDocuments(collection, filter));
+
+  @override
+  Future<int?> lastInsertId() => _withLease((lease) => lease.lastInsertId());
+}

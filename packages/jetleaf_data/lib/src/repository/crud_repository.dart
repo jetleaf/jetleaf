@@ -65,11 +65,19 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Finds an entity by its [id].
   ///
-  /// Returns the matching entity, or `null` when no row has that identifier.
-  /// The identifier is converted to the id column's type before the lookup.
-  /// The SQL implementation throws [EntityMappingException] when the entity
-  /// has no `@Id` column, and returns `null` without an executor.
+  /// ### Parameters
+  /// - [id]: the identifier, in the repository's id type. It is converted to
+  ///   the id column's Dart type before the lookup.
   ///
+  /// ### Returns
+  /// The matching entity, or `null` when no row has that identifier. The
+  /// result is also `null` when no executor is attached.
+  ///
+  /// ### Errors
+  /// The SQL implementation throws [EntityMappingException] when the entity
+  /// has no `@Id` column.
+  ///
+  /// ### Example
   /// ```dart
   /// final user = await users.findById('user-1');
   /// if (user == null) {
@@ -78,18 +86,27 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// ```
   Future<T?> findById(ID id) async => getExecutor()?.findById(id, this);
 
-  /// Finds a single entity by a given [property], optionally ignoring case.
+  /// Finds a single entity by a given [property].
   ///
-  /// [property] is a Dart property name, not a column name. [ignoreCase]
-  /// applies to text comparisons. [value] is optional:
+  /// ### Parameters
+  /// - [property]: a Dart property name, not a column name.
+  /// - [ignoreCase]: whether text comparison ignores case.
+  /// - [value]: the value to match. When omitted (`null`), the query matches
+  ///   the first entity whose property is **not null**; it does not search for
+  ///   `null`.
   ///
-  /// - With a value, the first entity whose property equals it is returned.
-  /// - Without one (`value == null`), the first entity whose property is
-  ///   **not null** is returned. It does not search for `null`.
-  /// - An unknown property returns `null` rather than throwing.
+  /// ### Returns
+  /// The first matching entity, or `null`. An unknown property returns `null`
+  /// rather than throwing, and the result is `null` without an executor.
   ///
-  /// The query is limited to one row, so use a derived query when you need
-  /// every match. Returns `null` without an executor.
+  /// ### Behavior
+  /// The query is limited to one row. Use a derived query when you need every
+  /// match.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final ada = await users.findByProperty('email', false, 'ada@example.com');
+  /// ```
   Future<T?> findByProperty(String property, [
     bool ignoreCase = false,
     Object? value,
@@ -97,16 +114,21 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Checks if an entity with the given [id] exists.
   ///
-  /// [id] is converted to the identifier column's Dart type before the lookup.
+  /// ### Parameters
+  /// - [id]: the identifier, converted to the identifier column's Dart type.
   ///
+  /// ### Returns
+  /// `true` when a matching entity exists, otherwise `false`. The result is
+  /// also `false` when no executor is attached, so `false` does not prove the
+  /// row is absent.
+  ///
+  /// ### Behavior
   /// The SQL implementation resolves this as `findById(id) != null`, so it
   /// loads the whole row and runs the row mapper instead of issuing a
   /// `COUNT(*)`. That is fine for a single primary-key probe; for a bulk check,
   /// use a derived `existsBy…` query.
   ///
-  /// Returns `false` when no entity matches, and also when no executor is
-  /// attached, so `false` does not prove the row is absent.
-  ///
+  /// ### Example
   /// ```dart
   /// if (await users.existsById('user-1')) {
   ///   // the user is present
@@ -116,16 +138,19 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Retrieves every entity in the repository.
   ///
-  /// Returns an [Iterable] in storage order: no `ORDER BY` is applied, so do
-  /// not rely on insertion order or any other ordering. [ListCrudRepository]
-  /// overrides the return type to [List].
+  /// ### Returns
+  /// An [Iterable] in storage order. No `ORDER BY` is applied, so do not rely
+  /// on insertion order or any other ordering. [ListCrudRepository] overrides
+  /// the return type to [List].
   ///
+  /// The result is empty when there are no rows, and also when no executor is
+  /// attached.
+  ///
+  /// ### Behavior
   /// The query is unbounded. On a large table, use paging or a derived query
   /// with a limit instead of loading everything.
   ///
-  /// Returns an empty iterable when there are no rows, and also when no
-  /// executor is attached.
-  ///
+  /// ### Example
   /// ```dart
   /// final all = await users.findAll();
   /// ```
@@ -133,16 +158,21 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Retrieves every entity whose identifier is in [ids].
   ///
-  /// Runs one lookup for the whole set (SQL `WHERE id IN (...)`, a document
-  /// `$in` filter). The result:
+  /// ### Parameters
+  /// - [ids]: the identifiers to load.
+  ///
+  /// ### Returns
+  /// An iterable of matching entities, in storage order. It:
   ///
   /// - omits identifiers that do not exist,
-  /// - is in storage order, not the order of [ids],
+  /// - is not in the order of [ids],
   /// - contains each stored entity once, even when [ids] repeats a value.
   ///
-  /// An empty [ids] returns an empty result without running a statement. A
-  /// very large set can exceed the driver's bound-parameter limit, so split it
-  /// into chunks.
+  /// ### Behavior
+  /// Runs one lookup for the whole set (SQL `WHERE id IN (...)`, a document
+  /// `$in` filter). An empty [ids] returns an empty result without running a
+  /// statement. A very large set can exceed the driver's bound-parameter limit,
+  /// so split it into chunks.
   ///
   /// Returns an empty iterable when no executor is attached.
   Future<Iterable<T>> findAllById(Iterable<ID> ids) async => await getExecutor()?.findAllById(ids, this) ?? const [];
@@ -150,12 +180,16 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// {@template jl_crud_get_count}
   /// Returns the total number of entities in the repository.
   ///
+  /// ### Returns
+  /// The row or document count. It is `0` for an empty repository, and also
+  /// when no executor is attached, so `0` does not prove the repository is
+  /// empty.
+  ///
+  /// ### Behavior
   /// Runs a count query over the whole table or collection. It takes no
   /// predicate; for a filtered count, use a derived `countBy…` method.
   ///
-  /// Returns `0` for an empty repository, and also when no executor is
-  /// attached, so `0` does not prove the repository is empty.
-  ///
+  /// ### Example
   /// ```dart
   /// final total = await users.getCount();
   /// ```
@@ -169,37 +203,55 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Saves a single [entity] and returns the saved instance.
   ///
-  /// The identifier decides the operation:
+  /// ### Parameters
+  /// - [entity]: the entity to persist. Its identifier decides the operation:
   ///
   /// | Identifier | Operation |
   /// | --- | --- |
   /// | `null` | Insert. A database-generated id is read back; a `uuid` or `snowflake` id is assigned first. |
   /// | set | Update by id. |
   ///
-  /// Before writing, the auditing annotations are applied: `@CreatedDate` only when it is null on insert, `@LastModifiedDate` on every save, and `@CreatedBy`/`@LastModifiedBy` from the registered `AuditorAware`. `@DataVersion` is incremented on update.
+  /// ### Returns
+  /// The saved entity, which may carry generated fields (an assigned id, an
+  /// updated version). The generic parameter [S] keeps the caller's concrete
+  /// type.
   ///
-  /// The generic parameter [S] keeps the caller's concrete entity type:
+  /// ### Behavior
+  /// Before writing, the auditing annotations are applied: `@CreatedDate`
+  /// only when it is null on insert, `@LastModifiedDate` on every save, and
+  /// `@CreatedBy`/`@LastModifiedBy` from the registered `AuditorAware`.
+  /// `@DataVersion` is incremented on update.
   ///
+  /// A manually assigned id is treated as an existing row and updated, even
+  /// if it was never inserted.
+  ///
+  /// ### Errors
+  /// A stale versioned update throws [OptimisticLockException].
+  ///
+  /// ### Example
   /// ```dart
   /// final saved = await users.save(user);
   /// print(saved.id); // assigned by the insert
   /// ```
   ///
-  /// A manually assigned id is treated as an existing row and updated, even if it was never inserted. A stale versioned update throws [OptimisticLockException].
-  ///
-  /// Without an executor the entity is returned unchanged and nothing is persisted, so the return value does not prove a write happened.
+  /// Without an executor the entity is returned unchanged and nothing is
+  /// persisted, so the return value does not prove a write happened.
   Future<S> save<S extends T>(S entity) async => await getExecutor()?.save<T, ID, S>(entity, this) ?? entity;
 
   /// Saves every entity in [entities], in order.
   ///
-  /// Each entity goes through [save], and the results are returned in the same
-  /// order. It is **not** one atomic batch: if one save throws, the earlier
-  /// ones remain saved. Wrap the call in a transaction when the whole set must
-  /// succeed or fail together.
+  /// ### Parameters
+  /// - [entities]: the entities to persist. The same entity appearing twice is
+  ///   saved twice; the second save may update the first.
   ///
-  /// The same entity appearing twice is saved twice; the second save may update
-  /// the first. An empty input returns an empty result. [ListCrudRepository]
-  /// overrides the return type to [List].
+  /// ### Returns
+  /// The saved entities in the same order. An empty input returns an empty
+  /// result. [ListCrudRepository] overrides the return type to [List].
+  ///
+  /// ### Behavior
+  /// Each entity goes through [save]. It is **not** one atomic batch: if one
+  /// save throws, the earlier ones remain saved. Wrap the call in a
+  /// transaction when the whole set must succeed or fail together.
   ///
   /// Without an executor the result is empty even when [entities] is not, and
   /// nothing is persisted.
@@ -207,6 +259,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Deletes the entity with the given [id].
   ///
+  /// ### Parameters
+  /// - [id]: the identifier of the entity to remove.
+  ///
+  /// ### Behavior
   /// The SQL implementation loads the entity first and then deletes it, so it
   /// costs a select plus a delete, and a versioned entity is protected by its
   /// `@DataVersion`. An id that does not exist is a no-op.
@@ -217,18 +273,26 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Deletes the given [entity].
   ///
-  /// The entity must carry its identifier, or [EntityMappingException] is
-  /// thrown. For a versioned entity the delete includes the version in its
-  /// predicate, and a stale `@DataVersion` throws [OptimisticLockException].
-  /// If the row is already gone and the entity has no version, the call
-  /// succeeds silently.
+  /// ### Parameters
+  /// - [entity]: the entity to remove. It must carry its identifier.
   ///
-  /// Associations are not cascaded: relationship metadata does not drive
-  /// persistence, so delete related rows explicitly.
+  /// ### Errors
+  /// Throws [EntityMappingException] when the entity has no identifier. For a
+  /// versioned entity the delete includes the version in its predicate, and a
+  /// stale `@DataVersion` throws [OptimisticLockException].
+  ///
+  /// ### Behavior
+  /// If the row is already gone and the entity has no version, the call
+  /// succeeds silently. Associations are not cascaded: relationship metadata
+  /// does not drive persistence, so delete related rows explicitly.
   Future<void> delete(T entity) async => await getExecutor()?.deleteEntity(entity, this);
 
   /// Deletes every entity whose identifier is in [ids].
   ///
+  /// ### Parameters
+  /// - [ids]: the identifiers to remove.
+  ///
+  /// ### Behavior
   /// Runs one batch statement for the whole set (SQL `DELETE ... WHERE id IN
   /// (...)`, a document delete with `$in`) instead of loading and deleting each
   /// entity. Because nothing is loaded, optimistic locking does not apply.
@@ -240,22 +304,33 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 
   /// Deletes each entity in [entities], one at a time.
   ///
-  /// Every entity must carry its identifier, and a versioned entity can throw
-  /// [OptimisticLockException]. A failure stops the loop, leaving the earlier
-  /// entities deleted.
+  /// ### Parameters
+  /// - [entities]: the entities to delete. Every one must carry its identifier.
   ///
+  /// ### Errors
+  /// A versioned entity can throw [OptimisticLockException]. A failure stops
+  /// the loop, leaving the earlier entities deleted.
+  ///
+  /// ### Behavior
   /// For a large collection whose entities have identifiers, prefer
   /// `JetleafRepository.deleteAllInBatch`, which issues a single statement.
   Future<void> deleteAllByEntities(Iterable<T> entities) async => await getExecutor()?.deleteAllEntities(entities, this);
 
   /// Deletes the given [entities], or every entity when omitted.
   ///
-  /// - With [entities], it behaves exactly like [deleteAllByEntities]: each
-  ///   entity is deleted individually, and a failure can leave a partial result.
-  /// - Without, it removes **every row or document** in the repository:
-  ///   `DELETE FROM <table>`, or a document delete with an empty filter. That
-  ///   is destructive and cannot be undone, so scope it carefully, and use a
-  ///   derived delete query or [deleteAllByEntities] when you mean "some".
+  /// ### Parameters
+  /// - [entities]: optional. With it, the call behaves exactly like
+  ///   [deleteAllByEntities]: each entity is deleted individually, and a
+  ///   failure can leave a partial result.
+  ///
+  /// ### Behavior
+  /// Without [entities], it removes **every row or document** in the
+  /// repository: `DELETE FROM <table>`, or a document delete with an empty
+  /// filter.
+  ///
+  /// **Warning:** the no-argument form is destructive and cannot be undone.
+  /// Scope it carefully, and use a derived delete query or
+  /// [deleteAllByEntities] when you mean "some".
   ///
   /// The call is not wrapped in a transaction; add one if the deletes must be
   /// all-or-nothing.

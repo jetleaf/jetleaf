@@ -17,6 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../../repository.dart';
 import '../../core/zone_repository_invocation_holder.dart';
+import '../../exception/data_access_exception.dart';
 import '../../paging/page.dart';
 import '../../paging/pageable.dart';
 import '../../paging/sort.dart';
@@ -54,6 +55,23 @@ import '../../paging/sort.dart';
 /// The executor holds one [RepositoryFactorySupport]. Register your own
 /// executor subclass as a pod to change client or dialect selection; see
 /// [getFactory] for the backing configuration.
+///
+/// ### Usage Example
+/// ```dart
+/// Future<User?> loadUser(
+///   RepositoryFactorySupport factory,
+///   Repository<User, String> users,
+/// ) {
+///   final executor = DefaultRepositoryExecutor(factory);
+///   return executor.findById<User, String>('user-1', users);
+/// }
+/// ```
+///
+/// ### See Also
+/// - [RepositoryExecutor], the contract.
+/// - [RepositoryFactorySupport], the configuration source.
+/// - [SimpleJetleafRepository] and [DynamicRepositoryProxy], the execution
+///   engine.
 /// {@endtemplate}
 class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
   /// Reflective class descriptor for [DefaultRepositoryExecutor].
@@ -105,6 +123,18 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return _factory.createForType(entityType) as SimpleJetleafRepository<T, ID>;
   }
 
+  /// Executes a single-value query and enforces the result cardinality.
+  ///
+  /// The active invocation is read from [ZoneRepositoryInvocationHolder] and
+  /// dispatched to the derived/declared query engine. When the engine yields
+  /// an `Iterable`, the first element is the single result.
+  ///
+  /// A `null` result is returned for nullable types, `dynamic`, `void`,
+  /// `Never` and `Null`. For every other type it throws
+  /// [EmptyResultDataAccessException]: the declared return type requires a
+  /// value, and silently returning `null` would surface later as a cast error
+  /// in generated or hand-written code. Returning more than one row is already
+  /// rejected by the query engine.
   @override
   Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async {
     final invocation = ZoneRepositoryInvocationHolder.getCurrent();
@@ -113,10 +143,26 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     }
 
     final result = await _dispatchInvocation(invocation, repository);
-    if (result is Iterable) {
-      return result.isEmpty ? null : result.first as T?;
+    final value = result is Iterable ? (result.isEmpty ? null : result.first) : result;
+    if (value == null && _requiresValue<T>()) {
+      throw EmptyResultDataAccessException(
+        'Query ${invocation.getMethod().getName()} returned no result, but '
+        '${T.toString()} is non-nullable',
+      );
     }
-    return result as T?;
+    return value as T?;
+  }
+
+  /// Whether a `null` result for [T] is an error rather than a valid value.
+  ///
+  /// Nullable types, `dynamic`, `void`, `Never` and `Null` can legitimately
+  /// receive `null`; every other type represents a required value.
+  bool _requiresValue<T>() {
+    final name = T.toString();
+    if (name == 'dynamic' || name == 'void' || name == 'Never' || name == 'Null') {
+      return false;
+    }
+    return !name.endsWith('?');
   }
 
   @override
@@ -138,7 +184,13 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
 
   /// Builds a proxy for [invocation] and runs the derived or declared query.
   ///
-  /// Resolution steps:
+  /// ### Parameters
+  /// - [invocation]: the intercepted repository call, carrying the target, the
+  ///   method and the bound arguments.
+  /// - [repository]: the repository to resolve the entity type from. When
+  ///   `null`, the invocation's target is used.
+  ///
+  /// ### Resolution steps
   ///
   /// 1. The target is [repository] when supplied, otherwise the invocation's
   ///    target.
@@ -153,8 +205,9 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   ///    arguments are converted from `String` keys to [Symbol] keys, the form
   ///    [DynamicRepositoryProxy.invokeMethod] expects.
   ///
-  /// Returns whatever the proxy returns: an entity, a list, a count, `null`,
-  /// and so on. Exceptions from query derivation, conversion or the database
+  /// ### Returns
+  /// Whatever the proxy returns: an entity, a list, a count, `null`, and so
+  /// on. Exceptions from query derivation, conversion or the database
   /// propagate to the caller.
   Future<dynamic> _dispatchInvocation(MethodInvocation<dynamic> invocation, Repository<dynamic, dynamic>? repository) async {
     final target = repository ?? invocation.getTarget();

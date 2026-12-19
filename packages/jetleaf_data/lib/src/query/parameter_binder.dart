@@ -23,26 +23,54 @@ import 'part.dart';
 import 'part_tree.dart';
 
 /// {@template jetleaf_bound_parameters}
-/// Immutable container holding the bound arguments for a repository query
-/// execution, including positional bind values, named `:param` bindings, and
-/// extracted [Pageable] or [Sort] arguments.
+/// The bound arguments for one repository query execution.
+///
+/// It carries three things:
+/// - positional bind values, in the order the statement expects them;
+/// - named bindings for `:param` placeholders;
+/// - the [Pageable] or [Sort] extracted from the method arguments, when the
+///   method declared one.
+///
+/// [ParameterBinder] produces instances of this type. The collections are
+/// stored as given: the binder passes unmodifiable ones, but a caller that
+/// constructs this class directly is responsible for not mutating them
+/// afterwards.
 /// {@endtemplate}
 final class BoundParameters with EqualsAndHashCode {
   /// Reflective [Class] handle for [BoundParameters].
   static final Class<BoundParameters> CLASS = Class<BoundParameters>(null, PackageNames.DATA);
 
   /// Empty parameter bindings constant.
+  ///
+  /// No positional values, no named values, and no page or sort. Useful as a
+  /// neutral default when a query has no parameters.
   static const BoundParameters empty = BoundParameters(
     positional: [],
     named: {},
   );
 
+  /// Ordered positional bind values.
   final List<Object?> _positional;
+
+  /// Named bindings, keyed by placeholder name without the `:`.
   final Map<String, Object?> _named;
+
+  /// The page request extracted from the method arguments, if any.
   final Pageable? _pageable;
+
+  /// The sort extracted from the method arguments, if any.
   final Sort? _sort;
 
-  /// {@macro jetleaf_bound_parameters}
+  /// Creates a binding result.
+  ///
+  /// ### Parameters
+  /// - [positional]: values for positional placeholders.
+  /// - [named]: values for `:name` placeholders.
+  /// - [pageable]: an optional page request separated from the values.
+  /// - [sort]: an optional sort separated from the values.
+  ///
+  /// The collections are stored by reference; pass unmodifiable ones if the
+  /// result must be immutable.
   const BoundParameters({
     required List<Object?> positional,
     required Map<String, Object?> named,
@@ -54,15 +82,27 @@ final class BoundParameters with EqualsAndHashCode {
         _sort = sort;
 
   /// Returns the ordered positional bind values.
+  ///
+  /// ### Returns
+  /// The list supplied at construction, in statement order. It may be empty.
   List<Object?> getPositional() => _positional;
 
   /// Returns the named parameter bindings (`:name`).
+  ///
+  /// ### Returns
+  /// A map from placeholder name (without `:`) to value. It may be empty.
   Map<String, Object?> getNamed() => _named;
 
   /// Returns the extracted [Pageable] argument, if provided.
+  ///
+  /// ### Returns
+  /// The page request found among the method arguments, or `null`.
   Pageable? getPageable() => _pageable;
 
   /// Returns the extracted [Sort] argument, if provided.
+  ///
+  /// ### Returns
+  /// The sort found among the method arguments, or `null`.
   Sort? getSort() => _sort;
 
   @override
@@ -75,29 +115,102 @@ final class BoundParameters with EqualsAndHashCode {
 }
 
 /// {@template jetleaf_parameter_binder}
-/// Binds repository method arguments to query parameters for both **derived
-/// queries** ([PartTree]) and **declared queries** (`@Query`).
+/// Turns repository method arguments into the values a query executes with.
 ///
-/// Converts bound values into their database column representations via
-/// [TypeConverterRegistry], applies SQL `LIKE` wildcard wrapping for
-/// `StartingWith`/`EndingWith`/`Containing`, and extracts trailing [Pageable]
-/// and [Sort] arguments.
+/// Two binding modes share one class:
+/// - [bindDerived] for derived queries: it walks a [PartTree] and consumes one
+///   argument per predicate parameter, in method-name order.
+/// - [bindNamed] for declared queries: it maps arguments to `:name`
+///   placeholders using `@Param` or the Dart parameter name.
+///
+/// Both modes:
+/// - separate [Pageable] and [Sort] arguments from the value arguments;
+/// - convert every value to its column representation through
+///   [TypeConverterRegistry];
+/// - wrap `StartingWith`, `EndingWith` and `Containing` string values with SQL
+///   `LIKE` wildcards;
+/// - return [BoundParameters].
+///
+/// The static helpers [normalizeArguments] and [normalizeExecutableArgument]
+/// line the raw or intercepted arguments up with the method's declaration
+/// order before binding.
+///
+/// ### Errors
+/// Binding failures throw [QueryDerivationException], with the repository
+/// method name in the message.
+///
+/// ### Example
+/// ```dart
+/// final binder = ParameterBinder();
+/// final ordered = ParameterBinder.normalizeArguments(
+///   positional,
+///   named,
+///   method,
+///   methodName: 'findByLastName',
+/// );
+/// final bound = binder.bindDerived(
+///   ordered,
+///   tree,
+///   methodName: 'findByLastName',
+/// );
+/// ```
 /// {@endtemplate}
 final class ParameterBinder with EqualsAndHashCode {
   /// Reflective [Class] handle for [ParameterBinder].
   static final Class<ParameterBinder> CLASS = Class<ParameterBinder>(null, PackageNames.DATA);
 
+  /// The registry that converts Dart values to column values.
   final TypeConverterRegistry _converters;
 
+  /// Creates a binder.
+  ///
+  /// ### Parameters
+  /// - [converters]: the registry to use. Defaults to
+  ///   [TypeConverterRegistry.instance].
+  ///
   /// {@macro jetleaf_parameter_binder}
   ParameterBinder([TypeConverterRegistry? converters])
       : _converters = converters ?? TypeConverterRegistry.instance;
 
   /// Returns the [TypeConverterRegistry] used by this binder.
+  ///
+  /// ### Returns
+  /// The registry passed to the constructor, or the shared default.
   TypeConverterRegistry getConverters() => _converters;
 
   /// Normalizes positional and named call arguments into the declaration order
   /// of [method]'s parameters.
+  ///
+  /// ### Parameters
+  /// - [positionalArguments]: the arguments passed positionally.
+  /// - [namedArguments]: the arguments passed by name, keyed by [Symbol].
+  /// - [method]: the method whose parameter list defines the order.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// One entry per declared parameter, in declaration order. Optional
+  /// parameters that were not supplied become `null`. Extra positional
+  /// arguments are appended at the end.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when a required parameter has no argument.
+  ///
+  /// ### Behavior
+  /// Positional parameters consume the positional arguments in order; named
+  /// parameters are matched by `Symbol(parameter name)`. Named arguments that
+  /// match no parameter are ignored.
+  ///
+  /// ### Example
+  /// For `Future<User?> find(String email, {bool active = true})`:
+  /// ```dart
+  /// final ordered = ParameterBinder.normalizeArguments(
+  ///   ['ada@example.com'],
+  ///   {Symbol('active'): false},
+  ///   method,
+  ///   methodName: 'find',
+  /// );
+  /// // ['ada@example.com', false]
+  /// ```
   static List<Object?> normalizeArguments(
     List<Object?> positionalArguments,
     Map<Symbol, Object?> namedArguments,
@@ -146,8 +259,18 @@ final class ParameterBinder with EqualsAndHashCode {
     return result;
   }
 
-  /// Normalizes an [ExecutableArgument] from JetLeaf's interception pipeline
+  /// Normalizes an [ExecutableArgument] from Jetleaf's interception pipeline
   /// into declaration order for [method].
+  ///
+  /// ### Parameters
+  /// - [argument]: the intercepted invocation's arguments, with named entries
+  ///   keyed by `String`.
+  /// - [method]: the method whose parameter list defines the order.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// The same result as [normalizeArguments], after converting the named keys
+  /// to [Symbol]s.
   static List<Object?> normalizeExecutableArgument(
     ExecutableArgument argument,
     Method method, {

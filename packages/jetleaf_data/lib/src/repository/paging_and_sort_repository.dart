@@ -92,6 +92,10 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
   ///   Sort.by([SortOrder.asc('name')]),
   /// );
   /// ```
+  ///
+  /// ### See Also
+  /// - [findPage] for bounded reads.
+  /// - [Sort] for composing the ordering.
   Future<Iterable<T>> findAllSorted(Sort sort) async => await getExecutor()?.findAllSorted(sort, this) ?? const [];
 
   /// Returns one page of entities described by [pageable].
@@ -116,6 +120,10 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
   ///
   /// final secondPage = await users.findPage(PageRequest.of(1, 20));
   /// ```
+  ///
+  /// ### See Also
+  /// - [findAllSorted] for unbounded sorted reads.
+  /// - [Pageable] and [Page] for the request and result types.
   Future<Page<T>> findPage(Pageable pageable) async => await getExecutor()?.findPage(pageable, this) ?? Page.empty();
 }
 
@@ -133,6 +141,21 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
 ///
 /// final ordered = await userRepository.findAllSorted(Sort.asc('name')); // List<User>
 /// ```
+///
+/// ### Type parameters
+/// | Parameter | Meaning |
+/// | --- | --- |
+/// | `T` | The entity type the repository manages. |
+/// | `ID` | The type of the entity's identifier. |
+///
+/// ### Contract and invariants
+/// - Only `findAllSorted` is narrowed; the paging contract is unchanged.
+/// - The result is a new list; mutating it does not change the repository.
+/// - With no executor attached the result is an empty list.
+///
+/// ### See Also
+/// - [PagingAndSortRepository]
+/// - [Page]
 /// {@endtemplate}
 @Generic(ListPagingAndSortRepository)
 abstract class ListPagingAndSortRepository<T, ID> extends PagingAndSortRepository<T, ID> {

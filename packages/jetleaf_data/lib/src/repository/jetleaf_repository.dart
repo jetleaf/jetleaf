@@ -89,59 +89,79 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   /// now. The call is forwarded to [RepositoryExecutor.flush] with this
   /// repository as the target.
   ///
-  /// Call it when:
+  /// ### When to call it
+  /// - A later read in the same unit of work must observe earlier writes.
+  /// - You are about to end a transaction and want the writes sent before it
+  ///   commits.
+  /// - A test asserts on stored state immediately after a save.
   ///
-  /// - a later read in the same unit of work must observe earlier writes;
-  /// - you are about to end a transaction and want the writes sent before it
-  ///   commits;
-  /// - a test asserts on stored state immediately after a save.
-  ///
+  /// ### Behavior
   /// It is safe to call when there is nothing to write. Stores that do not
   /// buffer writes, including the default [SimpleJetleafRepository], currently
   /// implement it as a no-op, so it guarantees only that pending work, if any,
   /// has been handed to the store. Without an attached executor the call does
   /// nothing.
   ///
-  /// See also [saveAndFlush] and [saveAllAndFlush], which save and then flush.
+  /// ### See Also
+  /// - [saveAndFlush] and [saveAllAndFlush], which save and then flush.
   Future<void> flush() async => await getExecutor()?.flush<T, ID>(this);
 
   /// Saves [entity] and flushes the store before returning.
   ///
-  /// Equivalent to `await save(entity)` followed by `await flush()`, performed
-  /// by the executor as one operation. Saving applies the entity's auditing
-  /// annotations (`@CreatedDate`, `@LastModifiedDate`, `@CreatedBy`,
-  /// `@LastModifiedBy`, `@DataVersion`) and inserts or updates depending on
-  /// whether the identifier is set.
+  /// ### Parameters
+  /// - [entity]: the entity to save. Auditing annotations (`@CreatedDate`,
+  ///   `@LastModifiedDate`, `@CreatedBy`, `@LastModifiedBy`, `@DataVersion`)
+  ///   are applied, and the operation inserts or updates depending on whether
+  ///   the identifier is set.
   ///
-  /// The generic parameter [S] keeps the caller's concrete entity type:
+  /// ### Returns
+  /// The saved instance as reported by the executor. The generic parameter
+  /// [S] keeps the caller's concrete entity type.
   ///
+  /// ### Behavior
+  /// Equivalent to `await save(entity)` followed by `await flush()`,
+  /// performed by the executor as one operation.
+  ///
+  /// Without an attached executor the entity is returned unchanged and
+  /// nothing is persisted, so the return value does not prove a write
+  /// happened.
+  ///
+  /// ### Example
   /// ```dart
   /// final saved = await users.saveAndFlush(user);
   /// ```
-  ///
-  /// Returns the saved instance as reported by the executor. Without an
-  /// attached executor the entity is returned unchanged and nothing is
-  /// persisted, so the return value does not prove a write happened.
   Future<S> saveAndFlush<S extends T>(S entity) async => await getExecutor()?.saveAndFlush<T, ID, S>(entity, this) ?? entity;
 
   /// Saves every entity in [entities] and flushes once at the end.
   ///
-  /// Entities are saved in iteration order, each through the same path as
-  /// [save] (auditing, insert or update by identifier), and the store is
-  /// flushed once after the last one.
+  /// ### Parameters
+  /// - [entities]: the entities to save, processed in iteration order.
   ///
-  /// Returns the saved instances as a [List] in the original order. An empty
-  /// [entities] produces an empty list. Without an attached executor the
-  /// result is also an empty list, even when [entities] is not empty, so do not
-  /// treat the result as an echo of the input in that case.
+  /// ### Returns
+  /// The saved instances as a [List] in the original order. An empty
+  /// [entities] produces an empty list.
+  ///
+  /// ### Behavior
+  /// Each entity goes through the same path as [save] (auditing, insert or
+  /// update by identifier), and the store is flushed once after the last one.
+  ///
+  /// Without an attached executor the result is also an empty list, even when
+  /// [entities] is not empty, so do not treat the result as an echo of the
+  /// input in that case.
   Future<List<S>> saveAllAndFlush<S extends T>(Iterable<S> entities) async => await getExecutor()?.saveAllAndFlush<T, ID, S>(entities, this) ?? const [];
 
   /// {@template jl_delete_all_in_batch}
   /// Deletes [entities] in one batch statement.
   ///
-  /// The entities' identifiers are collected and entities without one are
-  /// skipped. If no identifier remains, no statement runs. Otherwise the
-  /// executor removes all matching rows at once:
+  /// ### Parameters
+  /// - [entities]: the entities to delete. Their identifiers are collected,
+  ///   and entities without one are skipped.
+  ///
+  /// ### Returns
+  /// Nothing. If no identifier remains, no statement runs.
+  ///
+  /// ### Behavior
+  /// The executor removes all matching rows at once:
   ///
   /// - SQL: `DELETE FROM <table> WHERE <id> IN (?, ...)`, with `$n`
   ///   placeholders for dialects that use them.

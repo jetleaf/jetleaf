@@ -41,11 +41,12 @@ import 'src/repository/executor/repository_executor.dart';
 
 export 'src/repository/crud_repository.dart';
 export 'src/repository/executor/default_repository_executor.dart';
+export 'src/repository/generated_repository_descriptor.dart';
 export 'src/repository/jetleaf_repository.dart';
 export 'src/repository/paging_and_sort_repository.dart';
 export 'src/repository/executor/repository_executor.dart';
-export 'src/repository/repository_factory_support.dart';
-export 'src/repository/internal/repository_proxy_generator.dart';
+export 'src/repository/factory_support/repository_factory_support.dart';
+export 'src/repository/internal/dynamic_repository_proxy/dynamic_repository_proxy.dart';
 export 'src/repository/internal/simple_jetleaf_repository.dart';
 
 /// {@template jetleaf_repository}
