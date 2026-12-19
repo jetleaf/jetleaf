@@ -162,7 +162,10 @@ Use `fixedDelay` or an in-process guard when overlap is unsafe.
 - Scheduling metadata for `@Scheduled` and `@Cron` methods is collected when the application context starts, and tasks are registered with the configured task scheduler.
 - Methods execute on managed pod instances, so injected dependencies such as repositories, `RestClient`, and event publishers are available.
 - Each scheduled method has a generated task name unless named by the scheduler's naming strategy.
-- `@Scheduled` and `@Cron` are member annotations. Add or change them only through your source, then run `jl build` so generated AOT metadata includes the method.
+- `@Scheduled`, `@Cron` and `@Periodic` are member annotations. Add or change them only through your source, then run `jl build` so generated AOT metadata includes the method.
+- An exception from a task is caught, stored in its execution context, logged, and the next run is still scheduled.
+- `SchedulingConfigurer` pods are sorted and invoked once. Tasks discovered before the scheduler exists are deferred until context setup.
+- On shutdown, tasks are cancelled and the scheduler is shut down without forcing running work to abort.
 
 ### Scheduling internals
 

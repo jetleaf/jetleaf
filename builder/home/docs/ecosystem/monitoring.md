@@ -34,8 +34,8 @@ They are interfaces. Implement them if you need to produce a snapshot from anoth
 ```yaml title="pubspec.yaml"
 dependencies:
   jetleaf: ^2.1.2
-  jetleaf_actuator: ^1.1.0
-  jetson: ^2.1.2
+  jetleaf_actuator: ^1.1.1
+  jetson: ^2.1.1
 ```
 
 ```dart
@@ -60,6 +60,10 @@ class PaymentProcessor {
 - The optional positional `name` is used as the metric key for lookup, dashboards, and reports. When omitted, a name is derived from the declaring type and method.
 - `MethodPerformanceTracker` records execution duration and thrown error counts by error type. It does not record memory analytics: `getMemoryAnalytics()` is `null` for tracked methods unless your code sets it through `ConfigurablePerformance.setMemoryAnalytics`.
 - Add `jl build` after adding `@Monitor` annotations so generated metadata includes the annotated class or method.
+
+The metric key is the explicit positional name, else the annotation's name, else `<package>::<Class>.<method>` (or `<package>::<Class>` for a class-level record). A class-level `@Monitor` intercepts every method of the class and also records pod instantiation and destruction.
+
+Timers are stored per record name, so two concurrent invocations of the same method share one timer and only the last duration is kept. `getMemoryAnalytics()` and `getIpAddress()` are never populated automatically; set them through `ConfigurablePerformance` if you need them.
 
 ### Reading performance records
 
@@ -106,7 +110,7 @@ for (final record in service.getPerformances()) {
 ```dart
 final subscription = service.getMemoryReadingStream().listen((reading) {
   print('${reading.getCreatedAt().toIso8601String()}: '
-      '${reading.getMemoryInMegaByteString()} '
+      '${reading.getMemoryInMegaByte().value.toStringAsFixed(2)} MB '
       '(uptime ${reading.getUptime()})');
 });
 
@@ -135,11 +139,13 @@ print(analytics.getTimeWindow());
 `DefaultProcessInformation` captures host and runtime details from `dart:io`'s `ProcessInfo`:
 
 ```dart
+import 'dart:io';
+
 final processInfo = DefaultProcessInformation(
   ProcessInfo.currentRss,
   0,
   ProcessInfo.maxRss,
-);
+); // values are bytes
 
 print(processInfo.getOperatingSystem());
 print(processInfo.getOperatingSystemVersion());
@@ -167,6 +173,8 @@ print(report.getProcessInformation().getNumberOfProcessors());
 Serialize it with Jetson:
 
 ```dart
+import 'package:jetson/jetson.dart';
+
 final mapper = ObjectMapper();
 final json = mapper.writeValueAsString(report.toJson());
 ```
@@ -179,12 +187,12 @@ final json = mapper.writeValueAsString(report.toJson());
 
 ## Lifecycle and configuration
 
-`DefaultMonitoringService` extends `AbstractMonitoringService` and implements `ApplicationModule`, `EnvironmentAware`, `ApplicationEventListener<StartupEvent>`, and (through its base class) `Lifecycle`. When the package is part of the generated runtime metadata, the application context discovers it as an `ApplicationModule`, calls its `configure(context)`, and registers it as the pod `jetleaf.monitor.monitoringService`. It is also attached as an application listener and as a method/pod tracker, so `@Monitor` targets and memory sampling are recorded once the service is running.
+`DefaultMonitoringService` extends `AbstractMonitoringService` and implements `ApplicationModule`, `EnvironmentAware`, `ApplicationEventListener<StartupEvent>`, and (through its base class) `Lifecycle`. When the package is part of the generated runtime metadata, the application context discovers it as an `ApplicationModule`, calls its `configure(context)`, and registers it as the pod `jetleaf.monitor.monitoringService`. It is also attached as an application listener and as a method/pod tracker: `@Monitor` targets are recorded through the method tracker, while memory sampling runs only after `start()`.
 
 Resolve the service from the context and control sampling with `start()` and `stop()`:
 
 ```dart
-final service = context.getPod<DefaultMonitoringService>();
+final service = context.getPod<DefaultMonitoringService>(); // ApplicationContext from jetleaf_core
 
 if (!service.isRunning()) {
   await service.start();
@@ -202,8 +210,12 @@ Its sampling settings are read from the environment:
 | --- | --- | --- |
 | `jetleaf.monitor.interval` | `5000` ms | Memory sampling interval. |
 | `jetleaf.monitor.interval.analytics` | `3600000` ms | Analytics computation interval. |
-| `jetleaf.monitor.init.window.analysis.start` | `3` minutes | Start of the initial analysis window. |
-| `jetleaf.monitor.init.window.analysis.end` | `13` minutes | End of the initial analysis window. |
+| `jetleaf.monitor.init.window.analysis.start` | `3` minutes | Start of the initial analysis window, used in log text. |
+| `jetleaf.monitor.init.window.analysis.end` | `13` minutes | End of the initial analysis window, used in log text. |
+
+The initial analysis window itself is currently hardcoded to 3-13 minutes after startup; the two properties only change the log message.
+
+Sampling runs on a timer: the first reading appears after one full interval, history is pruned to the last 24 hours, and the reading stream is broadcast with no replay. `stop()` closes that stream permanently, so the service cannot be restarted after it stops.
 
 `AbstractMonitoringService` exposes typed accessors for these values (`getInterval()`, `getAnalyticsInterval()`, `getInitWindowAnalysisStart()`, `getInitWindowAnalysisEnd()`).
 
@@ -241,7 +253,7 @@ final report = DefaultMonitoringReport(
 ## Operational guidance
 
 - Sampling memory has a small overhead. Keep the default 5-second interval unless you need finer resolution.
-- Bound memory history by stopping the service during tests and short-lived jobs, and avoid retaining unbounded custom report lists.
+- Call `stop()` in tests and short-lived jobs to end sampling. History is retained, and the service cannot be restarted afterwards, so create a new one if you need sampling again.
 - Treat reports as sensitive telemetry; they reveal runtime and environment details.
 - Monitor duration and error counts for scheduled and critical business methods, not every helper.
 
@@ -250,8 +262,9 @@ final report = DefaultMonitoringReport(
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `@Monitor` has no record | Stale generated metadata | Run `jl build` |
-| No memory history | The service never started | Start the application lifecycle |
-| Analytics are empty | The window has not elapsed | Wait, or pass a duration |
-| Only some methods appear | The annotation is on the class, not the method | Annotate what you intend to track |
+| No memory history | The service never started | Resolve the pod and call `start()` |
+| Analytics have no readings | No samples in the window | Start sampling or pass a longer duration |
+| Every method of a class appears | `@Monitor` is on the class | Use method-level annotations to narrow it |
+| A record stays `isRunning` after an error | The error path does not finalize the record | Check the error counts; the record keeps its running state |
 | Tests keep memory | The service is never stopped | Call `stop()` in teardown |
 | A report endpoint leaks internals | It is unprotected | Put it behind authentication and authorization |

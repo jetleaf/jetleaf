@@ -61,6 +61,8 @@ The `Interceptable` mixin and the `when(...)` wrapper are required. Without them
 | `condition` | `WhenAlways()` | Whether caching applies to this call. |
 | `unless` | `WhenNever()` | Veto based on the result. |
 
+Conditions compose: `WhenAll`, `WhenAny`, `WhenNot`, `WhenNone`, and `WhenEnv` for environment-backed checks. A cache name of the form `#param_<name>` is resolved from the `String` method argument `<name>`.
+
 ## `@CachePut`
 
 ```dart title="lib/product_catalog.dart"

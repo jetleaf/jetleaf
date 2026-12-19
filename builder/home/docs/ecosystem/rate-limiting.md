@@ -57,7 +57,7 @@ The `Interceptable` mixin and the `when(...)` wrapper are required; otherwise th
 | `condition` | `WhenAlways()` | Whether the limit applies to this call. |
 | `unless` | `WhenNever()` | Additional veto. |
 
-The identifier is what separates one caller from another. If the default key does not include the API key, user, or tenant you care about, different callers share one counter and the limit is meaningless.
+The identifier is what separates one caller from another. If the default key does not include the API key, user, or tenant you care about, different callers share one counter and the limit is meaningless. A storage name of the form `#param_<name>` is resolved from the `String` method argument `<name>`.
 
 ## Handle the rejection
 

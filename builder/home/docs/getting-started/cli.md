@@ -21,6 +21,16 @@ dart run jetleaf_tools build
 dart run jetleaf_tools:jl build
 ```
 
+## How the commands relate
+
+The commands fall into three groups:
+
+- **Build-time:** `jl build` and `jl proxy` read your sources, write generated registries and proxies, and produce the manifest used by a compiled binary. They exit when done.
+- **Development runtime:** `jl dev` starts a resident manager. `jl run`, `jl test`, `jl status` and `jl stop` talk to that manager.
+- **Integration:** `jl daemon` serves editors and external toolchains.
+
+That split explains most errors. `jl test` without a running `jl dev` has no manager to talk to, while `jl build` never needs one.
+
 ## Command overview
 
 | Command | Purpose |
@@ -160,6 +170,57 @@ jl stop lib/main.dart     # stop one entry VM
 jl daemon                 # run the builder daemon (IDE/toolchain integration)
 ```
 
+## What it writes
+
+| Path | Written by | Purpose |
+| --- | --- | --- |
+| `.jetleaf/build/` | `jl build` | Manifest, indexes, runtime hints, reachability report |
+| `.jetleaf/vm/` | `jl dev` | Entry state and manager metadata |
+| `.jetleaf/entries/` | `jl dev` | Entry stubs and snapshots |
+| `lib/_jetleaf/main/` | `jl build` | Generated registries |
+| `lib/_jetleaf/test/` | `jl build --test` | Test registries |
+| `lib/_jetleaf/proxies/` | `jl build`, `jl proxy` | Interception proxies |
+
+None of it is source. Add `.jetleaf/` and `lib/_jetleaf/` to `.gitignore` unless your team deliberately commits generated code.
+
+## Typical workflows
+
+First setup:
+
+```bash
+dart pub get
+jl build
+```
+
+Daily development, in one terminal:
+
+```bash
+jl dev
+```
+
+Then in another:
+
+```bash
+jl run lib/main.dart
+jl test --all
+```
+
+Continuous integration:
+
+```bash
+jl build --test
+dart test
+jl build
+dart compile exe bin/main.dart -o build/app
+```
+
+Debugging generated code:
+
+```bash
+jl proxy --verbose
+jl build --skip-tree-shaking
+```
+
 ## Workspace behaviour
 
 When the current directory (or `--root`) contains a `pubspec.yaml` with a `workspace:` section, most commands fan out across members:
@@ -169,3 +230,15 @@ When the current directory (or `--root`) contains a `pubspec.yaml` with a `works
 - `jl status` prints status for every member.
 - `jl stop` stops every member when no file is given.
 - `jl run` resolves the member that owns the entry file and runs there.
+
+## When a command misbehaves
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `jl: command not found` | The pub cache bin is not on `PATH` | Add it and restart the shell |
+| `jl dev` cannot start | A stale manager holds the project | `jl stop`, then `jl dev` |
+| `jl run` falls back to `dart run` | No manager is running | Start `jl dev` |
+| `jl test` finds no metadata | No test build | `jl build --test` or use `jl dev` |
+| A new route is missing | Stale generated registry | Restart `jl dev` or run `jl build` |
+| The binary includes everything | The build used `--skip-tree-shaking` | Rebuild normally |
+| `jl status` is empty | No manager for the project | Start `jl dev` |
