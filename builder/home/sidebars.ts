@@ -57,6 +57,7 @@ const sidebars: SidebarsConfig = {
         'data/transactions',
         'data/migrations',
         'data/dialects',
+        'data/mongodb',
       ],
     },
     {
