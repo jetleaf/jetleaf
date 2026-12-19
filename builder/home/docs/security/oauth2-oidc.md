@@ -17,7 +17,7 @@ Jetleaf most often acts as the **resource server**: it receives a token, verifie
 | Client | The Flutter or web app | Redirects the user, obtains tokens |
 | Resource server | Your Jetleaf API | Verifies the token and authorizes the request |
 
-The API must never trust a token just because it is a JWT. It trusts the signature, the issuer, the audience and the expiry, in that order.
+The API must never trust a token just because it is a JWT. It verifies the signature first, then validates `exp` (always), `nbf` and `iat` when present, then `iss`, then `aud`, then any custom predicate.
 
 ## Verify with a JWK set
 
@@ -30,7 +30,8 @@ final server = OAuth2ResourceServer.withJwkSetUri(
   expectedAudience: 'orders-api',
 );
 
-final principal = await server.authenticateBearer(compactJwt);
+final authentication = await server.authenticateBearer(compactJwt);
+final principal = authentication.principal; // the verified claims map
 ```
 
 Keys are selected by key id, and filtered by use and type. The issuer and audience are checked because a valid signature alone does not mean the token was meant for this API.
@@ -42,6 +43,7 @@ Cache the JWK set. Providers rotate keys, so refresh on an unknown key id rather
 When you have the public key directly, use a decoder and a validator:
 
 ```dart title="lib/security_config.dart"
+final JwtKey key = JwtSecretKey.fromString(Platform.environment['JWT_SECRET']!);
 final decoder = DartJwtDecoder.withKey(
   key,
   validator: JwtValidator(
@@ -51,16 +53,37 @@ final decoder = DartJwtDecoder.withKey(
   ),
 );
 
-final claims = decoder.decode(compactJwt);
+final claims = await decoder.decode(compactJwt);
 ```
 
 This is the usual shape for asymmetric keys: the provider signs with a private key, the API verifies with the public one.
 
 ## Provider verifiers
 
-`GoogleOAuth2Provider`, `AppleOAuth2Provider` and `GitHubOAuth2Provider` handle the provider-specific parts of OIDC verification for those platforms. Use them instead of hand-rolling a provider's quirks around nonces, audience formats or key discovery.
+`GoogleOAuth2Provider` and `AppleOAuth2Provider` verify OIDC ID tokens. `GitHubOAuth2Provider` is different: GitHub is not an OIDC ID-token provider, so it exchanges an OAuth2 access token for the user profile over HTTP. Use them instead of hand-rolling each provider's quirks around nonces, audience formats or key discovery.
 
-They verify identity; they do not decide your application roles. Map their claims to your own authorities.
+| Provider | Entry point | What it checks |
+| --- | --- | --- |
+| `GoogleOAuth2Provider(clientId:, jwkSetSource:)` | `authenticateIdToken(token, {details, expectedNonce})` | `aud` = client id; issuer `https://accounts.google.com`; `azp` = client id when present; nonce when supplied. |
+| `AppleOAuth2Provider(clientId:, jwkSetSource:)` | `authenticateIdToken(token, {details, expectedNonce})` | `iss` = `https://appleid.apple.com`; `aud` = client id; nonce when supplied; `email_verified` as `true` or `'true'`. |
+| `GitHubOAuth2Provider({userInfoUri, httpClient})` | `authenticateAccessToken(token, {details})` | Calls the user-info endpoint with the bearer token and requires a JSON object with HTTP 200. |
+
+Each grants `ROLE_USER` by default; they do not encode your application's roles. Map their claims to your own authorities.
+
+The results are ordinary security objects:
+
+- `OAuth2User` carries `id`, `name`, `email`, `emailVerified`, `attributes` and `authorities`.
+- `OidcIdToken` wraps `tokenValue`, `claims`, `subject`, `issuer`, `email`, `emailVerified`, `fullName` and `nonce`.
+- `OAuth2AuthenticationToken` carries the `user`, `authorizedClientRegistrationId`, an optional `idToken` and `accessToken`, and the authorities. It is the `Authentication` placed in the security context.
+
+## How the resource server maps claims to authorities
+
+`OAuth2ResourceServer.extractAuthorities` reads:
+
+- `scope` (or `scp`), as a whitespace-separated string or a list. Each value becomes `SCOPE_<value>`; the prefix is configurable through `scopeAuthorityPrefix`.
+- `roles`, as a list. Each entry is added verbatim.
+
+The server is built as `OAuth2ResourceServer(jwtDecoder: decoder, scopeAuthorityPrefix: 'SCOPE_')` or with `OAuth2ResourceServer.withJwkSetUri(uri, {expectedIssuer, expectedAudience, cacheTtl, scopeAuthorityPrefix})`. `authenticateBearer(token, {details})` returns a `JwtAuthenticationToken` whose principal is the raw claims map, so an expression such as `principal.email` works in authorization rules.
 
 ## From claims to authorities
 

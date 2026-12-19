@@ -177,7 +177,7 @@ Use these when you need programmatic scheduling or want to inspect active tasks 
 - **Handle failures inside the job.** An uncaught exception from a scheduled method does not stop future executions in general, but it should still be logged and handled. Combine with [retry](./retry.md) for transient failures.
 - **Use a timezone for calendar jobs.** Set `zone` on daily and weekly jobs so DST and server locale changes do not move the schedule unexpectedly.
 - **Scale cautiously.** Every application instance runs its own scheduler. For jobs that must run once per cluster, run them on a dedicated worker instance or coordinate with a distributed lock.
-- **Watch timing in production.** Use [monitoring](./actuator.md) or your APM to verify job duration and failure rates.
+- **Watch timing in production.** Use [monitoring](./monitoring.md) or your APM to verify job duration and failure rates.
 
 ## When a job misbehaves
 
@@ -191,4 +191,4 @@ Use these when you need programmatic scheduling or want to inspect active tasks 
 | One failure stops the work | The exception was not handled | Log and catch inside the job |
 | Duplicate task names | Name generator collision | Configure a prefix |
 
-For failures that need another attempt, use [Retry](./retry.md). For observing job duration, see [Monitoring](./actuator.md).
+For failures that need another attempt, use [Retry](./retry.md). For observing job duration, see [Monitoring](./monitoring.md).

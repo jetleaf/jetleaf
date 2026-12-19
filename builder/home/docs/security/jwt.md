@@ -27,7 +27,7 @@ final provider = JwtTokenProvider.hmac(
 );
 ```
 
-The HMAC provider signs with a shared secret and uses a closed algorithm allowlist. Verification checks the signature before it trusts any claim, and keys are filtered by use and type.
+The HMAC provider signs with a shared secret. Verification checks the signature before it trusts any claim, then runs the configured validator. The decoder's algorithm allowlist defaults to every supported algorithm (`JwsAlgorithms.all`); the HMAC key family is what limits verification to `HS256`, `HS384` and `HS512`. Pass `allowedAlgorithms` when you build a decoder yourself to narrow it. Filtering keys by use and type applies to JWK-set verification, covered in [OAuth2 and OIDC](./oauth2-oidc.md).
 
 Read the secret from the environment, never from source. Use a different secret per environment, or a token from staging will verify in production.
 
@@ -42,7 +42,7 @@ final accessToken = provider.generateAccessToken(
 final refreshToken = provider.generateRefreshToken(subject: 'alice');
 ```
 
-`generateAccessToken` sets the subject, the audience when configured, the roles claim, and the expiry, plus any `additionalClaims`. It also marks the token type as access. `generateRefreshToken` does the same for a refresh token without roles.
+`generateAccessToken` sets the subject, the audience when configured, the roles claim (only when roles are non-empty, under `authoritiesClaimName`, `roles` by default), and the expiry, plus any `additionalClaims`. It also marks the token type as access. `generateRefreshToken` does the same for a refresh token without roles.
 
 Optional arguments include `expiresIn` to override the configured lifetime and `keyId` when the verifier selects a key by id.
 
@@ -59,7 +59,7 @@ final type = claims.getClaim<String>('type');
 final authorities = provider.extractAuthorities(claims);
 ```
 
-`verifyToken` checks the signature and returns a `JwtClaimsSet`. It does not decide whether your application should accept the token. Check the token type, the issuer and the audience yourself, or configure a validator.
+`verifyToken` checks the signature, runs the configured validator, and only then returns a `JwtClaimsSet`. Expiry is always checked; issuer and audience are checked when they are configured on the provider or the validator. It does **not** check the token `type` claim: `authenticate()` rejects a refresh token, but a caller that uses `verifyToken` directly must check `claims.getClaim<String>('type')` itself.
 
 ## Validate before trusting
 
@@ -105,6 +105,50 @@ Keep tokens small. Every claim travels on every request.
 - Use a refresh token for longevity. Keep access tokens short, in minutes.
 - Rotate refresh tokens on use if you need revocation, and store them securely on the client.
 
+## Going beyond the HMAC helper
+
+`JwtTokenProvider.hmac` is a convenience. The primary constructor lets you plug any encoder and decoder, which is how you use RSA, EC or a JWK set:
+
+```dart
+final provider = JwtTokenProvider(
+  encoder: DartJwtEncoder(
+    signingKey: JwtRsaKey(n: modulus, e: exponent, d: privateExponent),
+    algorithm: JwsAlgorithms.rs256,
+    issuer: 'https://auth.example.com',
+  ),
+  decoder: DartJwtDecoder.withJwkSet(
+    RemoteJwkSetSource(Uri.parse('https://auth.example.com/jwks.json')),
+    validator: JwtValidator(expectedIssuer: 'https://auth.example.com'),
+    allowedAlgorithms: JwsAlgorithms.rsa,
+  ),
+  accessTokenExpiration: const Duration(minutes: 15),
+  authoritiesClaimName: 'roles',
+);
+```
+
+Fields and defaults:
+
+| Member | Default | Meaning |
+| --- | --- | --- |
+| `accessTokenExpiration` | 15 minutes | Access token lifetime. |
+| `refreshTokenExpiration` | 7 days | Refresh token lifetime. |
+| `authoritiesClaimName` | `roles` | Claim that holds authorities. |
+| `audience` | `null` | Audience written to issued tokens and required on validation. |
+
+`JwtClaimsSet` exposes the raw `claims` map plus `subject`, `issuer`, `audience` (a list), `id` (`jti`), `issuedAt`, `expiresAt`, `notBefore`, `getClaim<T>(name)`, `isExpired({now, clockSkew})` and `toJson()`.
+
+`JwtValidator` takes `expectedIssuer`, `expectedAudience` or `expectedAudiences`, `clockSkew` (30 seconds), `requireExpiration` (true) and an optional `customValidator`. It checks, in order: `exp`, `nbf`, `iat`, `iss`, `aud`, then the custom predicate. `validate(claims, {now})` accepts a fixed clock for tests.
+
+The encoder and decoder are ordinary interfaces, so you can supply your own:
+
+- `JwtEncoder.encode(claims, {expiresIn, keyId})`; `DartJwtEncoder` is the built-in.
+- `JwtDecoder.decode(token)` returns `Future<JwtClaimsSet>`; `DartJwtDecoder.withKey(...)` pins one key and `.withJwkSet(...)` resolves keys by `kid`.
+- `JwsAlgorithms` holds the algorithm names (`hs256`, `rs256`, `es256`, ...) and the `all`, `hmac`, `rsa` and `ec` sets you pass as `allowedAlgorithms`.
+- Key types are `JwtSecretKey` (HMAC), `JwtRsaKey` (`n`, `e`, and `d`, `p`, `q` for signing) and `JwtEcKey` (`crv`, `x`, `y`, and `d` for signing).
+- `Jwk` wraps a JWK JSON object. `JwkSetSource.resolveKey(kid)` is implemented by `StaticJwkSetSource(Map<String, Jwk>)` and `RemoteJwkSetSource(uri, {cacheTtl, unknownKidCooldown, httpClient})`, which caches the set, coalesces refreshes, and fails closed.
+
+Pin `allowedAlgorithms` in production rather than accepting the default full set.
+
 ## When verification fails
 
 | Symptom | Cause | Fix |
@@ -113,7 +157,7 @@ Keep tokens small. Every claim travels on every request.
 | Expired | Access token lifetime is too short, or clocks differ | Refresh, or allow a small clock skew |
 | Wrong audience | Token was issued for another service | Set `expectedAudience` and issue per service |
 | Wrong issuer | Another environment signed it | Set `expectedIssuer` and separate secrets |
-| Refresh token accepted as access | Token type was not checked | Check `claims.getClaim<String>('type')` |
+| Refresh token accepted as access | The token type was not checked (only `authenticate()` checks it) | Check `claims.getClaim<String>('type')` |
 | Missing authorities | Roles were not included or the claim name differs | Set the roles claim consistently |
 
 For the principal and provider model see [Authentication](./authentication.md). For external identity providers and JWK sets see [OAuth2 and OIDC](./oauth2-oidc.md).

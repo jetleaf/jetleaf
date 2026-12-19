@@ -67,7 +67,7 @@ export const docsByPackage: Record<string, string> = {
   jetleaf_validation: '/docs/ecosystem/validation',
   jetleaf_resource: '/docs/ecosystem/caching',
   jetleaf_scheduling: '/docs/ecosystem/scheduling',
-  jetleaf_monitor: '/docs/ecosystem/actuator',
+  jetleaf_monitor: '/docs/ecosystem/monitoring',
 };
 
 export function docsFor(name: string): string {

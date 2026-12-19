@@ -88,7 +88,7 @@ const sidebars: SidebarsConfig = {
         'ecosystem/validation',
         'ecosystem/caching',
         'ecosystem/rate-limiting',
-        'ecosystem/actuator',
+        'ecosystem/monitoring',
       ],
     },
     {

@@ -64,7 +64,7 @@ import 'package:jetleaf_security/annotation.dart';
 class App {}
 ```
 
-`@EnableWebSecurity()` installs the filter-chain infrastructure. `@EnableMethodSecurity()` activates method annotations, with `prePostEnabled: true` by default and `securedEnabled` / `jsr250Enabled` available for the other styles.
+`@EnableWebSecurity()` installs the filter-chain infrastructure; `@EnableWebSecurity(debug: true)` adds verbose filter-chain diagnostics. `@EnableMethodSecurity()` activates method annotations, with `prePostEnabled: true` by default and `securedEnabled` / `jsr250Enabled` available for the other styles.
 
 You still write the chain:
 

@@ -1,15 +1,33 @@
 ---
-title: Monitoring and actuator
+title: Monitoring
 description: Track method performance with @Monitor, sample memory readings, compute analytics, and build serializable monitoring reports with jetleaf_actuator.
 ---
 
-# Monitoring and actuator
+# Monitoring
 
 `jetleaf_actuator` provides runtime diagnostics for Jetleaf applications: process and host information, memory readings and analytics, performance tracking for annotated pod methods, and a serializable `MonitoringReport`.
 
 :::note
 This package is an in-process diagnostics library. It does not expose HTTP `/actuator` endpoints on its own. If you need an HTTP health or metrics endpoint, build a controller (for example `GET /internal/health`) that returns `getReport().toJson()` and protect it like any other sensitive endpoint.
 :::
+
+## How it is wired
+
+`DefaultMonitoringService` is an `ApplicationModule`. When the package is part of the generated runtime metadata, the application context discovers it, calls `configure(context)`, and registers it as the pod `jetleaf.monitor.monitoringService`. It also listens for the startup event, so sampling and performance tracking begin when the application starts.
+
+The service implements `Lifecycle`: `start()`, `stop()` and `isRunning()` are explicit, and `@Monitor` targets are tracked through generated metadata. Adding an annotation therefore requires `jl build`.
+
+## What you can read
+
+| Type | Content |
+| --- | --- |
+| `Performance` | Per-method start, end, run period, location, IP address, running flag, memory analytics and error counts. |
+| `MemoryReading` | One sample: timestamp, megabytes, uptime. |
+| `MemoryAnalytics` | Memory aggregated over a window. |
+| `ProcessInformation` | Process and host details. |
+| `MonitoringReport` | A snapshot combining start time, uptime, memory history, analytics, process information and JSON output. |
+
+They are interfaces. Implement them if you need to produce a snapshot from another source.
 
 ## Add and import
 
@@ -226,3 +244,14 @@ final report = DefaultMonitoringReport(
 - Bound memory history by stopping the service during tests and short-lived jobs, and avoid retaining unbounded custom report lists.
 - Treat reports as sensitive telemetry; they reveal runtime and environment details.
 - Monitor duration and error counts for scheduled and critical business methods, not every helper.
+
+## When monitoring is empty
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `@Monitor` has no record | Stale generated metadata | Run `jl build` |
+| No memory history | The service never started | Start the application lifecycle |
+| Analytics are empty | The window has not elapsed | Wait, or pass a duration |
+| Only some methods appear | The annotation is on the class, not the method | Annotate what you intend to track |
+| Tests keep memory | The service is never stopped | Call `stop()` in teardown |
+| A report endpoint leaks internals | It is unprotected | Put it behind authentication and authorization |

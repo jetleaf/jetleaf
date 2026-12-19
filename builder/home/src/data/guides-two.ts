@@ -659,6 +659,6 @@ print(performance?.getErrorCounts());`,
         ],
       },
     ],
-    seeAlso: [{ label: 'Actuator reference', to: '/docs/ecosystem/actuator' }],
+    seeAlso: [{ label: 'Actuator reference', to: '/docs/ecosystem/monitoring' }],
   },
 ];
