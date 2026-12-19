@@ -19,19 +19,30 @@ Three consumers read the environment:
 
 ## Property sources and precedence
 
-When an application starts, Jetleaf assembles an environment from the following sources, highest priority first:
+When an application starts, Jetleaf assembles an environment from these sources, highest priority first:
 
 1. Command-line arguments (`--server.port=9090`, `--jetleaf.profiles.active=prod`).
-2. Environment variables (for example `SERVER_PORT=9090`).
-3. Profile-specific resource files (`application-prod.yaml`, `application-prod.properties`).
-4. Base resource files (`application.yaml`, `application.properties`, `application.json`).
-5. Default values declared in code (`#{key:default}`).
+2. VM system properties.
+3. OS environment variables.
+4. Active-profile resource files, in the order the profiles are listed.
+5. The default-profile source.
+6. Every other property source, including inactive profile files.
+7. Programmatic defaults registered through `DefaultPropertiesPropertySource` or `JetleafApplication.setDefaultProperties`.
 
 A property found in a higher source shadows the same key in lower sources.
 
+Two common misconceptions:
+
+- An environment variable does **not** map to a dotted key. `SERVER_PORT=9090` is visible only as the literal key `SERVER_PORT`, because the environment source is a plain map with exact-key lookup. Use `--server.port=9090`, or `@Env('SERVER_PORT')`.
+- Inactive profile files are still loaded and still contribute properties at low precedence. Profiles reorder sources; they do not gate them.
+
+Within a profile tier, package precedence is: root application, then `jetleaf`, then other Jetleaf packages, then Dart, then others. An existing value wins. Nested maps are flattened to dotted keys, and comma-separated strings become lists unless they look like file paths.
+
+Placeholder defaults such as `#{key:default}` are not a property source: they are applied by the placeholder resolver when the key is missing.
+
 ## Configuration files
 
-Place files in `resources/` at the project root:
+Place files in `resources/` at the project root (or another resource root):
 
 ```text
 resources/
@@ -39,7 +50,7 @@ resources/
 ├── application-dev.yaml
 ├── application-prod.yaml
 └── banners/
-    └── production.txt
+    └── production.txt   # only used when banner.location points here
 ```
 
 ```yaml title="resources/application.yaml"
@@ -70,6 +81,8 @@ app.greeting=Hello
 server.port=8080
 ```
 
+Supported formats are `.yaml`/`.yml`, `.json`, `.properties`, `application*.dart` and `.env` files. The YAML, JSON, properties and Dart parsers require the asset path to contain `/resources/`; `.env` files do not. Profile suffixes use `-` or `_` (`application-dev.yaml` or `application_dev.yaml`), and basenames other than `application` (such as `config-prod.yaml`) are also parsed.
+
 ## Profiles
 
 Profiles activate a named set of configuration files and conditional components. Activate them with:
@@ -80,9 +93,9 @@ dart run bin/main.dart --jetleaf.profiles.active=dev
 
 # Multiple profiles
 dart run bin/main.dart --jetleaf.profiles.active=dev,docker
-
-# Or in application.yaml
 ```
+
+or in a file:
 
 ```yaml title="resources/application.yaml"
 jetleaf:
@@ -90,7 +103,7 @@ jetleaf:
     active: dev
 ```
 
-Profile files are merged over the base file: keys from `application-dev.yaml` replace individual keys from `application.yaml`; other base keys remain visible.
+Profile files are merged over the base file: keys from `application-dev.yaml` replace individual keys from `application.yaml`; other base keys remain visible. When several profiles are active, sources from the earlier profile in the list outrank later ones.
 
 Use profiles to register environment-specific components:
 
@@ -104,7 +117,7 @@ class ProdDatabaseService implements DatabaseService { /* ... */ }
 class InMemoryDatabaseService implements DatabaseService { /* ... */ }
 ```
 
-See [Components and scanning](./components-and-scanning.md#conditional-components) for `@ConditionalOnProfile` and other conditions.
+`@Profile(['dev', 'test'])` requires **both** profiles; `@Profile.not([...])` requires none; `@ConditionalOnProfile([...])` requires any. See [Components and scanning](./components-and-scanning.md#conditional-components).
 
 ## Injecting individual properties with `@Value`
 
@@ -124,13 +137,22 @@ class ConfigurableWorker {
 }
 ```
 
-- The placeholder syntax is `#{property.key}` or `#{property.key:default}`.
-- Values are converted to the declared field or parameter type (`int`, `double`, `bool`, `Duration`, `DateTime`, enums, and collections).
-- `@Value` works on fields and on method/constructor parameters.
+- The placeholder syntax is `#{property.key}` or `#{property.key:default}`. `${...}` is also accepted as a fallback.
+- `@{}` references a pod, and `&{expression}` evaluates a registered pod expression. Non-string expressions are supported through `PodExpression`.
+- `@Env('KEY', defaultValue: ...)` binds an environment value with the same machinery.
+- Values are converted to the declared field type (`int`, `double`, `bool`, `Duration`, `DateTime`, enums, and collections).
+- `@Value` is processed on writable fields. It is declared for parameters, but the core runtime processor does not resolve it on constructor or `@Pod` method parameters; only AOT-generated suppliers bind those. Prefer a field or a `@ConfigurationProperty` object when the code must work in both modes.
+- A literal with no placeholder, or an unresolvable placeholder with no default, throws `IllegalArgumentException` at startup.
 
-### Relaxed binding
+## Relaxed binding
 
-Field names match keys by convention. A field named `maxPoolSize` matches `max-pool-size`, and relaxed matching also accepts `maxPoolSize` and `MAX_POOL_SIZE`. Exact camelCase is tried first, then kebab-case, then snake_case.
+Relaxed matching applies to `@ConfigurationProperty` fields, not to `@Value` (which uses the literal key). For a field named `maxPoolSize`, the binder tries, in order:
+
+1. `maxPoolSize` (exact)
+2. `max-pool-size` (kebab)
+3. `max_pool_size` (snake, lower-case)
+
+`MAX_POOL_SIZE` is not tried.
 
 ## Typed binding with `@ConfigurationProperty`
 
@@ -163,15 +185,13 @@ server:
     password: secret
 ```
 
-Field names map to kebab-case keys by convention: `maxSize` binds `max-size`, though relaxed matching also accepts `maxSize` and `MAX_SIZE`.
-
 Options on `@ConfigurationProperty`:
 
 | Attribute | Default | Effect |
 | --- | --- | --- |
 | `prefix` | `''` | Key prefix stripped before matching fields. |
-| `ignoreUnknownFields` | `true` | Ignore keys under the prefix that do not match a field. |
-| `validate` | `false` | Fail startup if a field has no matching property and no default. |
+| `ignoreUnknownFields` | `true` | When `false`, log a warning for each field that has no matching property. It does not inspect unknown keys under the prefix. |
+| `validate` | `false` | Throw at startup for any field with no matching property. Dart initializer defaults and nullability do not satisfy it. |
 
 ```dart title="lib/database_config.dart"
 @ConfigurationProperty(prefix: 'database', validate: true)
@@ -179,11 +199,20 @@ class DatabaseConfig {
   late String url;
   late String username;
   late String password;
-  int maxPoolSize = 10;
+  int maxPoolSize = 10; // still required when validate is true
 }
 ```
 
-`@ConfigurationProperty` classes are pods: inject them into services or `@Configuration` methods.
+How binding works:
+
+1. The class is registered as a pod (by scanning or the AOT pod registry).
+2. Before instantiation, the binder looks up `prefix.fieldName` for each field: exact, kebab, then snake.
+3. A missing value for a complex field type creates a nested instance, whose own `prefix` is ignored - only its `validate`/`ignoreUnknownFields` are read.
+4. Values are converted through the pod factory's conversion service.
+5. The first constructor with parameters is used, arguments matched by parameter name; missing positional arguments become `null` and missing named arguments are omitted. Remaining writable fields are populated afterwards.
+6. If `validate` is true, any still-missing field throws `IllegalStateException`.
+
+`@ConfigurationProperty` is a specialized `@Configuration`, so its classes are pods: inject them into services or `@Configuration` methods.
 
 ```dart title="lib/database_health_check.dart"
 @Service()
@@ -200,7 +229,7 @@ class DatabaseHealthCheck {
 
 Use `@Value` for one or two values, especially with a default. Use `@ConfigurationProperty` when several keys belong together, when you want validation, or when the same group is injected in more than one place.
 
-Neither one is a replacement for the environment when a framework component owns the key. Do not redefine `server.port` in your own config class and expect the server to follow it.
+Neither is a replacement for the environment when a framework component owns the key. Do not redefine `server.port` in your own config class and expect the server to follow it.
 
 ## Configuration classes and `@Pod` factories
 
@@ -219,12 +248,17 @@ class AppConfig {
     );
   }
 
-  @Pod('createHttpClient')
-  HttpClient httpClient(@Value('#{http.timeout:5000}') int timeoutMs) {
+  @Pod(value: 'createHttpClient')
+  HttpClient httpClient(Environment env) {
+    final timeoutMs = env.getPropertyAs('http.timeout', Class<int>()) ?? 5000;
     return HttpClient()..connectionTimeout = Duration(milliseconds: timeoutMs);
   }
 }
 ```
+
+`@Pod` takes named parameters only: `value`, `autowireMode`, `initMethods`, `destroyMethods`, `enforceInitMethods` and `enforceDestroyMethods`.
+
+One important default: `@Configuration` has `proxyPodMethods = true`, which forces every `@Pod` method's result to **singleton** scope, overriding even a method-level `@Scope('prototype')`. Set `@Configuration(proxyPodMethods: false)` if you need prototype factory methods.
 
 ## Enabling optional modules
 
@@ -233,17 +267,26 @@ Feature packages ship `@Enable*` annotations that import their configuration:
 ```dart title="lib/app.dart"
 @EnableScheduling()
 @EnableResource()
-@EnableCaching()
 @EnableWebSecurity()
 @JetleafApplicationStarter()
 class MyApplication {}
 ```
 
-Auto-configuration is enabled through `@JetleafApplicationStarter()`. You can disable it globally with `jetleaf.disableautoconfiguration=true` or exclude specific auto-configurations:
+Caching and rate limiting both come from `jetleaf_resource` via `@EnableResource()`; there is no `@EnableCaching`.
+
+Auto-configuration is enabled through `@JetleafApplicationStarter()`. You can exclude specific auto-configurations:
 
 ```dart title="lib/app.dart"
 @EnableAutoConfiguration(exclude: [ClassType<SomeAutoConfiguration>()])
 ```
+
+`jetleaf.disableautoconfiguration` is a **list of package or class names**, not a boolean:
+
+```properties
+jetleaf.disableautoconfiguration[0]=jetleaf_web
+```
+
+The complementary `jetleaf.enableautoconfiguration` key also exists.
 
 ## Banner and application metadata
 
@@ -255,18 +298,18 @@ banner:
   location: resources/banners/production.txt
 ```
 
-`banner.location` selects a banner asset to print on startup; `banner.text` supplies inline banner text when no asset matches. Toggle printing in code with `JetleafApplication.setBannerMode(BannerMode.OFF)`.
+`banner.location` selects a banner asset to print on startup; `banner.text` supplies inline banner text when no asset matches. Toggle printing in code with an application instance: `app.setBannerMode(BannerMode.OFF)` (`BannerMode` is `CONSOLE` or `OFF`).
 
-See [Configuration properties reference](../reference/configuration-properties.md) for the full key catalogue.
+See [Configuration properties reference](../reference/configuration-properties.md) for the full key catalogue (that page is still a stub).
 
 ## What can go wrong
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `@Value` field is null | Missing key and no default | Add the property or `#{key:fallback}` |
+| Startup throws on a `@Value` placeholder | Missing key and no default | Add the property or `#{key:fallback}` |
 | Bound object has no values | Wrong `prefix` | Match the YAML path exactly |
-| Startup fails with `validate: true` | A field has no property and no default | Provide it or give the field a default |
-| Profile file is ignored | Wrong file name | Use `application-<profile>.yaml` |
-| Environment variable is not seen | Key mismatch | Use the exact property name or `Env<T>` |
+| Startup fails with `validate: true` | A field has no property | Provide the property; a Dart default does not help |
+| Profile file is ignored | Wrong file name | Use `application-<profile>.yaml` or `application_<profile>.yaml` |
+| Environment variable is not seen | Env keys are exact and not dotted | Use the literal key with `@Env`, or pass `--key=value` |
 | Conversion fails | The target type has no converter | Register a `Converter` |
 | A secret is in git | It was put in a YAML file | Move it to the environment |

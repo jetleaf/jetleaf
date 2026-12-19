@@ -9,14 +9,17 @@ During startup Jetleaf scans your application package for classes that should be
 
 ## How scanning works
 
-1. `jl build` analyzes the package and records every class, annotation, constructor, field and method in the generated registries.
-2. At startup the scanner reads `lib/_jetleaf/main/` instead of inspecting classes at runtime.
-3. Stereotype annotations and their meta-annotations produce candidate pod definitions.
-4. Include and exclude filters narrow the set.
-5. Conditions are evaluated against the environment and the definitions registered so far.
-6. Surviving definitions are instantiated by the container.
+The runtime scan follows this order:
 
-The order matters. A condition sees only what has already been registered, and a class that is filtered out never reaches condition evaluation.
+1. Classes of the target Dart package are enumerated from the generated materialized-library metadata (`jl build` records every class, annotation, constructor, field and method).
+2. Conditions are evaluated for the class.
+3. Exclude filters are applied.
+4. Include filters are applied.
+5. Survivors become pod definitions and are instantiated by the container.
+
+Conditions run *before* filters, and each condition sees the definitions registered so far. A separate configuration-class phase runs first: it parses `@Configuration` classes, collects `@ComponentScan` filters from all of them, registers `@AutoConfiguration` imports directly, adds imported packages to the scan set, scans, and then registers surviving definitions after condition checks.
+
+In an AOT build, `registry_pods.g.dart` also registers pods directly at startup, so scanning and pre-registration are two paths to the same registry.
 
 ## Stereotype annotations
 
@@ -27,23 +30,27 @@ Stereotypes are annotations that mark a class as a component. They are semantica
 | `@Component` | Any layer | Generic managed component. |
 | `@Service` | Service layer | Business logic and orchestration. |
 | `@Repository` | Persistence layer | Data access components and repositories. |
-| `@Controller` | Presentation layer | View controllers that return view names. |
-| `@RestController` | Presentation layer | REST controllers whose return values are serialized. |
+| `@Controller` | Presentation layer (web module) | View controllers that return view names. |
+| `@RestController` | Presentation layer (web module) | REST controllers whose return values are serialized. |
 | `@Configuration` | Configuration | Declares `@Pod` factory methods and configuration. |
 | `@ConfigurationProperty` | Configuration | Binds a group of environment properties to typed fields. |
 
-Every stereotype accepts an optional pod name:
+Most stereotypes accept an optional pod name:
 
 ```dart title="lib/user_service.dart"
 @Service('userService')
 class UserService { /* ... */ }
 ```
 
-If you omit the name, the decapitalized class name is used: `UserService` becomes `userService`.
+`@ConfigurationProperty` is the exception: it has no name parameter. For `@Controller`/`@RestController` the positional value is the base route path, not a pod name.
+
+If you omit the name, the class name is decapitalized but leading acronyms are preserved: `UserService` becomes `userService` and `URLService` stays `URLService`. `@Named` overrides every other naming source.
+
+Only `@Component`, `@Service` and `@Configuration` are core default scan filters. `@Repository` is added by `jetleaf_data`, and `@Controller`/`@RestController` by `jetleaf_web`.
 
 ## Scanning your package
 
-Annotating the root application class with `@JetleafApplicationStarter()` enables component scanning for the package and its subpackages, and activates auto-configuration:
+Annotating the root application class with `@JetleafApplicationStarter()` enables component scanning for the Dart package and activates auto-configuration:
 
 ```dart title="lib/app.dart"
 @JetleafApplicationStarter()
@@ -54,7 +61,7 @@ You can fine-tune scanning with `@ComponentScan` on a configuration class or the
 
 ```dart title="lib/app_scan_config.dart"
 @ComponentScan(
-  basePackages: ['package:my_api/src/services', 'package:my_api/src/controllers'],
+  basePackages: ['my_api'],
   includeFilters: [
     ComponentScanFilter(FilterType.REGEX, pattern: '.*Controller\$'),
   ],
@@ -69,14 +76,14 @@ class AppScanConfig {}
 
 `ComponentScan` supports:
 
-- `basePackages` / `basePackageClasses` — where to scan.
-- `includeFilters` / `excludeFilters` — regex, annotation, assignable type, or custom type filters.
-- `useDefaultFilters` — whether the standard stereotypes are detected automatically (default `true`).
-- `scopeResolver` and `nameGenerator` — plug in custom scope and naming strategies.
+- `basePackages` / `basePackageClasses` - where to scan. `basePackages` are **Dart package names** such as `my_api`, not directory paths; every library in a package shares that name, so the whole package (all subdirectories) is covered. The declaring configuration class's package is always added.
+- `includeFilters` / `excludeFilters` - regex, annotation, assignable type, or custom type filters. Filters declared by one `@ComponentScan` are accumulated and applied to every scan.
+- `useDefaultFilters` - whether the core stereotypes (`@Component`, `@Service`, `@Configuration`) are detected automatically (default `true`).
+- `scopeResolver` and `nameGenerator` - plug in custom scope and naming strategies.
 
 ## Custom stereotype annotations
 
-An annotation annotated with `@Component` (or another stereotype) becomes a stereotype itself. Components carrying it are discovered and carry the meta-annotations of the base stereotype. This is the foundation of Jetleaf's built-in annotations and is available to your own domain.
+An annotation meta-annotated with `@Component` (or another stereotype) can act as a stereotype. In AOT builds the writer resolves stereotypes through superclasses, interfaces and meta-annotations, so components carrying it are discovered. The runtime `AnnotationTypeFilter` matches the declaring annotation exactly and does not expand meta-annotations, which is why build-time registration matters.
 
 ```dart title="lib/integration_adapter.dart"
 @Target({TargetKind.classType})
@@ -90,15 +97,15 @@ class IntegrationAdapter extends ReflectableAnnotation {
 
 @IntegrationAdapter()
 class StripeGateway {
-  // Discovered and registered as a singleton pod, named "stripeGateway".
+  // Registered as a singleton pod, named "stripeGateway".
 }
 ```
 
-You can also compose lifecycle or conditional annotations into your own annotations. For example, an annotation meta-annotated with `@OnApplicationReady()` will be executed during the ready phase for every component carrying it.
+Conditional annotations can be composed: a custom annotation meta-annotated with `@ConditionalOnProperty` participates in condition evaluation, because `ConditionEvaluator` searches meta-annotations recursively. Lifecycle hooks cannot be composed this way: `@OnApplicationReady` targets methods only.
 
 ## Conditional components
 
-Conditions control whether a component, configuration, or `@Pod` method is registered. All conditions are evaluated at startup before instantiation.
+Conditions control whether a component, configuration, or `@Pod` method is registered. All conditions on one source are ANDed and evaluated before instantiation.
 
 ### Property-based conditions
 
@@ -112,6 +119,8 @@ Conditions control whether a component, configuration, or `@Pod` method is regis
 class BillingService { /* registered only when features.billing.enabled=true */ }
 ```
 
+Every listed name is checked (AND across names). A missing name fails unless `matchIfMissing` is true. A present value must equal `havingValue` case-insensitively, or must not be `"false"` when `havingValue` is omitted.
+
 ### Profile conditions
 
 ```dart title="lib/database_services.dart"
@@ -124,7 +133,13 @@ class DevDatabaseService implements DatabaseService { /* ... */ }
 class DebugProbeService { /* ... */ }
 ```
 
-`@Profile(['a', 'b'])` matches when either profile is active; use `@Profile.not([...])` to invert. You can also use the more explicit `@ConditionalOnProfile(['dev'])` form.
+The semantics differ between the annotations:
+
+- `@Profile(['a', 'b'])` requires **all** listed profiles to be active.
+- `@Profile.not([...])` requires **none** of them to be active.
+- `@ConditionalOnProfile(['a', 'b'])` requires **any** of them.
+
+Only direct annotations are considered for `@Profile`. The `!`, `&`, `|` expression syntax belongs to `Environment.matchesProfiles`/`Profiles.of`, not to `@Profile`.
 
 ### Pod and class presence
 
@@ -134,15 +149,39 @@ class DebugProbeService { /* ... */ }
 class MessagingAutoConfiguration { /* ... */ }
 
 @Configuration()
-@ConditionalOnMissingPod([ClassType<CacheManager>()])
+@ConditionalOnMissingPod(values: [ClassType<CacheManager>()])
 class DefaultCacheConfiguration { /* ... */ }
 ```
 
-Other available conditions include `@ConditionalOnMissingClass`, `@ConditionalOnPod`, `@ConditionalOnDart` (version ranges), `@ConditionalOnAsset` (resource existence), and `@ConditionalOnExpression`.
+Other conditions include `@ConditionalOnMissingClass`, `@ConditionalOnPod`, `@ConditionalOnDart` (version ranges), `@ConditionalOnAsset` (resource existence) and `@ConditionalOnExpression`.
+
+### Conditional reference
+
+| Annotation | Constructor | Passes when |
+| --- | --- | --- |
+| `@Conditional(...)` | List of `Condition` instances | Every condition returns true. |
+| `@ConditionalOnProperty` | `prefix`, `names`, `havingValue`, `matchIfMissing` | See above; AND across names. |
+| `@ConditionalOnClass` | positional list | All resolve. |
+| `@ConditionalOnMissingClass` | positional list | All are absent. |
+| `@ConditionalOnPod` | positional list | All type and name references exist. |
+| `@ConditionalOnMissingPod` | `values:`, `ignoredTypes:` | Intended as "all absent", but with both lists non-empty it passes if *one* referenced pod is missing. |
+| `@Profile` | positional list, `negate` | ALL active (or ALL inactive with negation). |
+| `@ConditionalOnProfile` | positional list | ANY active. |
+| `@ConditionalOnDart` | `version`, optional `range` | Exact version or range containment. |
+| `@ConditionalOnAsset` | `asset` | The asset exists. |
+| `@ConditionalOnExpression` | `expression` | The resolved value is non-null - a boolean `false` still passes. |
 
 ### Custom conditions
 
-Extend `WhenConditional` and implement the evaluation logic, or use `@Conditional` with a condition class for more complex cases. Conditions run with access to the environment and the pod metadata being evaluated.
+Implement `Condition`:
+
+```dart
+abstract interface class Condition {
+  Future<bool> matches(ConditionalContext context, Annotation annotation, Source source);
+}
+```
+
+To create a custom conditional *annotation*, extend `WhenConditional` and meta-annotate it with `@Conditional([MyCondition()])`. `@Conditional` takes condition instances, not classes. Conditions run with access to the environment and the annotation source being evaluated.
 
 ## Why conditions exist
 
@@ -164,18 +203,18 @@ Auto-configurations use `@AutoConfiguration` and are contributed by packages thr
 
 ## Generated registry interplay
 
-Component scanning at runtime is driven by metadata produced at build time. The scanner does not reflectively inspect arbitrary classes; it reads the generated registries under `lib/_jetleaf/main/` that describe every class, annotation, constructor, field, and method in the scan graph. When you add or rename classes, rerun `jl build` (or let `jl dev` rebuild) so the registries stay current.
+Component scanning at runtime is driven by metadata produced at build time. The scanner enumerates classes from the generated registries under `lib/_jetleaf/main/` rather than reflecting over arbitrary source, and the AOT pod registry registers components directly. When you add or rename classes, rerun `jl build` (or let `jl dev` rebuild).
 
 If a component is unexpectedly missing, check:
 
 1. The class carries a stereotype or is declared by a `@Pod` method.
-2. It is inside the scanned package or imported by `@Import`.
+2. It is inside the scanned Dart package or imported by `@Import`.
 3. Its condition evaluates to true for the active profiles and properties.
 4. The generated registry is up to date (`jl build`).
 
 ## Ordering components
 
-`@Order(n)` controls ordering for components that participate in ordered pipelines — interceptors, event listeners, exit code generators, and collections of injected candidates. Lower values have higher precedence.
+`@Order(n)` controls ordering for components that participate in ordered pipelines - interceptors, ordered collections of injected candidates, exit code generators - and for direct listener objects. Lower values have higher precedence. It does not order `@EventListener` methods or runners (runners use `getOrder()`).
 
 ```dart title="lib/auth_interceptor.dart"
 @Service()
@@ -192,5 +231,5 @@ class AuthenticationInterceptor implements HandlerInterceptor { /* ... */ }
 | The condition is false | Active profile or property | Check the environment |
 | The registry is stale | The class was added or renamed | Run `jl build` |
 | The qualifier does not match | The pod name differs | Check the name or the qualifier |
-| Two pods have the same name | Duplicate definitions | Rename one or mark a `@Primary` |
+| Two pods have the same name | Duplicate definitions | Rename one; `@Primary` does not resolve name collisions |
 | A custom annotation does nothing | It is not meta-annotated with a stereotype | Annotate it with `@Component()` |
