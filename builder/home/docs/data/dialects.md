@@ -184,6 +184,14 @@ class DataSetup extends DataConfigurer {
 
 ## Choosing a dialect
 
+| Engine | Dialect | Dart driver examples |
+| --- | --- | --- |
+| PostgreSQL | `PostgreSqlDialect` | `postgres` |
+| MySQL / MariaDB | `MySqlDialect` | `mysql_client` |
+| SQLite | `SqliteDialect` | `sqlite3` |
+| MongoDB | `MongoDialect` | `mongo_dart` |
+
+
 - Match the dialect to the engine your `DatabaseClient` talks to. The dialect renders SQL; the client executes it.
 - Use the dialect that matches the driver's placeholder style so generated SQL binds parameters correctly.
 - Import only the dialect library your application uses.
