@@ -13,9 +13,9 @@ This package is an in-process diagnostics library. It does not expose HTTP `/act
 
 ## How it is wired
 
-`DefaultMonitoringService` is an `ApplicationModule`. When the package is part of the generated runtime metadata, the application context discovers it, calls `configure(context)`, and registers it as the pod `jetleaf.monitor.monitoringService`. It also listens for the startup event, so sampling and performance tracking begin when the application starts.
+`DefaultMonitoringService` is an `ApplicationModule`. When the package is part of the generated runtime metadata, the application context discovers it, calls `configure(context)`, and registers it as the pod `jetleaf.monitor.monitoringService`. It listens for the startup event only to capture the `StartupTracker`.
 
-The service implements `Lifecycle`: `start()`, `stop()` and `isRunning()` are explicit, and `@Monitor` targets are tracked through generated metadata. Adding an annotation therefore requires `jl build`.
+The service implements `Lifecycle`: `start()`, `stop([Runnable? callback])` and `isRunning()` are explicit. Memory sampling does **not** begin at application startup; you must resolve the service and call `start()`. `@Monitor` interception is registered separately as a method interceptor and does not depend on `isRunning()`. Targets are tracked through generated metadata, so adding an annotation requires `jl build`.
 
 ## What you can read
 
@@ -25,7 +25,7 @@ The service implements `Lifecycle`: `start()`, `stop()` and `isRunning()` are ex
 | `MemoryReading` | One sample: timestamp, megabytes, uptime. |
 | `MemoryAnalytics` | Memory aggregated over a window. |
 | `ProcessInformation` | Process and host details. |
-| `MonitoringReport` | A snapshot combining start time, uptime, memory history, analytics, process information and JSON output. |
+| `MonitoringReport` | A view combining start time, uptime, memory history (the service's live list, not a copy), analytics, process information and JSON output. |
 
 They are interfaces. Implement them if you need to produce a snapshot from another source.
 
@@ -58,7 +58,7 @@ class PaymentProcessor {
 
 - `@Monitor([name])` targets classes and methods.
 - The optional positional `name` is used as the metric key for lookup, dashboards, and reports. When omitted, a name is derived from the declaring type and method.
-- `MethodPerformanceTracker` records execution duration, memory during the call, and thrown error counts by error type.
+- `MethodPerformanceTracker` records execution duration and thrown error counts by error type. It does not record memory analytics: `getMemoryAnalytics()` is `null` for tracked methods unless your code sets it through `ConfigurablePerformance.setMemoryAnalytics`.
 - Add `jl build` after adding `@Monitor` annotations so generated metadata includes the annotated class or method.
 
 ### Reading performance records
@@ -92,10 +92,10 @@ for (final record in service.getPerformances()) {
 | `getIpAddress()` | Optional IP recorded for the invocation. |
 | `isRunning()` | Whether the invocation has not been finalized yet. |
 | `getMemoryAnalytics()` | Memory analytics captured during the execution, when available. |
-| `getErrorCounts()` / `getErrorTypeCounts()` | Error totals and per-type counts. |
+| `getErrorCounts()` / `getErrorTypeCounts()` | Counts keyed by error message and by error runtime type; there is no separate total accessor. |
 | `toJson()` | Map representation suitable for serialization. |
 
-Records are read-only snapshots (`freeze()`), so handing one to a dashboard or log call does not let callers mutate live tracking state.
+`freeze()` returns a read-only **view** over the live record, not a copy: callers cannot mutate it, but later updates to the underlying record are visible through it.
 
 ## Memory and process telemetry
 

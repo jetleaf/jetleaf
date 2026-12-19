@@ -7,6 +7,14 @@ description: Recommended directory layout and conventions for Jetleaf applicatio
 
 Jetleaf does not enforce a rigid layout, but the tooling and auto-configuration assume a few conventions. This page describes the layout used by the Project Builder and by the sample applications in the repository.
 
+## Principles
+
+Three rules drive the layout:
+
+- **Keep the public surface small.** The barrel exports what other packages may use. Everything else lives under `lib/src/`.
+- **Separate generated from handwritten.** `lib/_jetleaf/` is build output, `.jetleaf/` is a cache. Neither is source.
+- **Keep resources at the project root.** Files in `resources/` are read at runtime. Files in `lib/` are compiled into the package.
+
 ## Standard layout
 
 ```text
@@ -70,6 +78,45 @@ export 'src/services/task_service.dart';
 ```
 
 Entry points live in `bin/` and import the generated registrar from `package:my_api/_jetleaf/main.dart`.
+
+## Where does a file go?
+
+| File | Place |
+| --- | --- |
+| Entity or DTO | `lib/src/models/` |
+| Controller | `lib/src/controllers/` |
+| Service | `lib/src/services/` |
+| Repository | `lib/src/repositories/` |
+| Filter or interceptor | `lib/src/web/` |
+| Exception advice | `lib/src/controllers/` or `lib/src/errors/` |
+| Migration | `lib/src/migrations/` |
+| Configuration class | `lib/src/config/` |
+| JTL template | `resources/templates/` |
+| Static asset | `resources/static/` |
+| Test | `test/`, mirroring `lib/src/` |
+| Tool entry point | `bin/` |
+
+These are conventions, not restrictions. The tooling only assumes the generated directories and the resources root.
+
+## Naming conventions
+
+- Files and directories are `snake_case`.
+- Classes are `PascalCase`.
+- A pod's default name is the decapitalized class name, so `TaskService` becomes `taskService`.
+- A generated proxy is named with the `$$JLInterfaced$$` prefix and lives under `lib/_jetleaf/proxies/`.
+
+## Multiple entry points
+
+A package can have more than one entry:
+
+```text
+bin/
+├── main.dart      # web server
+├── worker.dart    # scheduled worker
+└── migrate.dart   # schema migration job
+```
+
+Each is its own `JetleafApplication`, and `ApplicationType` is detected per entry. The generated registry is per package, not per entry, so all three share `lib/_jetleaf/`.
 
 ## Configuration and resources
 
@@ -174,4 +221,15 @@ void main() {
 }
 ```
 
-See [Testing](../guides/testing.md) for strategies and examples.
+See [Testing](/guides/guide/testing) for strategies and examples.
+
+## Common mistakes
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| A generated change disappears | `lib/_jetleaf/` was edited | Edit the source and rebuild |
+| Configuration is not found at runtime | The file is under `lib/` | Move it to `resources/` |
+| The public API keeps growing | Everything is exported | Export only the intended surface |
+| A CLI entry starts a web server | One entry is used for both | Use separate entries |
+| A test is hard to find | It does not mirror `lib/src` | Mirror the path under `test/` |
+| Huge diffs in review | `.jetleaf/` is committed | Add it to `.gitignore` |

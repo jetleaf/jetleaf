@@ -26,10 +26,10 @@ The same `@EnableResource()` that enables caching enables rate limiting. The int
 
 ```dart title="lib/auth_endpoints.dart"
 @Service()
-class AuthEndpoints {
+class AuthEndpoints with Interceptable {
   @RateLimit({'login'}, limit: 10, window: Duration(minutes: 1))
-  Future<LoginResponse> login(String email, String password) async {
-    // ...
+  Future<LoginResponse> login(String email, String password) {
+    return when(() => _auth.login(email, password));
   }
 
   @RateLimit(
@@ -38,20 +38,22 @@ class AuthEndpoints {
     window: Duration(minutes: 1),
     keyGenerator: 'apiKeyKeyGenerator',
   )
-  Future<ApiPage> search(String query, String apiKey) async {
-    // ...
+  Future<ApiPage> search(String query, String apiKey) {
+    return when(() => _search.run(query, apiKey));
   }
 }
 ```
+
+The `Interceptable` mixin and the `when(...)` wrapper are required; otherwise the interceptor never sees the call.
 
 | Attribute | Default | Meaning |
 | --- | --- | --- |
 | positional set | required | Logical rate-limit storage names. |
 | `limit` | required | Maximum allowed calls in the window. |
 | `window` | required | Length of the window. |
-| `keyGenerator` | Default generator | Produces the per-caller identifier. |
-| `rateLimitManager` | Default manager | Resolves the storage names. |
-| `rateLimitResolver` | Default resolver | Maps the operation to storage. |
+| `keyGenerator` | `CompositeKeyGenerator` | Produces the per-caller identifier. The simple generator is its fallback. |
+| `rateLimitManager` | Default manager | Named manager. When set, all of its storages are used, not only the names on the annotation. |
+| `rateLimitResolver` | Default resolver | Maps the operation to storage. It wins over the manager. |
 | `condition` | `WhenAlways()` | Whether the limit applies to this call. |
 | `unless` | `WhenNever()` | Additional veto. |
 
@@ -82,6 +84,8 @@ ResponseBody<Map<String, Object>> rateLimited(RateLimitExceededException ex) {
 
 Always send `Retry-After`. A client that does not know when to try again retries immediately.
 
+The exception already carries helpers: `toHttpHeaders()` produces `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`, `X-RateLimit-Name` and `X-RateLimit-Window`; `toMap()` produces a JSON-ready map. `remaining` (clamped at zero), `usageRatio` and `isFullyExhausted` are also available.
+
 ## Configuration and events
 
 | Property | Purpose |
@@ -89,6 +93,9 @@ Always send `Retry-After`. A client that does not know when to try again retries
 | `jetleaf.rate-limit.timezone` | Timezone for window calculations. |
 | `jetleaf.rate-limit.enable.events` | Emit allowed, denied, reset and clear events. |
 | `jetleaf.rate-limit.enable.metrics` | Record rate-limit metrics. |
+| `jetleaf.rate-limit.enable.auto-creation` | Create missing storage on demand. |
+| `jetleaf.rate-limit.enable.fail-on-missing` | Fail when configured storage is missing. |
+| `jetleaf.rate-limit.storage` | `default` or `rollback`. |
 
 Events include `RateLimitAllowedEvent`, `RateLimitDeniedEvent`, `RateLimitResetEvent` and `RateLimitClearEvent`.
 
@@ -113,9 +120,17 @@ class LimitConfig extends RateLimitConfigurer {
 }
 ```
 
-A `RateLimitStorage` exposes `getName()`, `getResource()`, `tryConsume(identifier, limit, window)`, `recordRequest`, `getRequestCount`, `getRemainingRequests`, `getResetTime`, `getRetryAfter`, `reset`, `clear`, `invalidate` and `getMetrics`.
+A `RateLimitStorage` exposes `getName()`, `getResource()`, `tryConsume(identifier, limit, window)` (returning a `RateLimitResult`, not a `bool`), `recordRequest`, `getRequestCount`, `getRemainingRequests`, `getResetTime`, `getRetryAfter` (a `ZonedDateTime?`), `reset`, `clear`, `invalidate` and `getMetrics`. `RateLimitStorageRegistry.addCreator(...)` and `ConfigurableRateLimitStorage.setZoneId(...)` support custom storage.
 
-The security filter chain also uses rate limiting through `RateLimitConfig(capacity, refillTokens, refillPeriod, trustedProxies)` for edge protection.
+With several storages, all must allow the call. If one denies, the earlier ones are rolled back when they implement `RollbackCapableRateLimitStorage`, and then `RateLimitExceededException` is thrown.
+
+## How the fixed window works
+
+Each identifier and window pair is stored under a composite key. The window starts at the identifier's first request, not at a wall-clock boundary, and the entry resets `window` after that start. `tryConsume` increments only while the count is below the limit, caps the reported count at the limit, and reports a retry-after based on the reset time. Expired entries are reset lazily on the next access; there is no background cleanup, so memory grows with the number of distinct identifiers unless storage is cleared.
+
+All mutations are synchronized inside one isolate. There is no cross-instance coordination, so limits are per instance unless you configure shared storage.
+
+The security filter chain also uses rate limiting through `RateLimitConfig(capacity: 60, refillTokens: 60, refillPeriod: Duration(minutes: 1), trustedProxies: {...})` for edge protection. That is a separate token-bucket filter, not the fixed-window `@RateLimit` mechanism described above; `keyExtractor` and `maxBuckets` are also available.
 
 ## Choosing a limit
 

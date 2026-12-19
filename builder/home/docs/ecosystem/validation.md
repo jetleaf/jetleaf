@@ -162,7 +162,6 @@ final class UpdateGroup {}
 
 class Account {
   @NotNull(groups: [ClassType<CreateGroup>()])
-  @Validated()
   String? id;
 
   @NotBlank(groups: [ClassType<CreateGroup>(), ClassType<UpdateGroup>()])
@@ -174,21 +173,30 @@ class Account {
   Account({this.id, required this.name, required this.email});
 }
 
-@Validated([ClassType<CreateGroup>()])
-Future<Account> create(@Validated([ClassType<CreateGroup>()]) Account draft) async {
-  return _accounts.save(draft);
+@Service()
+class AccountService {
+  @Validated([ClassType<CreateGroup>()])
+  Future<Account> create(
+    @Validated([ClassType<CreateGroup>()]) Account draft,
+  ) async {
+    return _accounts.save(draft);
+  }
 }
 ```
 
-Constraints without explicit groups belong to `DefaultGroup`. When a validation call specifies groups, only constraints in those groups are evaluated.
+Constraints without explicit groups belong to `DefaultGroup`. When a validation call specifies groups, only constraints whose groups intersect the active set are evaluated, and ungrouped constraints are excluded unless `DefaultGroup` is included explicitly.
+
+Note the two different types: annotations take `List<ClassType>` (`groups:` or `@Validated([...])`), while the programmatic API takes `Set<Class>`.
+
+Group resolution, in order: a programmatic override, `@Valid` on the primary target, `@Validated` on the fallback class, `@Validated` on the primary target, then `DefaultGroup`.
 
 ## Validation reports and exceptions
 
 `ValidationFactory` is the validator pod (`jetleaf.validation.factory`). You can validate programmatically:
 
 ```dart title="lib/account_validator.dart"
-final validator = ValidationFactory();
-final report = validator.validate(user, Class<User>(), {ClassType<CreateGroup>()});
+final validator = context.getPod<ValidationFactory>(); // jetleaf.validation.factory
+final report = validator.validate(user, Class<User>(), {ClassType<CreateGroup>().toClass()});
 
 if (!report.isValid()) {
   for (final violation in report.getViolations()) {
@@ -210,7 +218,9 @@ try {
 }
 ```
 
-`Validator` also offers `validateProperty(target, targetClass, propertyName, [groups])`. To check a single value against one annotation, call its `ConstraintValidator.isValid`.
+`Validator` also offers `validateProperty(target, targetClass, propertyName, [groups])` and `forExecutables()` for `validateParameters` / `validateReturnValue`. To check a single value against one annotation, call `ConstraintValidator.isValid(value, annotation, context)`, where `context` is a `ValidationContext` such as `SimpleValidationContext(environment)`.
+
+`ValidationFactory()` has an application-context dependency (`getEnvironment()` reads it), so resolve the pod instead of constructing it in application code.
 
 ## Custom constraints
 
@@ -235,9 +245,31 @@ final class StrongPasswordConstraintValidator
 }
 ```
 
-Use `@StrongPassword()` on fields or method parameters like any built-in constraint. Validators should be stateless and thread-safe. `message` supports property interpolation such as `{min}` and `{max}` through `getMessage(properties)`.
+Use `@StrongPassword()` on fields or method parameters like any built-in constraint. Validators should be stateless, thread-safe and const-constructible. `@Constraint` must sit directly on the annotation class.
+
+`getMessage(properties)` interpolates `{key}` placeholders from the map you pass. The engine currently supplies the `@Constraint` meta-annotation's fields, not the concrete constraint's, so default messages containing `{min}`, `{max}`, `{value}` or `{regexp}` are emitted literally. Compose the message yourself if you need those values.
 
 `@Constraint` takes a list of validators. Built-in constraints and custom annotations can each carry multiple validators when one rule needs several checks.
+
+## API reference
+
+| Type | Key members |
+| --- | --- |
+| `Validator` | `validate(target, targetClass, [groups])`, `validateProperty(target, targetClass, propertyName, [groups])`, `forExecutables()` |
+| `ExecutableValidator` | `validateParameters(...)`, `validateReturnValue(...)` |
+| `ValidationReport` | `isValid()`, `getViolations()`, `getViolationsForProperty(name)`, `getFirstViolationMessage()` |
+| `ConstraintViolation` | `getMessage()`, `getPropertyPath()`, `getInvalidValue()`, `getGroups()`, `getPayloads()`, `getConstraintAnnotation()`, `getSource()` |
+| `ConstraintViolationException` | `report`, `allViolations` |
+
+Concrete implementations (`SimpleValidationReport`, `SimpleValidationContext`, `DetailedConstraintViolation`) are exported for tests and custom integrations. Every constraint also accepts `payloads:`; violations expose them through `getPayloads()`, though no built-in validator consumes them.
+
+## Current limitations
+
+- `jetleaf_web` does not validate controller arguments, and `ConstraintViolationException` has no default 4xx mapping.
+- `@Valid` is field-only, its `groups` are ignored, and collection elements are not traversed.
+- Violation property paths are flat: a nested failure is reported as `street`, not `address.street`.
+- There are no class-level or cross-field constraints.
+- Built-in message placeholders such as `{min}` are not interpolated by the engine.
 
 ## Common failures
 
