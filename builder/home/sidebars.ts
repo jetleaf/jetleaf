@@ -66,6 +66,12 @@ const sidebars: SidebarsConfig = {
       link: { type: 'doc', id: 'security/overview' },
       items: [
         'security/overview',
+        'security/authentication',
+        'security/passwords',
+        'security/authorization',
+        'security/method-security',
+        'security/jwt',
+        'security/oauth2-oidc',
       ],
     },
     {
