@@ -141,13 +141,19 @@ abstract interface class AnalyzerService {
 /// - [Resolvable]
 /// {@endtemplate}
 final class SharedAnalyzerService implements AnalyzerService {
+  /// {@template jetleaf_tools_shared_analyzer_service_project_root}
+  /// Project root used to create the analyzer contexts on first use.
+  /// {@endtemplate}
+  final Directory _projectRoot;
+
   /// {@template jetleaf_tools_shared_analyzer_service_collection}
   /// The analyzer context collection backing every resolution.
   ///
-  /// It is created once from the project root and owns the analyzer's contexts
-  /// and sessions. All lookups go through it, and [dispose] closes it.
+  /// It is created lazily on the first [withResolvedUnit] call and owns the
+  /// analyzer's contexts and sessions. All lookups go through [_contexts], and
+  /// [dispose] closes it.
   /// {@endtemplate}
-  final AnalysisContextCollection _collection;
+  AnalysisContextCollection? _collection;
 
   /// {@template jetleaf_tools_shared_analyzer_service_resolved_units}
   /// Per-path cache of resolved units for the current build.
@@ -172,15 +178,23 @@ final class SharedAnalyzerService implements AnalyzerService {
   /// ### See Also
   /// - [withResolvedUnit]
   /// {@endtemplate}
-  SharedAnalyzerService(Directory projectRoot)
-    : _collection = AnalysisContextCollection(includedPaths: [projectRoot.absolute.path]);
+  SharedAnalyzerService(this._projectRoot);
+
+  /// Returns the context collection, creating it on first use.
+  ///
+  /// Laziness matters: an extension that only writes artifacts never pays for
+  /// analyzer setup, and the build keeps a single context once one is needed.
+  AnalysisContextCollection _contexts() =>
+      _collection ??= AnalysisContextCollection(
+        includedPaths: [_projectRoot.absolute.path],
+      );
 
   @override
   Future<R> withResolvedUnit<R>(String path, Resolvable<R> action) async {
     final cached = _resolvedUnits[path];
     if (cached != null) return action(cached);
 
-    final result = await _collection
+    final result = await _contexts()
       .contextFor(path)
       .currentSession
       .getResolvedUnit(path);
@@ -193,11 +207,12 @@ final class SharedAnalyzerService implements AnalyzerService {
   }
 
   @override
-  int readContextCount() => _collection.contexts.length;
+  int readContextCount() => _collection?.contexts.length ?? 0;
 
   @override
   Future<void> dispose() async {
     _resolvedUnits.clear();
-    _collection.dispose();
+    _collection?.dispose();
+    _collection = null;
   }
 }

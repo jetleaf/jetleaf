@@ -58,6 +58,9 @@ class FakeDatabaseClient extends DatabaseClient {
   /// Read-only flag observed on the delegate.
   bool? readOnlyFlag;
 
+  /// Every read-only value the delegate received, in order.
+  final List<bool> readOnlyHistory = [];
+
   /// Number of times [close] was called.
   int closeCount = 0;
 
@@ -153,7 +156,10 @@ class FakeDatabaseClient extends DatabaseClient {
   Future<void> rollbackTransaction() async => transactionRollbackCount++;
 
   @override
-  Future<void> setReadOnly(bool readOnly) async => readOnlyFlag = readOnly;
+  Future<void> setReadOnly(bool readOnly) async {
+    readOnlyFlag = readOnly;
+    readOnlyHistory.add(readOnly);
+  }
 
   @override
   Future<int?> lastInsertId() async => nextLastInsertId;

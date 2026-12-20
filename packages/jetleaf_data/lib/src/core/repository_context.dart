@@ -17,6 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../repository.dart';
 import './repository_definition.dart';
+import './repository_type_resolver.dart';
 import './repository_method_interceptor.dart';
 
 /// {@template jetleaf_repository_context}
@@ -61,6 +62,9 @@ abstract interface class ConfigurableRepositoryContext implements RepositoryCont
 
   /// Sets the [RepositoryExecutor] for this context.
   void setExecutor(RepositoryExecutor executor);
+
+  /// Replaces the [RepositoryTypeResolverRegistry] used to classify methods.
+  void setTypeResolverRegistry(RepositoryTypeResolverRegistry registry);
 }
 
 /// {@template jetleaf_abstract_repository_context}
@@ -81,6 +85,17 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   /// Internal registry mapping `"<qualified-class>#<method-name>" → RepositoryDefinition`.
   final Map<String, RepositoryDefinition> _definitions = {};
 
+  RepositoryTypeResolverRegistry _typeResolverRegistry =
+      DefaultRepositoryTypeResolverRegistry.standard();
+
+  /// Returns the active type resolver registry.
+  RepositoryTypeResolverRegistry getTypeResolverRegistry() => _typeResolverRegistry;
+
+  @override
+  void setTypeResolverRegistry(RepositoryTypeResolverRegistry registry) {
+    _typeResolverRegistry = registry;
+  }
+
   @override
   RepositoryDefinition? getDefinition(Method method) {
     return synchronized(_definitions, () {
@@ -98,33 +113,24 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
     });
   }
 
-  /// Constructs a unique cache key for the given [method] based on its declaring
-  /// class and method name.
-  String _buildKey(Method method) => "${method.getDeclaringClass().getQualifiedName()}#${method.getName()}";
+  /// Constructs a unique cache key for [method] from its declaring class,
+  /// name, and parameter signature.
+  String _buildKey(Method method) {
+    final parameters = method
+        .getParameters()
+        .map((parameter) => '${parameter.getName()}:${parameter.getLinkDeclaration().getType()}')
+        .join(',');
+    return "${method.getDeclaringClass().getQualifiedName()}#${method.getName()}($parameters)";
+  }
 
-  /// Builds a new [RepositoryDefinition] for the given reflected [method]
-  /// and repository object [target].
+  /// Builds a new [RepositoryDefinition] for [method] on [target], using the
+  /// configured [RepositoryTypeResolverRegistry].
   RepositoryDefinition buildDefinition(Method method, Object target) {
-    bool isInternal = false;
-    RepositoryType type = RepositoryType.CUSTOM;
-
-    if (ListCrudRepository.CLASS.getMethod(method.getName()) != null && target is ListCrudRepository) {
-      isInternal = true;
-      type = RepositoryType.LIST_CRUD;
-    } else if (CrudRepository.CLASS.getMethod(method.getName()) != null && target is CrudRepository) {
-      isInternal = true;
-      type = RepositoryType.CRUD;
-    } else if (ListPagingAndSortRepository.CLASS.getMethod(method.getName()) != null && target is ListPagingAndSortRepository) {
-      isInternal = true;
-      type = RepositoryType.LIST_PAGEABLE;
-    } else if (PagingAndSortRepository.CLASS.getMethod(method.getName()) != null && target is PagingAndSortRepository) {
-      isInternal = true;
-      type = RepositoryType.PAGEABLE;
-    } else if (Repository.CLASS.getMethod(method.getName()) != null && target is Repository) {
-      isInternal = true;
-      type = RepositoryType.BASE;
-    }
-
-    return DataRepositoryDefinition(isInternal, method, type);
+    final resolution = _typeResolverRegistry.resolve(method, target);
+    return DataRepositoryDefinition(
+      isInternal: resolution.isInternal(),
+      method: method,
+      type: resolution.getType(),
+    );
   }
 }

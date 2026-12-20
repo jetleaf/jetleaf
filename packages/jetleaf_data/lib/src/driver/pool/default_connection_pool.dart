@@ -31,12 +31,31 @@ import './abstract_connection_pool.dart';
 /// 5. Reports leases held past `leak-detection-threshold`.
 /// 6. Implements `DisposablePod` so the pool drains and closes cleanly when
 ///    the `ApplicationContext` shuts down.
+///
+/// ### See Also
+/// - [AbstractConnectionPool]
+/// - `ConnectionPool`
 /// {@endtemplate}
 final class DefaultConnectionPool extends AbstractConnectionPool {
+  /// {@template jetleaf_default_connection_pool_class}
   /// Reflective [Class] handle for [DefaultConnectionPool].
+  ///
+  /// A [Class] is a materialized type descriptor used by the pod and
+  /// reflection registries to look the type up by name at runtime. This handle
+  /// has no instance and belongs to the data package.
+  /// {@endtemplate}
   static final Class<DefaultConnectionPool> CLASS = Class<DefaultConnectionPool>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_default_connection_pool}
+  /// {@template jetleaf_default_connection_pool_constructor}
+  /// Creates the default pool.
+  ///
+  /// ### Parameters
+  /// - [clientFactory]: opens one physical `DatabaseClient` per call. The pool
+  ///   invokes it lazily and never for more connections than the configured
+  ///   maximum.
+  /// - [configuration]: sizing, timeouts and validation. Defaults to
+  ///   `const PoolConfiguration()` when omitted.
+  /// {@endtemplate}
   DefaultConnectionPool({
     required super.clientFactory,
     super.configuration,

@@ -31,3 +31,4 @@ library;
 export './src/dialect/base/database_dialect.dart';
 export './src/dialect/base/document_dialect.dart';
 export './src/dialect/base/document_type_mapper.dart';
+export './src/dialect/document/abstract_document_dialect.dart';

@@ -179,10 +179,18 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
       return;
     }
 
-    if (!await _applicationContext.containsType(DatabaseDialect.CLASS)) {
+    DatabaseDialect? dialect;
+    if (await _applicationContext.containsType(DatabaseDialect.CLASS)) {
+      dialect = await _applicationContext.get(DatabaseDialect.CLASS);
+    } else {
+      final registry = await _applicationContext.containsType(DialectRegistry.CLASS)
+          ? await _applicationContext.get(DialectRegistry.CLASS)
+          : DefaultDialectRegistry.getSharedInstance();
+      dialect = registry.getDefaultDialect();
+    }
+    if (dialect == null) {
       return;
     }
-    final dialect = await _applicationContext.get(DatabaseDialect.CLASS);
 
     final metadataRegistry = await _applicationContext.containsType(EntityMetadataRegistry.CLASS)
         ? await _applicationContext.get(EntityMetadataRegistry.CLASS)
@@ -222,6 +230,9 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
     final dialectRegistry = await _applicationContext.containsType(DialectRegistry.CLASS)
         ? await _applicationContext.get(DialectRegistry.CLASS)
         : DefaultDialectRegistry.getSharedInstance();
+    final configurableDialectRegistry = dialectRegistry is ConfigurableDialectRegistry
+        ? dialectRegistry
+        : DefaultDialectRegistry.getSharedInstance();
     final converterRegistry =
         await _applicationContext.containsType(TypeConverterRegistry.CLASS)
             ? await _applicationContext.get(TypeConverterRegistry.CLASS)
@@ -233,7 +244,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
 
     final configurers = await _applicationContext.getPodsOf(DataConfigurer.CLASS);
     for (final configurer in configurers.values) {
-      configurer.configureDialects(dialectRegistry);
+      configurer.configureDialects(configurableDialectRegistry);
       configurer.configureTypeConverters(converterRegistry);
       configurer.configureEntityMetadata(metadataRegistry);
       configurer.configureRepositoryContext(this);

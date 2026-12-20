@@ -25,22 +25,22 @@ import 'package:jetleaf_core/lang.dart';
 enum RepositoryType {
   /// A user-defined method that does not map to any built-in
   /// repository behavior. Typical for derived queries or `@Query` definitions.
-  CUSTOM,
+  custom,
 
   /// A simple repository method that does not involve CRUD or pageable semantics.
-  BASE,
+  base,
 
   /// Matches CRUD-style repository methods such as `findById`, `save`, or `delete`.
-  CRUD,
+  crud,
 
   /// CRUD repository behavior with list-based return semantics (e.g., returning `List<T>`).
-  LIST_CRUD,
+  listCrud,
 
   /// Repository methods supporting sorting or pagination.
-  PAGEABLE,
+  pageable,
 
   /// Pageable behavior but explicitly returning lists.
-  LIST_PAGEABLE,
+  listPageable,
 }
 
 /// {@template jetleaf_repository_definition}
@@ -88,7 +88,13 @@ final class DataRepositoryDefinition extends RepositoryDefinition {
   final RepositoryType _type;
 
   /// {@macro jetleaf_data_repository_definition}
-  const DataRepositoryDefinition(this._isInternal, this._method, this._type);
+  const DataRepositoryDefinition({
+    required bool isInternal,
+    required Method method,
+    required RepositoryType type,
+  })  : _isInternal = isInternal,
+        _method = method,
+        _type = type;
 
   @override
   List<Object?> equalizedProperties() => [_isInternal, _method, _type];

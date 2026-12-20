@@ -14,32 +14,94 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
+import '../../mapping/entity_metadata_registry.dart';
 import '../../query/query_criteria.dart';
+import 'type_mapper.dart';
 
 /// {@template jetleaf_rendered_query}
 /// Immutable container holding the rendered output of a [DatabaseDialect] for
 /// a [QueryCriteria].
 ///
-/// ### Features
-/// - [getSql] — the SQL statement string (or a diagnostic shell string for
-///   document dialects).
-/// - [getParameters] — the ordered positional bind values.
-/// - [getDocument] — the BSON filter/update document for document dialects.
+/// Rendering and execution are separate steps: a dialect turns criteria into a
+/// [RenderedQuery], and a client executes it. One container carries both
+/// families of output:
+/// - [getSql] and [getParameters] for relational dialects;
+/// - [getDocument] for document dialects, where the statement is a structured
+///   filter or update document rather than text.
+///
+/// ### Contract and invariants
+/// - The instance is immutable: [getParameters] and [getDocument] return
+///   unmodifiable views copied at construction.
+/// - [getSql] is always present; [getDocument] is `null` for relational output.
+/// - Equality is value-based over the SQL text, parameters and document.
 ///
 /// ### See Also
 /// - [DatabaseDialect]
 /// - [QueryCriteria]
 /// {@endtemplate}
 final class RenderedQuery with EqualsAndHashCode {
+  /// {@template jetleaf_rendered_query_class}
   /// Reflective [Class] handle for [RenderedQuery].
+  ///
+  /// [Class] is Jetleaf's mirror-free type descriptor: a value naming a Dart
+  /// type and its package. It identifies this type in the materialized runtime
+  /// registry, so `Class<RenderedQuery>()` comparisons and lookups work without
+  /// mirrors.
+  ///
+  /// ### See Also
+  /// - [RenderedQuery]
+  /// {@endtemplate}
   static final Class<RenderedQuery> CLASS = Class<RenderedQuery>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_rendered_query_sql_field}
+  /// The rendered statement text.
+  ///
+  /// For a relational dialect it is the SQL statement; for a document dialect
+  /// it is a diagnostic shell string, since the executable form lives in
+  /// [_document]. Exposed by [getSql] and returned by `toString`.
+  /// {@endtemplate}
   final String _sql;
+
+  /// {@template jetleaf_rendered_query_parameters_field}
+  /// The ordered positional bind values for the statement.
+  ///
+  /// It is copied into an unmodifiable list at construction, so later changes
+  /// to the caller's list are not observed. Exposed by [getParameters] and
+  /// counted by [hasParameters].
+  /// {@endtemplate}
   final List<Object?> _parameters;
+
+  /// {@template jetleaf_rendered_query_document_field}
+  /// The rendered document filter or update, or `null` for relational output.
+  ///
+  /// It is copied into an unmodifiable map at construction when supplied.
+  /// Exposed by [getDocument] and tested by [hasDocument].
+  /// {@endtemplate}
   final Map<String, Object?>? _document;
 
-  /// {@macro jetleaf_rendered_query}
+  /// {@template jetleaf_rendered_query_constructor}
+  /// Creates a rendered query from its parts.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text; required.
+  /// - [parameters]: positional bind values; defaults to an empty list.
+  /// - [document]: the document filter or update; `null` for relational
+  ///   output.
+  ///
+  /// ### Notes
+  /// [parameters] and [document] are defensively copied into unmodifiable
+  /// collections, so the caller keeps no mutable alias into this instance.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final rendered = RenderedQuery(
+  ///   sql: 'SELECT * FROM users WHERE age > ?',
+  ///   parameters: [18],
+  /// );
+  /// ```
+  /// {@endtemplate}
   RenderedQuery({
     required String sql,
     List<Object?> parameters = const [],
@@ -48,20 +110,47 @@ final class RenderedQuery with EqualsAndHashCode {
         _parameters = List.unmodifiable(parameters),
         _document = document != null ? Map.unmodifiable(document) : null;
 
+  /// {@template jetleaf_rendered_query_get_sql}
   /// Returns the rendered SQL statement (or diagnostic representation for
   /// document stores).
+  ///
+  /// ### Returns
+  /// The SQL text supplied at construction; never `null`.
+  /// {@endtemplate}
   String getSql() => _sql;
 
+  /// {@template jetleaf_rendered_query_get_parameters}
   /// Returns the ordered positional bind parameters.
+  ///
+  /// ### Returns
+  /// An unmodifiable list; empty when the statement takes no positional
+  /// parameters. Check [hasParameters] before binding.
+  /// {@endtemplate}
   List<Object?> getParameters() => _parameters;
 
+  /// {@template jetleaf_rendered_query_get_document}
   /// Returns the rendered document filter, or `null` for relational dialects.
+  ///
+  /// ### Returns
+  /// An unmodifiable map when a document was supplied, otherwise `null`. Use
+  /// [hasDocument] for a boolean test.
+  /// {@endtemplate}
   Map<String, Object?>? getDocument() => _document;
 
+  /// {@template jetleaf_rendered_query_has_parameters}
   /// Returns `true` if positional bind parameters are present.
+  ///
+  /// ### Returns
+  /// `true` when [getParameters] is not empty.
+  /// {@endtemplate}
   bool hasParameters() => _parameters.isNotEmpty;
 
+  /// {@template jetleaf_rendered_query_has_document}
   /// Returns `true` if a document filter is present.
+  ///
+  /// ### Returns
+  /// `true` when [getDocument] is not `null`.
+  /// {@endtemplate}
   bool hasDocument() => _document != null;
 
   @override
@@ -75,14 +164,21 @@ final class RenderedQuery with EqualsAndHashCode {
 /// Unified persistence dialect contract implemented by every relational SQL
 /// and NoSQL/document database engine in JetLeaf Data.
 ///
-/// A [DatabaseDialect] encapsulates all engine-specific query rendering,
-/// identifier escaping, DDL statement generation, and type mapping without
-/// holding stateful connection resources.
+/// A [DatabaseDialect] encapsulates everything engine-specific - query
+/// rendering, identifier escaping, DDL statement generation and type mapping -
+/// without holding stateful connection resources. Dialects are pure
+/// descriptors: the same instance can render statements for many connections
+/// and entities.
+///
+/// Two families extend it: [SqlDialect] for relational engines and
+/// [DocumentDialect] for document stores. Repository executors and schema
+/// generators depend on this contract rather than on a concrete engine, so
+/// swapping the dialect swaps the storage family.
 ///
 /// ### Extensibility
 /// Custom dialects can be registered as `@Pod()` definitions in user
-/// `@Configuration` classes or added to `ConfigurableDialectRegistry` via a
-/// `DataConfigurer`:
+/// `@Configuration` classes or added to [ConfigurableDialectRegistry] via a
+/// [DataConfigurer]:
 /// ```dart
 /// @Configuration()
 /// final class CockroachDataConfig {
@@ -91,60 +187,228 @@ final class RenderedQuery with EqualsAndHashCode {
 /// }
 /// ```
 ///
+/// ### Contract and invariants
+/// - [getName] is stable for the lifetime of the dialect and identifies the
+///   engine in registry lookups.
+/// - [isRelational] is consistent with the type mapper returned by
+///   [getTypeMapper].
+/// - Rendering methods are side-effect free; they never touch a connection.
+///
 /// ### See Also
-/// - `SqlDialect`
-/// - `DocumentDialect`
-/// - `DialectRegistry`
+/// - [SqlDialect]
+/// - [DocumentDialect]
+/// - [DialectRegistry]
 /// - [RenderedQuery]
 /// {@endtemplate}
 abstract class DatabaseDialect with EqualsAndHashCode {
+  /// {@template jetleaf_database_dialect_class}
   /// Reflective [Class] handle for [DatabaseDialect].
+  ///
+  /// [Class] is Jetleaf's mirror-free type descriptor: a value naming a Dart
+  /// type and its package. It identifies this dialect type in the materialized
+  /// runtime registry, so `Class<DatabaseDialect>()` comparisons and lookups
+  /// work without mirrors.
+  ///
+  /// ### See Also
+  /// - [DatabaseDialect]
+  /// {@endtemplate}
   static final Class<DatabaseDialect> CLASS = Class<DatabaseDialect>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_database_dialect}
-  const DatabaseDialect();
+  /// {@template jetleaf_database_dialect_metadata_registry_field}
+  /// Optional registry used to resolve metadata for related entities.
+  ///
+  /// It is supplied to the constructor and may be `null`; [getMetadataRegistry]
+  /// then falls back to [DefaultEntityMetadataRegistry.instance]. The dialect
+  /// only reads it, never mutates it.
+  ///
+  /// ### See Also
+  /// - [getMetadataRegistry]
+  /// {@endtemplate}
+  final EntityMetadataRegistry? _metadataRegistry;
 
+  /// {@template jetleaf_database_dialect_constructor}
+  /// Creates a dialect, optionally with a metadata registry.
+  ///
+  /// ### Parameters
+  /// - [metadataRegistry]: the registry used to resolve related entity
+  ///   metadata. It is positional and optional; when omitted,
+  ///   [getMetadataRegistry] returns the shared runtime registry.
+  ///
+  /// ### Notes
+  /// The constructor is `const`, so dialects can be created as compile-time
+  /// constants and shared safely: they hold no connection state.
+  /// {@endtemplate}
+  const DatabaseDialect([this._metadataRegistry]);
+
+  /// {@template jetleaf_database_dialect_get_metadata_registry}
+  /// Returns the metadata registry used to resolve related entities.
+  ///
+  /// ### Returns
+  /// The registry supplied at construction, or
+  /// [DefaultEntityMetadataRegistry.instance] when none was supplied. The
+  /// result is never `null`.
+  ///
+  /// ### Behavior
+  /// The fallback reads the shared static instance directly; it does not create
+  /// a new registry.
+  ///
+  /// ### See Also
+  /// - [EntityMetadataRegistry]
+  /// {@endtemplate}
+  EntityMetadataRegistry getMetadataRegistry() =>
+      _metadataRegistry ?? DefaultEntityMetadataRegistry.instance;
+
+  /// {@template jetleaf_database_dialect_get_name}
   /// Returns the canonical lowercase identifier of this dialect
   /// (e.g. `'postgresql'`, `'mysql'`, `'sqlite'`, `'mongodb'`).
+  ///
+  /// ### Returns
+  /// A stable engine identifier used by registry lookups and diagnostics. It is
+  /// also part of this dialect's equality, so two dialects with the same name
+  /// and relational flag compare equal.
+  /// {@endtemplate}
   String getName();
 
+  /// {@template jetleaf_database_dialect_is_relational}
   /// Returns `true` if this dialect targets a relational SQL database, or
   /// `false` for document/key-value stores.
+  ///
+  /// ### Returns
+  /// The storage family of the dialect. [SqlDialect] fixes it to `true` and
+  /// [DocumentDialect] to `false`. Callers use it to choose between SQL and
+  /// document execution paths.
+  /// {@endtemplate}
   bool isRelational();
 
-  /// Returns the engine-specific type mapper (`SqlTypeMapper` or
-  /// `DocumentTypeMapper`).
-  Object? getTypeMapper();
+  /// {@template jetleaf_database_dialect_get_type_mapper}
+  /// Returns the engine-specific type mapper ([SqlTypeMapper] or
+  /// [DocumentTypeMapper]).
+  ///
+  /// ### Returns
+  /// A mapper consistent with [isRelational]: SQL dialects return a
+  /// [SqlTypeMapper], document dialects a [DocumentTypeMapper]. The static
+  /// type is [TypeMapper]; downcast when family-specific methods are needed.
+  /// {@endtemplate}
+  TypeMapper getTypeMapper();
 
+  /// {@template jetleaf_database_dialect_escape_identifier}
   /// Escapes a table, column, or alias [identifier] according to the target
   /// engine's quoting rules.
+  ///
+  /// ### Parameters
+  /// - [identifier]: a raw identifier without quotes.
+  ///
+  /// ### Returns
+  /// The quoted identifier, with embedded quote characters doubled. Engines
+  /// differ: some use double quotes, MySQL uses backticks.
+  ///
+  /// ### See Also
+  /// - [SqlDialect.escapeIdentifier]
+  /// {@endtemplate}
   String escapeIdentifier(String identifier);
 
+  /// {@template jetleaf_database_dialect_render_query}
   /// Renders [criteria] into an executable [RenderedQuery] containing the
   /// statement string, positional parameters, and/or document filter.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the dialect-agnostic query description.
+  ///
+  /// ### Returns
+  /// A [RenderedQuery] with the SQL text and bind values for relational
+  /// dialects, or the statement shell and document for document dialects.
+  ///
+  /// ### See Also
+  /// - [buildSelectQuery]
+  /// {@endtemplate}
   RenderedQuery renderQuery(QueryCriteria criteria);
 
+  /// {@template jetleaf_database_dialect_build_select_query}
   /// Renders [criteria] into a SQL/query string.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the query description.
+  ///
+  /// ### Returns
+  /// The statement text of [renderQuery], discarding the bind parameters and
+  /// document. Use [renderQuery] when the parameters are needed for execution.
+  /// {@endtemplate}
   String buildSelectQuery(QueryCriteria criteria) => renderQuery(criteria).getSql();
 
+  /// {@template jetleaf_database_dialect_build_insert_query}
   /// Renders an `INSERT` statement for [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity; supplies the table and insertable
+  ///   columns.
+  ///
+  /// ### Returns
+  /// The engine-specific insert statement. Bind values are not included; the
+  /// executor fills placeholders separately.
+  /// {@endtemplate}
   String buildInsertQuery(EntityMetadata<dynamic> metadata);
 
+  /// {@template jetleaf_database_dialect_build_update_query}
   /// Renders an `UPDATE` statement for [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity; supplies the table, updatable columns
+  ///   and id column.
+  ///
+  /// ### Returns
+  /// The engine-specific update statement.
+  /// {@endtemplate}
   String buildUpdateQuery(EntityMetadata<dynamic> metadata);
 
+  /// {@template jetleaf_database_dialect_build_delete_query}
   /// Renders a `DELETE` statement for [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity; supplies the table and id column.
+  ///
+  /// ### Returns
+  /// The engine-specific delete statement.
+  /// {@endtemplate}
   String buildDeleteQuery(EntityMetadata<dynamic> metadata);
 
+  /// {@template jetleaf_database_dialect_build_create_table_query}
   /// Renders a `CREATE TABLE IF NOT EXISTS` (or collection creation) statement
   /// for [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity; supplies the table, columns, types and
+  ///   constraints.
+  ///
+  /// ### Returns
+  /// The engine-specific DDL statement. It is idempotent by design, so schema
+  /// synchronization can run it repeatedly.
+  /// {@endtemplate}
   String buildCreateTableQuery(EntityMetadata<dynamic> metadata);
 
+  /// {@template jetleaf_database_dialect_build_create_index_query}
   /// Renders a `CREATE [UNIQUE] INDEX` statement for [index] on [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity; supplies the table.
+  /// - [index]: the index descriptor; supplies the name, columns and
+  ///   uniqueness.
+  ///
+  /// ### Returns
+  /// The engine-specific index DDL statement.
+  /// {@endtemplate}
   String buildCreateIndexQuery(EntityMetadata<dynamic> metadata, EntityIndex index);
 
+  /// {@template jetleaf_database_dialect_build_drop_table_query}
   /// Renders a `DROP TABLE IF EXISTS` (or collection drop) statement for
   /// [metadata].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the target entity.
+  ///
+  /// ### Returns
+  /// The engine-specific drop statement, guarded so it is safe when the table
+  /// does not exist.
+  /// {@endtemplate}
   String buildDropTableQuery(EntityMetadata<dynamic> metadata);
 
   @override

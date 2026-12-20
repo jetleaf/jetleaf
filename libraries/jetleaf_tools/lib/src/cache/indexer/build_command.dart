@@ -14,6 +14,17 @@ import 'declaration_builder.dart';
 import 'discovered_files.dart';
 import 'file_discovery.dart';
 import '../../aot/aot_proxy_writer.dart';
+import '../../extension/analyzer_service.dart';
+import '../../extension/artifact_sink.dart';
+import '../../extension/build_extension_host.dart';
+import '../../extension/build_extension_order_resolver.dart';
+import '../../extension/build_extension_registry.dart';
+import '../../extension/builtin/build_extension_catalog.dart';
+import '../../extension/context/build_context_builder.dart';
+import '../../extension/core/build_mode.dart';
+import '../../extension/diagnostic_sink.dart';
+import '../../extension/package_graph_service.dart';
+import 'package:jetleaf_core/logging.dart';
 
 /// {@macro jetleaf_tools_build_command}
 ///
@@ -64,6 +75,11 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
 
   final forTests = args.contains('--test');
   final treeShaking = !args.contains('--skip-tree-shaking');
+  const extensionFlag = '--extension=';
+  final extensionIds = <String>[
+    for (final arg in args)
+      if (arg.startsWith(extensionFlag)) arg.substring(extensionFlag.length),
+  ];
 
   print('Scanning $packageName ...');
 
@@ -181,6 +197,43 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     components: filteredComponents,
     forTests: forTests,
   );
+
+  // 6. Run pluggable build extensions (opt-in through --extension=<id>).
+  if (extensionIds.isNotEmpty) {
+    final extensions = BuildExtensionCatalog.create(extensionIds);
+    final analyzerService = SharedAnalyzerService(projectRoot);
+
+    try {
+      final contextBuilder = BuildContextBuilder()
+          .setProjectRoot(projectRoot)
+          .setPackageName(packageName)
+          .setMode(forTests ? BuildMode.test : BuildMode.build)
+          .setArguments(args)
+          .setLogger(LogFactory.getLog('build'))
+          .setFiles(files)
+          .setComponents(filteredComponents)
+          .setAnalyzer(analyzerService)
+          .setPackages(DefaultPackageGraphService.fromDiscoveredFiles(files))
+          .setArtifacts(FileArtifactSink(projectRoot))
+          .setDiagnostics(CollectingDiagnosticSink());
+
+      if (reachability != null) {
+        contextBuilder.setReachability(reachability);
+      }
+
+      final host = DefaultBuildExtensionHost(
+        DefaultBuildExtensionRegistry(extensions),
+        const DefaultBuildExtensionOrderResolver(),
+      );
+      final outcome = await host.run(contextBuilder.build());
+
+      for (final diagnostic in outcome.diagnostics) {
+        print('  ${diagnostic.format()}');
+      }
+    } finally {
+      await analyzerService.dispose();
+    }
+  }
 
   final libraryCount = filteredComponents.map((c) => c.getLibrary().getUri()).toSet().length;
 

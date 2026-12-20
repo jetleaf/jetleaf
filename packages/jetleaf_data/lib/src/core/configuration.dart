@@ -55,7 +55,8 @@ abstract interface class RepositoryContextAware {
   /// This is used by the dependency injection container to look up all pods
   /// that implement or extend **RepositoryContextAware**, allowing the framework
   /// to automatically inject a [RepositoryContext] where required.
-  static Class<RepositoryContextAware> CLASS = Class<RepositoryContextAware>();
+  static final Class<RepositoryContextAware> CLASS =
+      Class<RepositoryContextAware>(null, PackageNames.DATA);
 
   /// Injects the active [RepositoryContext] into this component.
   ///

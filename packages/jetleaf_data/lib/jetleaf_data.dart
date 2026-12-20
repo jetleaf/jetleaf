@@ -88,6 +88,7 @@ export './mapping.dart';
 // postgres.dart, mysql.dart, sqlite.dart, mongo.dart)
 // =========================================================================
 export './src/dialect/base/database_dialect.dart';
+export './src/dialect/base/type_mapper.dart';
 export './src/dialect/registry/default_dialect_registry.dart';
 export './src/dialect/registry/dialect_registry.dart';
 export './src/dialect/base/document_dialect.dart';

@@ -111,3 +111,5 @@ export 'src/extension/build_extension_host.dart';
 export 'src/extension/build_extension_loader.dart';
 export 'src/extension/build_extension_order_resolver.dart';
 export 'src/extension/build_extension_registry.dart';
+export 'src/extension/builtin/build_extension_catalog.dart';
+export 'src/extension/builtin/build_summary_extension.dart';

@@ -678,16 +678,28 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
                 }
               }
 
+              final existingIndexes = await _inspectExistingIndexes(client, dialect, metadata);
               for (final index in metadata.getIndexes()) {
+                if (existingIndexes.contains(index.getName().toLowerCase())) continue;
+
                 final indexSql = dialect.buildCreateIndexQuery(metadata, index);
-                await client.execute(indexSql);
-                indexesCreated.add(index.getName());
-                statements.add(indexSql);
+                try {
+                  await client.execute(indexSql);
+                  indexesCreated.add(index.getName());
+                  statements.add(indexSql);
+                } on Object catch (error) {
+                  _logger.warn('Could not create index ${index.getName()} on $tableName: $error');
+                }
               }
             }
 
           case DdlAutoMode.validate:
-            final existingColumns = await _inspectExistingColumns(client, dialect, metadata);
+            final existingColumns = await _inspectExistingColumns(
+              client,
+              dialect,
+              metadata,
+              rethrowOnError: true,
+            );
             if (existingColumns.isEmpty) {
               throw MigrationException('Schema validation failed: table "$tableName" does not exist');
             }
@@ -695,6 +707,15 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
               if (!existingColumns.contains(column.getName().toLowerCase())) {
                 throw MigrationException(
                   'Schema validation failed: column "${column.getName()}" missing on table "$tableName"',
+                );
+              }
+            }
+
+            final existingIndexes = await _inspectExistingIndexes(client, dialect, metadata);
+            for (final index in metadata.getIndexes()) {
+              if (!existingIndexes.contains(index.getName().toLowerCase())) {
+                throw MigrationException(
+                  'Schema validation failed: index "${index.getName()}" missing on table "$tableName"',
                 );
               }
             }
@@ -795,8 +816,9 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   Future<Set<String>> _inspectExistingColumns(
     DatabaseClient client,
     SqlDialect dialect,
-    EntityMetadata<dynamic> metadata,
-  ) async {
+    EntityMetadata<dynamic> metadata, {
+    bool rethrowOnError = false,
+  }) async {
     try {
       final result = await client.query(dialect.buildInspectColumnsQuery(metadata));
       final columns = <String>{};
@@ -807,7 +829,30 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
         }
       }
       return columns;
-    } catch (_) {
+    } on Object catch (error) {
+      if (rethrowOnError) {
+        throw MigrationException('Could not inspect table "${metadata.getTableName()}": $error', error);
+      }
+      return const <String>{};
+    }
+  }
+
+  Future<Set<String>> _inspectExistingIndexes(
+    DatabaseClient client,
+    SqlDialect dialect,
+    EntityMetadata<dynamic> metadata,
+  ) async {
+    try {
+      final result = await client.query(dialect.buildInspectIndexesQuery(metadata));
+      final indexes = <String>{};
+      for (final row in result.getRows()) {
+        final name = row['index_name'] ?? row['INDEX_NAME'] ?? row['name'];
+        if (name != null) {
+          indexes.add(name.toString().toLowerCase());
+        }
+      }
+      return indexes;
+    } on Object {
       return const <String>{};
     }
   }

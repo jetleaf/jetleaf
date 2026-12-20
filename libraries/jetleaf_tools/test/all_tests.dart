@@ -35,6 +35,7 @@ import 'extension/version_test.dart' as extension_version_test;
 import 'extension/host_failure_test.dart' as extension_host_failure_test;
 import 'extension/artifact_ownership_test.dart' as extension_artifact_ownership_test;
 import 'extension/context_test.dart' as extension_context_test;
+import 'extension/builtin_extension_test.dart' as extension_builtin_test;
 
 void main() {
   group('aot/aot_proxy_writer', () {
@@ -141,5 +142,8 @@ void main() {
   });
   group('extension/context', () {
     extension_context_test.main();
+  });
+  group('extension/builtin', () {
+    extension_builtin_test.main();
   });
 }

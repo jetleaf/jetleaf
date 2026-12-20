@@ -26,11 +26,39 @@ import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
 import '../base/database_dialect.dart';
 import '../base/document_dialect.dart';
+import '../document/abstract_document_dialect.dart';
 import './mongo_type_mapper.dart';
 
 /// {@template jetleaf_mongo_dialect}
 /// MongoDB implementation of [DocumentDialect] translating `QueryCriteria`
 /// into BSON filter, sort, and update documents.
+///
+/// It extends [AbstractDocumentDialect], so it inherits the diagnostic
+/// document renderer and the default `db.<collection>.drop()` statement, and
+/// implements the document builders the query pipeline needs:
+/// - [buildFilterDocument] turns a criterion tree into a BSON filter;
+/// - [buildSortDocument] turns a [Sort] into a `{ field: 1 | -1 }` spec;
+/// - [buildInsertDocument] and [buildUpdateDocument] shape write payloads;
+/// - [buildIdFilter] selects one document by id and optional version;
+/// - [renderQuery] packs the filter and a shell-like statement into a
+///   [RenderedQuery].
+///
+/// Property paths are resolved to dotted document keys against
+/// [EntityMetadata]: a relationship segment contributes its join column and
+/// the walk continues on the target entity's metadata.
+///
+/// ### Contract and invariants
+/// - The dialect is immutable and `const`-constructible; every builder returns
+///   a new, mutable map.
+/// - The executable output is the document map. The statement string in
+///   [RenderedQuery.getSql] is diagnostic only: it is meant for logs and
+///   error messages, not for execution.
+/// - Filter values are consumed from [QueryCriteria.getValues] in depth-first
+///   [Part] order, so the value list must line up with the criterion tree.
+///
+/// ### Notes
+/// [renderQuery] renders an update as `{ $set: {...} }` with a literal
+/// placeholder; call [buildUpdateDocument] to get the real update document.
 ///
 /// ### Usage Example
 /// ```dart
@@ -38,13 +66,53 @@ import './mongo_type_mapper.dart';
 /// final rendered = dialect.renderQuery(criteria);
 /// final filter = rendered.getDocument();
 /// ```
+///
+/// ### See Also
+/// - [AbstractDocumentDialect]
+/// - [DocumentDialect]
+/// - [MongoTypeMapper]
+/// - [QueryCriteria]
+/// - [RenderedQuery]
 /// {@endtemplate}
-final class MongoDialect extends DocumentDialect {
+final class MongoDialect extends AbstractDocumentDialect {
+  /// {@template mongo_dialect_class}
   /// Reflective [Class] handle for [MongoDialect].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor: it identifies the
+  /// type in the materialized runtime registry so `Class<MongoDialect>()`
+  /// comparisons and lookups work without mirrors. The handle is registered
+  /// under [PackageNames.DATA].
+  ///
+  /// It is `static final`, built once per isolate and shared.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final handle = MongoDialect.CLASS;
+  /// ```
+  /// {@endtemplate}
   static final Class<MongoDialect> CLASS = Class<MongoDialect>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_mongo_dialect}
-  const MongoDialect();
+  /// {@template mongo_dialect_constructor}
+  /// Creates a MongoDB dialect.
+  ///
+  /// ### Parameters
+  /// - [metadataRegistry]: the registry used to resolve related entities
+  ///   while translating property paths, or `null` to use the shared runtime
+  ///   registry (`DefaultEntityMetadataRegistry.instance`). It is forwarded
+  ///   to [AbstractDocumentDialect].
+  ///
+  /// ### Notes
+  /// The constructor is `const` and the dialect keeps no per-instance mutable
+  /// state, so one value can be shared and passed around freely. Equality is
+  /// inherited from the base dialect and compares the engine name and the
+  /// relational flag only, so the registry does not distinguish two instances.
+  ///
+  /// ### Example
+  /// ```dart
+  /// const dialect = MongoDialect();
+  /// ```
+  /// {@endtemplate}
+  const MongoDialect([super.metadataRegistry]);
 
   @override
   String getName() => 'mongodb';
@@ -62,6 +130,37 @@ final class MongoDialect extends DocumentDialect {
     criteria.getMetadata(),
   );
 
+  /// {@template mongo_dialect_render_criterion_inner}
+  /// Recursively translates a [Criterion] tree into one BSON filter document.
+  ///
+  /// ### Parameters
+  /// - [criterion]: the node to render, or `null` for an unconditional query.
+  /// - [ctx]: the cursor over the criteria's positional values; leaf parts
+  ///   consume from it in visit order.
+  /// - [metadata]: the root entity metadata used to resolve property paths to
+  ///   document keys.
+  ///
+  /// ### Returns
+  /// - `{}` for a `null` node or a composite with no renderable child;
+  /// - the rendered map of a [PartCriterion];
+  /// - the single child's map when a composite has exactly one non-empty child;
+  /// - a merged map for an `AND` composite ([_mergeAnd]);
+  /// - `{ '$or': [child, ...] }` for an `OR` composite.
+  ///
+  /// ### Behavior
+  /// Children are rendered in order and empty filters are dropped, so an
+  /// empty branch never contributes an always-true clause to the result.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when a property path cannot be resolved (see
+  /// [_columnKey]); `IllegalStateException` when the value list runs out
+  /// before the tree is fully rendered (see [_FilterContext.take]).
+  ///
+  /// ### See Also
+  /// - [_renderPart]
+  /// - [_mergeAnd]
+  /// - [_FilterContext]
+  /// {@endtemplate}
   Map<String, Object?> _renderCriterionInner(Criterion? criterion, _FilterContext ctx, EntityMetadata<dynamic> metadata) {
     switch (criterion) {
       case null:
@@ -83,6 +182,33 @@ final class MongoDialect extends DocumentDialect {
     }
   }
 
+  /// {@template mongo_dialect_merge_and}
+  /// Merges several `AND` filter maps into a single map.
+  ///
+  /// MongoDB has no need for `$and` in the common case: independent field
+  /// conditions already combine with an implicit `AND` when they are sibling
+  /// keys, so merging keeps the document flat and readable. When the same key
+  /// appears in more than one filter, the values are combined with
+  /// [_mergeValues] (nested operator maps are unioned, otherwise the later
+  /// value wins).
+  ///
+  /// ### Parameters
+  /// - [filters]: the maps to merge, in render order.
+  ///
+  /// ### Returns
+  /// A new map. Stored values are copied or merged, so the result does not
+  /// alias the input maps.
+  ///
+  /// ### Notes
+  /// Two different operators on the same field, such as `$gt` and `$lt`, end
+  /// up under one field key: `{ field: { $gt: 1, $lt: 5 } }`. Two scalar
+  /// conditions on the same field cannot both be represented, and the later
+  /// one wins.
+  ///
+  /// ### See Also
+  /// - [_renderCriterionInner]
+  /// - [_mergeValues]
+  /// {@endtemplate}
   Map<String, Object?> _mergeAnd(List<Map<String, Object?>> filters) {
     final merged = <String, Object?>{};
     for (final filter in filters) {
@@ -98,6 +224,26 @@ final class MongoDialect extends DocumentDialect {
     return merged;
   }
 
+  /// {@template mongo_dialect_merge_values}
+  /// Combines two values already stored under the same filter key.
+  ///
+  /// When both are `Map<String, Object?>` (typically operator maps such as
+  /// `{ $gte: 1 }`), the left map is copied and every right entry is merged in
+  /// recursively, so `{ $gt: 1 }` and `{ $lt: 5 }` become
+  /// `{ $gt: 1, $lt: 5 }`. Any other combination keeps the right value,
+  /// shallow-copied with [_copyValue].
+  ///
+  /// ### Parameters
+  /// - [left]: the value already in the merged document.
+  /// - [right]: the value from the filter being merged.
+  ///
+  /// ### Returns
+  /// A merged map, or a copy of [right] when they are not both maps.
+  ///
+  /// ### See Also
+  /// - [_mergeAnd]
+  /// - [_copyValue]
+  /// {@endtemplate}
   Object? _mergeValues(Object? left, Object? right) {
     if (left is Map<String, Object?> && right is Map<String, Object?>) {
       final out = Map<String, Object?>.from(left);
@@ -111,6 +257,24 @@ final class MongoDialect extends DocumentDialect {
     return _copyValue(right);
   }
 
+  /// {@template mongo_dialect_copy_value}
+  /// Returns a shallow, one-level copy of a filter value.
+  ///
+  /// Maps and lists are copied so later merging cannot mutate the maps handed
+  /// in by callers; any other value is returned as is. Nested collections are
+  /// not deep-copied.
+  ///
+  /// ### Parameters
+  /// - [value]: the value to copy.
+  ///
+  /// ### Returns
+  /// A new `Map<String, Object?>` or `List<Object?>` for those two types,
+  /// otherwise [value] itself.
+  ///
+  /// ### See Also
+  /// - [_mergeAnd]
+  /// - [_mergeValues]
+  /// {@endtemplate}
   Object? _copyValue(Object? value) {
     if (value is Map<String, Object?>) {
       return Map<String, Object?>.from(value);
@@ -121,6 +285,68 @@ final class MongoDialect extends DocumentDialect {
     return value;
   }
 
+  /// {@template mongo_dialect_render_part}
+  /// Renders one leaf [Part] into a BSON field condition.
+  ///
+  /// It resolves the part's property path to a document key with
+  /// [_columnKey], reads the [PartOperator] and the ignore-case flag, then
+  /// consumes the operator's parameters from the cursor and maps them to
+  /// MongoDB syntax.
+  ///
+  /// ### Parameters
+  /// - [part]: the leaf predicate.
+  /// - [ctx]: the value cursor; `between` consumes two values, literal and
+  ///   null tests consume none, every other operator one.
+  /// - [metadata]: the root entity metadata.
+  ///
+  /// ### Returns
+  /// A single-entry map `{ <field>: <condition> }`.
+  ///
+  /// ### Behavior
+  /// | Operator | Condition |
+  /// | --- | --- |
+  /// | `equals` | the value; `null` stays `null`; with `ignoreCase` and a `String`, an anchored case-insensitive `$regex` |
+  /// | `notEquals` | `$ne`; `null` becomes `$ne: null`; with `ignoreCase` and a `String`, `$not` around the anchored regex |
+  /// | `like` | `$regex`, anchored on both sides |
+  /// | `notLike` | `$not` around that regex |
+  /// | `startingWith` | `$regex`, anchored at the start |
+  /// | `endingWith` | `$regex`, anchored at the end |
+  /// | `containing` | unanchored `$regex`, literal (no `%`/`_` expansion) |
+  /// | `notContaining` | `$not` around that regex |
+  /// | `greaterThan`, `after` | `$gt` |
+  /// | `greaterThanEqual` | `$gte` |
+  /// | `lessThan`, `before` | `$lt` |
+  /// | `lessThanEqual` | `$lte` |
+  /// | `between` | `$gte` lower bound, `$lte` upper bound |
+  /// | `in_` | `$in` with the value as a list; a non-iterable is wrapped |
+  /// | `notIn` | `$nin`, same list handling |
+  /// | `isTrue` / `isFalse` | the boolean literal, no value consumed |
+  /// | `isNull` | `null` |
+  /// | `isNotNull` | `$ne: null` |
+  ///
+  /// `$options: 'i'` is added to a regex when the part ignores case.
+  ///
+  /// ### Notes
+  /// - The switch is exhaustive over [PartOperator] with no `default`, so a
+  ///   new operator is reported by the analyzer until it is handled here.
+  /// - `ignoreCase` only changes string equality/inequality and the pattern
+  ///   operators. For a non-`String` equality value the flag is silently
+  ///   ignored.
+  /// - A `null` value for `equals` renders `{ field: null }`. That is
+  ///   MongoDB's equality-to-null form, which also matches documents where the
+  ///   field is missing; for an explicit non-null test use `isNotNull`.
+  /// - `in_` and `notIn` accept any value: an `Iterable` is materialized into a
+  ///   fixed-length list, anything else becomes a one-element list.
+  ///
+  /// ### Throws
+  /// `IllegalStateException` from the cursor when the value list is
+  /// exhausted.
+  ///
+  /// ### See Also
+  /// - [PartOperator]
+  /// - [_pattern]
+  /// - [_FilterContext]
+  /// {@endtemplate}
   Map<String, Object?> _renderPart(Part part, _FilterContext ctx, EntityMetadata<dynamic> metadata) {
     final field = _columnKey(part.getProperty(), metadata);
     final operator = part.getOperator();
@@ -247,8 +473,7 @@ final class MongoDialect extends DocumentDialect {
         };
       case PartOperator.in_:
         final value = ctx.take();
-        final items =
-            value is Iterable ? value.toList(growable: false) : [value];
+        final items = value is Iterable ? value.toList(growable: false) : [value];
         return {
           field: {'\$in': items},
         };
@@ -271,6 +496,33 @@ final class MongoDialect extends DocumentDialect {
     }
   }
 
+  /// {@template mongo_dialect_pattern}
+  /// Builds a MongoDB regular-expression source from a raw pattern value.
+  ///
+  /// ### Parameters
+  /// - [raw]: the value to turn into a pattern; it is stringified with
+  ///   `toString()`, and `null` becomes the empty string.
+  /// - [anchorPrefix]: whether to prepend `^`.
+  /// - [anchorSuffix]: whether to append `$`.
+  /// - [literal]: when `true`, the text is escaped but `%` and `_` keep their
+  ///   literal meaning. When `false` (the default), they are expanded to the
+  ///   SQL-style wildcards `.*` and `.`.
+  ///
+  /// ### Returns
+  /// The pattern text with `^` and/or `$` applied only as requested.
+  ///
+  /// ### Notes
+  /// - Regex metacharacters are escaped with [_escapeRegex] before wildcard
+  ///   expansion, so a `%` typed by the caller becomes a wildcard in the
+  ///   non-literal modes.
+  /// - The result is a regex source, not a compiled [RegExp] and not a
+  ///   complete `$regex` document; [_renderPart] wraps it and adds `$options`
+  ///   when needed.
+  ///
+  /// ### See Also
+  /// - [_escapeRegex]
+  /// - [_renderPart]
+  /// {@endtemplate}
   String _pattern(
     Object? raw, {
     required bool anchorPrefix,
@@ -291,6 +543,23 @@ final class MongoDialect extends DocumentDialect {
     return '$prefix$pattern$suffix';
   }
 
+  /// {@template mongo_dialect_escape_regex}
+  /// Escapes the regular-expression metacharacters in [value].
+  ///
+  /// The set is `\ . ^ $ * + ? ( ) [ ] { } |`: each occurrence is prefixed with
+  /// a backslash so the text matches literally inside a MongoDB regex. Other
+  /// characters, including `%` and `_`, are left untouched because [_pattern]
+  /// uses them as wildcards afterwards.
+  ///
+  /// ### Parameters
+  /// - [value]: the raw text.
+  ///
+  /// ### Returns
+  /// The escaped text, built in a single pass.
+  ///
+  /// ### See Also
+  /// - [_pattern]
+  /// {@endtemplate}
   String _escapeRegex(String value) {
     final buffer = StringBuffer();
     for (var i = 0; i < value.length; i++) {
@@ -304,6 +573,41 @@ final class MongoDialect extends DocumentDialect {
     return buffer.toString();
   }
 
+  /// {@template mongo_dialect_column_key}
+  /// Resolves a dotted Dart property path to a dotted document key.
+  ///
+  /// Each segment is looked up on the metadata of its level. A non-final
+  /// segment must be a relationship: its join column (explicit, or synthesized
+  /// by [_defaultJoinColumn]) is resolved recursively and the walk continues
+  /// on the target entity's metadata. The final segment must be a column, and
+  /// contributes its physical name (`ColumnMetadata.getName`).
+  ///
+  /// ### Parameters
+  /// - [propertyPath]: the path from [Part.getProperty], such as
+  ///   `profile.bio` or `address.city.name`.
+  /// - [metadata]: the metadata of the starting entity.
+  ///
+  /// ### Returns
+  /// The document key path, segments joined with `.` - the form MongoDB uses
+  /// to address nested fields.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when:
+  /// - a non-final segment is not a relationship
+  ///   (`Segment "x" of path "y" is not a relationship`);
+  /// - the final segment is not a column
+  ///   (`No column "x" on <Entity> for path "y"`).
+  ///
+  /// ### Notes
+  /// The join-column recursion is resolved against the owning entity's
+  /// metadata, while the continuation uses the target entity's metadata
+  /// obtained from [DefaultEntityMetadataRegistry].
+  ///
+  /// ### See Also
+  /// - [_defaultJoinColumn]
+  /// - [EntityMetadata]
+  /// - [RelationshipMetadata]
+  /// {@endtemplate}
   String _columnKey(String propertyPath, EntityMetadata<dynamic> metadata) {
     final segments = propertyPath.split('.');
     var current = metadata;
@@ -340,6 +644,30 @@ final class MongoDialect extends DocumentDialect {
     return keys.join('.');
   }
 
+  /// {@template mongo_dialect_default_join_column}
+  /// Synthesizes the join column name for a relationship that declares none.
+  ///
+  /// The name is `<snake_case(property)>_<target id column name>`, for example
+  /// `profile_id` for a `profile` relationship whose target id column is
+  /// `id`. It mirrors the conventional foreign-key naming used by the mapping
+  /// layer, so an implicit join and an explicit one resolve to the same key.
+  ///
+  /// ### Parameters
+  /// - [relationship]: the association being navigated.
+  /// - [property]: the Dart property name of the association on the owner.
+  ///
+  /// ### Returns
+  /// The synthesized column name. The id part is `'id'` when the target
+  /// metadata declares no id column.
+  ///
+  /// ### Notes
+  /// This is only a fallback: an explicit join column name, available from
+  /// [RelationshipMetadata.getJoinColumn], always wins.
+  ///
+  /// ### See Also
+  /// - [_columnKey]
+  /// - [SnakeCaseNamingStrategy]
+  /// {@endtemplate}
   String _defaultJoinColumn(RelationshipMetadata relationship, String property) {
     final targetMeta = DefaultEntityMetadataRegistry.instance.getForType(relationship.getTargetEntity());
     return '${SnakeCaseNamingStrategy.toSnakeCase(property)}_${targetMeta.getIdColumn()?.getName() ?? 'id'}';
@@ -390,9 +718,9 @@ final class MongoDialect extends DocumentDialect {
     switch (criteria.getType()) {
       case QueryType.select:
       case QueryType.exists:
-        final buffer = StringBuffer('db.$collection.find(${DocumentDialect.formatDebugDocument(filter)}');
+        final buffer = StringBuffer('db.$collection.find(${AbstractDocumentDialect.formatDebugDocument(filter)}');
         if (sort.isNotEmpty) {
-          buffer.write(').sort(${DocumentDialect.formatDebugDocument(sort)}');
+          buffer.write(').sort(${AbstractDocumentDialect.formatDebugDocument(sort)}');
         }
         if (criteria.getLimit() != null) {
           buffer.write(').limit(${criteria.getLimit()}');
@@ -401,17 +729,17 @@ final class MongoDialect extends DocumentDialect {
         return RenderedQuery(sql: buffer.toString(), document: filter);
       case QueryType.count:
         return RenderedQuery(
-          sql: 'db.$collection.countDocuments(${DocumentDialect.formatDebugDocument(filter)})',
+          sql: 'db.$collection.countDocuments(${AbstractDocumentDialect.formatDebugDocument(filter)})',
           document: filter,
         );
       case QueryType.delete:
         return RenderedQuery(
-          sql: 'db.$collection.deleteMany(${DocumentDialect.formatDebugDocument(filter)})',
+          sql: 'db.$collection.deleteMany(${AbstractDocumentDialect.formatDebugDocument(filter)})',
           document: filter,
         );
       case QueryType.update:
         return RenderedQuery(
-          sql: 'db.$collection.updateMany(${DocumentDialect.formatDebugDocument(filter)}, { \$set: {...} })',
+          sql: 'db.$collection.updateMany(${AbstractDocumentDialect.formatDebugDocument(filter)}, { \$set: {...} })',
           document: filter,
         );
     }
@@ -450,9 +778,9 @@ final class MongoDialect extends DocumentDialect {
     final id = metadata.getIdColumn();
     final version = metadata.getVersionColumn();
     final set = metadata
-        .getUpdateColumns()
-        .map((column) => '"${column.getName()}": :${column.getProperty()}')
-        .join(', ');
+      .getUpdateColumns()
+      .map((column) => '"${column.getName()}": :${column.getProperty()}')
+      .join(', ');
     final filter = [
       if (id != null) '"${id.getName()}": :${id.getProperty()}',
       if (version != null) '"${version.getName()}": :${version.getProperty()}',
@@ -474,17 +802,64 @@ final class MongoDialect extends DocumentDialect {
   }
 }
 
+/// {@template mongo_dialect_filter_context}
+/// A cursor over the positional values of a [QueryCriteria] while a filter is
+/// rendered.
+///
+/// Rendering a criterion tree consumes values in depth-first [Part] order, and
+/// different operators consume a different number of them (`between` two,
+/// literal and null tests none, the rest one). The cursor keeps that position
+/// in one small object instead of threading an index through every render
+/// method.
+///
+/// It is single-use per render and not thread-safe: values are handed out in
+/// order and never rewound.
+/// {@endtemplate}
 final class _FilterContext {
+  /// {@template mongo_dialect_filter_context_source}
+  /// The ordered values supplied by [QueryCriteria.getValues].
+  ///
+  /// The list is kept by reference, not copied, because the criteria already
+  /// exposes an unmodifiable view. [take] reads it from the start.
+  /// {@endtemplate}
   final List<Object?> source;
+  /// {@template mongo_dialect_filter_context_index}
+  /// The index of the next value to hand out.
+  ///
+  /// It starts at `0`, advances on every successful [take], and is what makes
+  /// the cursor stateful. It is private so callers must go through [take] to
+  /// keep the ordering guarantee.
+  /// {@endtemplate}
   int _index = 0;
 
+  /// {@template mongo_dialect_filter_context_constructor}
+  /// Creates a cursor over [source].
+  ///
+  /// ### Parameters
+  /// - [source]: the ordered values; stored by reference.
+  ///
+  /// ### Notes
+  /// No validation happens here. An exhausted cursor is only detected when
+  /// [take] is called past the end.
+  /// {@endtemplate}
   _FilterContext(this.source);
 
+  /// {@template mongo_dialect_filter_context_take}
+  /// Returns the next value and advances the cursor.
+  ///
+  /// ### Returns
+  /// `source[_index]`, with `_index` incremented afterwards. The value may be
+  /// `null`; callers distinguish "no value" from "null value" by the throw,
+  /// not by the result.
+  ///
+  /// ### Throws
+  /// `IllegalStateException` when the cursor is already past the last value -
+  /// `Filter consumes more values than supplied`. That means the predicate
+  /// tree and the criteria's value list disagree, which is a caller bug.
+  /// {@endtemplate}
   Object? take() {
     if (_index >= source.length) {
-      throw IllegalStateException(
-        'Filter consumes more values than supplied',
-      );
+      throw IllegalStateException('Filter consumes more values than supplied');
     }
     return source[_index++];
   }

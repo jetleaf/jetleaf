@@ -2,7 +2,11 @@
 
 Pending changes per package. Update the package's `CHANGELOG.md` and bump its version before publishing, in the order below.
 
+Each package starts with a plain-language line, then the technical detail. "Committed" means it is on `2.1.3`. "In progress" means it is in the working tree and not yet committed.
+
 ## jetleaf_core (2.1.0) - publish first
+
+> In plain terms: Jetleaf can now describe Dart's own built-in error types, so exception handling works correctly in compiled applications.
 
 ### Added
 
@@ -23,7 +27,9 @@ Pending changes per package. Update the package's `CHANGELOG.md` and bump its ve
 
 ## jetleaf_tools (1.1.3) - publish after jetleaf_core
 
-### Added
+> In plain terms: The build tool now understands more of the project, generates the extra code the framework needs, and no longer reuses stale caches.
+
+### Added (committed)
 
 - `AotSdkTypeRegistryWriter` generates `registry_sdk_types.g.dart` from the installed Dart SDK sources using the analyzer, without `dart:mirrors`.
 - `AotRegistrarWriter` adds the generated part and the SDK imports, and calls hierarchy registration during runtime initialization.
@@ -32,7 +38,7 @@ Pending changes per package. Update the package's `CHANGELOG.md` and bump its ve
 - Cache contracts split into a reader, a scanner and a writer, plus a shared source manifest.
 - Regression tests for cache invalidation, runtime declaration cleanup, repository contract resolution, source validation and the AOT data proxy.
 
-### Fixed
+### Fixed (committed)
 
 - The binary cache was written with an empty file manifest, so `CacheManager.isValid` always returned `true` and modified, added or deleted sources were never detected.
 - Cache validation now compares the complete current file set with exact mtimes, without the 1000ms tolerance and including added files.
@@ -44,17 +50,27 @@ Pending changes per package. Update the package's `CHANGELOG.md` and bump its ve
 - Entry isolates dispatched through a stale AOT registry. Warm now regenerates both the main and test registries.
 - The watcher ignored asset edits (`.yaml`, `.properties`, `.jtl`, `.html`, `.env`, ...). It now watches them.
 
-### Changed
+### Changed (committed)
 
 - Bump the `jetleaf_core` dependency once core is published.
 - Repeated `'package:synthetic'` literals were replaced with `Constant.SYNTHETIC_PACKAGE`.
 - Structural changes (constructor, hierarchy, members) reboot the entry isolate from a freshly compiled dill. Body-only edits keep the in-place hot reload. In-place structural reload produced mixed old and new code, so it is not enabled.
 
+### In progress (working tree, not committed)
+
+- `SharedAnalyzerService`: one analyzer service shared by build extensions instead of each extension starting its own analysis context.
+- `FileArtifactSink`: an artifact sink that writes extension output to files and records which extension owns each path.
+- `BuildSummaryExtension` (`build-summary`): a build extension that writes a summary artifact.
+
+> Together these are a new extension layer: shared analysis, artifact output and a build report.
+
 ## jetleaf_data (2.2.0) - after jetleaf_core
 
-The repository entry points were moved and renamed. That is breaking for importers, so consider a major bump. The migration subsystem was also reshaped around an engine hierarchy and concept-named folders: `MigrationEngine` is now an interface, `MigrationEvent` was renamed, and `DdlAutoMode` gained a value. The transaction layer gained a manager hierarchy and new status capabilities, and `Isolation`/`Propagation` gained values. Treat the release as major if importers touch those symbols.
+> In plain terms: The data layer's building blocks were reorganized into clearer layers, and the sorting, querying and connection-pooling APIs grew.
 
-### Added
+The repository entry points were moved and renamed. That is breaking for importers, so consider a major bump.
+
+### Added (committed)
 
 - Repository layers under `src/repository/core/`: `AbstractRepository`, `AbstractCrudRepository` and the concrete `SimpleJetleafRepository`.
 - `ProxyableRepository` with the `_DispatchingCrudRepository` and `_QueryingRepository` parts.
@@ -64,73 +80,29 @@ The repository entry points were moved and renamed. That is breaking for importe
 - `MigrationModels` alongside `Migration`.
 - Paging refinements across `Page`, `Pageable`, `SimplePage`, `SlicedChunk`, `ScrollPosition`, `Limit` and a substantially expanded `Sort`.
 - Query refinements: `CompositeCriterion.and` and `.or`, `QueryCriteria` helpers, `PartSubject`, and argument normalization on `ParameterBinder`.
-- A complete migration subsystem under `src/migration/`: `MigrationAutoConfiguration`, `MigrationProperties` (`jetleaf.data.migration.*`) and `MigrationInitializer`, wired into `DefaultRepositoryContext` so migrations run before `ddl-auto`.
-- Migration SPI contracts with default implementations: `MigrationSource`, `MigrationResolver`, `MigrationHistoryRepository`, `MigrationLockManager`, `MigrationCallback`, `MigrationStrategy`, `MigrationNamingStrategy`, `MigrationChecksum`, `MigrationOperationsFactory`, `MigrationResourceLoader`, `SchemaSnapshotRepository`, `SchemaDiffer`, `MigrationScriptWriter`, `MigrationConfigurer` and `MigrationEngineFactory`.
-- Flyway-parity engine operations: migrate, validate, info, baseline, repair, clean, undo and generate, with repeatable and undo migrations, out-of-order, target, cherry-pick, placeholders, grouping, dry-run, table locking, failed-run history and lifecycle callbacks.
-- File-based SQL migrations: `FileMigrationSource`, `SqlStatementSplitter`, filesystem/asset/composite resource loaders, `SqlScriptMigrationCallback`, configurable encoding and migration-name validation.
-- Entity-driven migration generation: `SchemaSnapshot`, `SchemaDiffer`, `MigrationScriptWriter`, `EntityMigrationGenerator`, file and in-memory snapshot repositories, and `DdlAutoMode.generate`, with destructive-change guardrails.
-- SQL initialization through `SqlInitProperties`/`SqlInitRunner` (`jetleaf.data.sql.init.*`).
-- `@SchemaMigration` under `src/annotation/`, registering a `Migration` subclass as a pod.
-- `SchemaGenerator` and `SchemaSynchronizer` contracts with `DefaultSchemaGenerator`, `AutoSchemaSynchronizer` and `SchemaSynchronizerFactory`; the generator and factory are registered with `@ConditionalOnMissingPod`.
-- An engine hierarchy under `src/migration/engine/`: `MigrationEngine`, `MigrationExecutorEngine`, `MigrationMaintenanceEngine`, `MigrationGenerationEngine`, `ConfigurableMigrationEngine`, `AbstractMigrationEngine` and `DefaultMigrationEngine`.
-- `SqlDialect` DDL helpers: `buildColumnType`, `buildDropColumnQuery`, `buildRenameColumnQuery`, `buildAlterColumnTypeQuery`, `buildAlterColumnNullabilityQuery` and `buildDropIndexQuery`.
-- `Migration` gains `down`, `getType`, `getId`, `getDescription`, `checksumPayload`, `isRepeatable` and `isTransactional`; `SqlMigration` gains undo statements and a migration type.
-- Tests for the migration subsystem: engine operations, generation, file discovery, SQL initialization and legacy runner compatibility.
-- A transaction manager hierarchy under `src/transaction/manager/`: `PlatformTransactionManager`, `AbstractPlatformTransactionManager` (propagation, suspension, completion, timeout, global rollback and synchronization) and `DataSourceTransactionManager` (pooled-connection resource only).
-- `TransactionResource`/`PooledConnectionTransactionResource`, a standalone `TransactionContext`, and `TransactionSynchronization`/`TransactionSynchronizationManager` completion callbacks.
-- `TransactionTemplate` for programmatic transactions and a `TransactionInterceptor` contract with `TransactionalMethodInterceptor` as its default.
-- `Propagation.nested` with savepoint support and `Isolation.defaultIsolation`.
-- Driver capabilities for isolation levels and savepoints on `DatabaseClient`/`PooledConnection`.
-- `UnexpectedRollbackException` and `TransactionTimedOutException`.
-- A `PlatformTransactionManager` pod registered from an available `ConnectionFactory`.
-- Transaction tests for propagation, global rollback, nested transactions, isolation, timeout, synchronization and `TransactionTemplate`.
-- An `AbstractConnectionPool` hierarchy with `DefaultConnectionPool` as its concrete implementation, sharing capacity reservation, waiter queueing, idle/lifetime eviction, leak reporting, min-idle maintenance and graceful shutdown.
-- `ConnectionPoolFactory`/`DefaultConnectionPoolFactory`, registered as a pod.
-- `DatabaseExceptionTranslator`/`DefaultDatabaseExceptionTranslator` and `DatabaseTemplate` (parameter binding, row mapping, exception translation).
-- Capability contracts for `DatabaseClient`: `SqlCapableClient`, `DocumentCapableClient`, `TransactionCapableClient` and `CloseableClient`.
-- Driver tests for pool capacity, waiter cancellation, concurrent validation, session reset, lifetime eviction, min-idle, leak reporting, graceful shutdown and the database template.
+- Tests for `SimplePage` and generated repository descriptors.
 
-### Changed
+### Changed (committed)
 
-- Migration files were reorganized into concept folders (`source/`, `history/`, `lock/`, `naming/`, `operations/`, `resource/`, `callback/`, `checksum/`, `resolver/`, `strategy/`, `helpers/`, `configuration/`, `engine/`, `schema/...`) instead of generic `api/` and `core/` buckets.
-- `MigrationEngine(...)` construction was replaced by `DefaultMigrationEngine(...)`; the engine is now an interface hierarchy.
-- `MigrationEvent` was renamed to `MigrationCallbackContext`.
-- `MigrationRunner` is now a facade over the engine with injectable collaborators.
-- `MigrationOperations.execute` accepts optional parameters, and the context gained `query` plus document-store operations.
-- `DdlAutoMode` gained `generate`; exhaustive switches must handle it.
-- Migration checksums are computed through `MigrationChecksum`/`FnV1aMigrationChecksum`, preserving existing values for versioned SQL migrations.
 - `repository_executor.dart` moved to `executor/repository_executor.dart`.
 - `repository_factory_support.dart` moved to `factory_support/repository_factory_support.dart`.
 - `internal/simple_jetleaf_repository.dart` became `core/abstract_crud_repository.dart`, with `core/abstract_repository.dart` and `core/simple_jetleaf_repository.dart` beside it.
 - `DynamicRepositoryProxy` was replaced by `ProxyableRepository`.
 - The public barrel was updated for the new paths.
 - Entity metadata registry, repository context and the data exceptions were aligned with the new repository model.
-- The transaction package was reorganized into `definition/`, `status/`, `manager/`, `interceptor/`, `holder/` and `support/`.
-- `TransactionContext` moved out of `transaction_status.dart` and now holds a `TransactionResource` instead of a `PooledConnection`.
-- `TransactionStatus` gained `isNestedTransaction`, `hasSavepoint`, `getSavepointName`, `markCompleted`, `isReadOnly` and `getSuspendedResources`.
-- `DefaultTransactionDefinition` and `@Transactional` now default to `Isolation.defaultIsolation` instead of `readCommitted`.
-- `TransactionalMethodInterceptor` is the default `TransactionInterceptor` and is registered with `@ConditionalOnMissingPod`.
-- The single data-access exception file was split into concern-grouped files under `src/exception/` (`constraint`, `concurrency`, `result`, `resource`, `transaction`, `mapping`, `migration`), with the public barrel re-exporting all of them.
-- Driver code was reorganized into `client/`, `pool/`, `mapping/` and `template/`.
-- `PoolConfiguration` gained `minIdle`, `idleTimeout`, `maxLifetime` and `leakDetectionThreshold`.
-- `PooledConnection` resets session state when a lease is returned.
 
-### Fixed
+### In progress (working tree, not committed)
 
-- The asset migration resource loader resolves migrations through Jetleaf's `Asset`/`AssetPathResource` model (`Runtime.getAllAssets()` first, then filesystem or bundled assets via `AssetLoaderInterface`) instead of Spring-style `classpath:`/`asset:` location schemes.
-- Failed migrations are recorded in the schema history instead of only throwing.
-- Document-store history records complete rows (`type`, `installed_by`, `execution_time`, `success`), and SQL history tolerates legacy four-column tables.
-- Repeatable migrations rerun only when their checksum changes.
-- A rollback-only participant no longer lets the outer transaction "commit" silently: the outer commit throws `UnexpectedRollbackException`.
-- Transaction completion no longer casts to `DefaultTransactionStatus`, and a status cannot complete twice.
-- Transaction timeouts are enforced, and a requested isolation level is applied or fails loudly instead of being ignored.
-- `requiresNew` fails fast with a clear error when the pool has only one connection.
-- Concurrent pool checkouts can no longer exceed the configured maximum capacity.
-- A timed-out pool waiter no longer steals the next released connection.
-- Pool validation no longer mutates the idle list while iterating it.
-- Read-only and isolation state no longer leak from one borrower to the next.
+- A `TypeMapper` contract in `dialect/base/type_mapper.dart`, adopted by the SQL, document, Mongo, MySQL, PostgreSQL and SQLite dialects and their type mappers.
+- `DatabaseDialect` now accepts an optional `EntityMetadataRegistry` and exposes `getMetadataRegistry()`, defaulting to the shared runtime registry, so a dialect can resolve related entities.
+- The connection factory and pool contracts were expanded and documented: a caller leases a connection and closes it, the pool reuses validated idle connections, opens new ones while capacity remains, or queues the caller with a timeout. `ConnectionPool` adds sizing, introspection and validation, and the default pool implementation was updated.
+- Row mapper and entity row mapper were updated to match the new mapping and pooling contracts.
+
+> The direction is a more modular data layer: each database engine plugs in through a common type mapper, a dialect can look up entity metadata, and connection borrowing has an explicit contract.
 
 ## jetleaf (2.1.2) - after the packages above
+
+> In plain terms: The main package only needs new dependency constraints once the others are published.
 
 - No source changes. Update the dependency constraints and `CHANGELOG.md` if the root package should require the new releases.
 

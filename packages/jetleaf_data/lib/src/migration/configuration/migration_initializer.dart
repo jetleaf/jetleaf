@@ -22,6 +22,8 @@ import 'package:jetleaf_core/pod.dart';
 import '../../annotation/entity.dart';
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/base/sql_dialect.dart';
+import '../../dialect/registry/default_dialect_registry.dart';
+import '../../dialect/registry/dialect_registry.dart';
 import '../../driver/pool/connection_pool.dart';
 import '../../driver/client/database_client.dart';
 import '../../exception/migration_exception.dart';
@@ -175,7 +177,8 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
       return null;
     }
 
-    final dialect = await _resolveNullable<DatabaseDialect>(DatabaseDialect.CLASS);
+    var dialect = await _resolveNullable<DatabaseDialect>(DatabaseDialect.CLASS);
+    dialect ??= await _defaultDialect();
     if (dialect == null) {
       _logger.info('No DatabaseDialect registered — skipping migrations');
       _completed = true;
@@ -400,6 +403,13 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
   /// It walks the materialized runtime registry and checks direct annotations.
   /// Used as the customization's `entityTypeProvider` so migration generation
   /// covers exactly the entities the application declares.
+  Future<DatabaseDialect?> _defaultDialect() async {
+    final registry = await _applicationContext.containsType(DialectRegistry.CLASS)
+        ? await _applicationContext.get(DialectRegistry.CLASS)
+        : DefaultDialectRegistry.getSharedInstance();
+    return registry.getDefaultDialect();
+  }
+
   Iterable<Type> _discoverEntityTypes() {
     final types = <Type>[];
     for (final cls in Runtime.getAllClasses()) {

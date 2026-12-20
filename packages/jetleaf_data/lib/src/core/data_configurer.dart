@@ -40,8 +40,8 @@ import '../mapping/type_converter_registry.dart';
 ///   }
 ///
 ///   @override
-///   void configureDialects(DialectRegistry registry) {
-///     registry.register(const PostgreSqlDialect(), aliases: ['pg']);
+///   void configureDialects(ConfigurableDialectRegistry registry) {
+///     registry.registerDialect(const PostgreSqlDialect(), aliases: ['pg']);
 ///   }
 /// }
 /// ```
@@ -54,7 +54,7 @@ abstract class DataConfigurer {
   const DataConfigurer();
 
   /// Hook for registering or overriding database dialects in [registry].
-  void configureDialects(DialectRegistry registry) {}
+  void configureDialects(ConfigurableDialectRegistry registry) {}
 
   /// Hook for registering custom attribute ↔ column type converters in [registry].
   void configureTypeConverters(TypeConverterRegistry registry) {}
