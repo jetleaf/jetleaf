@@ -66,6 +66,10 @@ import '../../repository.dart';
 @Generic(PagingAndSortRepository)
 abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
   /// The reflective [Class] handle representing the `PagingAndSortRepository` interface.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<PagingAndSortRepository> CLASS = Class<PagingAndSortRepository>(null, PackageNames.DATA);
 
   /// Returns every entity in the repository ordered by [sort].
@@ -160,6 +164,10 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
 @Generic(ListPagingAndSortRepository)
 abstract class ListPagingAndSortRepository<T, ID> extends PagingAndSortRepository<T, ID> {
   /// The reflective [Class] handle representing the `ListPagingAndSortRepository` interface.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<ListPagingAndSortRepository> CLASS = Class<ListPagingAndSortRepository>(null, PackageNames.DATA);
 
   @override

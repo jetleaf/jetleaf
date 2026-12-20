@@ -16,22 +16,53 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../driver/query_result.dart';
+import 'migration_models.dart';
 import 'migration_version.dart';
 
 /// {@template jetleaf_migration_operations}
-/// Execution context passed to [Migration.up] for running schema DDL and
-/// data evolution statements.
+/// Execution context passed to [Migration.up] and [Migration.down] for running
+/// schema DDL, data evolution statements, and document-store operations.
+///
+/// The context is supplied by the migration engine, so migrations stay
+/// driver-agnostic: relational migrations use [execute] and [query], document
+/// migrations use the document methods.
 /// {@endtemplate}
 abstract interface class MigrationOperations {
   /// Reflective [Class] handle for [MigrationOperations].
   static final Class<MigrationOperations> CLASS = Class<MigrationOperations>(null, PackageNames.DATA);
 
   /// Executes a raw SQL or DDL statement against the target database.
-  Future<void> execute(String sql);
+  Future<void> execute(String sql, {List<Object?> parameters = const []});
+
+  /// Executes a read statement and returns its result set.
+  Future<QueryResult> query(String sql, {List<Object?> parameters = const []});
+
+  /// Inserts [document] into [collection] and returns the stored document.
+  Future<Map<String, Object?>> insertDocument(String collection, Map<String, Object?> document);
+
+  /// Updates documents in [collection] matching [filter] with [update].
+  Future<int> updateDocuments(String collection, Map<String, Object?> filter, Map<String, Object?> update);
+
+  /// Deletes documents in [collection] matching [filter].
+  Future<int> deleteDocuments(String collection, Map<String, Object?> filter);
+
+  /// Finds documents in [collection] matching [filter].
+  Future<List<Map<String, Object?>>> findDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  });
 }
 
 /// {@template jetleaf_migration}
 /// Abstract base class for a versioned, checksum-verified schema migration.
+///
+/// Subclass it (or use [SqlMigration]) to supply your own migrations. Every
+/// migration is discovered by the engine and can be overridden with a custom
+/// implementation of the engine SPI.
 ///
 /// ### Usage Example
 /// ```dart
@@ -70,6 +101,42 @@ abstract class Migration with EqualsAndHashCode {
   /// Applies this migration using [operations].
   Future<void> up(MigrationOperations operations);
 
+  /// Reverses this migration using [operations].
+  ///
+  /// The default implementation reports that the migration is not reversible;
+  /// override it (or use an `U`-prefixed SQL migration) to support undo.
+  Future<void> down(MigrationOperations operations) async {
+    throw MigrationException(
+      'Migration ${getId()} is not reversible — override down() or supply an undo migration',
+    );
+  }
+
+  /// Returns the kind of migration.
+  MigrationType getType() => MigrationType.versioned;
+
+  /// Returns the stable identity used in the history table.
+  ///
+  /// Versioned migrations are keyed by their dotted version. Repeatable
+  /// migrations are keyed by their description, since they carry no version.
+  String getId() {
+    if (getType() == MigrationType.repeatable) {
+      return getVersion().getDescription() ?? runtimeType.toString();
+    }
+    return getVersion().getValue();
+  }
+
+  /// Returns the human-readable description, defaulting to the runtime type.
+  String getDescription() => getVersion().getDescription() ?? runtimeType.toString();
+
+  /// Returns the ordered payload hashed to detect post-application drift.
+  ///
+  /// Override this to include the content of a custom migration, or override
+  /// `getChecksum` through a custom `MigrationChecksum` strategy.
+  List<String> checksumPayload() => [getType().name, getId(), runtimeType.toString()];
+
+  /// Returns `true` if this migration may run more than once.
+  bool isRepeatable() => getType() == MigrationType.repeatable;
+
   @override
   List<Object?> equalizedProperties() => [getVersion(), runtimeType];
 }
@@ -84,15 +151,30 @@ final class SqlMigration extends Migration {
 
   final MigrationVersion _version;
   final List<String> _statements;
+  final List<String> _undoStatements;
+  final MigrationType _type;
 
   /// {@macro jetleaf_sql_migration}
-  const SqlMigration(this._version, this._statements);
+  const SqlMigration(
+    this._version,
+    this._statements, {
+    List<String> undoStatements = const [],
+    MigrationType type = MigrationType.versioned,
+  })  : _undoStatements = undoStatements,
+        _type = type;
 
   @override
   MigrationVersion getVersion() => _version;
 
   /// Returns the ordered list of SQL statements executed by this migration.
   List<String> getStatements() => _statements;
+
+  /// Returns the ordered list of SQL statements executed when reversing this
+  /// migration.
+  List<String> getUndoStatements() => _undoStatements;
+
+  @override
+  MigrationType getType() => _type;
 
   @override
   Future<void> up(MigrationOperations operations) async {
@@ -102,5 +184,22 @@ final class SqlMigration extends Migration {
   }
 
   @override
-  List<Object?> equalizedProperties() => [_version, _statements];
+  Future<void> down(MigrationOperations operations) async {
+    if (_undoStatements.isEmpty) {
+      return super.down(operations);
+    }
+    for (final statement in _undoStatements.reversed) {
+      await operations.execute(statement);
+    }
+  }
+
+  @override
+  List<String> checksumPayload() => [
+        _type.name,
+        getId(),
+        ..._statements,
+      ];
+
+  @override
+  List<Object?> equalizedProperties() => [_version, _statements, _undoStatements, _type];
 }

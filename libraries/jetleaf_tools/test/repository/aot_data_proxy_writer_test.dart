@@ -176,7 +176,7 @@ abstract interface class SyncRepository extends JetleafRepository<User, String> 
       expect(logs.join('\n'), contains('JDR301'));
     });
 
-    test('rejects contracts with unresolved generic entity types', () async {
+    test('skips generic base contracts silently', () async {
       _write(fixture, 'lib/generic_repository.dart', '''
 import 'dart:async';
 
@@ -190,7 +190,28 @@ abstract interface class GenericRepository<T> extends JetleafRepository<T, Strin
       final written = await emit();
 
       expect(written, 0);
-      expect(logs.join('\n'), contains('JDR004'));
+      expect(logs, isEmpty);
+    });
+
+    test('emits for a concrete subinterface of a generic base', () async {
+      _write(fixture, 'lib/generic_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+
+abstract interface class GenericRepository<T, ID> extends JetleafRepository<T, ID> {
+  Future<T?> findOne();
+}
+
+abstract interface class UserRepository extends GenericRepository<User, String> {
+  Future<User?> findByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
     });
 
     test('does not emit for concrete repository classes', () async {
@@ -204,6 +225,39 @@ class ConcreteRepository extends JetleafRepository<User, String> {
 ''');
 
       expect(await emit(), 0);
+    });
+
+    test('forwards constructors of extendable abstract contracts', () async {
+      _write(fixture, 'lib/settings.dart', 'class Settings { const Settings(); }\n');
+      _write(fixture, 'lib/account_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'settings.dart';
+import 'user.dart';
+
+abstract class AccountRepository extends JetleafRepository<User, String> {
+  AccountRepository(this.settings);
+
+  final Settings settings;
+
+  Future<User?> findByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
+      final source = File(
+        p.join(
+          fixture.path,
+          'lib/_jetleaf/proxies/data/account_repository_account_repository.proxy.dart',
+        ),
+      ).readAsStringSync();
+      expect(source, contains('extends AccountRepository'));
+      expect(source, contains(r'$$JLData$$AccountRepository(super.settings);'));
+      expect(source, contains('_createImplClass'));
+      expect(source, contains('DESCRIPTOR_VERSION'));
     });
   });
 

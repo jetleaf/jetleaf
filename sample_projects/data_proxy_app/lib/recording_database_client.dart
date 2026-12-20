@@ -13,10 +13,26 @@ final class RecordingDatabaseClient extends DatabaseClient {
   /// The first matching key wins; an unmatched statement returns no rows.
   final Map<String, List<Map<String, Object?>>> rowsByTable;
 
+  /// Optional per-statement override consulted before [rowsByTable].
+  ///
+  /// Returning `null` falls through to the table lookup; returning a list
+  /// (including an empty one) answers the statement directly. Tests use it to
+  /// simulate missing rows for specific parameters.
+  List<Map<String, Object?>>? Function(
+    String sql,
+    List<Object?> parameters,
+  )? responder;
+
   /// Creates a client answering statements from [rowsByTable].
   RecordingDatabaseClient({this.rowsByTable = const {}});
 
-  List<Map<String, Object?>> _rowsFor(String sql) {
+  List<Map<String, Object?>> _rowsFor(
+    String sql,
+    List<Object?> parameters,
+  ) {
+    final custom = responder?.call(sql, parameters);
+    if (custom != null) return custom;
+
     // Aggregate queries expect a numeric first column; canned entity rows
     // would make the executor's count cast fail.
     if (sql.toUpperCase().contains('COUNT(')) {
@@ -40,7 +56,7 @@ final class RecordingDatabaseClient extends DatabaseClient {
   }) async {
     statements.add(sql);
     this.parameters.add(parameters);
-    return QueryResult(rows: _rowsFor(sql));
+    return QueryResult(rows: _rowsFor(sql, parameters));
   }
 
   @override

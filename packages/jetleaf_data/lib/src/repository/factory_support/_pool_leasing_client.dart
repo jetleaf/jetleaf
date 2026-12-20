@@ -30,7 +30,10 @@ part of "repository_factory_support.dart";
 final class _PoolLeasingClient extends DatabaseClient {
   /// The pool connections are leased from.
   ///
-  /// It is shared by every facade instance and is never closed by this class.
+  /// A [ConnectionPool] owns the physical connections: it creates them lazily,
+  /// bounds how many exist, queues waiters and hands out leases. This facade
+  /// only borrows one lease per operation and returns it; the pool is shared by
+  /// every facade instance and is never closed by this class.
   final ConnectionPool _pool;
 
   /// Creates a leasing client over [pool].

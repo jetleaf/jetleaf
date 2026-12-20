@@ -61,6 +61,10 @@ import '../../repository.dart';
 @Generic(CrudRepository)
 abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// The reflective [Class] handle representing the `CrudRepository` interface.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<CrudRepository> CLASS = Class<CrudRepository>(null, PackageNames.DATA);
 
   /// Finds an entity by its [id].
@@ -366,6 +370,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 @Generic(ListCrudRepository)
 abstract class ListCrudRepository<T, ID> extends CrudRepository<T, ID> {
   /// The reflective [Class] handle representing the `ListCrudRepository` interface.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<ListCrudRepository> CLASS = Class<ListCrudRepository>(null, PackageNames.DATA);
 
   @override

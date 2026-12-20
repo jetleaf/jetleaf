@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'package:jetleaf_tools/src/aot/aot_data_proxy_writer.dart';
+import 'package:jetleaf_tools/src/repository/validator/analysis_context_repository_source_validator.dart';
 
 void main() {
   group('AotDataProxyWriter integration', () {
@@ -67,7 +68,9 @@ abstract interface class UserRepository extends JetleafRepository<User, String> 
           await _writePackageConfig(fixture);
 
           final written =
-              await const AotDataProxyWriter().emitProjectDataProxies(
+              await const AotDataProxyWriter(
+                validator: AnalysisContextRepositorySourceValidator(),
+              ).emitProjectDataProxies(
             projectRoot: fixture,
             packageName: 'fixture_app',
             log: print,
@@ -82,6 +85,13 @@ abstract interface class UserRepository extends JetleafRepository<User, String> 
             ),
           );
           expect(generated.existsSync(), isTrue);
+
+          final generatedSource = generated.readAsStringSync();
+          expect(
+            RegExp(r"import 'package:[^']+/src/").hasMatch(generatedSource),
+            isFalse,
+            reason: 'generated code must not import implementation libraries',
+          );
 
           final result = await Process.run(
             Platform.resolvedExecutable,

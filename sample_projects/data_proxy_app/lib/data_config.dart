@@ -3,6 +3,7 @@ import 'package:jetleaf_data/jetleaf_data.dart';
 import 'package:jetleaf_data/sqlite.dart';
 
 import 'recording_database_client.dart';
+import 'repository_settings.dart';
 
 @Configuration()
 class DataConfig {
@@ -33,4 +34,7 @@ class DataConfig {
 
   @Pod()
   DatabaseDialect databaseDialect() => const SqliteDialect();
+
+  @Pod()
+  RepositorySettings repositorySettings() => const RepositorySettings('runtime');
 }

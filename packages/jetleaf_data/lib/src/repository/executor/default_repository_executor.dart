@@ -30,7 +30,7 @@ import '../../paging/sort.dart';
 /// hierarchy ([Repository], [CrudRepository], [ListCrudRepository],
 /// [PagingAndSortRepository], [ListPagingAndSortRepository],
 /// [JetleafRepository]) with the entity-mapping, dialect and query-derivation
-/// engine in [SimpleJetleafRepository] and [DynamicRepositoryProxy].
+/// engine in [SimpleJetleafRepository] and [ProxyableRepository].
 ///
 /// ### Two entry paths
 /// 1. **Direct executor methods.** [findById], [findAll], [save], [delete],
@@ -70,11 +70,15 @@ import '../../paging/sort.dart';
 /// ### See Also
 /// - [RepositoryExecutor], the contract.
 /// - [RepositoryFactorySupport], the configuration source.
-/// - [SimpleJetleafRepository] and [DynamicRepositoryProxy], the execution
+/// - [SimpleJetleafRepository] and [ProxyableRepository], the execution
 ///   engine.
 /// {@endtemplate}
 class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
   /// Reflective class descriptor for [DefaultRepositoryExecutor].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<DefaultRepositoryExecutor> CLASS = Class<DefaultRepositoryExecutor>(null, PackageNames.DATA);
 
   /// The factory that supplies entity metadata, simple repositories, the
@@ -93,7 +97,11 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// they wrap the same factory.
   final RepositoryFactorySupport _factory;
 
-  /// {@macro jetleaf_default_repository_executor}
+  /// Creates an executor backed by [factory].
+  ///
+  /// ### Parameters
+  /// - [factory]: supplies entity metadata, simple repositories, the client and
+  ///   the dialect for every operation.
   const DefaultRepositoryExecutor(this._factory);
 
   /// Returns the backing [RepositoryFactorySupport].
@@ -199,11 +207,11 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   ///    to map.
   /// 3. Entity metadata comes from the factory's metadata registry, and the
   ///    simple repository is created for the entity type.
-  /// 4. A [DynamicRepositoryProxy] is built for the method's declaring class
+  /// 4. A [ProxyableRepository] is built for the method's declaring class
   ///    with the factory's effective client and dialect.
   /// 5. Arguments are normalized: positional arguments stay a list, and named
   ///    arguments are converted from `String` keys to [Symbol] keys, the form
-  ///    [DynamicRepositoryProxy.invokeMethod] expects.
+  ///    [ProxyableRepository.invokeMethod] expects.
   ///
   /// ### Returns
   /// Whatever the proxy returns: an entity, a list, a count, `null`, and so
@@ -219,12 +227,19 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
 
     final metadata = _factory.getMetadataRegistry().getForType(entityType);
     final simple = _factory.createForType(entityType);
-    final proxy = DynamicRepositoryProxy(
+    // The repository instance carries reified type arguments
+    // (`JetleafRepository<Account, String>`), so its page factory produces a
+    // real `Page<Account>` even though the proxy itself is erased.
+    final pageFactory = target is Repository
+      ? (List<dynamic> rows, Pageable pageable, int total) => target.createPage(rows, pageable, total)
+      : null;
+    final proxy = ProxyableRepository(
       repositoryClass: method.getDeclaringClass(),
       metadata: metadata,
       client: _factory.getEffectiveClient(),
       dialect: _factory.getDialect(),
       simple: simple,
+      pageFactory: pageFactory,
     );
 
     final args = invocation.getArgument();

@@ -202,4 +202,10 @@ abstract final class RepositoryDiagnosticCodes {
   /// A concrete interface method cannot be preserved when only `implements`
   /// is legal.
   static const String UNIMPLEMENTABLE_CONCRETE_METHOD = 'JDR303';
+
+  /// Generated repository source failed validation.
+  ///
+  /// Emitted by `RepositorySourceValidator` implementations with the
+  /// underlying analyzer or parser message in [RepositoryDiagnostic.message].
+  static const String GENERATED_SOURCE_INVALID = 'JDR402';
 }

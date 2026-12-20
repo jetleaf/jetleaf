@@ -28,8 +28,8 @@ import '../../mapping/default_type_converter_registry.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../../mapping/type_converter_registry.dart';
-import '../internal/dynamic_repository_proxy/dynamic_repository_proxy.dart';
-import '../internal/simple_jetleaf_repository.dart';
+import '../proxyable/proxyable_repository.dart';
+import '../core/simple_jetleaf_repository.dart';
 
 part '_pool_leasing_client.dart';
 
@@ -58,7 +58,7 @@ typedef RepositoryCreator = SimpleJetleafRepository<dynamic, Object?> Function(
 /// - Resolve entity [EntityMetadata] through the [EntityMetadataRegistry].
 /// - Create and cache [SimpleJetleafRepository] instances, optionally through
 ///   a custom base implementation ([RepositoryCreator]).
-/// - Create [DynamicRepositoryProxy] proxies for `dynamic` call sites and for
+/// - Create [ProxyableRepository] proxies for `dynamic` call sites and for
 ///   intercepted repository execution.
 /// - Lease connections from a [ConnectionPool] when configured with one
 ///   instead of a fixed client.
@@ -95,11 +95,15 @@ typedef RepositoryCreator = SimpleJetleafRepository<dynamic, Object?> Function(
 ///
 /// ### See Also
 /// - [SimpleJetleafRepository], the default repository implementation.
-/// - [DynamicRepositoryProxy], used for derived queries.
+/// - [ProxyableRepository], used for derived queries.
 /// - [_PoolLeasingClient], the pool-backed client.
 /// {@endtemplate}
 final class RepositoryFactorySupport with EqualsAndHashCode {
   /// Reflective class descriptor for [RepositoryFactorySupport].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<RepositoryFactorySupport> CLASS = Class<RepositoryFactorySupport>(null, PackageNames.DATA);
 
   /// The fixed client, or `null` when the factory leases from [_pool].
@@ -475,7 +479,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     final entityType = _entityTypeOf(repositoryContractType);
     final metadata = _metadataRegistry.getForType(entityType);
 
-    final proxy = DynamicRepositoryProxy(
+    final proxy = ProxyableRepository(
       repositoryClass: Class.forName<dynamic>(repositoryContractType.toString()),
       metadata: metadata,
       client: getEffectiveClient(),

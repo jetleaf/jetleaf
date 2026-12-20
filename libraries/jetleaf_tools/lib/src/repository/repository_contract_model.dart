@@ -134,6 +134,97 @@ final class RepositoryParameterModel with EqualsAndHashCode {
   ];
 }
 
+/// {@template jetleaf_tools_repository_constructor_model}
+/// A constructor declared by a repository contract.
+///
+/// Recorded so the emitter can forward constructors when it extends the
+/// contract. Factory constructors are recorded too, but are never forwarded:
+/// they are not inherited.
+/// {@endtemplate}
+final class RepositoryConstructorModel with EqualsAndHashCode {
+  /// Constructor name, or an empty string for the unnamed constructor.
+  final String name;
+
+  /// Whether this is a factory constructor.
+  final bool isFactory;
+
+  /// Whether this is the implicit default constructor.
+  final bool isDefault;
+
+  /// Declared parameters.
+  final List<RepositoryParameterModel> parameters;
+
+  /// {@macro jetleaf_tools_repository_constructor_model}
+  const RepositoryConstructorModel({
+    required this.name,
+    required this.isFactory,
+    required this.isDefault,
+    required this.parameters,
+  });
+
+  /// {@macro jetleaf_tools_repository_constructor_model}
+  @override
+  List<Object?> equalizedProperties() => [name, isFactory, isDefault, parameters];
+}
+
+/// {@template jetleaf_tools_repository_projection_parameter}
+/// One constructor parameter of a projection type.
+///
+/// The name is matched against an entity getter when the generated method
+/// builds the projection.
+/// {@endtemplate}
+final class RepositoryProjectionParameterModel with EqualsAndHashCode {
+  /// Parameter name, which must match an entity property.
+  final String name;
+
+  /// Whether the parameter is named at the call site.
+  final bool isNamed;
+
+  /// {@macro jetleaf_tools_repository_projection_parameter}
+  const RepositoryProjectionParameterModel({
+    required this.name,
+    required this.isNamed,
+  });
+
+  /// {@macro jetleaf_tools_repository_projection_parameter}
+  @override
+  List<Object?> equalizedProperties() => [name, isNamed];
+}
+
+/// {@template jetleaf_tools_repository_projection_model}
+/// A DTO projection returned by a repository method.
+///
+/// The method queries the entity and constructs the projection from its
+/// getters. Interface projections are recorded with no constructor parameters
+/// and rejected by the emitter, because an interface cannot be instantiated.
+/// {@endtemplate}
+final class RepositoryProjectionModel with EqualsAndHashCode {
+  /// Identity of the projection type.
+  final SymbolId type;
+
+  /// Named constructor used for construction, or an empty string.
+  final String constructorName;
+
+  /// Constructor parameters, in declaration order.
+  final List<RepositoryProjectionParameterModel> parameters;
+
+  /// Whether the projection is an interface or abstract class.
+  final bool isInterface;
+
+  /// {@macro jetleaf_tools_repository_projection_model}
+  const RepositoryProjectionModel({
+    required this.type,
+    required this.constructorName,
+    required this.parameters,
+    required this.isInterface,
+  });
+
+  /// {@macro jetleaf_tools_repository_projection_model}
+  @override
+  List<Object?> equalizedProperties() =>
+      [type, constructorName, parameters, isInterface];
+}
+
 /// {@template jetleaf_tools_repository_method_model}
 /// A method in the effective interface of a repository contract.
 ///
@@ -175,6 +266,10 @@ final class RepositoryMethodModel with EqualsAndHashCode {
   /// Query annotations attached to the method.
   final RepositoryQueryMetadata query;
 
+  /// Projection target when the method returns something other than the
+  /// entity, or `null` for ordinary entity/scalar results.
+  final RepositoryProjectionModel? projection;
+
   /// {@macro jetleaf_tools_repository_method_model}
   const RepositoryMethodModel({
     required this.method,
@@ -188,6 +283,7 @@ final class RepositoryMethodModel with EqualsAndHashCode {
     required this.hasTypeParameters,
     required this.parameters,
     required this.query,
+    this.projection,
   });
 
   /// {@macro jetleaf_tools_repository_method_model}
@@ -204,7 +300,34 @@ final class RepositoryMethodModel with EqualsAndHashCode {
     hasTypeParameters,
     parameters,
     query,
+    projection,
   ];
+}
+
+/// {@template jetleaf_tools_repository_fragment_model}
+/// A non-repository interface composed into a repository contract.
+///
+/// Spring Data-style fragments let a repository inherit behavior from an
+/// interface implemented elsewhere. The generated repository receives the
+/// fragment implementation as a constructor dependency and delegates the
+/// fragment's methods to it.
+/// {@endtemplate}
+final class RepositoryFragmentModel with EqualsAndHashCode {
+  /// Identity of the fragment interface.
+  final SymbolId contract;
+
+  /// Methods the fragment contributes to the repository.
+  final List<RepositoryMethodModel> methods;
+
+  /// {@macro jetleaf_tools_repository_fragment_model}
+  const RepositoryFragmentModel({
+    required this.contract,
+    required this.methods,
+  });
+
+  /// {@macro jetleaf_tools_repository_fragment_model}
+  @override
+  List<Object?> equalizedProperties() => [contract, methods];
 }
 
 /// {@template jetleaf_tools_repository_contract_model}
@@ -253,8 +376,29 @@ final class RepositoryContractModel with EqualsAndHashCode {
   /// Whether the declaration itself declares type parameters.
   final bool hasTypeParameters;
 
+  /// Whether the contract is marked `@Primary`.
+  final bool isPrimary;
+
+  /// Whether the contract is marked `@Lazy` (and its value).
+  final bool isLazy;
+
+  /// `@Scope` value, or `null` for the default singleton scope.
+  final String? scope;
+
+  /// `@Profile` values, or an empty list when no profile is declared.
+  final List<String> profiles;
+
+  /// Whether `@Profile(negate: true)` was declared.
+  final bool negateProfiles;
+
   /// Effective interface members, sorted by name.
   final List<RepositoryMethodModel> methods;
+
+  /// Constructors declared by the contract.
+  final List<RepositoryConstructorModel> constructors;
+
+  /// Non-repository interfaces composed into the contract.
+  final List<RepositoryFragmentModel> fragments;
 
   /// {@macro jetleaf_tools_repository_contract_model}
   const RepositoryContractModel({
@@ -270,6 +414,13 @@ final class RepositoryContractModel with EqualsAndHashCode {
     required this.hasNoArgConstructor,
     required this.hasTypeParameters,
     required this.methods,
+    required this.constructors,
+    required this.fragments,
+    required this.isPrimary,
+    required this.isLazy,
+    this.scope,
+    this.profiles = const [],
+    this.negateProfiles = false,
   });
 
   /// {@macro jetleaf_tools_repository_contract_model}
@@ -287,5 +438,12 @@ final class RepositoryContractModel with EqualsAndHashCode {
     hasNoArgConstructor,
     hasTypeParameters,
     methods,
+    constructors,
+    fragments,
+    isPrimary,
+    isLazy,
+    scope,
+    profiles,
+    negateProfiles,
   ];
 }

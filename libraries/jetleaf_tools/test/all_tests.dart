@@ -29,6 +29,7 @@ import 'vm/packages_json_test.dart' as packages_json_test;
 import 'repository/repository_contract_resolver_test.dart' as repository_contract_resolver_test;
 import 'repository/aot_data_proxy_writer_test.dart' as aot_data_proxy_writer_test;
 import 'repository/aot_data_proxy_integration_test.dart' as aot_data_proxy_integration_test;
+import 'repository/repository_source_validator_test.dart' as repository_source_validator_test;
 
 void main() {
   group('aot/aot_proxy_writer', () {
@@ -117,5 +118,8 @@ void main() {
   });
   group('repository/aot_data_proxy_integration', () {
     aot_data_proxy_integration_test.main();
+  });
+  group('repository/source_validator', () {
+    repository_source_validator_test.main();
   });
 }

@@ -39,13 +39,13 @@ import 'unpaged.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final pageable = PageRequest.of(0, 20, Sort.asc("username"));
+/// final pageable = PageRequest.of(0, 20, SortDirection.asc, ['username']);
 ///
 /// print(pageable.getPageNumber()); // 0
 /// print(pageable.getPageSize());   // 20
-/// print(pageable.getSort());       // Sort([SortOrder(property=username, ...]])
+/// print(pageable.getSort());       // Sort([SortOrder(property=username, ...)])
 ///
-/// final next = pageable.next();
+/// final next = pageable.getNext();
 /// print(next.getPageNumber());     // 1
 /// ```
 ///
@@ -56,10 +56,18 @@ import 'unpaged.dart';
 /// print(unpaged.getSort());   // Sort.UNSORTED
 /// ```
 ///
+/// ### Contract and invariants
+/// - [isPaged] and [isUnpaged] are always opposites.
+/// - [getPageNumber], [getPageSize] and [getOffset] throw
+///   [IllegalStateException] on an unpaged request, so check [isPaged] before
+///   calling them. [toLimit] is the safe conversion for both states.
+/// - [getSort] never returns `null`; it may be [Sort.UNSORTED].
+/// - All page numbers are zero-based.
+///
 /// ### Design Notes
-/// - All page numbers are **zero-based**.
-/// - Unpaged instances represent unlimited queries (converted via [toLimit]).  
-/// - Navigation methods always return new, immutable instances.  
+/// - Unpaged instances represent unlimited queries (converted via [toLimit]).
+/// - Navigation methods return new instances; unpaged instances return
+///   themselves.
 /// - `scrollPosition` conversion uses exclusive semantics (offset - 1).  
 ///
 /// ### Example Behaviors
@@ -81,14 +89,27 @@ import 'unpaged.dart';
 abstract class Pageable with EqualsAndHashCode {
   /// Creates an unpaged instance, optionally applying a [sort].
   ///
+  /// ### Parameters
+  /// - [sort]: the ordering to keep; ignored when it is unsorted.
+  ///
+  /// ### Returns
+  /// An [Unpaged] request. If [sort] is not sorted, the shared
+  /// `Unpaged.UNSORTED` instance is returned instead.
+  ///
   /// ### Example
   /// ```dart
   /// final pageable = Pageable.unpaged();
-  /// final sortedUnpaged = Pageable.unpaged(Sort.asc("name"));
+  /// final sortedUnpaged = Pageable.unpaged(Sort.by([SortOrder.asc('name')]));
   /// ```
   static Pageable unpaged([Sort? sort]) => Unpaged.sorted(sort ?? Sort.UNSORTED);
 
   /// Creates a paged request with the given [pageSize], starting at page `0`.
+  ///
+  /// ### Parameters
+  /// - [pageSize]: the number of elements per page.
+  ///
+  /// ### Returns
+  /// A [PageRequest] for the first page with no sort.
   ///
   /// ### Example
   /// ```dart
@@ -99,53 +120,94 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Indicates whether this instance represents a paged request.
   ///
-  /// For paged instances, always returns `true`.  
-  /// Unpaged implementations override this to return `false`.
+  /// ### Returns
+  /// `true` by default. [Unpaged] overrides it to return `false`. It is the
+  /// guard to check before calling [getPageNumber], [getPageSize] or
+  /// [getOffset].
   bool isPaged() => true;
 
   /// Indicates whether this instance represents an unpaged request.
   ///
-  /// Defaults to the negation of [isPaged].
+  /// ### Returns
+  /// The negation of [isPaged].
   bool isUnpaged() => !isPaged();
 
   /// Returns the zero-based page number.
+  ///
+  /// ### Returns
+  /// The index of the requested page, starting at `0`.
+  ///
+  /// ### Throws
+  /// [IllegalStateException] for an unpaged request; check [isPaged] first.
   int getPageNumber();
 
   /// Returns the page size (number of elements per page).
+  ///
+  /// ### Returns
+  /// The requested maximum number of elements on one page.
+  ///
+  /// ### Throws
+  /// [IllegalStateException] for an unpaged request; check [isPaged] first.
   int getPageSize();
 
   /// Returns the offset of the first element on the page.
   ///
-  /// Typically:  
-  /// `offset = pageNumber * pageSize`
+  /// For a paged request this is `pageNumber * pageSize`, the number of
+  /// elements to skip before the page's content.
+  ///
+  /// ### Throws
+  /// [IllegalStateException] for an unpaged request, which has no page
+  /// boundaries.
   int getOffset();
 
   /// Returns the sort configuration applied to this pagination request.
+  ///
+  /// ### Returns
+  /// The [Sort] for the request, or [Sort.UNSORTED] when none was given. It is
+  /// never `null`.
   Sort getSort();
 
   /// Returns the sort defined on this instance, or falls back to the
   /// provided [sort] if this one is unsorted.
   ///
+  /// Useful when a caller accepts an optional sort: pass the default here
+  /// instead of branching on [Sort.isSorted].
+  ///
+  /// ### Parameters
+  /// - [sort]: the fallback ordering.
+  ///
+  /// ### Returns
+  /// This request's sort when sorted, otherwise [sort].
+  ///
   /// ### Example
   /// ```dart
-  /// final fallback = Sort.asc("id");
+  /// final fallback = Sort.by([SortOrder.asc('id')]);
   /// final actual = pageable.getSortOr(fallback);
   /// ```
   Sort getSortOr(Sort sort) => getSort().isSorted() ? getSort() : sort;
 
-  /// Returns a new [Pageable] pointing to the next page in the sequence.
+  /// Returns a [Pageable] pointing to the next page in the sequence.
   ///
-  /// Example:
+  /// ### Returns
+  /// A new request for the next page, keeping size and sort. An unpaged
+  /// request returns itself.
+  ///
+  /// ### Example
   /// ```dart
   /// final nextPage = currentPage.getNext();
   /// ```
   Pageable getNext();
 
-  /// Returns the previous page if one exists, or the first page if currently at page `0`.
+  /// Returns the previous page if one exists, or the first page if currently
+  /// at page `0`.
   ///
-  /// This is useful for navigating backwards safely without throwing exceptions.
+  /// This is useful for navigating backwards safely without throwing
+  /// exceptions.
   ///
-  /// Example:
+  /// ### Returns
+  /// The previous page, the first page, or the unpaged request itself.
+  ///
+  /// ### Example
   /// ```dart
   /// final previous = currentPage.getPreviousOrFirst();
   /// ```
@@ -153,7 +215,9 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Returns a [Pageable] pointing to the first page (page `0`).
   ///
-  /// Example:
+  /// The page size and sort are preserved by paged implementations.
+  ///
+  /// ### Example
   /// ```dart
   /// final firstPage = currentPage.getFirst();
   /// ```
@@ -161,9 +225,17 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Returns a new [Pageable] with the given [pageNumber].
   ///
-  /// Use this to jump to an arbitrary page in the sequence.
+  /// Use this to jump to an arbitrary page in the sequence. The page size and
+  /// sort are preserved.
   ///
-  /// Example:
+  /// ### Parameters
+  /// - [pageNumber]: the zero-based target page.
+  ///
+  /// ### Throws
+  /// [IllegalStateException] on an unpaged request when [pageNumber] is not
+  /// `0`.
+  ///
+  /// ### Example
   /// ```dart
   /// final page5 = currentPage.withPage(5);
   /// ```
@@ -171,7 +243,11 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Returns `true` if this pagination request has a previous page available.
   ///
-  /// Example:
+  /// ### Returns
+  /// `true` when the page number is greater than `0`; `false` for page `0`
+  /// and for an unpaged request.
+  ///
+  /// ### Example
   /// ```dart
   /// if (currentPage.hasPrevious()) {
   ///   final previous = currentPage.getPreviousOrFirst();
@@ -182,7 +258,9 @@ abstract class Pageable with EqualsAndHashCode {
   /// Returns an [Optional] containing this [Pageable] if it is paged,
   /// or empty if this represents an unpaged request.
   ///
-  /// Example:
+  /// Use it to branch without touching the throwing getters.
+  ///
+  /// ### Example
   /// ```dart
   /// final opt = currentPage.optional();
   /// opt.ifPresent((p) => print(p.getPageNumber()));
@@ -191,8 +269,11 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Converts this pagination request into a [Limit].
   ///
-  /// - Unpaged → `Limit.unlimited()`  
+  /// - Unpaged → `Limit.unlimited()`
   /// - Paged → `Limit.of(getPageSize())`
+  ///
+  /// Unlike [getPageSize], it is safe for both states because it checks
+  /// [isUnpaged] first.
   ///
   /// ### Example
   /// ```dart
@@ -208,8 +289,13 @@ abstract class Pageable with EqualsAndHashCode {
 
   /// Converts this pagination request into an [OffsetScrollPosition].
   ///
-  /// - Unpaged → throws [UnsupportedOperationException]  
-  /// - Paged → creates an exclusive offset (`offset - 1`)  
+  /// - Unpaged → throws [UnsupportedOperationException]
+  /// - Paged → an exclusive offset: `offset - 1` when the offset is positive,
+  ///   otherwise the initial position.
+  ///
+  /// The offset is exclusive because a scroll position identifies the last
+  /// element already seen, while a page offset identifies the first element
+  /// to return.
   ///
   /// ### Example
   /// ```dart

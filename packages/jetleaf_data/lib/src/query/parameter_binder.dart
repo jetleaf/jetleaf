@@ -50,15 +50,30 @@ final class BoundParameters with EqualsAndHashCode {
   );
 
   /// Ordered positional bind values.
+  /// Positional bind values, in statement order.
+  ///
+  /// Produced by [ParameterBinder.bindDerived] or taken from the tail of a
+  /// named binding's arguments. Exposed by [getPositional].
   final List<Object?> _positional;
 
   /// Named bindings, keyed by placeholder name without the `:`.
+  /// Named bind values for `:placeholder`s, keyed without the colon.
+  ///
+  /// Produced by [ParameterBinder.bindNamed]. Exposed by [getNamed].
   final Map<String, Object?> _named;
 
   /// The page request extracted from the method arguments, if any.
+  /// The [Pageable] extracted from the method arguments, if any.
+  ///
+  /// It is kept apart from the bind values so the caller can apply the page to
+  /// the statement. Exposed by [getPageable].
   final Pageable? _pageable;
 
   /// The sort extracted from the method arguments, if any.
+  /// The [Sort] extracted from the method arguments, if any.
+  ///
+  /// It is kept apart from the bind values so the caller can apply the ordering
+  /// to the statement. Exposed by [getSort].
   final Sort? _sort;
 
   /// Creates a binding result.
@@ -160,6 +175,10 @@ final class ParameterBinder with EqualsAndHashCode {
   static final Class<ParameterBinder> CLASS = Class<ParameterBinder>(null, PackageNames.DATA);
 
   /// The registry that converts Dart values to column values.
+  ///
+  /// Converters turn a Dart attribute value into the representation a column
+  /// expects (and back), so the binder hands the dialect values it can bind
+  /// directly.
   final TypeConverterRegistry _converters;
 
   /// Creates a binder.
@@ -290,6 +309,30 @@ final class ParameterBinder with EqualsAndHashCode {
   }
 
   /// Binds [orderedArguments] against a derived [tree].
+  ///
+  /// ### Parameters
+  /// - [orderedArguments]: arguments in method declaration order, usually from
+  ///   [normalizeArguments].
+  /// - [tree]: the parsed method name, whose parts define the predicates.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// A [BoundParameters] with the positional values for each predicate
+  /// parameter, an empty named map, and the extracted [Pageable]/[Sort].
+  ///
+  /// ### Behavior
+  /// - [Pageable] and [Sort] arguments are removed from the value stream and
+  ///   kept on the result. If several are supplied, the last one wins.
+  /// - Parts are consumed in order, `part.getParameterCount()` values each.
+  /// - `In` and `NotIn` require an [Iterable] and convert each element to its
+  ///   column value.
+  /// - `StartingWith`, `EndingWith`, `Containing` and `NotContaining` wrap
+  ///   string values with `%`.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when there are too few arguments for a part,
+  /// when an `In`/`NotIn` argument is not iterable, or when arguments remain
+  /// after all parts are consumed.
   BoundParameters bindDerived(
     List<Object?> orderedArguments,
     PartTree tree, {
@@ -358,6 +401,25 @@ final class ParameterBinder with EqualsAndHashCode {
   }
 
   /// Binds [orderedArguments] for a `@Query`-declared [method].
+  ///
+  /// ### Parameters
+  /// - [orderedArguments]: arguments in method declaration order.
+  /// - [method]: supplies the parameter names and `@Param` annotations.
+  /// - [methodName]: the name used for context.
+  /// - [query]: the declared statement. It is accepted for callers that have
+  ///   it, but binding currently uses only the method parameters.
+  ///
+  /// ### Returns
+  /// A [BoundParameters] whose named map holds one entry per value argument,
+  /// keyed by `@Param`'s name or the Dart parameter name, plus any extracted
+  /// [Pageable]/[Sort]. Arguments beyond the declared parameters become
+  /// positional values.
+  ///
+  /// ### Behavior
+  /// - [Pageable] and [Sort] arguments are extracted and not bound by name.
+  /// - Duplicate names overwrite earlier entries.
+  /// - Named bindings the query does not use are simply ignored later.
+  /// - Placeholder existence is not checked here; the query expander checks it.
   BoundParameters bindNamed(
     List<Object?> orderedArguments,
     Method method, {
@@ -400,6 +462,11 @@ final class ParameterBinder with EqualsAndHashCode {
     );
   }
 
+  /// Converts one Dart value to its column representation.
+  ///
+  /// `null` stays `null`, an [Iterable] is converted element by element into a
+  /// list, and anything else goes through [TypeConverterRegistry.toColumn]
+  /// with its runtime type.
   Object? _toColumn(Object? value) {
     if (value == null) return null;
     if (value is Iterable) {
@@ -408,6 +475,14 @@ final class ParameterBinder with EqualsAndHashCode {
     return _converters.toColumn(value, value.runtimeType);
   }
 
+  /// Adds `LIKE` wildcards around a string value when the part needs them.
+  ///
+  /// Only [String] values are wrapped:
+  /// - `StartingWith`: `value%`
+  /// - `EndingWith`: `%value`
+  /// - `Containing` and `NotContaining`: `%value%`
+  ///
+  /// Any other operator or value is returned unchanged.
   Object? _wrapLikeValue(Part part, Object? value) {
     if (value is! String) return value;
 
@@ -428,7 +503,18 @@ final class ParameterBinder with EqualsAndHashCode {
   List<Object?> equalizedProperties() => [_converters];
 }
 
+/// Sentinel that distinguishes "argument not supplied" from an explicit
+/// `null` while normalizing arguments.
+///
+/// [ParameterBinder.normalizeArguments] fills slots with it, then replaces
+/// remaining sentinels with `null` for optional parameters or reports a missing
+/// argument for required ones.
 final class _Unset {
+  /// The single sentinel instance.
+  ///
+  /// It marks a parameter slot that has received no argument yet, so an
+  /// explicit `null` can be told apart from "not supplied".
   static final _Unset instance = _Unset._();
+
   const _Unset._();
 }

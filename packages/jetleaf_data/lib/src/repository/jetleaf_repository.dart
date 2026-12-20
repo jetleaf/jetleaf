@@ -74,6 +74,10 @@ import 'paging_and_sort_repository.dart';
 @Generic(JetleafRepository)
 abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implements ListPagingAndSortRepository<T, ID> {
   /// Reflective handle for the `JetleafRepository` contract.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<JetleafRepository> CLASS = Class<JetleafRepository>(null, PackageNames.DATA);
 
   @override

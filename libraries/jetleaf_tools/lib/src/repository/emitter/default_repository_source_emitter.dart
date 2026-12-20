@@ -48,6 +48,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     'setExecutor',
     'executor',
     'executor=',
+    'createPage',
     'findById',
     'findByProperty',
     'existsById',
@@ -75,13 +76,20 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
   ///
   /// They are never emitted: every Dart class already provides them, and an
   /// override would only add noise to the generated source.
-  static const Set<String> OBJECT_MEMBERS = {
-    'toString',
+  static const Set<String> OBJECT_MEMBERS = {    'toString',
     'hashCode',
     'runtimeType',
     'noSuchMethod',
     '==',
   };
+
+  /// Version of the descriptor schema emitted into generated repositories.
+  ///
+  /// Must match `GeneratedRepositoryDescriptor.CURRENT_VERSION` in
+  /// `jetleaf_data`. The value is emitted as a literal so a stale generated
+  /// file is rejected by a newer runtime; it must never be emitted as a
+  /// reference to the runtime constant, which would always match.
+  static const int DESCRIPTOR_VERSION = 1;
 
   /// Emits an implementation of [model].
   ///
@@ -136,11 +144,78 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       );
     }
 
-    if (!model.hasNoArgConstructor) {
+    if (!model.canExtend && !model.hasNoArgConstructor) {
       error(
         RepositoryDiagnosticCodes.ILLEGAL_DECLARATION_SHAPE,
-        '$contractName has no unnamed constructor without required parameters.',
+        '$contractName has no unnamed constructor without required parameters, '
+        'and it can only be implemented (constructors cannot be forwarded).',
       );
+    }
+
+    final generativeConstructors = model.constructors.where((constructor) => !constructor.isFactory).toList();
+    if (model.canExtend && generativeConstructors.isEmpty) {
+      error(
+        RepositoryDiagnosticCodes.ILLEGAL_DECLARATION_SHAPE,
+        '$contractName declares only factory constructors; an extendable class '
+        'needs at least one generative constructor.',
+      );
+    }
+
+    // Fragment methods are delegated to their fragment implementation and
+    // take precedence over derived queries with the same name.
+    final fragmentBindings =
+        <({
+          RepositoryFragmentModel fragment,
+          String implementation,
+          String field,
+          String parameter,
+        })>[];
+    final fragmentMethods =
+        <String, ({RepositoryFragmentModel fragment, RepositoryMethodModel method})>{};
+    final usedFragmentNames = <String>{};
+
+    for (var i = 0; i < model.fragments.length; i++) {
+      final fragment = model.fragments[i];
+      final base = _lowerFirst(fragment.contract.name);
+      final suffix = usedFragmentNames.add(base) ? '' : '$i';
+      final parameter = '$base$suffix';
+      fragmentBindings.add((
+        fragment: fragment,
+        // The generated repository itself implements the fragment interface,
+        // so resolving the interface by type would find the pod currently
+        // being created. Bind the conventional implementation instead.
+        implementation: '${fragment.contract.name}Impl',
+        field: '_$parameter',
+        parameter: parameter,
+      ));
+
+      for (final method in fragment.methods) {
+        if (method.isGetter || method.isSetter || method.isOperator) {
+          error(
+            RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
+            'Fragment member ${method.name} is a getter, setter or operator; '
+            'only methods can be delegated.',
+          );
+          continue;
+        }
+        if (method.hasTypeParameters) {
+          error(
+            RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
+            'Fragment method ${method.name} declares type parameters; generic '
+            'fragment delegation is not supported in this increment.',
+          );
+          continue;
+        }
+        if (fragmentMethods.containsKey(method.name)) {
+          error(
+            RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
+            'Fragment method ${method.name} is declared by more than one '
+            'fragment; delegation would be ambiguous.',
+          );
+          continue;
+        }
+        fragmentMethods[method.name] = (fragment: fragment, method: method);
+      }
     }
 
     final methods = <RepositoryMethodModel>[];
@@ -148,9 +223,14 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       // Static members and Object members are not part of the repository API.
       if (method.isStatic || OBJECT_MEMBERS.contains(method.name)) continue;
 
+      // Fragment methods are delegated, not executed as queries.
+      if (fragmentMethods.containsKey(method.name)) continue;
+
       // Accessors and operators have no query semantics.
       if (method.isGetter || method.isSetter || method.isOperator) {
         if (BASE_IMPLEMENTED_METHODS.contains(method.name)) continue;
+        // A concrete accessor declared by an extendable contract is inherited.
+        if (model.canExtend && !method.isAbstract) continue;
         error(
           RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
           '${method.name} is a getter, setter or operator; only methods are '
@@ -192,6 +272,17 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
         continue;
       }
 
+      final projection = method.projection;
+      if (projection != null && projection.isInterface) {
+        error(
+          RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
+          '${method.name} returns the interface projection '
+          '${projection.type.name}; interface projections are not supported. '
+          'Return a class with a constructor instead.',
+        );
+        continue;
+      }
+
       methods.add(method);
     }
 
@@ -206,6 +297,10 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     final buffer = StringBuffer();
     _writeHeader(buffer, contractName);
     _writeImports(buffer, model, methods);
+
+    for (final annotation in _podAnnotations(model)) {
+      buffer.writeln(annotation);
+    }
 
     // An extendable abstract class keeps its default methods by inheritance.
     // An interface class can only be implemented, so the generated class
@@ -224,16 +319,93 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       )
       ..writeln('  late final Class<$contractName> _class = getRealClass();')
       ..writeln(
-        '  late final Class<$implName> _implClass = '
-        "Class.fromQualifiedName('${_escape('$implementationLibraryUri.$implName')}');",
+        '  late final Class<$implName> _implClass = _createImplClass();',
       )
+      ..writeln()
+      ..writeln('  static const int DESCRIPTOR_VERSION = $DESCRIPTOR_VERSION;')
+      ..writeln()
+      ..writeln('  static Class<$implName> _createImplClass() {')
+      ..writeln('    GeneratedRepositoryDescriptor.ensureCompatible(DESCRIPTOR_VERSION);')
+      ..writeln("    return Class.fromQualifiedName('${_escape('$implementationLibraryUri.$implName')}');")
+      ..writeln('  }')
       ..writeln()
       ..writeln('  @override')
       ..writeln('  Class<$contractName> toClass() => _class;')
       ..writeln();
 
+    // Fragment implementations are constructor dependencies, so they are
+    // declared as fields first.
+    for (final binding in fragmentBindings) {
+      buffer
+        ..writeln('  final ${binding.implementation} ${binding.field};')
+        ..writeln();
+    }
+
+    final fragmentParameters = [
+      for (final binding in fragmentBindings)
+        '${binding.implementation} ${binding.parameter}',
+    ];
+    final fragmentInitializers = [
+      for (final binding in fragmentBindings)
+        '${binding.field} = ${binding.parameter}',
+    ];
+
+    void writeConstructor(String suffix, String superParameters) {
+      final parameters = <String>[
+        if (superParameters.isNotEmpty) superParameters,
+        ...fragmentParameters,
+      ].join(', ');
+      final initializers = fragmentInitializers.isEmpty
+          ? ''
+          : ' : ${fragmentInitializers.join(', ')}';
+      buffer
+        ..writeln('  $implName$suffix($parameters)$initializers;')
+        ..writeln();
+    }
+
+    // When the contract is extended, its constructors must be forwarded.
+    // Super parameters keep the exact parameter shape and let the super
+    // constructor provide types and defaults.
+    if (model.canExtend) {
+      for (final constructor in generativeConstructors) {
+        if (constructor.name.startsWith('_')) continue; // not inherited
+        final hasPrivateNamed = constructor.parameters.any(
+          (parameter) => parameter.isNamed && parameter.name.startsWith('_'),
+        );
+        if (hasPrivateNamed) {
+          error(
+            RepositoryDiagnosticCodes.ILLEGAL_DECLARATION_SHAPE,
+            'Constructor ${constructor.name} of $contractName has a private '
+            'named parameter and cannot be forwarded from another library.',
+          );
+          continue;
+        }
+        if (constructor.isDefault &&
+            constructor.parameters.isEmpty &&
+            fragmentBindings.isEmpty) {
+          continue;
+        }
+
+        writeConstructor(
+          constructor.name.isEmpty ? '' : '.${constructor.name}',
+          _constructorParameters(constructor),
+        );
+      }
+    } else if (fragmentBindings.isNotEmpty) {
+      // The base repository has a no-arg constructor; only fragment
+      // dependencies need forwarding.
+      writeConstructor('', '');
+    }
+
     for (final method in methods) {
-      _writeMethod(buffer, method);
+      _writeMethod(buffer, method, model.entityType.displayName);
+    }
+
+    for (final entry in fragmentMethods.entries) {
+      final binding = fragmentBindings.firstWhere(
+        (candidate) => candidate.fragment == entry.value.fragment,
+      );
+      _writeFragmentMethod(buffer, binding.field, entry.value.method);
     }
 
     buffer.writeln('}');
@@ -243,6 +415,20 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       source: buffer.toString(),
     );
   }
+
+  /// Renders the pod-semantic annotations preserved from the contract.
+  ///
+  /// `@Repository` is emitted separately (normalized), so this only covers
+  /// `@Primary`, `@Lazy`, `@Scope` and `@Profile`. Values are escaped for
+  /// single-quoted Dart strings.
+  List<String> _podAnnotations(RepositoryContractModel model) => [
+        if (model.isPrimary) '@Primary()',
+        if (model.isLazy) '@Lazy()',
+        if (model.scope != null) "@Scope('${_escape(model.scope!)}')",
+        if (model.profiles.isNotEmpty)
+          "@Profile([${model.profiles.map((profile) => "'${_escape(profile)}'").join(', ')}]"
+              "${model.negateProfiles ? ', negate: true' : ''})",
+      ];
 
   /// Writes the generated-file header for [contractName].
   ///
@@ -280,6 +466,11 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       'package:jetleaf_core/lang.dart',
       'package:jetleaf_data/annotation.dart',
       Constant.JETLEAF_DATA_REPOSITORY_LIBRARY,
+      if (model.isPrimary ||
+          model.isLazy ||
+          model.scope != null ||
+          model.profiles.isNotEmpty)
+        'package:jetleaf_core/annotation.dart',
       if (model.contract.libraryUri.isNotEmpty) ...{
         model.contract.libraryUri
       },
@@ -290,13 +481,26 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
         final uri = nested.libraryUri;
         if (uri == null || uri.isEmpty) continue;
         if (uri.startsWith(Constant.DART_CORE_LIBRARY)) continue;
-        // The framework barrels below already expose every core type used by
-        // generated code; importing their implementation libraries would be
-        // redundant and violates the public-import rule.
-        if (uri.startsWith('${Constant.PACKAGE_URI_PREFIX}jetleaf_core/src/')) {
-          continue;
-        }
-        uris.add(uri);
+        final publicUri = _publicLibraryFor(uri);
+        if (publicUri == null) continue;
+        uris.add(publicUri);
+      }
+    }
+
+    // Fragment interfaces appear in constructor parameters and fields.
+    for (final fragment in model.fragments) {
+      if (fragment.contract.libraryUri.isNotEmpty) {
+        final publicUri = _publicLibraryFor(fragment.contract.libraryUri);
+        if (publicUri != null) uris.add(publicUri);
+      }
+    }
+
+    // Projection types appear in generated signatures and constructor calls.
+    for (final method in methods) {
+      final projection = method.projection;
+      if (projection != null && projection.type.libraryUri.isNotEmpty) {
+        final publicUri = _publicLibraryFor(projection.type.libraryUri);
+        if (publicUri != null) uris.add(publicUri);
       }
     }
 
@@ -310,6 +514,27 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       buffer.writeln("import '$uri'$hide;");
     }
     buffer.writeln();
+  }
+
+  /// Maps a type's declaring library to an importable public library.
+  ///
+  /// Framework implementation libraries must never be imported by generated
+  /// code. `jetleaf_core/src/...` is covered by the core barrels already
+  /// imported (`lang.dart`, `intercept.dart`), so it returns `null`.
+  /// `jetleaf_data/src/...` maps to the unified `jetleaf_data.dart` export,
+  /// which re-exports paging, query, mapping, driver and repository types
+  /// (with `Repository` hidden where appropriate).
+  ///
+  /// Any other URI is already a user or dependency library and is returned
+  /// unchanged.
+  String? _publicLibraryFor(String uri) {
+    if (uri.startsWith('${Constant.PACKAGE_URI_PREFIX}jetleaf_core/src/')) {
+      return null;
+    }
+    if (uri.startsWith('${Constant.PACKAGE_URI_PREFIX}jetleaf_data/src/')) {
+      return '${Constant.PACKAGE_URI_PREFIX}jetleaf_data/jetleaf_data.dart';
+    }
+    return uri;
   }
 
   /// Every type mentioned by [model] or by one of the emitted [methods]:
@@ -341,7 +566,15 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
   /// wraps the query in `when(...)` so `RepositoryMethodInterceptor` binds the
   /// invocation before `query()` reads it; the generated class is passed as
   /// the dispatch class so its `@Repository` metadata is visible.
-  void _writeMethod(StringBuffer buffer, RepositoryMethodModel method) {
+  void _writeMethod(
+    StringBuffer buffer,
+    RepositoryMethodModel method,
+    String entityName,
+  ) {
+    if (method.projection != null) {
+      _writeProjectionMethod(buffer, method, entityName);
+      return;
+    }
     final valueType = _futureValueType(method.returnType)!;
 
     buffer.writeln('  @override');
@@ -369,6 +602,208 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       ..writeln('    );')
       ..writeln('  }')
       ..writeln();
+  }
+
+  /// Rebuilds a forwarding constructor parameter list for [constructor].
+  ///
+  /// Uses super parameters (`super.name`) so the generated constructor keeps
+  /// the contract's exact parameter shape while the super constructor supplies
+  /// types and default values. Required named parameters keep `required`;
+  /// optional positional parameters stay in `[]` and named ones in `{}`.
+  String _constructorParameters(RepositoryConstructorModel constructor) {
+    final positional = <String>[];
+    final optionalPositional = <String>[];
+    final named = <String>[];
+
+    for (final parameter in constructor.parameters) {
+      final name = parameter.name;
+      if (parameter.isNamed) {
+        named.add(parameter.isRequired ? 'required super.$name' : 'super.$name');
+      } else if (parameter.isOptional) {
+        optionalPositional.add('super.$name');
+      } else {
+        positional.add('super.$name');
+      }
+    }
+
+    return <String>[
+      ...positional,
+      if (optionalPositional.isNotEmpty) '[${optionalPositional.join(', ')}]',
+      if (named.isNotEmpty) '{${named.join(', ')}}',
+    ].join(', ');
+  }
+
+  /// Writes a delegation override for a fragment method.
+  ///
+  /// The signature is reproduced exactly and the body forwards to [field].
+  /// No `when(...)` is used: the fragment implementation, not the query
+  /// engine, executes the call.
+  ///
+  /// Fragments follow the convention `<Interface>Fragment` →
+  /// `<Interface>FragmentImpl` for the injected implementation, and the
+  /// implementation must live in the same library as the interface so the
+  /// generated import resolves both. The implementation type is used instead
+  /// of the interface because the generated repository also implements the
+  /// fragment interface, which would make interface-based injection ambiguous
+  /// or self-referential.
+  void _writeFragmentMethod(
+    StringBuffer buffer,
+    String field,
+    RepositoryMethodModel method,
+  ) {
+    buffer
+      ..writeln('  @override')
+      ..writeln('  ${method.returnType.displayName} ${method.name}'
+          '${_parameterList(method)} =>')
+      ..writeln('      $field.${method.name}(${_methodCallArguments(method)});')
+      ..writeln();
+  }
+
+  /// Renders the call arguments of [method] in declaration order.
+  ///
+  /// Named parameters are passed as `name: name`; positional ones as `name`.
+  String _methodCallArguments(RepositoryMethodModel method) => [
+        for (final parameter in method.parameters)
+          if (parameter.isNamed)
+            '${parameter.name}: ${parameter.name}'
+          else
+            parameter.name,
+      ].join(', ');
+
+  /// Lower-cases the first character of [input].
+  ///
+  /// Used to derive fragment field and parameter names from interface names.
+  static String _lowerFirst(String input) =>
+      input.isEmpty ? input : input[0].toLowerCase() + input.substring(1);
+
+  /// Writes an override that queries the entity and maps it to a projection.
+  ///
+  /// Supports single values, `List`, `Set`, `Iterable`, `Page` and `Slice`
+  /// projections. The entity is queried with its own type, so the query engine
+  /// keeps full metadata, and the projection constructor is filled from
+  /// parameter names matched to entity getters.
+  void _writeProjectionMethod(
+    StringBuffer buffer,
+    RepositoryMethodModel method,
+    String entityName,
+  ) {
+    final valueType = _futureValueType(method.returnType)!;
+
+    buffer.writeln('  @override');
+    if (method.query.isDeclared) {
+      final native = method.query.nativeQuery ? ', nativeQuery: true' : '';
+      buffer.writeln("  @Query('${_escape(method.query.query!)}'$native)");
+    }
+    if (method.query.isModifying) {
+      final clear =
+          method.query.clearAutomatically ? 'clearAutomatically: true' : '';
+      buffer.writeln('  @Modifying($clear)');
+    }
+
+    buffer
+      ..writeln('  ${method.returnType.displayName} ${method.name}'
+          '${_parameterList(method)} {')
+      ..writeln('    return when<${valueType.displayName}>(')
+      ..writeln('      ${_projectionInvocator(method, entityName)},')
+      ..writeln('      this,')
+      ..writeln("      '${method.name}',")
+      ..writeln('      ${_executableArgument(method)},')
+      ..writeln('      _implClass,')
+      ..writeln('    );')
+      ..writeln('  }')
+      ..writeln();
+  }
+
+  /// Builds the closure that queries the entity and constructs the projection.
+  ///
+  /// The container (single, `List`, `Set`, `Iterable`, `Page`, `Slice`) is read
+  /// from the declared return type. A nullable single projection returns
+  /// `null` when no entity exists; a required one relies on the executor's
+  /// cardinality contract and unwraps with `!`.
+  String _projectionInvocator(
+    RepositoryMethodModel method,
+    String entityName,
+  ) {
+    final valueType = _futureValueType(method.returnType)!;
+    final projection = method.projection!;
+
+    String call(String entity) => _projectionCall(projection, entity);
+
+    if (_isPagingType(valueType, 'Page') || _isPagingType(valueType, 'Slice')) {
+      final container = _isPagingType(valueType, 'Page') ? 'Page' : 'Slice';
+      return '() async {\n'
+          '        final result = await query<$container<dynamic>>();\n'
+          '        if (result == null) {\n'
+          "          throw StateError('No repository executor available');\n"
+          '        }\n'
+          '        return result.map((item) {\n'
+          '          final entity = item as $entityName;\n'
+          '          return ${call('entity')};\n'
+          '        });\n'
+          '      }';
+    }
+
+    if (valueType.kind == TypeRefKind.interfaceType &&
+        valueType.arguments.length == 1) {
+      final name = valueType.name;
+      if (name == 'List' || name == 'Set' || name == 'Iterable') {
+        final query = name == 'List'
+            ? 'queryList'
+            : name == 'Set'
+                ? 'querySet'
+                : 'queryIterable';
+        final collector =
+            name == 'List' ? '.toList()' : name == 'Set' ? '.toSet()' : '';
+        return '() async {\n'
+            '        final entities = await $query<$entityName>();\n'
+            '        return entities.map((entity) => ${call('entity')})$collector;\n'
+            '      }';
+      }
+    }
+
+    if (valueType.isNullable) {
+      return '() async {\n'
+          '        final entity = await query<$entityName?>();\n'
+          '        if (entity == null) return null;\n'
+          '        return ${call('entity')};\n'
+          '      }';
+    }
+
+    return '() async {\n'
+        '        final entity = (await query<$entityName>())!;\n'
+        '        return ${call('entity')};\n'
+        '      }';
+  }
+
+  /// Whether [type] is the Jetleaf paging type [name] (`Page` or `Slice`).
+  bool _isPagingType(TypeRef type, String name) =>
+      type.kind == TypeRefKind.interfaceType &&
+      type.name == name &&
+      type.arguments.length == 1 &&
+      (type.libraryUri?.startsWith(
+            '${Constant.PACKAGE_URI_PREFIX}jetleaf_data/',
+          ) ??
+          false);
+
+  /// Renders the projection constructor call for [entity].
+  ///
+  /// Positional parameters are passed in declaration order; named ones as
+  /// `name: entity.name`. Parameter names must exist as entity getters, which
+  /// the resolved-source validator checks.
+  String _projectionCall(
+    RepositoryProjectionModel projection,
+    String entity,
+  ) {
+    final arguments = projection.parameters
+        .map(
+          (parameter) => parameter.isNamed
+              ? '${parameter.name}: $entity.${parameter.name}'
+              : '$entity.${parameter.name}',
+        )
+        .join(', ');
+    final constructor =
+        projection.constructorName.isEmpty ? '' : '.${projection.constructorName}';
+    return '${projection.type.name}$constructor($arguments)';
   }
 
   /// Rebuilds the Dart parameter list of [method].
@@ -452,22 +887,18 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     }
 
     if (value.kind == TypeRefKind.interfaceType) {
-      // Page and Slice are invariant in Dart: the proxy builds a
-      // SimplePage<dynamic>, which cannot be cast to Page<Entity>. The
-      // generated method knows the element type, so it maps the dynamic page
-      // into a correctly typed one instead.
-      if (value.arguments.length == 1 && (value.name == 'Page' || value.name == 'Slice') && (value.libraryUri?.startsWith('${Constant.PACKAGE_URI_PREFIX}jetleaf_data/') ?? false)) {
-        final element = value.arguments.single.displayName;
-        final onNull = value.isNullable
-          ? 'return null;'
-          : "throw StateError('No repository executor available');";
-        return '() async {\n'
-          '        final result = await query<${value.name}<dynamic>>();\n'
-          '        if (result == null) {\n'
-          '          $onNull\n'
-          '        }\n'
-          '        return result.map((item) => item as $element);\n'
-          '      }';
+      // Page and Slice are produced by the repository's typed page factory:
+      // the executor invokes `Repository.createPage` on an instance whose
+      // type arguments are reified, so the result is a real `Page<Entity>`.
+      if (value.arguments.length == 1 &&
+          (value.name == 'Page' || value.name == 'Slice') &&
+          (value.libraryUri?.startsWith(
+                '${Constant.PACKAGE_URI_PREFIX}jetleaf_data/',
+              ) ??
+              false)) {
+        return value.isNullable
+            ? '() => query<${value.displayName}>()'
+            : '() async => (await query<${value.displayName}>())!';
       }
 
       switch (value.name) {

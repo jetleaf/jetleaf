@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
-import 'package:analyzer/dart/analysis/utilities.dart' show parseString;
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:path/path.dart' as p;
 
@@ -15,6 +14,8 @@ import '../repository/resolver/default_repository_contract_resolver.dart';
 import '../repository/resolver/repository_contract_resolver.dart';
 import '../repository/scanner/default_repository_source_scanner.dart';
 import '../repository/scanner/repository_source_scanner.dart';
+import '../repository/validator/parse_repository_source_validator.dart';
+import '../repository/validator/repository_source_validator.dart';
 import 'aot_sub_registrar_writer.dart';
 import 'package:jetleaf_core/lang.dart' hide ClassDeclaration;
 
@@ -27,7 +28,7 @@ import 'package:jetleaf_core/lang.dart' hide ClassDeclaration;
 /// - Keeps declarations that inherit a Jetleaf repository root.
 /// - Emits one concrete implementation per contract into
 ///   `lib/_jetleaf/proxies/data/`.
-/// - Validates the generated source before writing it.
+/// - Validates the generated source after writing it, deleting invalid files.
 /// - Records every artifact in the repository manifest.
 ///
 /// ### Why no pod registry change is required
@@ -64,25 +65,33 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
   /// Discovers the source files to analyze.
   final RepositorySourceScanner scanner;
 
+  /// Validates generated source before it is kept.
+  ///
+  /// Defaults to syntax validation. The build pipeline supplies
+  /// [AnalysisContextRepositorySourceValidator] so type errors are caught too.
+  final RepositorySourceValidator validator;
+
   /// {@macro jetleaf_tools_aot_data_proxy_writer}
   ///
   /// All collaborators default to the framework implementations; supply your
-  /// own to replace resolution, emission, manifest persistence or source
-  /// discovery.
+  /// own to replace resolution, emission, manifest persistence, source
+  /// discovery or validation.
   const AotDataProxyWriter({
     this.resolver = const DefaultRepositoryContractResolver(),
     this.emitter = const DefaultRepositorySourceEmitter(),
     this.manifestWriter = const JsonRepositoryManifestWriter(),
     this.scanner = const DefaultRepositorySourceScanner(),
+    this.validator = const ParseRepositorySourceValidator(),
   });
 
   /// Generates repository implementations for [projectRoot].
   ///
   /// Every Dart file under `lib/` is analyzed except the generated
   /// `_jetleaf` tree, `.g.dart` files and `.freezed.dart` files. A file is
-  /// written only when the contract resolves completely, the emitter produces
-  /// valid source, and the source parses without syntax errors; otherwise the
-  /// diagnostics are forwarded to [log] and nothing is written.
+  /// written only when the contract resolves completely and the emitter
+  /// produces valid source. After writing, [validator] checks every generated
+  /// file; files with errors are deleted and excluded from the manifest, and
+  /// their diagnostics are forwarded to [log].
   ///
   /// [packageName] is used to build the `package:` URI of each generated file.
   /// [roots] identifies the repository contracts to recognize; it defaults to
@@ -114,7 +123,7 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
 
     final collection = AnalysisContextCollection(includedPaths: [root.path]);
     final artifacts = <RepositoryManifestArtifact>[];
-    var written = 0;
+    final candidates = <({String path, RepositoryManifestArtifact artifact})>[];
 
     try {
       final files = await scanner.scan(libDir);
@@ -130,6 +139,12 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
         for (final declaration in result.unit.declarations.whereType<ClassDeclaration>()) {
           final element = declaration.declaredFragment?.element;
           if (element == null || !element.isAbstract) continue;
+
+          // Generic contracts are reusable bases, not pods: a pod needs
+          // concrete entity and identifier types. Concrete subinterfaces are
+          // resolved separately through allSupertypes, so skipping here keeps
+          // base interfaces silent instead of reporting unresolved generics.
+          if (element.typeParameters.isNotEmpty) continue;
 
           // Repository generation is scoped to the project being built. The
           // workspace scan also yields dependency packages (including
@@ -194,42 +209,54 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
             continue;
           }
 
-          // Parse-only validation catches malformed generated syntax. Type
-          // errors are caught by the build's resolved-source verification
-          // step once the pipeline integration lands.
-          final parsed = parseString(
-            content: emission.source!,
-            path: proxyPath,
-            throwIfDiagnostics: false,
-          );
-          if (parsed.errors.isNotEmpty) {
-            log(
-              '  data-proxy: generated source for ${model.contract} is not '
-              'valid Dart: '
-              '${parsed.errors.take(3).map((error) => error.message).join(' | ')}',
-            );
-            continue;
-          }
-
           final proxyFile = File(proxyPath);
           await proxyFile.parent.create(recursive: true);
           await proxyFile.writeAsString(emission.source!);
 
-          artifacts.add(
-            RepositoryManifestArtifact(
+          candidates.add((
+            path: proxyPath,
+            artifact: RepositoryManifestArtifact(
               source: relativePath.split(p.separator).join('/'),
               contract: model.contract.toString(),
               implementation: emission.implementationClassName,
               output: proxyUriPath,
               podName: model.podName,
             ),
-          );
-          written++;
+          ));
         }
       }
     } finally {
       collection.dispose();
     }
+
+    // Validate after writing: resolved validation needs the file on disk.
+    // Files with errors are deleted and excluded from the manifest, so a
+    // build never keeps code it cannot vouch for.
+    final validations = await validator.validate(
+      projectRoot: root,
+      sourcePaths: [for (final candidate in candidates) candidate.path],
+    );
+    final invalidPaths = <String>{};
+    for (final validation in validations) {
+      if (validation.hasErrors) {
+        invalidPaths.add(validation.sourcePath);
+      }
+      for (final diagnostic in validation.diagnostics) {
+        log('  data-proxy: ${diagnostic.format()}');
+      }
+    }
+
+    for (final candidate in candidates) {
+      if (invalidPaths.contains(candidate.path)) {
+        final file = File(candidate.path);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } else {
+        artifacts.add(candidate.artifact);
+      }
+    }
+    final written = artifacts.length;
 
     await manifestWriter.write(
       outputDirectory: JetleafPaths.proxyDir(root),

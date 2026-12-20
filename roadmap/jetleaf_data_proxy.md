@@ -524,6 +524,41 @@ These decisions require prototypes or evidence, and must be closed before the co
 
 ---
 
+## 15. Implementation status
+
+> Updated 2026-12-20. See `roadmap/adr/` for the decisions that shaped this work.
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Contract resolution | Implemented | Analyzer-based resolver, root unification, concrete-type checks, `JDR001`–`JDR006` |
+| Generated implementation | Implemented | `AotDataProxyWriter` + emitter; manifest at `.jetleaf/proxy/repository_manifest.json` |
+| AOT pipeline integration | Implemented | Generated sources participate in declarations, reachability and the AOT registrar |
+| Resolved-source validation | Implemented | `RepositorySourceValidator`; pipeline uses the analyzer-backed validator |
+| Pod registration and injection | Verified | `sample_projects/data_proxy_app` resolves repositories by contract type |
+| Derived queries | Supported subset | Delegated to the runtime `PartTree` engine |
+| Declared queries | Implemented | Native SQL and JQL; `@Param` binding |
+| Modifying queries | Implemented | `int` and `void` results |
+| Result shapes | Partially implemented | Single, nullable single, `List`, `Set`, `Iterable`, `Page`, `Slice`, count, exists, `void` |
+| DTO projections | Implemented | Constructor mapping for single and collection results; `Page`/`Slice` mapping |
+| Interface projections | Rejected | Explicit `JDR301` diagnostic |
+| Fragments | Implemented | `<Interface>Fragment` → `<Interface>FragmentImpl` in the same library |
+| Constructor forwarding | Implemented | Super parameters for extendable abstract contracts |
+| Descriptor versioning | Implemented | `GeneratedRepositoryDescriptor` + `JDR402`/version exception |
+| Result cardinality | Implemented | `EmptyResultDataAccessException` in the shared executor |
+| Generic repository bases | Supported | Generic bases are skipped; concrete subinterfaces resolve |
+| Publishing | Not ready | Needs the remaining items below |
+
+### Remaining before a stable release
+
+1. Streaming results (`Stream`/cursor) with cancellation and transaction lifetime rules.
+2. A user-configurable query lookup strategy.
+3. Build-time derived-query and entity-property validation.
+4. Interface projections.
+5. The full parallel `jetleaf_data` test run still fails during AOT test-registry initialization on `TestNoId`; individual files and small groups pass.
+6. Versioning, changelog and migration documentation for both packages.
+
+---
+
 ## Appendix A: Existing data-package files to evolve
 
 - `lib/src/query/part_tree.dart` and query method metadata: shared derived-query grammar and diagnostics.

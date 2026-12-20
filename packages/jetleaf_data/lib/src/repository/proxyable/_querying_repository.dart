@@ -1,22 +1,61 @@
+part of 'proxyable_repository.dart';
 
-import '../../../dialect/database_dialect.dart';
-import '../../../dialect/sql_dialect.dart';
-import '../../../exception/data_access_exception.dart';
-import '../../../mapping/entity_metadata.dart';
-import 'repository_crud_dispatcher.dart';
-
-/// Renders JQL and named parameters for one entity and dialect.
-class RepositoryQueryText extends RepositoryCrudDispatcher {
+/// Adds query translation to the CRUD-dispatching repository.
+///
+/// It is the query half of the proxyable repository dispatch: it rewrites a
+/// small JQL subset into SQL and expands `:name` placeholders into positional
+/// bindings on top of the operations inherited from [_DispatchingCrudRepository].
+abstract final class _QueryingRepository extends _DispatchingCrudRepository {
+  /// The entity the queries target.
+  ///
+  /// It supplies the table name, the property-to-column mapping and the select
+  /// projection used by [translateJql].
   final EntityMetadata<dynamic> metadata;
+
+  /// The dialect used to render table and column names.
+  ///
+  /// [translateJql] requires it to be a [SqlDialect]; named parameters are
+  /// rendered with `$n` only when it declares
+  /// [SqlParameterStyle.dollarNumbered].
   final DatabaseDialect dialect;
 
-  const RepositoryQueryText({
+  /// Creates a querying repository.
+  ///
+  /// ### Parameters
+  /// - [simple]: the backing entity repository, forwarded to the dispatcher.
+  /// - [metadata]: the entity metadata.
+  /// - [dialect]: the rendering dialect.
+  const _QueryingRepository({
     required super.simple,
     required this.metadata,
     required this.dialect,
   });
 
   /// Translates a JQL statement into SQL (JQL-lite).
+  ///
+  /// This is a sequence of regular-expression rewrites, not a parser:
+  ///
+  /// 1. The first `FROM`/`UPDATE`/`DELETE` entity reference (with an optional
+  ///    alias) is replaced by the dialect-qualified table name. `DELETE` is
+  ///    normalized to `DELETE FROM`.
+  /// 2. An alias that is really a following keyword (`WHERE`, `ORDER`, `JOIN`,
+  ///    ...) is discarded.
+  /// 3. `alias.property` references become `alias."column"`.
+  /// 4. Bare property names become `"column"`, using lookarounds so they are
+  ///    not rewritten inside words, dotted names, casts or quotes.
+  /// 5. The entity's simple name becomes the qualified table name.
+  /// 6. For a `SELECT` with an alias, a bare alias in the projection expands
+  ///    to the entity's full select-column list.
+  ///
+  /// ### Parameters
+  /// - [jql]: the statement to rewrite.
+  ///
+  /// ### Returns
+  /// The SQL text. It is best-effort: joins, functions and aggregates are not
+  /// modeled, and only the first entity reference is rewritten.
+  ///
+  /// ### Throws
+  /// A cast error when [dialect] is not a [SqlDialect].
   String translateJql(String jql) {
     final sqlDialect = dialect as SqlDialect;
     var sql = jql;
@@ -108,7 +147,29 @@ class RepositoryQueryText extends RepositoryCrudDispatcher {
     return sql;
   }
 
-  /// Expands `:name` placeholders into positional bindings in order of appearance.
+  /// Expands `:name` placeholders into positional bindings in order of
+  /// appearance.
+  ///
+  /// Each `:name` is replaced by `?`, or by `$n` when the dialect uses
+  /// dollar-numbered parameters, and its value is appended to the returned
+  /// list. A repeated name appends its value again, matching the number of
+  /// placeholders.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement containing `:name` placeholders.
+  /// - [named]: the available values, keyed without `:`.
+  ///
+  /// ### Returns
+  /// A record with the rewritten `sql` and the ordered `parameters`.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when a placeholder has no matching entry in
+  /// [named].
+  ///
+  /// ### Notes
+  /// Matching is a plain regular expression, so it does not understand SQL
+  /// syntax: a `:name` inside a string literal, or the `::type` cast syntax,
+  /// is treated as a placeholder too.
   ({String sql, List<Object?> parameters}) expandNamedParameters(
     String sql,
     Map<String, Object?> named,

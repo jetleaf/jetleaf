@@ -5,6 +5,7 @@ import 'package:data_proxy_app/data_proxy_application.dart';
 import 'package:data_proxy_app/user.dart';
 import 'package:data_proxy_app/user_repository.dart';
 import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_data/jetleaf_data.dart' show EmptyResultDataAccessException;
 import 'package:jetleaf_data/paging.dart';
 import 'package:test/test.dart';
 
@@ -22,6 +23,7 @@ void main() {
       try {
         final users = await context!.get(Class<UserRepository>());
         final accounts = await context.get(Class<AccountRepository>());
+        final config = await context.get(Class<DataConfig>());
 
         // Derived single results.
         final user = await users.findByEmail('ada@example.com');
@@ -32,6 +34,16 @@ void main() {
         // Collections, ordering, comparisons, In, Top and Iterable.
         expect(await users.findByActiveTrueOrderByNameAsc(), hasLength(1));
         expect(await users.findByAgeGreaterThanEqual(30), hasLength(1));
+
+        // DTO projections: the generated method maps the entity to the DTO.
+        final summary = await users.getByAge(36);
+        expect(summary.email, 'ada@example.com');
+        expect(summary.name, 'Ada');
+        final summaries = await users.findByAgeLessThan(40);
+        expect(summaries.single.email, 'ada@example.com');
+        final slice =
+            await users.findByAgeGreaterThan(30, PageRequest(0, 10));
+        expect(slice.getContent(), hasLength(1));
         expect(await users.findByEmailIn({'ada@example.com'}), hasLength(1));
         expect(await users.findTopByOrderByIdDesc(), isNotNull);
         expect(await users.findByEmailIsNotNull(), hasLength(1));
@@ -58,6 +70,10 @@ void main() {
         expect(await users.setActive(1, false), 1);
         await users.deleteInactive(true);
 
+        // Fragment method: delegated to the injected implementation.
+        final fragmentUsers = await users.searchByDomain('example.com');
+        expect(fragmentUsers.single.email, 'fragment@example.com');
+
         // Abstract class contract: transitive root, multiple roots, paging,
         // Set result, derived delete and an inherited default method.
         final account = await accounts.findByEmail('account@example.com');
@@ -73,9 +89,25 @@ void main() {
 
         expect(await accounts.deleteByEmail('account@example.com'), 1);
         expect(await accounts.findActiveAccounts(), hasLength(1));
+        expect(accounts.settings.label, 'runtime');
+        expect(
+          identical(accounts, await context.get(Class<AccountRepository>())),
+          isFalse,
+          reason: 'the contract is prototype scoped',
+        );
+
+        // Cardinality: a required single with no rows fails explicitly, while
+        // a nullable single returns null.
+        config.client.responder = (sql, parameters) =>
+            parameters.contains('missing@example.com') ? const [] : null;
+
+        await expectLater(
+          users.getByEmail('missing@example.com'),
+          throwsA(isA<EmptyResultDataAccessException>()),
+        );
+        expect(await users.findByEmail('missing@example.com'), isNull);
 
         // Every call really reached the recording driver.
-        final config = await context.get(Class<DataConfig>());
         expect(config.client.statements, isNotEmpty);
         expect(
           config.client.statements.any((sql) => sql.contains('email_address')),

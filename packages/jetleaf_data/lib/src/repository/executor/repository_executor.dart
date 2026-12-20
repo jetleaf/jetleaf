@@ -94,6 +94,10 @@ abstract class RepositoryExecutor {
   const RepositoryExecutor();
 
   /// Holds the [Class] metadata for the [RepositoryExecutor] type.
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<RepositoryExecutor> CLASS = Class<RepositoryExecutor>(null, PackageNames.DATA);
 
   /// Executes the current repository invocation and returns one result of
@@ -197,6 +201,10 @@ abstract class RepositoryExecutor {
   ///   // present
   /// }
   /// ```
+  ///
+  /// ### Notes
+  /// An implementation should answer from a cheap existence probe when the
+  /// store has one; the default executor loads the row and tests it instead.
   Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) async => false;
 
   /// Retrieves all entities from [repository].
@@ -213,6 +221,10 @@ abstract class RepositoryExecutor {
   /// ```dart
   /// final all = await executor.findAll<User, String>(users);
   /// ```
+  ///
+  /// ### Notes
+  /// The default executor's result is a [List] in storage order. Prefer
+  /// [findPage] or [findAllSorted] when the table is large or order matters.
   Future<Iterable<T>> findAll<T, ID>(Repository<T, ID> repository) async => const [];
 
   /// Retrieves all entities matching [ids].
@@ -232,6 +244,10 @@ abstract class RepositoryExecutor {
   ///   users,
   /// );
   /// ```
+  ///
+  /// ### Notes
+  /// Implementations typically issue one `IN` lookup for the whole set rather
+  /// than one per id, omit ids that do not exist, and return storage order.
   Future<Iterable<T>> findAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async => const [];
 
   /// Returns the total number of entities in [repository].
@@ -244,6 +260,10 @@ abstract class RepositoryExecutor {
   /// ```dart
   /// final total = await executor.getCount<User, String>(users);
   /// ```
+  ///
+  /// ### Notes
+  /// It counts the whole repository, not a predicate. Use a derived `countBy…`
+  /// method for filtered counts.
   Future<int> getCount<T, ID>(Repository<T, ID> repository) async => 0;
 
   /// Saves [entity] to [repository].
@@ -288,6 +308,10 @@ abstract class RepositoryExecutor {
   ///
   /// ### See Also
   /// - [saveAndFlush] and [saveAllAndFlush], which call it after saving.
+  ///
+  /// ### Notes
+  /// The default does nothing, so it is safe to call unconditionally. An
+  /// implementation that buffers writes should send them here.
   Future<void> flush<T, ID>(Repository<T, ID> repository) async {}
 
   /// Saves [entity] and flushes immediately.
@@ -339,6 +363,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteEntity] when you already hold the entity.
   /// - [deleteAllById] for several ids in one statement.
+  ///
+  /// ### Notes
+  /// The default executor loads the entity first, so a versioned entity is
+  /// checked for optimistic locking and an unknown id is a no-op.
   Future<void> deleteById<T, ID>(ID id, Repository<T, ID> repository) async {}
 
   /// Deletes [entity].
@@ -349,6 +377,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteById] when you only have the identifier.
   /// - [deleteAllEntities] for a collection.
+  ///
+  /// ### Notes
+  /// The default executor requires the entity's identifier and, for a
+  /// versioned entity, checks the version.
   Future<void> deleteEntity<T, ID>(T entity, Repository<T, ID> repository) async {}
 
   /// Deletes every entity whose id is in [ids].
@@ -359,6 +391,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteAllEntities] for entity instances.
   /// - [deleteAllInBatch] for a single-statement delete by entity.
+  ///
+  /// ### Notes
+  /// It removes rows by identifier without loading them, so optimistic locking
+  /// does not apply. An empty set is a no-op.
   Future<void> deleteAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async {}
 
   /// Deletes each entity in [entities].
@@ -369,6 +405,9 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteAllInBatch] for a batch delete by identifier.
   /// - [deleteAll] for every entity.
+  ///
+  /// ### Notes
+  /// It deletes one entity at a time, so a failure can leave a partial result.
   Future<void> deleteAllEntities<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
   /// Deletes [entities] in a single batch statement.
@@ -379,6 +418,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteAllEntities] for the entity-by-entity variant.
   /// - [deleteAllById] when you only have identifiers.
+  ///
+  /// ### Notes
+  /// The default executor issues one `DELETE ... WHERE id IN (...)` (or the
+  /// document equivalent) and skips entities without an identifier.
   Future<void> deleteAllInBatch<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
   /// Deletes all entities managed by [repository].
@@ -391,6 +434,9 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [deleteAllEntities] to delete a known collection.
   /// - [deleteAllById] or [deleteAllInBatch] to delete by identifier.
+  ///
+  /// ### Notes
+  /// The default executor calls the repository's `deleteAllRecords`, which removes every row or document. It is destructive.
   Future<void> deleteAll<T, ID>(Repository<T, ID> repository) async {}
 
   /// Returns all entities sorted according to [sort].
@@ -410,6 +456,10 @@ abstract class RepositoryExecutor {
   ///   users,
   /// );
   /// ```
+  ///
+  /// ### Notes
+  /// A [Sort] is an ordered list of [SortOrder]s; the first is primary. The
+  /// result is unbounded - pair it with a limit or use [findPage].
   Future<Iterable<T>> findAllSorted<T, ID>(Sort sort, Repository<T, ID> repository) async => const [];
 
   /// Returns a page of entities according to [pageable].
@@ -429,5 +479,10 @@ abstract class RepositoryExecutor {
   ///   users,
   /// );
   /// ```
+  ///
+  /// ### Notes
+  /// A [Pageable] carries the zero-based page number, page size and sort. The
+  /// default executor runs both the content and count queries so the [Page]
+  /// reports totals.
   Future<Page<T>> findPage<T, ID>(Pageable pageable, Repository<T, ID> repository) async => Page.empty();
 }

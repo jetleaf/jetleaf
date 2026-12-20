@@ -9,6 +9,7 @@ import '../../builder/reachability.dart';
 import '../../builder/runtime_manifest.dart';
 import '../../aot/aot_registrar_writer.dart';
 import '../../aot/aot_data_proxy_writer.dart';
+import '../../repository/validator/analysis_context_repository_source_validator.dart';
 import 'declaration_builder.dart';
 import 'discovered_files.dart';
 import 'file_discovery.dart';
@@ -94,7 +95,9 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     log: print,
     components: components,
   );
-  final dataProxyCount = await const AotDataProxyWriter().emitProjectDataProxies(
+  final dataProxyCount = await AotDataProxyWriter(
+    validator: const AnalysisContextRepositorySourceValidator(),
+  ).emitProjectDataProxies(
     projectRoot: projectRoot,
     packageName: packageName,
     log: print,

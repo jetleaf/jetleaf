@@ -18,17 +18,28 @@ import 'page.dart';
 import 'pageable.dart';
 
 /// {@template simple_page}
-/// Concrete implementation of [Page<T>] representing a **page of elements**
-/// with an optional total element count.
+/// The concrete [Page] implementation: a page of elements plus a total count.
 ///
-/// [SimplePage] stores the page content, pagination metadata from [Pageable],
-/// and the total number of elements across the dataset. It calculates
-/// total pages and provides navigation helpers accordingly.
+/// [SimplePage] stores the page content, the pagination metadata from
+/// [Pageable], and the total number of elements across the dataset. It derives
+/// total pages and the navigation helpers from them, and is what repositories
+/// return for `findPage` and what [Page.empty] builds.
+///
+/// ### Total reconciliation
+/// The constructor does not blindly trust [total]. When the request is paged,
+/// the page has content, and the page's `offset + pageSize` exceeds [total],
+/// the total is raised to `offset + source.length`. A page therefore never
+/// reports a total smaller than the last element it contains. For an unpaged
+/// request the supplied total is used unchanged.
+///
+/// ### Edge cases
+/// - An empty page reports one total page, so `hasNext()` is false.
+/// - For an unpaged request, [getSize] is the number of content elements.
 ///
 /// ### Usage Example
 /// ```dart
 /// final pageRequest = PageRequest.ofSize(10);
-/// final page = SimplePage(usersStream, pageRequest, 35);
+/// final page = SimplePage(users, pageRequest, 35);
 ///
 /// print(page.getTotalElements()); // 35
 /// print(page.getTotalPages());    // 4
@@ -43,16 +54,36 @@ import 'pageable.dart';
 @Generic(SimplePage)
 class SimplePage<T> extends Page<T> {
   /// Reflective class descriptor for [SimplePage].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<SimplePage> CLASS = Class<SimplePage>(null, PackageNames.DATA);
 
   /// The total number of elements in the dataset.
+  ///
+  /// It is dataset-wide, not the number of elements on this page, and it is
+  /// the value reconciled by the constructor. `getTotalElements()` returns it.
   final int total;
 
   /// Constructs a [SimplePage] with the given [source] elements, [pageable]
   /// metadata, and optional [total] element count.
   ///
-  /// If [total] is not provided, it will be calculated from the pageable's
-  /// offset and the number of elements in [source], if applicable.
+  /// ### Parameters
+  /// - [source]: the elements on this page.
+  /// - [pageable]: the request that produced them.
+  /// - [total]: the dataset-wide count; defaults to `0`.
+  ///
+  /// ### Total reconciliation
+  /// The stored total is:
+  ///
+  /// ```text
+  /// (paged && source.isNotEmpty && offset + pageSize > total)
+  ///     ? offset + source.length
+  ///     : total
+  /// ```
+  ///
+  /// so a non-empty page always extends the total to cover its last element.
   ///
   /// {@macro simple_page}
   SimplePage(super.source, super.pageable, [int total = 0])
@@ -62,10 +93,13 @@ class SimplePage<T> extends Page<T> {
           .map((pg) => pg.getOffset().plus(source.length))
           .orElse(total);
 
-  /// Creates a [SimplePage] containing the given [content] and marks it as unpaged.
+  /// Creates a [SimplePage] over a complete list, marked as unpaged.
   ///
-  /// This is useful for cases where you have a complete list of items and do not
-  /// want to apply any pagination.
+  /// Useful when you already have all the items and do not want pagination:
+  /// the total is the list length and the page is [Pageable.unpaged].
+  ///
+  /// ### Parameters
+  /// - [content]: the complete list.
   factory SimplePage.withContent(List<T> content) =>
       SimplePage(content, Pageable.unpaged(), content.length);
 

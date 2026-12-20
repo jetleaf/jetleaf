@@ -212,6 +212,8 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       return RepositoryContractResolution(diagnostics: diagnostics);
     }
 
+    final semantics = _podSemantics(element);
+
     return RepositoryContractResolution(
       model: RepositoryContractModel(
         contract: SymbolId.of(element),
@@ -225,7 +227,24 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
         canImplement: element.isImplementableOutside,
         hasNoArgConstructor: _hasNoArgConstructor(element),
         hasTypeParameters: element.typeParameters.isNotEmpty,
-        methods: _collectMethods(element),
+        methods: _collectMethods(element, entity),
+        fragments: _collectFragments(element, matchedRoots, typeSystem, entity),
+        isPrimary: semantics.isPrimary,
+        isLazy: semantics.isLazy,
+        scope: semantics.scope,
+        profiles: semantics.profiles,
+        negateProfiles: semantics.negateProfiles,
+        constructors: [
+          for (final constructor in element.constructors)
+            RepositoryConstructorModel(
+              name: constructor.name == 'new'
+                  ? ''
+                  : (constructor.name ?? ''),
+              isFactory: constructor.isFactory,
+              isDefault: constructor.isDefaultConstructor,
+              parameters: _parameterModels(constructor.formalParameters),
+            ),
+        ],
       ),
       diagnostics: diagnostics,
     );
@@ -365,6 +384,52 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
     return ids;
   }
 
+  /// Reads the pod-level annotations of [element].
+  ///
+  /// Only annotations with defined pod semantics are captured:
+  /// `@Primary`, `@Lazy` (with its value), `@Scope` (with its value) and
+  /// `@Profile` (profiles plus `negate`). Values come from resolved constants,
+  /// so import prefixes and quoting style do not matter. Unknown annotations
+  /// are ignored.
+  ({bool isPrimary, bool isLazy, String? scope, List<String> profiles, bool negateProfiles})
+      _podSemantics(ClassElement element) {
+    var isPrimary = false;
+    var isLazy = false;
+    var negateProfiles = false;
+    String? scope;
+    final profiles = <String>[];
+
+    for (final annotation in element.metadata.annotations) {
+      final value = annotation.computeConstantValue();
+      if (value == null) continue;
+
+      switch (value.type?.element?.name) {
+        case 'Primary':
+          isPrimary = true;
+        case 'Lazy':
+          isLazy = value.getField('value')?.toBoolValue() ?? true;
+        case 'Scope':
+          scope = value.getField('value')?.toStringValue();
+        case 'Profile':
+          negateProfiles =
+              value.getField('negate')?.toBoolValue() ?? false;
+          for (final profile
+              in value.getField('profiles')?.toListValue() ?? const []) {
+            final name = profile.toStringValue();
+            if (name != null && name.isNotEmpty) profiles.add(name);
+          }
+      }
+    }
+
+    return (
+      isPrimary: isPrimary,
+      isLazy: isLazy,
+      scope: scope,
+      profiles: profiles,
+      negateProfiles: negateProfiles,
+    );
+  }
+
   /// Resolves the logical pod name.
   ///
   /// Registry precedence is mirrored exactly: `@Named` first, then an explicit
@@ -418,7 +483,7 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
   /// diamond cannot produce the same method twice.
   ///
   /// The result is sorted by method name so the model is deterministic.
-  List<RepositoryMethodModel> _collectMethods(InterfaceElement element) {
+  List<RepositoryMethodModel> _collectMethods(InterfaceElement element, DartType entityType) {
     final methods = <String, RepositoryMethodModel>{};
 
     for (final entry in element.interfaceMembers.entries) {
@@ -428,7 +493,7 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       if (name == null || name.isEmpty) continue;
       if (member.isStatic || _isObjectMember(name)) continue;
 
-      final model = _methodModel(member);
+      final model = _methodModel(member, entityType);
       final signature = [
         entry.key.name,
         model.returnType.displayName,
@@ -451,7 +516,7 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
   /// arity, query metadata and every parameter (type, named/optional shape,
   /// default source and `@Param` binding) so the emitter can reproduce the
   /// signature exactly.
-  RepositoryMethodModel _methodModel(ExecutableElement member) {
+  RepositoryMethodModel _methodModel(ExecutableElement member, DartType entityType) {
     final isGetter = member is GetterElement;
     final isSetter = member is SetterElement;
     final isOperator = member is MethodElement && member.isOperator;
@@ -467,8 +532,99 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       isStatic: member.isStatic,
       hasTypeParameters: member.typeParameters.isNotEmpty,
       query: _queryMetadata(member),
+      projection: _projectionFor(member, entityType),
+      parameters: _parameterModels(member.formalParameters),
+    );
+  }
+
+  /// Describes the DTO projection returned by [member], if any.
+  ///
+  /// A projection is any non-entity class used as the element type of a
+  /// `Future`, `Future<List>`, `Future<Set>`, `Future<Iterable>`,
+  /// `Future<Page>` or `Future<Slice>` result. Scalars (`int`, `bool`,
+  /// `double`, `num`, `String`), `void`, the entity itself and unresolved
+  /// types are not projections.
+  ///
+  /// The unnamed constructor's parameters become the mapping: each parameter
+  /// name must match an entity getter. Abstract projection types are recorded
+  /// with [RepositoryProjectionModel.isInterface] so the emitter can reject
+  /// them explicitly instead of emitting code that cannot instantiate them.
+  RepositoryProjectionModel? _projectionFor(
+    ExecutableElement member,
+    DartType entityType,
+  ) {
+    final returnType = member.returnType;
+    if (returnType is! InterfaceType || !returnType.isDartAsyncFuture) {
+      return null;
+    }
+    if (returnType.typeArguments.length != 1) return null;
+
+    final valueType = returnType.typeArguments.single;
+    final elementTypes = _projectionElementTypes(valueType);
+    if (elementTypes.length != 1) return null;
+
+    final projectionType = elementTypes.single;
+    if (projectionType is! InterfaceType) return null;
+    if (projectionType.element.name == null) return null;
+    if (projectionType.isDartCoreInt ||
+        projectionType.isDartCoreBool ||
+        projectionType.isDartCoreDouble ||
+        projectionType.isDartCoreNum ||
+        projectionType.isDartCoreString) {
+      return null;
+    }
+    if (entityType is InterfaceType &&
+        projectionType.element == entityType.element) {
+      return null;
+    }
+
+    final constructor = projectionType.element.unnamedConstructor;
+    return RepositoryProjectionModel(
+      type: SymbolId.of(projectionType.element),
+      constructorName: '',
       parameters: [
-        for (final parameter in member.formalParameters) ...[
+        if (constructor != null)
+          for (final parameter in constructor.formalParameters)
+            RepositoryProjectionParameterModel(
+              name: parameter.name ?? '',
+              isNamed: parameter.isNamed,
+            ),
+      ],
+      isInterface: projectionType.element is ClassElement
+          ? (projectionType.element as ClassElement).isAbstract
+          : true,
+    );
+  }
+
+  /// Unwraps the supported result containers to their element type.
+  ///
+  /// Returns the type itself for a single result. Only one-argument
+  /// containers are unwrapped, so `Map<K, V>` stays as-is and is treated as
+  /// an unsupported projection.
+  List<DartType> _projectionElementTypes(DartType type) {
+    if (type is InterfaceType && type.typeArguments.length == 1) {
+      final name = type.element.name;
+      if (name == 'List' ||
+          name == 'Set' ||
+          name == 'Iterable' ||
+          name == 'Page' ||
+          name == 'Slice') {
+        return [type.typeArguments.single];
+      }
+    }
+    return [type];
+  }
+
+  /// Builds parameter models for [parameters].
+  ///
+  /// Shared by methods and constructors so both preserve the exact Dart shape:
+  /// type, named/optional grouping, requiredness, default source and the
+  /// `@Param` binding.
+  List<RepositoryParameterModel> _parameterModels(
+    List<FormalParameterElement> parameters,
+  ) =>
+      [
+        for (final parameter in parameters)
           RepositoryParameterModel(
             name: parameter.name ?? '',
             type: TypeRef.fromDartType(parameter.type),
@@ -478,11 +634,8 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
             hasDefaultValue: parameter.hasDefaultValue,
             defaultValueCode: parameter.defaultValueCode,
             paramName: _paramName(parameter),
-          )
-        ],
-      ],
-    );
-  }
+          ),
+      ];
 
   /// Reads `@Query` and `@Modifying` from [member]'s resolved constants.
   ///
@@ -528,6 +681,88 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       }
     }
     return null;
+  }
+
+  /// Collects non-repository interfaces composed into [element].
+  ///
+  /// A candidate is any supertype that:
+  /// - is not part of the repository hierarchy (not a subtype of a matched
+  ///   root);
+  /// - is declared in the same package as the contract (or in a file-based
+  ///   library during tests);
+  /// - is not a framework library (`dart:`, `jetleaf_core`, `jetleaf_data`,
+  ///   `meta`, ...);
+  /// - contributes at least one public instance method.
+  ///
+  /// Methods are deduplicated by name and return type so a fragment that
+  /// inherits from another fragment does not produce the same delegation
+  /// twice. Fragments are sorted by identity for deterministic output.
+  List<RepositoryFragmentModel> _collectFragments(
+    InterfaceElement element,
+    List<InterfaceType> matchedRoots,
+    TypeSystem typeSystem,
+    DartType entityType,
+  ) {
+    final fragments = <RepositoryFragmentModel>[];
+    final seen = <String>{};
+    final claimedMethods = <String>{};
+    final contractPackage = _packageNameOf(element.library.uri);
+
+    for (final supertype in element.allSupertypes) {
+      final candidate = supertype.element;
+      final uri = candidate.library.uri.toString();
+      if (_isFrameworkLibrary(uri)) continue;
+      if (_packageNameOf(candidate.library.uri) != contractPackage) continue;
+      if (matchedRoots.any((root) => typeSystem.isSubtypeOf(supertype, root))) {
+        continue;
+      }
+
+      final methods = <RepositoryMethodModel>[];
+      for (final entry in candidate.interfaceMembers.entries) {
+        if (!entry.key.isPublic) continue;
+        final member = entry.value;
+        final name = member.name;
+        if (name == null || name.isEmpty) continue;
+        if (member.isStatic || _isObjectMember(name)) continue;
+
+        final model = _methodModel(member, entityType);
+        final signature = '${entry.key.name}|${model.returnType.displayName}';
+        if (!claimedMethods.add(signature)) continue;
+        methods.add(model);
+      }
+
+      if (methods.isEmpty) continue;
+      if (!seen.add(SymbolId.of(candidate).toString())) continue;
+      fragments.add(
+        RepositoryFragmentModel(
+          contract: SymbolId.of(candidate),
+          methods: methods,
+        ),
+      );
+    }
+
+    fragments.sort(
+      (a, b) => a.contract.toString().compareTo(b.contract.toString()),
+    );
+    return fragments;
+  }
+
+  /// Whether [uri] belongs to a framework or SDK library that never
+  /// contributes repository fragments.
+  bool _isFrameworkLibrary(String uri) =>
+      uri.startsWith('dart:') ||
+      uri.startsWith('package:jetleaf_core/') ||
+      uri.startsWith('package:jetleaf_data/') ||
+      uri.startsWith('package:meta/') ||
+      uri.startsWith('package:collection/') ||
+      uri.startsWith('package:path/');
+
+  /// Package name of a `package:` URI, or `null` for file and other URIs.
+  String? _packageNameOf(Uri uri) {
+    if (uri.scheme != 'package') return null;
+    final path = uri.path;
+    final slash = path.indexOf('/');
+    return slash <= 0 ? null : path.substring(0, slash);
   }
 
   /// Whether [name] is a member every `Object` provides.
