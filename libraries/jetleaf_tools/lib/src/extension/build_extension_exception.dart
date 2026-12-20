@@ -113,20 +113,49 @@ final class BuildExtensionCycleException extends BuildExtensionException {
 /// {@endtemplate}
 final class BuildExtensionUnknownDependencyException extends BuildExtensionException {
   /// {@template build_extension_unknown_dependency_exception_extension_id}
-  /// Id of the extension whose `runsAfter` list named the unknown dependency.
+  /// Id of the extension that declared the unknown dependency.
+  ///
+  /// This is the value `BuildExtension.obtainId()` returned for the extension
+  /// being ordered, never `null` or empty. The message quotes it as the
+  /// declarer, so a reader can tell which extension's `runsAfter` entry is
+  /// wrong, and a handler can attribute the configuration error without
+  /// parsing the message.
+  ///
+  /// ### See Also
+  /// - [dependencyId]
+  /// - [knownIds]
   /// {@endtemplate}
   final String extensionId;
 
   /// {@template build_extension_unknown_dependency_exception_dependency_id}
   /// The dependency id that no configured extension provides.
+  ///
+  /// It comes verbatim from the declaring extension's `runsAfter` list, and no
+  /// extension in the build returned it from `obtainId()`. The edge can never
+  /// be satisfied, so the resolver rejects the build instead of silently
+  /// dropping it; the value is usually a typo or an extension that is not
+  /// enabled. The message quotes it next to [extensionId], and [knownIds]
+  /// lists the valid alternatives.
+  ///
+  /// ### See Also
+  /// - [extensionId]
+  /// - [knownIds]
   /// {@endtemplate}
   final String dependencyId;
 
   /// {@template build_extension_unknown_dependency_exception_known_ids}
   /// Every id known to the build, sorted ascending.
   ///
-  /// It is included so the message can show the valid alternatives and so a
-  /// caller can suggest the closest match.
+  /// The resolver builds this list after rejecting duplicates, so each
+  /// configured id appears exactly once. It is stored as given and is included
+  /// so the message can show the valid alternatives and so a caller can
+  /// suggest the closest match to the misspelled [dependencyId]. It is empty
+  /// only when no extension is configured, in which case no `runsAfter` entry
+  /// could have been valid either.
+  ///
+  /// ### See Also
+  /// - [extensionId]
+  /// - [dependencyId]
   /// {@endtemplate}
   final List<String> knownIds;
 
@@ -167,6 +196,15 @@ final class BuildExtensionUnknownDependencyException extends BuildExtensionExcep
 final class BuildExtensionDuplicateIdException extends BuildExtensionException {
   /// {@template build_extension_duplicate_id_exception_id}
   /// The id declared more than once.
+  ///
+  /// It is the exact string returned by `obtainId()` from two or more
+  /// configured extensions. The resolver detects the repeat while indexing the
+  /// extensions, before any ordering, and quotes it in the message. Use it to
+  /// locate the offending declarations; the exception does not name which
+  /// extensions declared it, only the shared value.
+  ///
+  /// ### See Also
+  /// - [BuildExtensionDuplicateIdException]
   /// {@endtemplate}
   final String id;
 
@@ -204,22 +242,60 @@ final class BuildExtensionDuplicateIdException extends BuildExtensionException {
 final class BuildExtensionUnsupportedApiVersionException extends BuildExtensionException {
   /// {@template build_extension_unsupported_api_version_exception_extension_id}
   /// Id of the extension whose declared range excludes the host version.
+  ///
+  /// It is the value from `BuildExtension.obtainId()` and identifies the
+  /// extension that must be upgraded, rebuilt, or disabled. The host reports it
+  /// together with [hostVersion] and both range bounds, so the mismatch is
+  /// visible without inspecting the extension.
+  ///
+  /// ### See Also
+  /// - [hostVersion]
+  /// - [minimumVersion]
+  /// - [maximumVersion]
   /// {@endtemplate}
   final String extensionId;
 
   /// {@template build_extension_unsupported_api_version_exception_host_version}
   /// The SPI version implemented by the host, as reported by
   /// `BuildContext.readApiVersion()`.
+  ///
+  /// It is the value the extension's inclusive range was checked against. By
+  /// the time this exception exists it lies strictly outside
+  /// [minimumVersion]..[maximumVersion]; a version equal to either bound is
+  /// accepted and never reported.
+  ///
+  /// ### See Also
+  /// - [minimumVersion]
+  /// - [maximumVersion]
   /// {@endtemplate}
   final int hostVersion;
 
   /// {@template build_extension_unsupported_api_version_exception_minimum_version}
   /// Lowest SPI version accepted by the extension (inclusive).
+  ///
+  /// Copied from `BuildApiVersionRange.minimum` for the failing extension. The
+  /// range is inclusive, so [hostVersion] is rejected as too old only when it
+  /// is strictly less than this value. A range with `minimum > maximum` is
+  /// inverted and accepts nothing.
+  ///
+  /// ### See Also
+  /// - [maximumVersion]
+  /// - [hostVersion]
   /// {@endtemplate}
   final int minimumVersion;
 
   /// {@template build_extension_unsupported_api_version_exception_maximum_version}
   /// Highest SPI version accepted by the extension (inclusive).
+  ///
+  /// Copied from `BuildApiVersionRange.maximum` for the failing extension. The
+  /// range is inclusive, so [hostVersion] is rejected as too new only when it
+  /// is strictly greater than this value. It may be smaller than
+  /// [minimumVersion] when the extension declared an inverted range, in which
+  /// case every host version is rejected.
+  ///
+  /// ### See Also
+  /// - [minimumVersion]
+  /// - [hostVersion]
   /// {@endtemplate}
   final int maximumVersion;
 
@@ -263,6 +339,14 @@ final class BuildExtensionMissingException extends BuildExtensionException {
   /// {@template build_extension_missing_exception_reference}
   /// The configured extension reference that could not be loaded, for example
   /// `pkg:Class`.
+  ///
+  /// It is the raw configuration entry, not a normalized class name, and the
+  /// message quotes it verbatim so a user can find the line that needs fixing.
+  /// It is always non-null; the reason for the failure is folded into the
+  /// message rather than stored in a field.
+  ///
+  /// ### See Also
+  /// - [BuildExtensionMissingException]
   /// {@endtemplate}
   final String reference;
 
@@ -301,6 +385,15 @@ final class BuildExtensionMissingException extends BuildExtensionException {
 final class BuildExtensionExecutionException extends BuildExtensionException {
   /// {@template build_extension_execution_exception_extension_id}
   /// Id of the extension that failed.
+  ///
+  /// It is the `obtainId()` value of the extension whose `run` threw. The host
+  /// uses it in the `BUILD_EXTENSION_FAILED` diagnostic and quotes it in this
+  /// exception's message, so it links the thrown failure back to the run record
+  /// with `isSuccess == false` and to the extension's configuration entry.
+  ///
+  /// ### See Also
+  /// - [BuildExtensionExecutionException]
+  /// - `BuildExtensionRun`
   /// {@endtemplate}
   final String extensionId;
 

@@ -18,12 +18,12 @@ class UserDirectory {
 
   Future<DirectoryUser> lookup(String id) async {
     final user = await _client
-        .get()
-        .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-        .execute((response) async {
-          final text = await response.getBody().readAsString();
-          return DirectoryUser.fromJson(jsonDecode(text));
-        });
+      .get()
+      .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
+      .execute((response) async {
+        final text = await response.getBody().readAsString();
+        return DirectoryUser.fromJson(jsonDecode(text));
+      });
     return user!;
   }
 }
@@ -48,14 +48,14 @@ Every call follows the same fluent chain:
 
 ```dart title="lib/user_directory.dart"
 final created = await _client
-    .post()
-    .uri('https://directory.internal/api/users')
-    .header(HttpHeaders.CONTENT_TYPE, 'application/json')
-    .body(jsonEncode({'name': 'Ada', 'email': 'ada@example.com'}))
-    .execute((response) async {
-      final text = await response.getBody().readAsString();
-      return DirectoryUser.fromJson(jsonDecode(text));
-    });
+  .post()
+  .uri('https://directory.internal/api/users')
+  .header(HttpHeaders.CONTENT_TYPE, 'application/json')
+  .body(jsonEncode({'name': 'Ada', 'email': 'ada@example.com'}))
+  .execute((response) async {
+    final text = await response.getBody().readAsString();
+    return DirectoryUser.fromJson(jsonDecode(text));
+  });
 ```
 
 `body(Object)` accepts anything, but only `String`, `List<int>`, `Uint8List` and `Stream<List<int>>` are written as-is. Any other object, including a `Map`, is sent as its `toString()`. Encode structured bodies yourself with `jsonEncode` and set `Content-Type`.
@@ -66,16 +66,16 @@ final created = await _client
 
 ```dart title="lib/task_client.dart"
 final tasks = await _client
-    .get()
-    .uri(
-      'https://tasks.internal/api/projects/{project}/tasks',
-      variables: {'project': 'jetleaf'},
-      query: {'status': 'open', 'limit': '50'},
-    )
-    .execute((response) async {
-      final text = await response.getBody().readAsString();
-      return jsonDecode(text) as List<Object?>;
-    });
+  .get()
+  .uri(
+    'https://tasks.internal/api/projects/{project}/tasks',
+    variables: {'project': 'jetleaf'},
+    query: {'status': 'open', 'limit': '50'},
+  )
+  .execute((response) async {
+    final text = await response.getBody().readAsString();
+    return jsonDecode(text) as List<Object?>;
+  });
 ```
 
 Use `url('https://...')` for a fully formed URL. `withHeaders`, `withMappedHeaders`, `withHeaderBuilder`, `uriBuilder`, and `withInterceptors` configure a client instance; `DefaultRestClient` also picks up default configuration when managed by Jetleaf.
@@ -86,12 +86,12 @@ Use `url('https://...')` for a fully formed URL. `withHeaders`, `withMappedHeade
 
 ```dart title="lib/user_directory.dart"
 final response = await _client
-    .get()
-    .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-    .exchange((res) async {
-      final text = await res.getBody().readAsString();
-      return DirectoryUser.fromJson(jsonDecode(text));
-    });
+  .get()
+  .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
+  .exchange((res) async {
+    final text = await res.getBody().readAsString();
+    return DirectoryUser.fromJson(jsonDecode(text));
+  });
 
 if (response.status == HttpStatus.OK) {
   print(response.getBody()?.email);
@@ -125,12 +125,12 @@ The client returns every HTTP response rather than throwing on 4xx/5xx, so you d
 
 ```dart title="lib/inventory_client.dart"
 final result = await _client
-    .get()
-    .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
-    .exchange((res) async {
-      final text = await res.getBody().readAsString();
-      return StockLevel.fromJson(jsonDecode(text));
-    });
+  .get()
+  .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
+  .exchange((res) async {
+    final text = await res.getBody().readAsString();
+    return StockLevel.fromJson(jsonDecode(text));
+  });
 
 if (result.status != HttpStatus.OK) {
   throw ServiceUnavailableException('Inventory service returned ${result.status.getCode()}');
@@ -154,12 +154,12 @@ The client returns `5xx` responses instead of throwing, so a plain `@Retryable` 
 )
 Future<StockLevel> stockFor(String sku) async {
   final result = await _client
-      .get()
-      .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
-      .exchange((res) async {
-        final text = await res.getBody().readAsString();
-        return StockLevel.fromJson(jsonDecode(text));
-      });
+    .get()
+    .uri('https://inventory.internal/api/stock/{sku}', variables: {'sku': sku})
+    .exchange((res) async {
+      final text = await res.getBody().readAsString();
+      return StockLevel.fromJson(jsonDecode(text));
+    });
 
   if (result.status != HttpStatus.OK) {
     throw UpstreamUnavailableException(result.status.getCode());

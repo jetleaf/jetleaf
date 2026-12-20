@@ -92,8 +92,7 @@ consistent across every inherited root.
 
 ```dart title="lib/account_repository.dart"
 @Repository('accountRepository')
-abstract interface class AccountRepository
-    extends JetleafRepository<Account, String> {
+abstract interface class AccountRepository extends JetleafRepository<Account, String> {
   Future<Account?> findByEmail(String email);
 }
 ```
@@ -298,9 +297,7 @@ class UserSearchFragmentImpl implements UserSearchFragment {
 
 ```dart title="lib/user_repository.dart"
 @Repository('userRepository')
-abstract interface class UserRepository
-    extends JetleafRepository<User, int>
-    implements UserSearchFragment {
+abstract interface class UserRepository extends JetleafRepository<User, int> implements UserSearchFragment {
   Future<User?> findByEmail(String email);
 }
 ```
@@ -334,8 +331,7 @@ abstract class AccountRepository extends JetleafRepository<Account, String> {
 @Configuration()
 class DataConfig {
   @Pod()
-  RepositorySettings repositorySettings() =>
-      const RepositorySettings('runtime');
+  RepositorySettings repositorySettings() => const RepositorySettings('runtime');
 }
 ```
 
@@ -357,9 +353,7 @@ for the current state.
 ## Paging and sorting
 
 ```dart title="lib/user_service.dart"
-final page = await users.findPage(
-  PageRequest(0, 20, Sort.by([SortOrder.desc('createdAt')])),
-);
+final page = await users.findPage(PageRequest(0, 20, Sort.by([SortOrder.desc('createdAt')])));
 
 print(page.getContent());
 print(page.getTotalElements());

@@ -31,9 +31,7 @@ class ExportController {
     final buffer = StringBuffer()..writeln('id,title,slug');
 
     for (final article in rows) {
-      buffer.writeln(
-        '${article.id},"${article.title.replaceAll('"', '""')}",${article.slug}',
-      );
+      buffer.writeln('${article.id},"${article.title.replaceAll('"', '""')}",${article.slug}');
     }
 
     response.getBody().writeString(buffer.toString());

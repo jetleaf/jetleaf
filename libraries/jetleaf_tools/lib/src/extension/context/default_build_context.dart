@@ -84,7 +84,9 @@ final class DefaultBuildContext implements BuildContext {
   /// {@template default_build_context_field_components}
   /// Declaration model returned by `readComponents()`.
   ///
-  /// Possibly empty; the builder defaults it to a constant empty list.
+  /// Possibly empty; the builder defaults it to a constant empty list. The
+  /// list is stored by reference, so the context reflects later mutations of
+  /// the caller's list.
   /// {@endtemplate}
   final List<ClassDeclaration> _components;
 

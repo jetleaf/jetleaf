@@ -233,8 +233,7 @@ final class StrongPassword extends WhenValidating {
   const StrongPassword({super.message = 'Password is too weak', super.groups, super.payloads});
 }
 
-final class StrongPasswordConstraintValidator
-    implements ConstraintValidator<StrongPassword, String> {
+final class StrongPasswordConstraintValidator implements ConstraintValidator<StrongPassword, String> {
   const StrongPasswordConstraintValidator();
 
   @override

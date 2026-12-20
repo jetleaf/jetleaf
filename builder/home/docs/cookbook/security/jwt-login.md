@@ -30,9 +30,7 @@ class AuthController {
   AuthController(this._manager, this._jwt);
 
   @PostMapping(path: '/login')
-  Future<Map<String, String>> login(
-    @RequestBody() @Validated() LoginRequest request,
-  ) async {
+  Future<Map<String, String>> login(@RequestBody() @Validated() LoginRequest request) async {
     final auth = await _manager.authenticate(
       UsernamePasswordAuthenticationToken.unauthenticated(
         principal: request.username,
@@ -55,35 +53,33 @@ class AuthController {
 ```dart title="lib/security_config.dart"
 @Pod()
 JwtTokenProvider jwtTokenProvider() => JwtTokenProvider.hmac(
-      secret: Env<String>('JWT_SECRET').value(),
-      issuer: 'https://auth.example.com',
-      audience: 'orders-api',
-    );
+  secret: Env<String>('JWT_SECRET').value(),
+  issuer: 'https://auth.example.com',
+  audience: 'orders-api',
+);
 
 @Pod()
 AuthenticationManager authenticationManager(
   UserDetailsService users,
   PasswordEncoder encoder,
   JwtTokenProvider jwt,
-) =>
-    ProviderManager([
-      DaoAuthenticationProvider(
-        userDetailsService: users,
-        passwordEncoder: encoder,
-      ),
-      jwt,
-    ]);
+) => ProviderManager([
+  DaoAuthenticationProvider(
+    userDetailsService: users,
+    passwordEncoder: encoder,
+  ),
+  jwt,
+]);
 
 @Pod()
-SecurityFilterChain apiChain(AuthenticationManager manager) =>
-    (HttpSecurity()
-          ..securityMatcher(PathPatternMatcher('/api/**'))
-          ..csrf((csrf) => csrf.disable())
-          ..sessionManagement((session) =>
-              session.sessionCreationPolicy(SessionCreationPolicy.stateless))
-          ..authenticationManager(manager)
-          ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
-        .build();
+SecurityFilterChain apiChain(AuthenticationManager manager) => (HttpSecurity()
+    ..securityMatcher(PathPatternMatcher('/api/**'))
+    ..csrf((csrf) => csrf.disable())
+    ..sessionManagement((session) =>
+        session.sessionCreationPolicy(SessionCreationPolicy.stateless))
+    ..authenticationManager(manager)
+    ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
+  .build();
 ```
 
 ```bash title="terminal"
@@ -104,9 +100,7 @@ curl -s -X POST http://localhost:8080/auth/login \
 
 ```dart title="lib/auth_controller.dart"
 @PostMapping(path: '/refresh')
-Future<Map<String, String>> refresh(
-  @RequestBody() RefreshRequest request,
-) async {
+Future<Map<String, String>> refresh(@RequestBody() RefreshRequest request) async {
   final claims = await _jwt.verifyToken(request.refreshToken);
 
   if (claims.getClaim<String>('type') != 'refresh') {

@@ -12,14 +12,21 @@ import '../core/abstract_build_extension.dart';
 /// flag and component/package counts.
 /// {@endtemplate}
 final class BuildSummaryExtension extends AbstractBuildExtension {
-  /// {@macro jetleaf_build_summary_extension}
+  /// {@template jetleaf_build_summary_extension_constructor}
+  /// Creates the built-in summary extension.
+  ///
+  /// The extension keeps no state between runs: everything it writes is read
+  /// from the [BuildContext] handed to it, so one instance can be reused for
+  /// several builds without carrying data across.
+  ///
+  /// ### See Also
+  /// - [BuildSummaryExtension]
+  /// {@endtemplate}
   const BuildSummaryExtension();
 
-  /// Extension id used by the CLI (`--extension=build-summary`).
   @override
   String obtainId() => 'build-summary';
 
-  /// Writes the summary artifact.
   @override
   Future<void> run(BuildContext context) async {
     final content = StringBuffer()

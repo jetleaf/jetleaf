@@ -8,7 +8,7 @@ import 'build_phase.dart';
 /// Extensions are grouped by [BuildPhase] and ordered deterministically:
 /// `runsAfter` dependencies first, then `resolvePriority()`, then id.
 ///
-/// ### Contract
+/// ### Contract and invariants
 /// - `obtainId()` is unique across the build.
 /// - `readSupportedApiVersions()` must include
 ///   [BuildApiVersion.CURRENT] or the build fails before running.

@@ -18,6 +18,16 @@ import '../package_graph_service.dart';
 /// immutable: extensions cannot reconfigure the pipeline, they only act on what
 /// they are given and report through the sinks.
 ///
+/// ### Contract and invariants
+/// - A context is immutable: it exposes services and data but never lets an
+///   extension reconfigure the pipeline.
+/// - The values it returns are fixed for the lifetime of one build, so
+///   repeated calls return the same objects.
+/// - Generated output goes through [obtainArtifacts] and structured reports
+///   through [obtainDiagnostics]; nothing is written or reported elsewhere.
+/// - A context describes exactly one build: its project, package, mode and
+///   collaborators are fixed when it is created.
+///
 /// ### Naming
 /// Accessors are methods, not getters, and each uses the verb that fits it:
 /// `obtain…` acquires a dependency, `read…` inspects data, `resolve…` derives a

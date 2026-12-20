@@ -184,9 +184,9 @@ class Store {
   const Store({required this.id, required this.name});
 
   static Store from(Map<String, Object> json) => Store(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-      );
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+  );
 
   static Map<String, Object> to(Object value) {
     final store = value as Store;
@@ -214,11 +214,7 @@ final class MoneySerializer implements JsonSerializer<Money> {
   Class<Money> toClass() => Class<Money>();
 
   @override
-  void serialize(
-    Money value,
-    JsonGenerator generator,
-    JsonSerializationContext context,
-  ) {
+  void serialize(Money value, JsonGenerator generator, JsonSerializationContext context) {
     generator.writeNumber(value.cents);
   }
 }

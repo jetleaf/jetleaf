@@ -61,12 +61,12 @@ class DirectoryClient {
   )
   Future<DirectoryUser> lookup(String id) async {
     final user = await _rest
-        .get()
-        .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-        .execute((response) async {
-          final text = await response.getBody().readAsString();
-          return DirectoryUser.fromJson(jsonDecode(text));
-        });
+      .get()
+      .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
+      .execute((response) async {
+        final text = await response.getBody().readAsString();
+        return DirectoryUser.fromJson(jsonDecode(text));
+      });
     return user!;
   }
 
@@ -168,12 +168,12 @@ final class FetchDirectoryUser implements RetryCallback<DirectoryUser> {
   @override
   Future<DirectoryUser> execute(RetryContext context) async {
     final user = await client
-        .get()
-        .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
-        .execute((response) async {
-          final text = await response.getBody().readAsString();
-          return DirectoryUser.fromJson(jsonDecode(text));
-        });
+      .get()
+      .uri('https://directory.internal/api/users/{id}', variables: {'id': id})
+      .execute((response) async {
+        final text = await response.getBody().readAsString();
+        return DirectoryUser.fromJson(jsonDecode(text));
+      });
     return user!;
   }
 

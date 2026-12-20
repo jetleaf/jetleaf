@@ -91,6 +91,7 @@ export 'src/cli/jl_cli.dart';
 
 export 'src/builder/runtime_builder.dart';
 export 'src/builder/runtime_manifest.dart';
+export 'src/builder/package_discovery.dart';
 export 'src/builder/reachability.dart';
 export 'src/builder/build_arg.dart';
 

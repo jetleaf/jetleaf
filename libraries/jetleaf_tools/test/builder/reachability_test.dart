@@ -97,6 +97,45 @@ void main() {
       expect(result.prunedPaths, isNot(contains(retryPath)));
     });
 
+    test('on-import packages are reached only through imports', () async {
+      File(p.join(project.path, 'deps', 'jetleaf_web', 'pubspec.yaml'))
+          .writeAsStringSync('name: jetleaf_web\njetleaf:\n  discovery: on-import\n');
+
+      final result = await ReachabilityAnalyzer(
+        projectRoot: project,
+        files: files,
+      ).analyze(includeTests: false);
+
+      expect(result.prunedPaths, contains(p.normalize(webFile.absolute.path)));
+      expect(result.reachablePaths, contains(p.normalize(retryFile.absolute.path)));
+    });
+
+    test('on-import packages are reached when imported', () async {
+      File(p.join(project.path, 'deps', 'jetleaf_web', 'pubspec.yaml'))
+          .writeAsStringSync('name: jetleaf_web\njetleaf:\n  discovery: on-import\n');
+      mainFile.writeAsStringSync("import 'package:jetleaf_web/web.dart';\nvoid main() {}\n");
+
+      final result = await ReachabilityAnalyzer(
+        projectRoot: project,
+        files: files,
+      ).analyze(includeTests: false);
+
+      expect(result.reachablePaths, contains(p.normalize(webFile.absolute.path)));
+      expect(result.prunedPaths, isNot(contains(p.normalize(webFile.absolute.path))));
+    });
+
+    test('auto discovery keeps seeding packages', () async {
+      File(p.join(project.path, 'deps', 'jetleaf_web', 'pubspec.yaml'))
+          .writeAsStringSync('name: jetleaf_web\njetleaf:\n  discovery: auto\n');
+
+      final result = await ReachabilityAnalyzer(
+        projectRoot: project,
+        files: files,
+      ).analyze(includeTests: false);
+
+      expect(result.reachablePaths, contains(p.normalize(webFile.absolute.path)));
+    });
+
     test('still prunes unrelated packages without an import', () async {
       final result = await ReachabilityAnalyzer(
         projectRoot: project,
@@ -105,5 +144,46 @@ void main() {
 
       expect(result.prunedPaths, contains(p.normalize(otherFile.absolute.path)));
     });
+
+  group('PackageDiscoveryPolicy', () {
+    late Directory directory;
+
+    setUp(() {
+      directory = Directory.systemTemp.createTempSync('jetleaf_discovery_');
+    });
+
+    tearDown(() => directory.deleteSync(recursive: true));
+
+    PackageDiscovery read(String content) {
+      final file = File(p.join(directory.path, 'pubspec.yaml'))
+        ..writeAsStringSync(content);
+      return PackageDiscoveryPolicy.readFromPubspec(file);
+    }
+
+    test('defaults to auto when the marker is absent', () {
+      expect(read('name: demo\n'), PackageDiscovery.auto);
+      expect(
+        PackageDiscoveryPolicy.readFromPubspec(File(p.join(directory.path, 'missing.yaml'))),
+        PackageDiscovery.auto,
+      );
+    });
+
+    test('reads block and inline forms', () {
+      expect(read('name: demo\njetleaf:\n  discovery: on-import\n'), PackageDiscovery.onImport);
+      expect(read('name: demo\njetleaf: { discovery: on-import }\n'), PackageDiscovery.onImport);
+      expect(read('name: demo\njetleaf:\n  discovery: auto\n'), PackageDiscovery.auto);
+    });
+
+    test('ignores a jetleaf dependency nested under dependencies', () {
+      expect(read('name: demo\ndependencies:\n  jetleaf: ^2.0.0\n'), PackageDiscovery.auto);
+    });
+
+    test('parses aliases and unknown values', () {
+      expect(PackageDiscovery.parse('on_import'), PackageDiscovery.onImport);
+      expect(PackageDiscovery.parse('import'), PackageDiscovery.onImport);
+      expect(PackageDiscovery.parse('unknown'), PackageDiscovery.auto);
+      expect(PackageDiscovery.parse(null), PackageDiscovery.auto);
+    });
+  });
   });
 }

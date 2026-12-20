@@ -41,19 +41,18 @@ jetleaf:
 
 ```dart title="lib/security_config.dart"
 @Pod()
-SecurityFilterChain apiChain(AuthenticationManager manager) =>
-    (HttpSecurity()
-          ..securityMatcher(PathPatternMatcher('/api/**'))
-          ..csrf((csrf) => csrf.disable())
-          ..cors((cors) => cors.configuration(const CorsConfiguration(
-                allowedOrigins: ['https://app.example.com'],
-                allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-                allowedHeaders: ['Authorization', 'Content-Type'],
-                allowCredentials: true,
-              )))
-          ..authenticationManager(manager)
-          ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
-        .build();
+SecurityFilterChain apiChain(AuthenticationManager manager) => (HttpSecurity()
+    ..securityMatcher(PathPatternMatcher('/api/**'))
+    ..csrf((csrf) => csrf.disable())
+    ..cors((cors) => cors.configuration(const CorsConfiguration(
+      allowedOrigins: ['https://app.example.com'],
+      allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Authorization', 'Content-Type'],
+      allowCredentials: true,
+    )))
+    ..authenticationManager(manager)
+    ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
+  .build();
 ```
 
 For a cookie-based app, keep CSRF enabled and make sure the client can read the token and send it back.

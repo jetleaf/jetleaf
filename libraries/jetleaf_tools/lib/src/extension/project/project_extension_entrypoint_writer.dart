@@ -13,17 +13,57 @@ import 'project_extension_descriptor.dart';
 /// without mirrors.
 /// {@endtemplate}
 final class ProjectExtensionEntrypointWriter {
+  /// {@template jetleaf_project_extension_entrypoint_writer_entrypoint_path}
   /// Project-relative path of the generated entrypoint.
+  ///
+  /// It is `.jetleaf/build/extension_entrypoint.dart`, kept inside the build
+  /// output directory so it is regenerated on every build and never checked
+  /// in. The path is relative because it is joined with the project root,
+  /// which can be anywhere on disk.
+  /// {@endtemplate}
   static const String ENTRYPOINT_PATH =
       '.jetleaf/build/extension_entrypoint.dart';
 
-  /// {@macro jetleaf_project_extension_entrypoint_writer}
+  /// {@template jetleaf_project_extension_entrypoint_writer_constructor}
+  /// Creates a stateless writer.
+  ///
+  /// The writer keeps no state: [write] receives the project root and the
+  /// descriptors on every call, so one instance can serve several projects.
+  ///
+  /// ### See Also
+  /// - [write]
+  /// {@endtemplate}
   const ProjectExtensionEntrypointWriter();
 
-  /// Writes the entrypoint for [extensions] and returns it.
+  /// {@template jetleaf_project_extension_entrypoint_writer_write}
+  /// Writes the entrypoint for [extensions] and returns the generated file.
   ///
-  /// Returns `null` and removes any previous entrypoint when [extensions] is
-  /// empty.
+  /// The generated program imports each extension library as `ext0`, `ext1`
+  /// and so on, then builds a `<BuildExtension>[...]` list by calling each
+  /// class's unnamed constructor. It delegates to `runProjectExtensions`, so
+  /// running the file with `dart run` executes the extensions in the project's
+  /// own package context.
+  ///
+  /// ### Parameters
+  /// - [projectRoot]: directory the entrypoint is written under. It is joined
+  ///   with [ENTRYPOINT_PATH]; missing parent directories are created.
+  /// - [extensions]: descriptors to emit, in the order they are listed. Each
+  ///   [ProjectExtensionDescriptor.libraryUri] must be importable from the
+  ///   generated file.
+  ///
+  /// ### Returns
+  /// The written [File], or `null` when [extensions] is empty.
+  ///
+  /// ### Behavior
+  /// When [extensions] is empty, any previous entrypoint is deleted and
+  /// `null` is returned, so a build without project extensions does not leave
+  /// a stale program behind. The content is fully regenerated, never appended
+  /// to, and flushed to disk before the method returns.
+  ///
+  /// ### Notes
+  /// The file begins with a generated-file warning. Treat it as build output
+  /// and do not edit it by hand.
+  /// {@endtemplate}
   Future<File?> write({
     required Directory projectRoot,
     required List<ProjectExtensionDescriptor> extensions,

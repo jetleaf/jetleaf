@@ -139,6 +139,7 @@ const sidebars: SidebarsConfig = {
         'tooling/proxy-generation',
         'tooling/project-builder',
         'tooling/build-extensions',
+        'tooling/package-discovery',
       ],
     },
     {

@@ -143,6 +143,22 @@ abstract interface class AnalyzerService {
 final class SharedAnalyzerService implements AnalyzerService {
   /// {@template jetleaf_tools_shared_analyzer_service_project_root}
   /// Project root used to create the analyzer contexts on first use.
+  ///
+  /// It is the directory passed to the constructor, stored as given and read
+  /// only when [_contexts] builds the `AnalysisContextCollection`. At that
+  /// point it is made absolute and used as the single included path, which is
+  /// what scopes analysis to the packages of this build. Keeping the root here
+  /// instead of inside the collection lets the service stay lazy: nothing
+  /// touches the filesystem until a caller asks for a resolved unit.
+  ///
+  /// ### Notes
+  /// - Every file a caller resolves must live under this directory. A path
+  ///   outside it has no analysis context, so [AnalyzerService.withResolvedUnit]
+  ///   throws a [BuildExtensionException] instead of returning a unit.
+  ///
+  /// ### See Also
+  /// - [SharedAnalyzerService]
+  /// - [AnalyzerService.withResolvedUnit]
   /// {@endtemplate}
   final Directory _projectRoot;
 
@@ -180,10 +196,25 @@ final class SharedAnalyzerService implements AnalyzerService {
   /// {@endtemplate}
   SharedAnalyzerService(this._projectRoot);
 
+  /// {@template jetleaf_tools_shared_analyzer_service_contexts}
   /// Returns the context collection, creating it on first use.
+  ///
+  /// The collection is created with [_projectRoot]'s absolute path as its only
+  /// included path, so the analyzer builds one context graph for the project
+  /// instead of one per package or per extension. The instance is cached in
+  /// [_collection] for the rest of the build and closed by [dispose].
   ///
   /// Laziness matters: an extension that only writes artifacts never pays for
   /// analyzer setup, and the build keeps a single context once one is needed.
+  ///
+  /// ### Returns
+  /// The already created collection, or a newly created one when this is the
+  /// first call.
+  ///
+  /// ### See Also
+  /// - [AnalyzerService.withResolvedUnit]
+  /// - [dispose]
+  /// {@endtemplate}
   AnalysisContextCollection _contexts() =>
       _collection ??= AnalysisContextCollection(
         includedPaths: [_projectRoot.absolute.path],

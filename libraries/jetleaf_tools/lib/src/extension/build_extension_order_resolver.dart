@@ -64,7 +64,10 @@ final class DefaultBuildExtensionOrderResolver implements BuildExtensionOrderRes
   /// {@template default_build_extension_order_resolver_constructor}
   /// Creates a stateless resolver.
   ///
-  /// It holds no configuration: ordering rules are fixed by the class.
+  /// It takes no arguments and holds no configuration: the ordering rules are
+  /// fixed by the class, and no state survives between [resolve] calls. A
+  /// single instance can therefore be shared by the host and by tests, and it
+  /// is `const` so a caller can create one at compile time.
   /// {@endtemplate}
   const DefaultBuildExtensionOrderResolver();
 

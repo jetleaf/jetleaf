@@ -55,11 +55,22 @@ abstract interface class BuildExtensionLoader {
 final class BuiltInExtensionLoader implements BuildExtensionLoader {
   /// {@template built_in_extension_loader_registry}
   /// The registry whose configured extensions are returned by [load].
+  ///
+  /// It is stored as given and read on every call, so a registry that changes
+  /// its contents is observed by the next load. The loader adds no filtering
+  /// of its own: whatever the registry returns is the extension list.
+  ///
+  /// ### See Also
+  /// - [BuildExtensionRegistry.readExtensions]
   /// {@endtemplate}
   final BuildExtensionRegistry _registry;
 
   /// {@template built_in_extension_loader_constructor}
   /// Creates a loader over [registry].
+  ///
+  /// The constructor is `const` and keeps the registry in [_registry]; it does
+  /// not read the extensions yet. Reading happens on each [load] call, which
+  /// lets a caller build the loader before the registry is populated.
   ///
   /// ### Parameters
   /// - [_registry]: the registry read on every [load] call.

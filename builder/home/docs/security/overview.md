@@ -70,17 +70,15 @@ You still write the chain:
 
 ```dart title="lib/security_config.dart"
 @Pod()
-SecurityFilterChain apiChain(AuthenticationManager manager) =>
-    (HttpSecurity()
-          ..securityMatcher(PathPatternMatcher('/api/**'))
-          ..order(0)
-          ..authenticationManager(manager)
-          ..authorizeHttpRequests(
-            (auth) => auth
-                .requestMatchers(['/api/public/**']).permitAll()
-                .anyRequest().authenticated(),
-          ))
-        .build();
+SecurityFilterChain apiChain(AuthenticationManager manager) => (HttpSecurity()
+  ..securityMatcher(PathPatternMatcher('/api/**'))
+  ..order(0)
+  ..authenticationManager(manager)
+  ..authorizeHttpRequests((auth) => auth
+    .requestMatchers(['/api/public/**']).permitAll()
+    .anyRequest().authenticated(),
+  ))
+.build();
 ```
 
 The DSL covers CSRF, CORS, headers, session management, role hierarchy, authentication manager, filters, exception handling and authorization rules. The terminals include `permitAll`, `denyAll`, `authenticated`, `hasRole`, `hasAnyRole`, `hasAuthority`, `hasAnyAuthority` and `access` for a custom expression.

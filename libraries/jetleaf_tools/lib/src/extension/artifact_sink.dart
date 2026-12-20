@@ -181,15 +181,54 @@ final class InMemoryArtifactSink implements ArtifactSink {
 /// without changing extensions, because both implement [ArtifactSink].
 /// {@endtemplate}
 final class FileArtifactSink implements ArtifactSink {
-  /// Root every relative artifact path is resolved against.
+  /// {@template jetleaf_tools_file_artifact_sink_project_root}
+  /// Root directory every relative artifact path is resolved against.
+  ///
+  /// [write] joins this directory with the requested relative path before
+  /// touching the disk, and [delete] resolves the same path the same way. The
+  /// owner keys stored in [_owners] stay relative, so moving the sink to
+  /// another root does not invalidate the recorded ownership. The constructor
+  /// does not create the directory; [write] creates missing parent directories
+  /// on demand.
+  ///
+  /// ### See Also
+  /// - [FileArtifactSink]
+  /// - [write]
+  /// {@endtemplate}
   final Directory projectRoot;
 
+  /// {@template jetleaf_tools_file_artifact_sink_owners}
+  /// Owner recorded for each path written during this sink's lifetime.
+  ///
+  /// [write] stores the requesting owner here once the file is on disk,
+  /// [delete] consults it before removing anything, and [listOwned] filters it
+  /// by owner. The map is memory-only and is not persisted, so a new sink
+  /// starts with no ownership information even when the files it would manage
+  /// still exist on disk.
+  ///
+  /// ### See Also
+  /// - [delete]
+  /// - [listOwned]
+  /// {@endtemplate}
   final Map<String, String> _owners = {};
 
-  /// {@macro jetleaf_file_artifact_sink}
+  /// {@template jetleaf_tools_file_artifact_sink_constructor}
+  /// Creates a sink that writes files under [projectRoot].
+  ///
+  /// The root is stored as given and must already exist as a directory: the
+  /// constructor does not create it. Individual writes create the parent
+  /// directories of each artifact, so only the root itself needs to be
+  /// present.
+  ///
+  /// ### Parameters
+  /// - [projectRoot]: directory that relative artifact paths resolve against.
+  ///
+  /// ### See Also
+  /// - [write]
+  /// - [FileArtifactSink]
+  /// {@endtemplate}
   FileArtifactSink(this.projectRoot);
 
-  /// Writes [content] to [relativePath] and records [owner].
   @override
   Future<void> write({
     required String relativePath,
@@ -202,7 +241,6 @@ final class FileArtifactSink implements ArtifactSink {
     _owners[relativePath] = owner;
   }
 
-  /// Deletes [relativePath] only when [owner] owns it.
   @override
   Future<bool> delete({
     required String relativePath,
@@ -216,7 +254,6 @@ final class FileArtifactSink implements ArtifactSink {
     return true;
   }
 
-  /// Returns the sorted paths owned by [owner].
   @override
   Set<String> listOwned(String owner) {
     final paths = [

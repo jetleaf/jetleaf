@@ -46,15 +46,31 @@ final class DefaultBuildExtensionRegistry implements BuildExtensionRegistry {
   /// {@template default_build_extension_registry_extensions}
   /// The unmodifiable snapshot of the configured extensions, returned by
   /// `readExtensions`.
+  ///
+  /// It is created once in the constructor from the supplied iterable and
+  /// never changes afterwards. Being unmodifiable, it can be handed to callers
+  /// and shared between the host and the loader without risk of mutation, and
+  /// later changes to the source iterable are not reflected here.
+  ///
+  /// ### See Also
+  /// - [BuildExtensionRegistry.readExtensions]
   /// {@endtemplate}
   final List<BuildExtension> _extensions;
 
   /// {@template default_build_extension_registry_constructor}
   /// Creates a registry from [extensions].
   ///
+  /// The iterable is read exactly once, here, and copied into an unmodifiable
+  /// list. Keeping a snapshot means the registry is stable even if the caller
+  /// mutates or reuses the source collection afterwards.
+  ///
   /// ### Parameters
   /// - [extensions]: the extensions to register. They are copied into an
   ///   unmodifiable list, so the argument is only read here.
+  ///
+  /// ### Notes
+  /// An empty iterable is valid and produces a registry with no extensions.
+  /// Duplicate ids are not checked here; the order resolver rejects them later.
   /// {@endtemplate}
   DefaultBuildExtensionRegistry(Iterable<BuildExtension> extensions)
       : _extensions = List.unmodifiable(extensions);

@@ -151,6 +151,10 @@ final class BuildContextBuilder {
   ///
   /// ### Returns
   /// This builder, so calls can be chained.
+  ///
+  /// ### Notes
+  /// The directory is stored as given: it is not checked for existence and is
+  /// not resolved to an absolute path.
   /// {@endtemplate}
   BuildContextBuilder setProjectRoot(Directory root) {
     _projectRoot = root;
@@ -165,6 +169,10 @@ final class BuildContextBuilder {
   ///
   /// ### Returns
   /// This builder, so calls can be chained.
+  ///
+  /// ### Notes
+  /// The name is stored verbatim; it is not trimmed or checked against the
+  /// project's `pubspec.yaml`.
   /// {@endtemplate}
   BuildContextBuilder setPackageName(String name) {
     _packageName = name;
@@ -200,6 +208,10 @@ final class BuildContextBuilder {
   ///
   /// ### Returns
   /// This builder, so calls can be chained.
+  ///
+  /// ### Notes
+  /// Because the list is kept by reference, mutating it after this call also
+  /// changes what the context reports.
   /// {@endtemplate}
   BuildContextBuilder setArguments(List<String> arguments) {
     _arguments = arguments;
@@ -333,6 +345,10 @@ final class BuildContextBuilder {
   ///
   /// ### Returns
   /// This builder, so calls can be chained.
+  ///
+  /// ### Notes
+  /// There is no way to clear the value once set: the context reports either
+  /// the last result passed here or `null` when this method was never called.
   /// {@endtemplate}
   BuildContextBuilder setReachability(ReachabilityResult reachability) {
     _reachability = reachability;

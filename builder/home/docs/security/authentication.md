@@ -30,30 +30,28 @@ import 'dart:io';
 @Configuration()
 class SecurityConfig {
   @Pod()
-  PasswordEncoder passwordEncoder() =>
-      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+  PasswordEncoder passwordEncoder() => PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
   @Pod()
-  UserDetailsService userDetailsService(PasswordEncoder encoder) =>
-      InMemoryUserDetailsManager([
-        SecurityUser.withRoles(
-          username: 'alice',
-          password: encoder.encode('correct horse battery staple'),
-          roles: ['ADMIN'],
-        ),
-        SecurityUser.withRoles(
-          username: 'bob',
-          password: encoder.encode('hunter2'),
-          roles: ['USER'],
-        ),
-      ]);
+  UserDetailsService userDetailsService(PasswordEncoder encoder) => InMemoryUserDetailsManager([
+    SecurityUser.withRoles(
+      username: 'alice',
+      password: encoder.encode('correct horse battery staple'),
+      roles: ['ADMIN'],
+    ),
+    SecurityUser.withRoles(
+      username: 'bob',
+      password: encoder.encode('hunter2'),
+      roles: ['USER'],
+    ),
+  ]);
 
   @Pod()
   JwtTokenProvider jwtTokenProvider() => JwtTokenProvider.hmac(
-        secret: Platform.environment['JWT_SECRET']!,
-        issuer: 'https://auth.example.com',
-        audience: 'orders-api',
-      );
+    secret: Platform.environment['JWT_SECRET']!,
+    issuer: 'https://auth.example.com',
+    audience: 'orders-api',
+  );
 
   @Pod()
   AuthenticationManager authenticationManager(
@@ -61,17 +59,16 @@ class SecurityConfig {
     PasswordEncoder encoder,
     JwtTokenProvider jwt,
     AuthenticationEventPublisher events,
-  ) =>
-      ProviderManager(
-        [
-          DaoAuthenticationProvider(
-            userDetailsService: users,
-            passwordEncoder: encoder,
-          ),
-          jwt,
-        ],
-        eventPublisher: events,
-      );
+  ) => ProviderManager(
+    [
+      DaoAuthenticationProvider(
+        userDetailsService: users,
+        passwordEncoder: encoder,
+      ),
+      jwt,
+    ],
+    eventPublisher: events,
+  );
 }
 ```
 
@@ -91,9 +88,9 @@ Implement `AuthenticationProvider`, define `supports(Authentication)` with a Dar
 ```dart title="lib/api_key_authentication_token.dart"
 final class ApiKeyAuthenticationToken implements Authentication {
   ApiKeyAuthenticationToken.unauthenticated(this.credentials, {this.details})
-      : principal = null,
-        authorities = const {},
-        _isAuthenticated = false;
+    : principal = null,
+      authorities = const {},
+      _isAuthenticated = false;
 
   ApiKeyAuthenticationToken.authenticated({
     required this.principal,
@@ -104,12 +101,16 @@ final class ApiKeyAuthenticationToken implements Authentication {
 
   @override
   final Object? principal;
+  
   @override
   Object? credentials;
+  
   @override
   final Set<GrantedAuthority> authorities;
+  
   @override
   final Object? details;
+
   bool _isAuthenticated;
 
   @override
@@ -136,8 +137,7 @@ final class ApiKeyAuthenticationProvider implements AuthenticationProvider {
   final Map<String, String> _keys;
 
   @override
-  bool supports(Authentication authentication) =>
-      authentication is ApiKeyAuthenticationToken;
+  bool supports(Authentication authentication) => authentication is ApiKeyAuthenticationToken;
 
   @override
   Future<Authentication> authenticate(Authentication authentication) async {

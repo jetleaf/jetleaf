@@ -193,13 +193,13 @@ class ImportService {
   final ImportBatchRepository _batches;
 
   ImportService(PlatformTransactionManager tx, this._batches)
-      : _template = TransactionTemplate(
-          tx,
-          definition: const DefaultTransactionDefinition(
-            propagation: Propagation.requiresNew,
-            timeoutSeconds: 120,
-          ),
-        );
+    : _template = TransactionTemplate(
+        tx,
+        definition: const DefaultTransactionDefinition(
+          propagation: Propagation.requiresNew,
+          timeoutSeconds: 120,
+        ),
+      );
 
   Future<void> importBatch(List<Record> records) async {
     await _template.execute((status) async {

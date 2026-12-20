@@ -31,7 +31,7 @@ class OrderPlacedEvent extends ApplicationEvent {
   final double total;
 
   OrderPlacedEvent(this.orderId, this.total, [Object? source])
-      : super(source ?? Object());
+    : super(source ?? Object());
 
   @override
   String getPackageName() => 'my_app';

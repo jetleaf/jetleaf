@@ -17,8 +17,7 @@ class ImportFailure implements ExitCodeGenerator {
 
 class ImportExceptionMapper implements ExitCodeExceptionHandler {
   @override
-  int getExitCode(Exception exception) =>
-      exception is FormatException ? 65 : 1;
+  int getExitCode(Exception exception) => exception is FormatException ? 65 : 1;
 }
 ```
 

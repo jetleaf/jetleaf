@@ -242,7 +242,6 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
   //    a generated entrypoint so project code can be loaded without mirrors.
   final projectExtensions = const ProjectExtensionDiscoverer().discover(
     components: components,
-    packageName: packageName,
   );
   final entrypoint = await const ProjectExtensionEntrypointWriter().write(
     projectRoot: projectRoot,

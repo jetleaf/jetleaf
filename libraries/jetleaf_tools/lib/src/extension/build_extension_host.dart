@@ -25,6 +25,14 @@ final class BuildExtensionRun with EqualsAndHashCode {
   /// {@template build_extension_run_extension_id}
   /// Id of the extension that was invoked, as returned by
   /// `BuildExtension.obtainId()`.
+  ///
+  /// It links the record to the extension's configuration and diagnostics. It
+  /// is never empty, and the same id can appear several times in one outcome
+  /// when the extension joins several phases.
+  ///
+  /// ### See Also
+  /// - [phase]
+  /// - [isSuccess]
   /// {@endtemplate}
   final String extensionId;
 
@@ -56,11 +64,21 @@ final class BuildExtensionRun with EqualsAndHashCode {
   /// {@template build_extension_run_constructor}
   /// Creates a run record.
   ///
+  /// The host builds one record per extension per phase immediately after the
+  /// invocation, using the stopwatch it started before calling `run`. All four
+  /// values are required and stored as given; the constructor does not validate
+  /// the duration or derive success from anything.
+  ///
   /// ### Parameters
   /// - [extensionId]: id of the invoked extension.
   /// - [phase]: phase it ran in.
   /// - [duration]: measured wall-clock duration.
   /// - [isSuccess]: whether it completed without throwing.
+  ///
+  /// ### Notes
+  /// It is a `const` constructor, so a record with constant arguments can be
+  /// built at compile time, which is useful in tests. Equality is value-based
+  /// over all four fields through [EqualsAndHashCode].
   /// {@endtemplate}
   const BuildExtensionRun({
     required this.extensionId,
@@ -107,9 +125,19 @@ final class BuildExtensionOutcome with EqualsAndHashCode {
   /// {@template build_extension_outcome_constructor}
   /// Creates an outcome from the recorded runs and diagnostics.
   ///
+  /// The host calls it once, after the phase loop, with the list it has built
+  /// incrementally and a snapshot of the context's diagnostic sink. Both
+  /// arguments are required and stored as given; no copying or filtering is
+  /// performed.
+  ///
   /// ### Parameters
   /// - [runs]: run records in execution order.
   /// - [diagnostics]: diagnostics collected during the run.
+  ///
+  /// ### Notes
+  /// It is a `const` constructor. Equality is value-based over both lists
+  /// through [EqualsAndHashCode], so two outcomes are equal only when their
+  /// lists compare equal element by element.
   /// {@endtemplate}
   const BuildExtensionOutcome({
     required this.runs,
@@ -218,9 +246,18 @@ final class DefaultBuildExtensionHost implements BuildExtensionHost {
   /// {@template default_build_extension_host_constructor}
   /// Creates a host over the given collaborators.
   ///
+  /// Both are stored as private fields and used on every [run] call; the host
+  /// keeps no other state between calls, so one instance can be reused.
+  ///
   /// ### Parameters
   /// - [_registry]: where the configured extensions come from.
   /// - [_orderResolver]: how they are ordered inside each phase.
+  ///
+  /// ### Notes
+  /// The constructor is `const` and does not validate the collaborators. They
+  /// are expected to agree: every extension returned by the registry must be
+  /// acceptable to the resolver, which is why the resolver performs the id and
+  /// dependency checks.
   /// {@endtemplate}
   const DefaultBuildExtensionHost(this._registry, this._orderResolver);
 

@@ -23,6 +23,9 @@ keywords:
 
 resolution: workspace
 
+jetleaf:
+  discovery: on-import
+
 environment:
   sdk: ^3.9.0
 
