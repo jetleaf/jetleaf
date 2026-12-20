@@ -21,7 +21,7 @@ import 'package:jetleaf_core/logging.dart';
 import '../../dialect/database_dialect.dart';
 import '../../dialect/sql_dialect.dart';
 import '../../driver/database_client.dart';
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 import '../callback/migration_callback.dart';
 import '../checksum/migration_checksum.dart';
 import '../history/migration_history_repository.dart';

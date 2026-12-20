@@ -21,7 +21,7 @@ import '../../driver/connection_pool.dart';
 import '../../driver/database_client.dart';
 import '../../driver/pooled_connection.dart';
 import '../../driver/query_result.dart';
-import '../../exception/data_access_exception.dart';
+import '../../exception/mapping_exception.dart';
 import '../../mapping/auditor_aware.dart';
 import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/default_type_converter_registry.dart';

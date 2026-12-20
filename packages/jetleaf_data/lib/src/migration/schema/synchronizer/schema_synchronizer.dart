@@ -19,7 +19,7 @@ import '../../../dialect/database_dialect.dart';
 import '../../../dialect/sql_dialect.dart';
 import '../../../driver/connection_factory.dart';
 import '../../../driver/database_client.dart';
-import '../../../exception/data_access_exception.dart';
+import '../../../exception/migration_exception.dart';
 import '../../../mapping/default_entity_metadata_registry.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';

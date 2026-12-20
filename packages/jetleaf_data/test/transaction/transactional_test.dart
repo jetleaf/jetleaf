@@ -240,7 +240,7 @@ void main() {
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
       expect(client.transactionRollbackCount, 0);
       expect(outerContext!.isRollbackOnly(), isTrue);
-      await manager.commit(outer);
+      await expectLater(manager.commit(outer), throwsA(isA<UnexpectedRollbackException>()));
 
       expect(client.transactionRollbackCount, 1);
       expect(client.transactionCommitCount, 0);
@@ -254,7 +254,7 @@ void main() {
         inner.setRollbackOnly();
       });
 
-      await manager.commit(outer);
+      await expectLater(manager.commit(outer), throwsA(isA<UnexpectedRollbackException>()));
 
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
       expect(client.transactionCommitCount, 0);

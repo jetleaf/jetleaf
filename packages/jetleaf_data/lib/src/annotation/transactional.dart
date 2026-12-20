@@ -27,6 +27,9 @@ import 'package:meta/meta_meta.dart';
 /// | [serializable] | Prevented | Prevented | Prevented |
 /// {@endtemplate}
 enum Isolation {
+  /// Use the database driver's default isolation level.
+  defaultIsolation,
+
   /// Allows dirty reads, non-repeatable reads, and phantom reads.
   readUncommitted,
 
@@ -52,6 +55,7 @@ enum Isolation {
 /// | [supports] | Joins the active transaction | Executes non-transactionally |
 /// | [notSupported] | Suspends the active transaction and executes non-transactionally | Executes non-transactionally |
 /// | [never] | Throws `TransactionSystemException` | Executes non-transactionally |
+/// | [nested] | Creates a savepoint when supported, else behaves like [required] | Starts a new transaction |
 /// {@endtemplate}
 enum Propagation {
   /// Support a current transaction, create a new one if none exists.
@@ -71,6 +75,11 @@ enum Propagation {
 
   /// Execute non-transactionally, throw an exception if a transaction exists.
   never,
+
+  /// Execute within a nested transaction if one exists, using a savepoint
+  /// when the driver supports it. Behaves like [required] when no transaction
+  /// is active.
+  nested,
 }
 
 /// {@template jetleaf_transactional_annotation}
@@ -123,7 +132,7 @@ final class Transactional extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@macro jetleaf_transactional_annotation}
   const Transactional({
     this.propagation = Propagation.required,
-    this.isolation = Isolation.readCommitted,
+    this.isolation = Isolation.defaultIsolation,
     this.timeoutSeconds = 30,
     this.readOnly = false,
     this.rollbackFor = const [ClassType<Exception>(), ClassType<Error>()],

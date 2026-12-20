@@ -44,4 +44,8 @@ class DataConfig {
 
   @Pod()
   RepositorySettings repositorySettings() => const RepositorySettings('runtime');
+
+  @Pod()
+  ConnectionFactory connectionFactory() =>
+      DefaultConnectionPool(clientFactory: () async => client);
 }

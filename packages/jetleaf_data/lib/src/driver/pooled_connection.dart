@@ -16,6 +16,7 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../annotation/transactional.dart';
 import 'database_client.dart';
 import 'query_result.dart';
 
@@ -121,6 +122,36 @@ final class PooledConnection extends DatabaseClient {
   Future<void> setReadOnly(bool readOnly) {
     _checkOpen();
     return _delegate.setReadOnly(readOnly);
+  }
+
+  @override
+  bool supportsIsolationLevels() => _delegate.supportsIsolationLevels();
+
+  @override
+  Future<void> setIsolationLevel(Isolation isolation) {
+    _checkOpen();
+    return _delegate.setIsolationLevel(isolation);
+  }
+
+  @override
+  bool supportsSavepoints() => _delegate.supportsSavepoints();
+
+  @override
+  Future<void> createSavepoint(String name) {
+    _checkOpen();
+    return _delegate.createSavepoint(name);
+  }
+
+  @override
+  Future<void> rollbackToSavepoint(String name) {
+    _checkOpen();
+    return _delegate.rollbackToSavepoint(name);
+  }
+
+  @override
+  Future<void> releaseSavepoint(String name) {
+    _checkOpen();
+    return _delegate.releaseSavepoint(name);
   }
 
   @override

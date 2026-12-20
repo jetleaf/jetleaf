@@ -22,7 +22,9 @@ import '../../dialect/document_dialect.dart';
 import '../../dialect/sql_dialect.dart';
 import '../../driver/database_client.dart';
 import '../../driver/entity_row_mapper.dart';
-import '../../exception/data_access_exception.dart';
+import '../../exception/concurrency_exception.dart';
+import '../../exception/mapping_exception.dart';
+import '../../exception/result_exception.dart';
 import '../../mapping/auditor_aware.dart';
 import '../../mapping/column_metadata.dart';
 import '../../mapping/default_type_converter_registry.dart';
@@ -35,7 +37,7 @@ import '../../paging/sort.dart';
 import '../../query/part.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
-import '../../transaction/zone_transaction_holder.dart';
+import '../../transaction/holder/zone_transaction_holder.dart';
 import '../jetleaf_repository.dart';
 
 /// {@template jetleaf_simple_jetleaf_repository}

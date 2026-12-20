@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import '../exception/data_access_exception.dart';
+import '../exception/resource_exception.dart';
 import 'connection_pool.dart';
 import 'database_client.dart';
 import 'pooled_connection.dart';

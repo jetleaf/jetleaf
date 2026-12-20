@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../driver/query_result.dart';
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 import 'migration_models.dart';
 import 'migration_version.dart';
 

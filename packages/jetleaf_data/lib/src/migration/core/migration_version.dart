@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 
 /// {@template jetleaf_migration_version}
 /// A comparable, segment-ordered version identifier for a schema migration.

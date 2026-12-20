@@ -54,31 +54,97 @@ export 'src/repository/proxyable/proxyable_repository.dart';
 export 'src/repository/core/simple_jetleaf_repository.dart';
 
 /// {@template jetleaf_repository}
-/// A generic **repository base class** providing basic query execution and type
-/// information for entities of type [T] identified by [ID].
+/// The base of every repository contract.
 ///
-/// This abstract class is extended by [CrudRepository], [ListCrudRepository],
-/// [PagingAndSortRepository], [ListPagingAndSortRepository], [JetleafRepository],
-/// and [SimpleJetleafRepository]. Queries are delegated to an optional
-/// [RepositoryExecutor].
+/// It holds the optional [RepositoryExecutor] and the entity type information,
+/// and provides the query entry points that repository methods call. The CRUD,
+/// paging and batch contracts extend it:
+/// [CrudRepository], [ListCrudRepository], [PagingAndSortRepository],
+/// [ListPagingAndSortRepository] and [JetleafRepository], with
+/// [SimpleJetleafRepository] as the default implementation.
+///
+/// ### Type parameters
+/// | Parameter | Meaning |
+/// | --- | --- |
+/// | `T` | The entity type the repository manages. |
+/// | `ID` | The type of the entity's identifier. |
+///
+/// ### How a query runs
+/// A repository method calls [query], [queryIterable], [queryList] or
+/// [querySet]. The runtime proxy has bound the intercepted invocation in the
+/// current zone, and the [executor] dispatches it: it parses the method name or
+/// reads `@Query`, binds the arguments, renders the statement and maps the
+/// rows. Outside an intercepted call there is no invocation, so the executor
+/// returns nothing.
+///
+/// ### Executor lifecycle
+/// The executor is optional. The repository factory or an aware processor
+/// assigns it after construction; without one, the query methods return
+/// neutral values (`null`, an empty iterable) instead of throwing.
+///
+/// ### Example
+/// ```dart
+/// @Repository()
+/// abstract class UserRepository extends Repository<User, String> {
+///   Future<User?> findByEmail(String email);
+/// }
+/// ```
 /// {@endtemplate}
 @Generic(Repository)
 abstract class Repository<T, ID> {
-  /// The reflective [Class] handle representing the base `Repository` interface.
+  /// {@template jetleaf_repository_class_handle}
+  /// Reflective [Class] handle for [Repository].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<Repository> CLASS = Class<Repository>(null, PackageNames.DATA);
 
-  /// Optional executor used to perform repository operations.
+  /// {@template jetleaf_repository_executor_field}
+  /// The executor that performs repository operations, or `null`.
+  ///
+  /// It is the strategy that turns a bound method invocation into a statement
+  /// and a result. The repository factory or an aware processor assigns it;
+  /// application code normally does not. Changing it affects subsequent query
+  /// calls only.
+  /// {@endtemplate}
   RepositoryExecutor? executor;
 
+  /// {@template jetleaf_repository_get_executor}
   /// Returns the assigned [RepositoryExecutor], or `null` if none is set.
+  ///
+  /// Query methods use it to dispatch; without one they return neutral values.
+  /// {@endtemplate}
   RepositoryExecutor? getExecutor() => executor;
 
+  /// {@template jetleaf_repository_set_executor}
   /// Sets the [RepositoryExecutor] used to perform repository operations.
+  ///
+  /// Passing `null` detaches the executor, so later queries return neutral
+  /// values. The value is not validated; the assignment affects subsequent
+  /// calls only.
+  /// {@endtemplate}
   void setExecutor(RepositoryExecutor? executor) {
     this.executor = executor;
   }
 
-  /// Executes a query returning a single result of type [U].
+  /// {@template jetleaf_repository_query}
+  /// Executes the current repository invocation and returns one result.
+  ///
+  /// ### Type parameters
+  /// - [U]: the expected result type. The executor casts to it, so a mismatch
+  ///   surfaces as a cast error.
+  ///
+  /// ### Returns
+  /// The single result, or `null` when no executor is attached, no invocation
+  /// is bound, or nothing matched. It never throws for absence.
+  ///
+  /// ### Example
+  /// ```dart
+  /// Future<User?> findByEmail(String email) async => query();
+  /// ```
+  /// {@endtemplate}
   Future<U?> query<U>() async {
     final activeExecutor = getExecutor();
     if (activeExecutor == null) {
@@ -87,7 +153,18 @@ abstract class Repository<T, ID> {
     return activeExecutor.execute<U>(this);
   }
 
-  /// Executes a query returning multiple results as an [Iterable] of [U].
+  /// {@template jetleaf_repository_query_iterable}
+  /// Executes the current repository invocation and returns multiple results.
+  ///
+  /// It backs [queryList] and [querySet].
+  ///
+  /// ### Type parameters
+  /// - [U]: the element type.
+  ///
+  /// ### Returns
+  /// An iterable of results, empty when no executor is attached, no invocation
+  /// is bound, or nothing matched.
+  /// {@endtemplate}
   Future<Iterable<U>> queryIterable<U>() async {
     final activeExecutor = getExecutor();
     if (activeExecutor == null) {
@@ -96,34 +173,73 @@ abstract class Repository<T, ID> {
     return activeExecutor.executeIterable<U>(this);
   }
 
-  /// Executes a query returning results as a [List] of [U].
+  /// {@template jetleaf_repository_query_list}
+  /// Executes the current invocation and collects the results into a [List].
+  ///
+  /// ### Returns
+  /// A new list built from [queryIterable]; empty when nothing matched.
+  /// {@endtemplate}
   Future<List<U>> queryList<U>() async => List.from(await queryIterable<U>());
 
-  /// Executes a query returning results as a [Set] of [U].
+  /// {@template jetleaf_repository_query_set}
+  /// Executes the current invocation and collects the results into a [Set].
+  ///
+  /// ### Returns
+  /// A new set built from [queryIterable]; duplicates are removed and order
+  /// is not preserved.
+  /// {@endtemplate}
   Future<Set<U>> querySet<U>() async => Set.from(await queryIterable<U>());
 
+  /// {@template jetleaf_repository_create_page}
   /// Creates a strongly typed [Page] for this repository's entity type.
   ///
   /// The proxy engine runs with erased metadata and can only build a
   /// `SimplePage<dynamic>`. This method is declared on `Repository<T, ID>` and
   /// is invoked on an instance whose type arguments are reified (for example
   /// `JetleafRepository<Account, String>`), so the page it constructs is a real
-  /// `Page<T>`.
+  /// `Page<T>`. It is used as the page factory of the executor.
   ///
-  /// [rows] are raw mapped entities, [pageable] is the request metadata and
-  /// [total] is the total number of matching rows.
+  /// ### Parameters
+  /// - [rows]: raw mapped entities.
+  /// - [pageable]: the request metadata.
+  /// - [total]: the total number of matching rows.
+  ///
+  /// ### Returns
+  /// A [SimplePage] of [T] over a fixed-length copy of [rows].
+  ///
+  /// ### Throws
+  /// A cast error if a row is not a [T].
+  /// {@endtemplate}
   Page<T> createPage(Iterable<dynamic> rows, Pageable pageable, int total) =>
       SimplePage<T>(rows.cast<T>().toList(growable: false), pageable, total);
 
+  /// {@template jetleaf_repository_get_dart_type}
   /// Returns the [Class] representing the entity type [T].
+  ///
+  /// It relies on the instance being reified, so `Class<T>()` carries the real
+  /// entity type rather than `dynamic`. Use it for registry lookups and generic
+  /// inference.
+  /// {@endtemplate}
   Class<T> getDartType() => Class<T>();
 
+  /// {@template jetleaf_repository_get_id_type}
   /// Returns the [Class] representing the ID type [ID].
+  ///
+  /// The mirror-free counterpart of [getId], used where a `Class` is required.
+  /// {@endtemplate}
   Class<ID> getIdType() => Class<ID>();
 
+  /// {@template jetleaf_repository_get_type}
   /// Returns the Dart runtime [Type] of the entity [T].
+  ///
+  /// The repository factory uses it to resolve metadata and to key its cache.
+  /// {@endtemplate}
   Type getType() => T;
 
+  /// {@template jetleaf_repository_get_id}
   /// Returns the Dart runtime [Type] of the entity identifier [ID].
+  ///
+  /// It is informational: the identifier type does not select the dialect.
+  /// {@endtemplate}
   Type getId() => ID;
 }

@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
 import '../../../dialect/sql_dialect.dart';
-import '../../../exception/data_access_exception.dart';
+import '../../../exception/migration_exception.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
 import '../../resource/migration_resource_loader.dart';

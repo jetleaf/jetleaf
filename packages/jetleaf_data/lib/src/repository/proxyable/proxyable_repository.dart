@@ -5,7 +5,8 @@ import '../../dialect/document_dialect.dart';
 import '../../dialect/sql_dialect.dart';
 import '../../driver/database_client.dart';
 import '../../driver/entity_row_mapper.dart';
-import '../../exception/data_access_exception.dart';
+import '../../exception/result_exception.dart';
+import '../../exception/mapping_exception.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../paging/page.dart';
 import '../../paging/page_request.dart';
@@ -16,7 +17,7 @@ import '../../query/parameter_binder.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
 import '../../query/query_method.dart';
-import '../../transaction/zone_transaction_holder.dart';
+import '../../transaction/holder/zone_transaction_holder.dart';
 import '../core/simple_jetleaf_repository.dart';
 import '../query_lookup_strategy.dart';
 
@@ -521,7 +522,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// Inside a transaction it is the zone-bound [PooledConnection], so every
   /// statement joins the same transaction. Outside one it is the fallback
   /// [_client].
-  DatabaseClient _getAmbientClient() => ZoneTransactionHolder.getCurrent()?.getConnection() ?? _client;
+  DatabaseClient _getAmbientClient() => ZoneTransactionHolder.getCurrent()?.getResourceOrNull()?.getClient() ?? _client;
 
   // =========================================================================
   // Declared queries (@Query)

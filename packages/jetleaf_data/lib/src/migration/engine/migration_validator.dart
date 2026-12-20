@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 import '../checksum/migration_checksum.dart';
 import '../core/migration.dart';
 import '../core/migration_models.dart';

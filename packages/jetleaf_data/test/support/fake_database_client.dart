@@ -30,7 +30,7 @@ typedef StatementHandler = QueryResult? Function(
 );
 
 /// A fake [DatabaseClient] for unit tests.
-final class FakeDatabaseClient extends DatabaseClient {
+class FakeDatabaseClient extends DatabaseClient {
   /// Every statement executed, in order.
   final List<RecordedStatement> recorded = [];
 

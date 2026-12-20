@@ -43,6 +43,13 @@ export 'annotation.dart';
 // Exceptions
 // =========================================================================
 export 'src/exception/data_access_exception.dart';
+export 'src/exception/constraint_exception.dart';
+export 'src/exception/concurrency_exception.dart';
+export 'src/exception/result_exception.dart';
+export 'src/exception/resource_exception.dart';
+export 'src/exception/transaction_exception.dart';
+export 'src/exception/mapping_exception.dart';
+export 'src/exception/migration_exception.dart';
 
 // =========================================================================
 // Core repository infrastructure & events

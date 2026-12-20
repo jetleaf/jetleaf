@@ -122,7 +122,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   /// [PooledConnection] bound to the current zone, so every statement joins
   /// the same transaction. Outside one, this is the fallback client from
   /// [getClient].
-  DatabaseClient getActiveClient() => ZoneTransactionHolder.getCurrent()?.getConnection() ?? _client;
+  DatabaseClient getActiveClient() => ZoneTransactionHolder.getCurrent()?.getResourceOrNull()?.getClient() ?? _client;
 
   /// Returns the Dart type of the entity's identifier column.
   ///

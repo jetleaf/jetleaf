@@ -15,7 +15,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import 'dart:convert';
 
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 import '../naming/migration_naming_strategy.dart';
 import '../resource/migration_resource_loader.dart';
 import 'migration_source.dart';

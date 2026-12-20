@@ -16,7 +16,7 @@ import 'dart:convert';
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 
 /// {@template jetleaf_migration_resource_loader}
 /// A pluggable source of migration resources: SQL scripts, callbacks and

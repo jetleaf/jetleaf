@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../annotation/transactional.dart';
 import 'query_result.dart';
 
 /// {@template jetleaf_database_client}
@@ -96,6 +97,38 @@ abstract class DatabaseClient {
 
   /// Configures whether the current transaction or session is read-only.
   Future<void> setReadOnly(bool readOnly) async {}
+
+  /// Returns `true` if this client can change the transaction isolation level.
+  bool supportsIsolationLevels() => false;
+
+  /// Applies [isolation] to the current transaction.
+  ///
+  /// Drivers that cannot honor isolation levels leave
+  /// [supportsIsolationLevels] `false` and this method throws, so a requested
+  /// level is never silently ignored.
+  Future<void> setIsolationLevel(Isolation isolation) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support transaction isolation levels',
+    );
+  }
+
+  /// Returns `true` if this client supports SQL savepoints.
+  bool supportsSavepoints() => false;
+
+  /// Creates a savepoint named [name].
+  Future<void> createSavepoint(String name) {
+    throw UnsupportedOperationException('$runtimeType does not support savepoints');
+  }
+
+  /// Rolls back to the savepoint named [name].
+  Future<void> rollbackToSavepoint(String name) {
+    throw UnsupportedOperationException('$runtimeType does not support savepoints');
+  }
+
+  /// Releases the savepoint named [name].
+  Future<void> releaseSavepoint(String name) {
+    throw UnsupportedOperationException('$runtimeType does not support savepoints');
+  }
 
   /// Returns the last auto-generated integer primary key produced on this
   /// connection, or `null` if not applicable.

@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../exception/data_access_exception.dart';
+import '../exception/mapping_exception.dart';
 import '../mapping/default_entity_metadata_registry.dart';
 import '../mapping/entity_metadata.dart';
 import '../mapping/relationship_metadata.dart';

@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/query.dart';
-import '../exception/data_access_exception.dart';
+import '../exception/mapping_exception.dart';
 import '../mapping/type_converter_registry.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';

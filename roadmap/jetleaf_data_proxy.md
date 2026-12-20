@@ -550,7 +550,7 @@ These decisions require prototypes or evidence, and must be closed before the co
 | Build-time query validation | Implemented | `PartTree` name resolver + analyzer metadata; `JDR101`/`JDR102` |
 | Nested relationship paths | Verified | `findByAddressCity` generates a join and hydrates |
 | `@Primary` | Verified | Two candidates; the generated `@Primary` pod wins |
-| `@Profile` | Partial | Annotation propagated, but AOT conditional-pod registration excludes it |
+| `@Profile` | Partial | Generator emits a profile guard; activation is blocked because AOT pods register during bootstrap, before active profiles are available |
 | Publishing | Not ready | Needs the remaining items below |
 
 ### Remaining before a stable release

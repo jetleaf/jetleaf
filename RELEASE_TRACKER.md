@@ -52,7 +52,7 @@ Pending changes per package. Update the package's `CHANGELOG.md` and bump its ve
 
 ## jetleaf_data (2.2.0) - after jetleaf_core
 
-The repository entry points were moved and renamed. That is breaking for importers, so consider a major bump. The migration subsystem was also reshaped around an engine hierarchy and concept-named folders: `MigrationEngine` is now an interface, `MigrationEvent` was renamed, and `DdlAutoMode` gained a value. Treat the release as major if importers touch those symbols.
+The repository entry points were moved and renamed. That is breaking for importers, so consider a major bump. The migration subsystem was also reshaped around an engine hierarchy and concept-named folders: `MigrationEngine` is now an interface, `MigrationEvent` was renamed, and `DdlAutoMode` gained a value. The transaction layer gained a manager hierarchy and new status capabilities, and `Isolation`/`Propagation` gained values. Treat the release as major if importers touch those symbols.
 
 ### Added
 
@@ -76,6 +76,14 @@ The repository entry points were moved and renamed. That is breaking for importe
 - `SqlDialect` DDL helpers: `buildColumnType`, `buildDropColumnQuery`, `buildRenameColumnQuery`, `buildAlterColumnTypeQuery`, `buildAlterColumnNullabilityQuery` and `buildDropIndexQuery`.
 - `Migration` gains `down`, `getType`, `getId`, `getDescription`, `checksumPayload`, `isRepeatable` and `isTransactional`; `SqlMigration` gains undo statements and a migration type.
 - Tests for the migration subsystem: engine operations, generation, file discovery, SQL initialization and legacy runner compatibility.
+- A transaction manager hierarchy under `src/transaction/manager/`: `PlatformTransactionManager`, `AbstractPlatformTransactionManager` (propagation, suspension, completion, timeout, global rollback and synchronization) and `DataSourceTransactionManager` (pooled-connection resource only).
+- `TransactionResource`/`PooledConnectionTransactionResource`, a standalone `TransactionContext`, and `TransactionSynchronization`/`TransactionSynchronizationManager` completion callbacks.
+- `TransactionTemplate` for programmatic transactions and a `TransactionInterceptor` contract with `TransactionalMethodInterceptor` as its default.
+- `Propagation.nested` with savepoint support and `Isolation.defaultIsolation`.
+- Driver capabilities for isolation levels and savepoints on `DatabaseClient`/`PooledConnection`.
+- `UnexpectedRollbackException` and `TransactionTimedOutException`.
+- A `PlatformTransactionManager` pod registered from an available `ConnectionFactory`.
+- Transaction tests for propagation, global rollback, nested transactions, isolation, timeout, synchronization and `TransactionTemplate`.
 
 ### Changed
 
@@ -92,6 +100,12 @@ The repository entry points were moved and renamed. That is breaking for importe
 - `DynamicRepositoryProxy` was replaced by `ProxyableRepository`.
 - The public barrel was updated for the new paths.
 - Entity metadata registry, repository context and the data exceptions were aligned with the new repository model.
+- The transaction package was reorganized into `definition/`, `status/`, `manager/`, `interceptor/`, `holder/` and `support/`.
+- `TransactionContext` moved out of `transaction_status.dart` and now holds a `TransactionResource` instead of a `PooledConnection`.
+- `TransactionStatus` gained `isNestedTransaction`, `hasSavepoint`, `getSavepointName`, `markCompleted`, `isReadOnly` and `getSuspendedResources`.
+- `DefaultTransactionDefinition` and `@Transactional` now default to `Isolation.defaultIsolation` instead of `readCommitted`.
+- `TransactionalMethodInterceptor` is the default `TransactionInterceptor` and is registered with `@ConditionalOnMissingPod`.
+- The single data-access exception file was split into concern-grouped files under `src/exception/` (`constraint`, `concurrency`, `result`, `resource`, `transaction`, `mapping`, `migration`), with the public barrel re-exporting all of them.
 
 ### Fixed
 
@@ -99,6 +113,10 @@ The repository entry points were moved and renamed. That is breaking for importe
 - Failed migrations are recorded in the schema history instead of only throwing.
 - Document-store history records complete rows (`type`, `installed_by`, `execution_time`, `success`), and SQL history tolerates legacy four-column tables.
 - Repeatable migrations rerun only when their checksum changes.
+- A rollback-only participant no longer lets the outer transaction "commit" silently: the outer commit throws `UnexpectedRollbackException`.
+- Transaction completion no longer casts to `DefaultTransactionStatus`, and a status cannot complete twice.
+- Transaction timeouts are enforced, and a requested isolation level is applied or fails loudly instead of being ignored.
+- `requiresNew` fails fast with a clear error when the pool has only one connection.
 
 ## jetleaf (2.1.2) - after the packages above
 

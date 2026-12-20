@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../../exception/data_access_exception.dart';
+import '../../exception/migration_exception.dart';
 
 /// {@template jetleaf_placeholder_replacer}
 /// Substitutes `${...}` placeholders in migration scripts before they run.

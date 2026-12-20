@@ -18,9 +18,9 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../driver/connection_factory.dart';
-import '../transaction/data_source_transaction_manager.dart';
-import '../transaction/platform_transaction_manager.dart';
-import '../transaction/transaction_interceptor.dart';
+import '../transaction/manager/data_source_transaction_manager.dart';
+import '../transaction/manager/platform_transaction_manager.dart';
+import '../transaction/interceptor/transaction_interceptor.dart';
 
 /// {@template jetleaf_transaction_manager_binder}
 /// Infrastructure pod that activates the [TransactionalMethodInterceptor].
@@ -72,8 +72,8 @@ final class TransactionManagerBinder with EqualsAndHashCode implements Applicati
       return;
     }
 
-    if (await context.containsType(TransactionalMethodInterceptor.CLASS)) {
-      final interceptor = await context.get(TransactionalMethodInterceptor.CLASS);
+    if (await context.containsType(TransactionInterceptor.CLASS)) {
+      final interceptor = await context.get(TransactionInterceptor.CLASS);
       interceptor.bind(manager);
     }
   }
