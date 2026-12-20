@@ -18,7 +18,7 @@ import '../../../dialect/base/database_dialect.dart';
 import '../../../driver/pool/connection_factory.dart';
 import '../../../driver/client/database_client.dart';
 import '../../../mapping/entity_metadata_registry.dart';
-import './schema_synchronizer.dart';
+import 'schema_synchronizer.dart';
 
 /// {@template jetleaf_schema_synchronizer_factory}
 /// Builds the [SchemaSynchronizer] a repository context uses to align

@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './page.dart';
-import './pageable.dart';
+import 'page.dart';
+import 'pageable.dart';
 
 /// {@template simple_page}
 /// The concrete [Page] implementation: a page of elements plus a total count.

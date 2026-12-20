@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
 import '../../driver/client/pooled_connection.dart';
-import './transaction_resource.dart';
+import 'transaction_resource.dart';
 
 /// {@template jetleaf_pooled_connection_transaction_resource}
 /// [TransactionResource] backed by a leased [PooledConnection].

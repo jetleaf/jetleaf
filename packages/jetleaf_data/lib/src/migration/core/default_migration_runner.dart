@@ -35,10 +35,10 @@ import '../operations/migration_operations_factory.dart';
 import '../resolver/default_migration_resolver.dart';
 import '../resolver/migration_resolver.dart';
 import '../source/list_migration_source.dart';
-import './migration.dart';
-import './migration_models.dart';
-import './migration_runner.dart';
-import './migration_version.dart';
+import 'migration.dart';
+import 'migration_models.dart';
+import 'migration_runner.dart';
+import 'migration_version.dart';
 
 /// {@template jetleaf_default_migration_runner}
 /// The default [MigrationRunner], backed by [DefaultMigrationEngine].

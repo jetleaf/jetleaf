@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './default_entity_metadata_registry.dart';
-import './entity_metadata.dart';
-import './naming_strategy.dart';
+import 'default_entity_metadata_registry.dart';
+import 'entity_metadata.dart';
+import 'naming_strategy.dart';
 
 /// {@template jetleaf_entity_metadata_registry}
 /// Read-only registry contract for looking up [EntityMetadata] descriptors by

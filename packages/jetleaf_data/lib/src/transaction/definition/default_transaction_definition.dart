@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import './transaction_definition.dart';
+import 'transaction_definition.dart';
 
 /// {@template jetleaf_default_transaction_definition}
 /// Immutable value-object implementation of [TransactionDefinition].

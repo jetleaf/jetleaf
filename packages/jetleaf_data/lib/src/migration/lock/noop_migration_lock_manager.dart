@@ -13,7 +13,7 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './migration_lock_manager.dart';
+import 'migration_lock_manager.dart';
 
 /// {@template jetleaf_noop_migration_lock_manager}
 /// [MigrationLockManager] that never blocks, for single-instance or

@@ -16,7 +16,7 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../core/repository_definition.dart';
+import '../core/definition/repository_definition.dart';
 
 /// {@template jetleaf_repository_event}
 /// The base of repository-related application events.

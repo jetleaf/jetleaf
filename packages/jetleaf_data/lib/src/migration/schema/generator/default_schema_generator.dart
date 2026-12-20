@@ -18,7 +18,7 @@ import '../../../dialect/base/database_dialect.dart';
 import '../../../mapping/default_entity_metadata_registry.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
-import './schema_generator.dart';
+import 'schema_generator.dart';
 
 /// {@template jetleaf_default_schema_generator}
 /// Default [SchemaGenerator] backed by a [DatabaseDialect] and an

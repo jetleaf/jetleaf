@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './pageable.dart';
-import './sort.dart';
+import 'pageable.dart';
+import 'sort.dart';
 
 /// {@template unpaged}
 /// Represents an **unpaged pagination request**, i.e., a sentinel object

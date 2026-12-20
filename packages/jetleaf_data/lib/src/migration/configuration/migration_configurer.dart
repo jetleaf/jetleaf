@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './migration_customization.dart';
-import './migration_properties.dart';
+import 'migration_customization.dart';
+import 'migration_properties.dart';
 
 /// {@template jetleaf_migration_configurer}
 /// Hook for customizing the migration engine before it is created.

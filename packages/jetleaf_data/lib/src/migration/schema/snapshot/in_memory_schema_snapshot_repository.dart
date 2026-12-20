@@ -13,8 +13,8 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './schema_snapshot.dart';
-import './schema_snapshot_repository.dart';
+import 'schema_snapshot.dart';
+import 'schema_snapshot_repository.dart';
 
 /// {@template jetleaf_in_memory_schema_snapshot_repository}
 /// Process-local [SchemaSnapshotRepository] backed by a single nullable field.

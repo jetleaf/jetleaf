@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './connection_pool.dart';
+import 'connection_pool.dart';
 import '../client/database_client.dart';
-import './default_connection_pool.dart';
+import 'default_connection_pool.dart';
 
 /// {@template jetleaf_connection_pool_factory}
 /// Creates [ConnectionPool]s from a client factory.

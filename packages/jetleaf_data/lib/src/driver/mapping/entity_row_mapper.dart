@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/type_converter_registry.dart';
-import './row_mapper.dart';
+import 'row_mapper.dart';
 
 /// {@template jetleaf_entity_row_mapper}
 /// Reflective [RowMapper] that hydrates `@Entity` instances of type [T] using

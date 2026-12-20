@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/sql_dialect.dart';
 import '../sql/abstract_sql_dialect.dart';
-import './postgres_type_mapper.dart';
+import 'postgres_type_mapper.dart';
 import '../../mapping/entity_metadata.dart';
 
 /// {@template jetleaf_postgres_dialect}

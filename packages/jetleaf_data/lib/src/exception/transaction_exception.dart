@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './data_access_exception.dart';
+import 'data_access_exception.dart';
 
 /// {@template jetleaf_transaction_exception}
 /// The base class for transaction management failures.

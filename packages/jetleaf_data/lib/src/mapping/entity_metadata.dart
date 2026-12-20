@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './column_metadata.dart';
-import './relationship_metadata.dart';
+import 'column_metadata.dart';
+import 'relationship_metadata.dart';
 
 /// {@template jetleaf_entity_index}
 /// Immutable metadata descriptor representing a **physical database index**

@@ -18,7 +18,7 @@ import 'dart:convert';
 import '../../exception/migration_exception.dart';
 import '../naming/migration_naming_strategy.dart';
 import '../resource/migration_resource_loader.dart';
-import './migration_source.dart';
+import 'migration_source.dart';
 import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../core/migration_version.dart';

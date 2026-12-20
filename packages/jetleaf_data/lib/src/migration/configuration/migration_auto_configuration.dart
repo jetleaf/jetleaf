@@ -22,6 +22,7 @@ import '../../mapping/entity_metadata_registry.dart';
 import '../core/default_migration_runner.dart';
 import '../core/migration_runner.dart';
 import '../schema/generator/default_schema_generator.dart';
+import '../schema/synchronizer/schema_synchronization_participant.dart';
 import '../schema/synchronizer/schema_synchronizer_factory.dart';
 import '../schema/generator/schema_generator.dart';
 
@@ -32,7 +33,7 @@ import '../operations/migration_operations_factory.dart';
 import '../resolver/migration_resolver.dart';
 import '../resource/migration_resource_loader.dart';
 import '../strategy/migration_strategy.dart';
-import './migration_initializer.dart';
+import 'migration_initializer.dart';
 import '../operations/client_migration_operations_factory.dart';
 import '../engine/default_migration_engine_factory.dart';
 import '../naming/default_migration_naming_strategy.dart';
@@ -42,7 +43,7 @@ import '../resource/asset_migration_resource_loader.dart';
 import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
-import './migration_properties.dart';
+import 'migration_properties.dart';
 import '../schema/script/default_migration_script_writer.dart';
 import '../schema/diff/default_schema_differ.dart';
 import '../schema/snapshot/file_schema_snapshot_repository.dart';
@@ -50,6 +51,7 @@ import '../schema/script/migration_script_writer.dart';
 import '../schema/diff/schema_differ.dart';
 import '../schema/snapshot/schema_snapshot_repository.dart';
 import '../sql/sql_init_properties.dart';
+import 'migration_repository_context_participant.dart';
 
 /// {@template jetleaf_migration_auto_configuration}
 /// Auto-configuration for the migration subsystem.
@@ -181,6 +183,12 @@ final class MigrationAutoConfiguration {
   /// Resolve it by name when injecting, or register a pod with this name to
   /// replace the default.
   static const String SCHEMA_SYNCHRONIZER_FACTORY_POD_NAME = 'jetleaf.data.schemaSynchronizerFactory';
+
+  /// Pod name of the migration lifecycle participant.
+  static const String MIGRATION_CONTEXT_PARTICIPANT_POD_NAME = 'jetleaf.data.migration.repositoryContextParticipant';
+
+  /// Pod name of the schema synchronization participant.
+  static const String SCHEMA_SYNC_PARTICIPANT_POD_NAME = 'jetleaf.data.schemaSynchronizationParticipant';
 
   /// Pod name of the migration runner.
   ///
@@ -427,6 +435,20 @@ final class MigrationAutoConfiguration {
   @Pod(value: SQL_INIT_PROPERTIES_POD_NAME)
   @ConditionalOnMissingPod(values: [SqlInitProperties])
   SqlInitProperties sqlInitProperties() => SqlInitProperties();
+
+  /// Registers the migration lifecycle participant.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: MIGRATION_CONTEXT_PARTICIPANT_POD_NAME)
+  @ConditionalOnMissingPod(values: [MigrationRepositoryContextParticipant])
+  MigrationRepositoryContextParticipant migrationRepositoryContextParticipant() =>
+      MigrationRepositoryContextParticipant();
+
+  /// Registers the schema synchronization participant.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: SCHEMA_SYNC_PARTICIPANT_POD_NAME)
+  @ConditionalOnMissingPod(values: [SchemaSynchronizationParticipant])
+  SchemaSynchronizationParticipant schemaSynchronizationParticipant() =>
+      SchemaSynchronizationParticipant();
 
   /// Registers the lifecycle initializer.
   ///

@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import './migration.dart';
+import 'migration.dart';
 
 /// {@template jetleaf_migration_type}
 /// Classifies a migration by the role it plays in the schema history.

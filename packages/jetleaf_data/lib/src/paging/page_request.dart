@@ -12,9 +12,9 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './abstract_page_request.dart';
-import './pageable.dart';
-import './sort.dart';
+import 'abstract_page_request.dart';
+import 'pageable.dart';
+import 'sort.dart';
 
 /// {@template page_request}
 /// Represents a concrete, paged request with page number, page size, and optional [Sort].

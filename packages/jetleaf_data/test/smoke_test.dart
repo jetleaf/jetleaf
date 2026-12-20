@@ -8,8 +8,8 @@ import 'package:test/test.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
 
-import './support/ensure_registry.dart';
-import './support/test_entities.dart';
+import 'support/ensure_registry.dart';
+import 'support/test_entities.dart';
 
 void main() {
   setUpAll(ensureAotRegistered);

@@ -23,7 +23,7 @@ import '../status/default_transaction_status.dart';
 import '../status/transaction_context.dart';
 import '../status/transaction_status.dart';
 import '../support/transaction_synchronization.dart';
-import './platform_transaction_manager.dart';
+import 'platform_transaction_manager.dart';
 
 /// {@template jetleaf_abstract_platform_transaction_manager}
 /// Template implementation of [PlatformTransactionManager].

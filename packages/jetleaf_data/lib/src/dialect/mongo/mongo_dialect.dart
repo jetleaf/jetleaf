@@ -27,7 +27,7 @@ import '../../query/query_criteria.dart';
 import '../base/database_dialect.dart';
 import '../base/document_dialect.dart';
 import '../document/abstract_document_dialect.dart';
-import './mongo_type_mapper.dart';
+import 'mongo_type_mapper.dart';
 
 /// {@template jetleaf_mongo_dialect}
 /// MongoDB implementation of [DocumentDialect] translating `QueryCriteria`

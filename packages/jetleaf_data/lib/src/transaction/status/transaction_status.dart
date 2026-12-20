@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../definition/transaction_definition.dart';
-import './transaction_context.dart';
+import 'transaction_context.dart';
 
 /// {@template jetleaf_transaction_status_type}
 /// Runtime status handle for one participant in a transaction.

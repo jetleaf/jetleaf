@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './page_request.dart';
-import './pageable.dart';
-import './sort.dart';
+import 'page_request.dart';
+import 'pageable.dart';
+import 'sort.dart';
 
 /// {@template slice}
 /// Represents a **slice of a paginated dataset**, containing a subset of items

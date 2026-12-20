@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './default_type_converter_registry.dart';
-import './type_converter.dart';
+import 'default_type_converter_registry.dart';
+import 'type_converter.dart';
 
 /// {@template jetleaf_type_converter_registry}
 /// Read-only registry contract for resolving [TypeConverter] instances and

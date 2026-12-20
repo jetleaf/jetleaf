@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './data_access_exception.dart';
+import 'data_access_exception.dart';
 
 /// {@template jetleaf_optimistic_lock_exception}
 /// A versioned write lost a race with another writer.

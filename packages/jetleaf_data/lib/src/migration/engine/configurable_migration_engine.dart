@@ -13,9 +13,9 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../core/migration_models.dart';
-import './migration_executor_engine.dart';
-import './migration_generation_engine.dart';
-import './migration_maintenance_engine.dart';
+import 'migration_executor_engine.dart';
+import 'migration_generation_engine.dart';
+import 'migration_maintenance_engine.dart';
 
 /// {@template jetleaf_configurable_migration_engine}
 /// The fully capable engine contract.

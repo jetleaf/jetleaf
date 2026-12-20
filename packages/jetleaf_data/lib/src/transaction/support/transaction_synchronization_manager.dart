@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../holder/zone_transaction_holder.dart';
-import './transaction_synchronization.dart';
+import 'transaction_synchronization.dart';
 
 /// {@template jetleaf_transaction_synchronization_manager}
 /// Zone-scoped access to the current transaction's completion callbacks.

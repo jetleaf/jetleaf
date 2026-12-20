@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import './pageable.dart';
-import './simple_page.dart';
-import './sliced_chunk.dart';
+import 'pageable.dart';
+import 'simple_page.dart';
+import 'sliced_chunk.dart';
 
 /// {@template page}
 /// A full page of a paginated result set.

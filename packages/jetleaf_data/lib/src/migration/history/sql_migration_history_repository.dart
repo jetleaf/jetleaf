@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../dialect/base/sql_dialect.dart';
 import '../../driver/client/database_client.dart';
-import './migration_history_repository.dart';
+import 'migration_history_repository.dart';
 import '../core/migration_models.dart';
 
 /// {@template jetleaf_sql_migration_history_repository}

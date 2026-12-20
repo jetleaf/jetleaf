@@ -19,8 +19,8 @@ import '../exception/mapping_exception.dart';
 import '../mapping/type_converter_registry.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
-import './part.dart';
-import './part_tree.dart';
+import 'part.dart';
+import 'part_tree.dart';
 
 /// {@template jetleaf_bound_parameters}
 /// The bound arguments for one repository query execution.

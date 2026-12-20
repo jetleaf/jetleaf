@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../mapping/entity_metadata.dart';
 import '../paging/sort.dart';
-import './part_tree.dart';
+import 'part_tree.dart';
 
 /// {@template jetleaf_query_type}
 /// The statement kind of a [QueryCriteria].

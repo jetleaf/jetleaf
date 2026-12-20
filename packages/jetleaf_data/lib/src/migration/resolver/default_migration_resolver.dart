@@ -13,7 +13,7 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import './migration_resolver.dart';
+import 'migration_resolver.dart';
 import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';

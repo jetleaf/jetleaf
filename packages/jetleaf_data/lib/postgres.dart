@@ -27,6 +27,6 @@
 /// ```
 library;
 
-export './sql.dart';
-export './src/dialect/postgres/postgres_dialect.dart';
-export './src/dialect/postgres/postgres_type_mapper.dart';
+export 'sql.dart';
+export 'src/dialect/postgres/postgres_dialect.dart';
+export 'src/dialect/postgres/postgres_type_mapper.dart';

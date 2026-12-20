@@ -20,7 +20,7 @@ import '../definition/transaction_definition.dart';
 import '../holder/zone_transaction_holder.dart';
 import '../status/transaction_context.dart';
 import '../support/pooled_connection_transaction_resource.dart';
-import './abstract_platform_transaction_manager.dart';
+import 'abstract_platform_transaction_manager.dart';
 
 /// {@template jetleaf_data_source_transaction_manager_async_pool_connector}
 /// Callback invoked with a freshly leased connection before its transaction

@@ -20,11 +20,11 @@ import '../annotation/id.dart';
 import '../annotation/index.dart';
 import '../annotation/relationships.dart';
 import '../exception/mapping_exception.dart';
-import './column_metadata.dart';
-import './entity_metadata.dart';
-import './entity_metadata_registry.dart';
-import './naming_strategy.dart';
-import './relationship_metadata.dart';
+import 'column_metadata.dart';
+import 'entity_metadata.dart';
+import 'entity_metadata_registry.dart';
+import 'naming_strategy.dart';
+import 'relationship_metadata.dart';
 
 /// {@template jetleaf_entity_metadata_builder}
 /// Reflective builder that constructs [EntityMetadata] descriptors from

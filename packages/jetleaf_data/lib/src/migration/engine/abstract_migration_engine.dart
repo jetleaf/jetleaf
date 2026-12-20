@@ -40,7 +40,7 @@ import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
 import '../schema/migration/entity_migration_generator.dart';
-import './configurable_migration_engine.dart';
+import 'configurable_migration_engine.dart';
 import '../history/historical_migration.dart';
 import '../helpers/migration_ignore_pattern.dart';
 import '../helpers/migration_version_support.dart';

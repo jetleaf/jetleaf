@@ -27,6 +27,6 @@
 /// ```
 library;
 
-export './sql.dart';
-export './src/dialect/sqlite/sqlite_dialect.dart';
-export './src/dialect/sqlite/sqlite_type_mapper.dart';
+export 'sql.dart';
+export 'src/dialect/sqlite/sqlite_dialect.dart';
+export 'src/dialect/sqlite/sqlite_type_mapper.dart';

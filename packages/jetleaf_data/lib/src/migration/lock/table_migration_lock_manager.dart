@@ -15,7 +15,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../dialect/base/sql_dialect.dart';
 import '../../driver/client/database_client.dart';
-import './migration_lock_manager.dart';
+import 'migration_lock_manager.dart';
 
 /// {@template jetleaf_table_migration_lock_manager}
 /// [MigrationLockManager] backed by a single-row lock table.

@@ -19,7 +19,7 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../exception/resource_exception.dart';
-import './connection_pool.dart';
+import 'connection_pool.dart';
 import '../client/database_client.dart';
 import '../client/pooled_connection.dart';
 

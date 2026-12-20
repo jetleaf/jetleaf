@@ -18,7 +18,7 @@ import '../../mapping/column_metadata.dart';
 import '../../mapping/entity_metadata.dart';
 import '../base/sql_dialect.dart';
 import '../sql/abstract_sql_dialect.dart';
-import './mysql_type_mapper.dart';
+import 'mysql_type_mapper.dart';
 
 /// {@template jetleaf_mysql_dialect}
 /// MySQL and MariaDB implementation of [SqlDialect].

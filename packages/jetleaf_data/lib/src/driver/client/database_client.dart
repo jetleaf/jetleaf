@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import './query_result.dart';
+import 'query_result.dart';
 
 /// {@template jetleaf_sql_capable_client}
 /// Capability contract for clients that execute SQL statements.

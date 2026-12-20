@@ -63,7 +63,6 @@ final class RenderedQuery with EqualsAndHashCode {
   /// [_document]. Exposed by [getSql] and returned by `toString`.
   /// {@endtemplate}
   final String _sql;
-
   /// {@template jetleaf_rendered_query_parameters_field}
   /// The ordered positional bind values for the statement.
   ///
@@ -72,7 +71,6 @@ final class RenderedQuery with EqualsAndHashCode {
   /// counted by [hasParameters].
   /// {@endtemplate}
   final List<Object?> _parameters;
-
   /// {@template jetleaf_rendered_query_document_field}
   /// The rendered document filter or update, or `null` for relational output.
   ///

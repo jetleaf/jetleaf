@@ -19,7 +19,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import '../../annotation/entity.dart';
+import '../../mapping/entity_type_discoverer.dart';
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/base/sql_dialect.dart';
 import '../../dialect/registry/default_dialect_registry.dart';
@@ -30,7 +30,7 @@ import '../../exception/migration_exception.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../callback/migration_callback.dart';
 import '../checksum/migration_checksum.dart';
-import './migration_configurer.dart';
+import 'migration_configurer.dart';
 import '../engine/migration_engine_factory.dart';
 import '../history/migration_history_repository.dart';
 import '../lock/migration_lock_manager.dart';
@@ -57,9 +57,9 @@ import '../source/pod_migration_source.dart';
 import '../history/sql_migration_history_repository.dart';
 import '../lock/table_migration_lock_manager.dart';
 import '../../event/migration_event.dart';
-import './migration_customization.dart';
+import 'migration_customization.dart';
 import '../core/migration_models.dart';
-import './migration_properties.dart';
+import 'migration_properties.dart';
 import '../schema/script/default_migration_script_writer.dart';
 import '../schema/diff/default_schema_differ.dart';
 import '../schema/migration/entity_migration_generator.dart';
@@ -328,7 +328,7 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
         ),
         strategy: await _resolve<MigrationStrategy>(MigrationStrategy.CLASS, DefaultMigrationStrategy.new),
         generator: generator,
-        entityTypeProvider: _discoverEntityTypes,
+        entityTypeProvider: const EntityTypeDiscoverer().discover,
       );
 
       final configurers = (await _podsOf<MigrationConfigurer>(MigrationConfigurer.CLASS)).values.toList()
@@ -410,16 +410,7 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
     return registry.getDefaultDialect();
   }
 
-  Iterable<Type> _discoverEntityTypes() {
-    final types = <Type>[];
-    for (final cls in Runtime.getAllClasses()) {
-      if (cls.getIsAbstract()) continue;
-      if (cls.getAnnotations().any((annotation) => annotation.getType() == Entity)) {
-        types.add(cls.getType());
-      }
-    }
-    return types;
-  }
+
 
   /// Returns the pod for [type], or `null` when none is registered.
   ///

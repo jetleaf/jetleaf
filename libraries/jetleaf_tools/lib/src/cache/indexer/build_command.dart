@@ -16,6 +16,7 @@ import 'file_discovery.dart';
 import '../../aot/aot_proxy_writer.dart';
 import '../../extension/analyzer_service.dart';
 import '../../extension/artifact_sink.dart';
+import '../../extension/build_extension_exception.dart';
 import '../../extension/build_extension_host.dart';
 import '../../extension/build_extension_order_resolver.dart';
 import '../../extension/build_extension_registry.dart';
@@ -24,6 +25,8 @@ import '../../extension/context/build_context_builder.dart';
 import '../../extension/core/build_mode.dart';
 import '../../extension/diagnostic_sink.dart';
 import '../../extension/package_graph_service.dart';
+import '../../extension/project/project_extension_discoverer.dart';
+import '../../extension/project/project_extension_entrypoint_writer.dart';
 import 'package:jetleaf_core/logging.dart';
 
 /// {@macro jetleaf_tools_build_command}
@@ -232,6 +235,33 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
       }
     } finally {
       await analyzerService.dispose();
+    }
+  }
+
+  // 7. Run extensions declared by the project itself. They are compiled into
+  //    a generated entrypoint so project code can be loaded without mirrors.
+  final projectExtensions = const ProjectExtensionDiscoverer().discover(
+    components: components,
+    packageName: packageName,
+  );
+  final entrypoint = await const ProjectExtensionEntrypointWriter().write(
+    projectRoot: projectRoot,
+    extensions: projectExtensions,
+  );
+
+  if (entrypoint != null) {
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['run', entrypoint.path, ...args],
+      workingDirectory: projectRoot.path,
+    );
+    stdout.write(result.stdout);
+    stderr.write(result.stderr);
+
+    if (result.exitCode != 0) {
+      throw BuildExtensionException(
+        'Project build extensions failed with exit code ${result.exitCode}',
+      );
     }
   }
 

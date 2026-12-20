@@ -36,22 +36,22 @@ library;
 
 import 'package:jetleaf_core/lang.dart';
 
-import './src/paging/page.dart';
-import './src/paging/pageable.dart';
-import './src/paging/simple_page.dart';
-import './src/repository/crud_repository.dart';
-import './src/repository/executor/repository_executor.dart';
+import 'src/paging/page.dart';
+import 'src/paging/pageable.dart';
+import 'src/paging/simple_page.dart';
+import 'src/repository/crud_repository.dart';
+import 'src/repository/executor/repository_executor.dart';
 
-export './src/repository/crud_repository.dart';
-export './src/repository/executor/default_repository_executor.dart';
-export './src/repository/generated_repository_descriptor.dart';
-export './src/repository/query_lookup_strategy.dart';
-export './src/repository/jetleaf_repository.dart';
-export './src/repository/paging_and_sort_repository.dart';
-export './src/repository/executor/repository_executor.dart';
-export './src/repository/factory_support/repository_factory_support.dart';
-export './src/repository/proxyable/proxyable_repository.dart';
-export './src/repository/core/simple_jetleaf_repository.dart';
+export 'src/repository/crud_repository.dart';
+export 'src/repository/executor/default_repository_executor.dart';
+export 'src/repository/generated_repository_descriptor.dart';
+export 'src/repository/query_lookup_strategy.dart';
+export 'src/repository/jetleaf_repository.dart';
+export 'src/repository/paging_and_sort_repository.dart';
+export 'src/repository/executor/repository_executor.dart';
+export 'src/repository/factory_support/repository_factory_support.dart';
+export 'src/repository/proxyable/proxyable_repository.dart';
+export 'src/repository/core/simple_jetleaf_repository.dart';
 
 /// {@template jetleaf_repository}
 /// The base of every repository contract.

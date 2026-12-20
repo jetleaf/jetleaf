@@ -16,7 +16,7 @@ import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../../repository.dart';
-import '../../core/zone_repository_invocation_holder.dart';
+import '../../core/zone/zone_repository_invocation_holder.dart';
 import '../../exception/result_exception.dart';
 import '../../paging/page.dart';
 import '../../paging/pageable.dart';

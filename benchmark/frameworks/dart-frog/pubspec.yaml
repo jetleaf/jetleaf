@@ -6,4 +6,3 @@ environment:
 dependencies:
   dart_frog: ^1.2.0
   postgres: ^3.4.0
-
