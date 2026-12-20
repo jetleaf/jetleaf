@@ -17,7 +17,7 @@ import 'dart:io';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import 'migration_resource_loader.dart';
+import './migration_resource_loader.dart';
 
 /// {@template jetleaf_asset_migration_resource_loader}
 /// Read-only [MigrationResourceLoader] that reads migrations through Jetleaf's

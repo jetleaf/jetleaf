@@ -14,10 +14,10 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'entity_metadata.dart';
-import 'entity_metadata_builder.dart';
-import 'entity_metadata_registry.dart';
-import 'naming_strategy.dart';
+import './entity_metadata.dart';
+import './entity_metadata_builder.dart';
+import './entity_metadata_registry.dart';
+import './naming_strategy.dart';
 
 /// {@template jetleaf_default_entity_metadata_registry}
 /// Default synchronized implementation of [ConfigurableEntityMetadataRegistry]

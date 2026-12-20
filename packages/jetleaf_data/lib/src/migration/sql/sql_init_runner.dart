@@ -15,11 +15,11 @@ import 'package:jetleaf_core/lang.dart';
 
 import 'dart:convert';
 
-import '../../dialect/database_dialect.dart';
-import '../../driver/database_client.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../driver/client/database_client.dart';
 import '../resource/migration_resource_loader.dart';
-import 'sql_statement_splitter.dart';
-import 'sql_init_properties.dart';
+import './sql_statement_splitter.dart';
+import './sql_init_properties.dart';
 
 /// {@template jetleaf_sql_init_runner}
 /// Executes the SQL initialization scripts against a [DatabaseClient].

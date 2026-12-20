@@ -13,8 +13,8 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import '../../driver/database_client.dart';
-import '../../driver/query_result.dart';
+import '../../driver/client/database_client.dart';
+import '../../driver/client/query_result.dart';
 import '../core/migration.dart';
 import '../helpers/placeholder_replacer.dart';
 

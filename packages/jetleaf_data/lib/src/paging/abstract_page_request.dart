@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pageable.dart';
+import './pageable.dart';
 
 /// {@template abstract_page_request}
 /// Base class for paged requests that define **page number** and **page size**.

@@ -16,10 +16,10 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../driver/query_result.dart';
+import '../../driver/client/query_result.dart';
 import '../../exception/migration_exception.dart';
-import 'migration_models.dart';
-import 'migration_version.dart';
+import './migration_models.dart';
+import './migration_version.dart';
 
 /// {@template jetleaf_migration_operations}
 /// The execution context passed to [Migration.up] and [Migration.down].

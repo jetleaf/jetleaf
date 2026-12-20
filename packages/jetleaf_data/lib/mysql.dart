@@ -27,6 +27,6 @@
 /// ```
 library;
 
-export 'sql.dart';
-export 'src/dialect/mysql/mysql_dialect.dart';
-export 'src/dialect/mysql/mysql_type_mapper.dart';
+export './sql.dart';
+export './src/dialect/mysql/mysql_dialect.dart';
+export './src/dialect/mysql/mysql_type_mapper.dart';

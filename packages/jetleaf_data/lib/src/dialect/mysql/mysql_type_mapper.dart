@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/column_metadata.dart';
-import '../sql_type_mapper.dart';
+import '../base/sql_type_mapper.dart';
 
 /// {@template jetleaf_mysql_type_mapper}
 /// MySQL and MariaDB implementation of [SqlTypeMapper].

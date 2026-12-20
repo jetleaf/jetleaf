@@ -16,8 +16,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'dart:convert';
 
 import '../../resource/migration_resource_loader.dart';
-import 'schema_snapshot.dart';
-import 'schema_snapshot_repository.dart';
+import './schema_snapshot.dart';
+import './schema_snapshot_repository.dart';
 
 /// {@template jetleaf_file_schema_snapshot_repository}
 /// [SchemaSnapshotRepository] backed by a JSON file in a migration resource

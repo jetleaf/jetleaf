@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'data_access_exception.dart';
+import './data_access_exception.dart';
 
 /// {@template jetleaf_cannot_get_connection_exception}
 /// A connection could not be acquired from a connection factory or pool.

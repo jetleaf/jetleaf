@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../mapping/entity_metadata.dart';
-import '../query/query_criteria.dart';
+import '../../mapping/entity_metadata.dart';
+import '../../query/query_criteria.dart';
 
 /// {@template jetleaf_rendered_query}
 /// Immutable container holding the rendered output of a [DatabaseDialect] for

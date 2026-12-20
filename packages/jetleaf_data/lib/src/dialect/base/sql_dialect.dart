@@ -14,17 +14,17 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../exception/mapping_exception.dart';
-import '../mapping/column_metadata.dart';
-import '../mapping/default_entity_metadata_registry.dart';
-import '../mapping/entity_metadata.dart';
-import '../mapping/naming_strategies.dart';
-import '../paging/sort.dart';
-import '../query/part.dart';
-import '../query/part_tree.dart';
-import '../query/query_criteria.dart';
-import 'database_dialect.dart';
-import 'sql_type_mapper.dart';
+import '../../exception/mapping_exception.dart';
+import '../../mapping/column_metadata.dart';
+import '../../mapping/default_entity_metadata_registry.dart';
+import '../../mapping/entity_metadata.dart';
+import '../../mapping/naming_strategies.dart';
+import '../../paging/sort.dart';
+import '../../query/part.dart';
+import '../../query/part_tree.dart';
+import '../../query/query_criteria.dart';
+import './database_dialect.dart';
+import './sql_type_mapper.dart';
 
 /// {@template jetleaf_sql_parameter_style}
 /// Defines the **parameter placeholder syntax** emitted by a [SqlDialect].

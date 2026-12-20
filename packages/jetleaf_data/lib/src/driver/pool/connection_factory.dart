@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pooled_connection.dart';
+import '../client/pooled_connection.dart';
 
 /// {@template jetleaf_connection_factory}
 /// Contract for acquiring [PooledConnection] instances on demand.

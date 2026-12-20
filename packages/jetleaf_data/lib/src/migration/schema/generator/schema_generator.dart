@@ -14,10 +14,10 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../../dialect/database_dialect.dart';
+import '../../../dialect/base/database_dialect.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
-import 'default_schema_generator.dart';
+import './default_schema_generator.dart';
 
 /// {@template jetleaf_schema_generation_result}
 /// Immutable container holding the DDL statements generated for a single

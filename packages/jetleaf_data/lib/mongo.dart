@@ -29,6 +29,6 @@
 /// ```
 library;
 
-export 'document.dart';
-export 'src/dialect/mongo/mongo_dialect.dart';
-export 'src/dialect/mongo/mongo_type_mapper.dart';
+export './document.dart';
+export './src/dialect/mongo/mongo_dialect.dart';
+export './src/dialect/mongo/mongo_type_mapper.dart';

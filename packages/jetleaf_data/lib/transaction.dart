@@ -37,19 +37,19 @@
 /// ```
 library;
 
-export 'src/transaction/definition/default_transaction_definition.dart';
-export 'src/transaction/definition/transaction_definition.dart';
-export 'src/transaction/holder/zone_transaction_holder.dart';
-export 'src/transaction/interceptor/transaction_interceptor.dart';
-export 'src/transaction/interceptor/transactional_method_interceptor.dart';
-export 'src/transaction/manager/abstract_platform_transaction_manager.dart';
-export 'src/transaction/manager/data_source_transaction_manager.dart';
-export 'src/transaction/manager/platform_transaction_manager.dart';
-export 'src/transaction/status/default_transaction_status.dart';
-export 'src/transaction/status/transaction_context.dart';
-export 'src/transaction/status/transaction_status.dart';
-export 'src/transaction/support/pooled_connection_transaction_resource.dart';
-export 'src/transaction/support/transaction_resource.dart';
-export 'src/transaction/support/transaction_synchronization.dart';
-export 'src/transaction/support/transaction_synchronization_manager.dart';
-export 'src/transaction/support/transaction_template.dart';
+export './src/transaction/definition/default_transaction_definition.dart';
+export './src/transaction/definition/transaction_definition.dart';
+export './src/transaction/holder/zone_transaction_holder.dart';
+export './src/transaction/interceptor/transaction_interceptor.dart';
+export './src/transaction/interceptor/transactional_method_interceptor.dart';
+export './src/transaction/manager/abstract_platform_transaction_manager.dart';
+export './src/transaction/manager/data_source_transaction_manager.dart';
+export './src/transaction/manager/platform_transaction_manager.dart';
+export './src/transaction/status/default_transaction_status.dart';
+export './src/transaction/status/transaction_context.dart';
+export './src/transaction/status/transaction_status.dart';
+export './src/transaction/support/pooled_connection_transaction_resource.dart';
+export './src/transaction/support/transaction_resource.dart';
+export './src/transaction/support/transaction_synchronization.dart';
+export './src/transaction/support/transaction_synchronization_manager.dart';
+export './src/transaction/support/transaction_template.dart';

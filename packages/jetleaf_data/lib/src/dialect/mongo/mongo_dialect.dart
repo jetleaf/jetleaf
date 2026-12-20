@@ -24,9 +24,9 @@ import '../../paging/sort.dart';
 import '../../query/part.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
-import '../database_dialect.dart';
-import '../document_dialect.dart';
-import 'mongo_type_mapper.dart';
+import '../base/database_dialect.dart';
+import '../base/document_dialect.dart';
+import './mongo_type_mapper.dart';
 
 /// {@template jetleaf_mongo_dialect}
 /// MongoDB implementation of [DocumentDialect] translating `QueryCriteria`

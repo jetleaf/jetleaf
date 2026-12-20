@@ -64,8 +64,7 @@ abstract interface class PlatformTransactionManager {
   /// ### See Also
   /// - [PlatformTransactionManager]
   /// {@endtemplate}
-  static final Class<PlatformTransactionManager> CLASS =
-      Class<PlatformTransactionManager>(null, PackageNames.DATA);
+  static final Class<PlatformTransactionManager> CLASS = Class<PlatformTransactionManager>(null, PackageNames.DATA);
 
   /// {@template jetleaf_platform_transaction_manager_get_transaction}
   /// Returns a [TransactionStatus] for a new or existing transaction according

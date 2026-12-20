@@ -56,8 +56,7 @@ abstract interface class TransactionInterceptor implements AroundMethodIntercept
   /// - [Class]
   /// - [PackageNames]
   /// {@endtemplate}
-  static final Class<TransactionInterceptor> CLASS =
-      Class<TransactionInterceptor>(null, PackageNames.DATA);
+  static final Class<TransactionInterceptor> CLASS = Class<TransactionInterceptor>(null, PackageNames.DATA);
 
   /// {@template transaction_interceptor_get_transaction_manager}
   /// Returns the transaction manager currently bound to this interceptor.

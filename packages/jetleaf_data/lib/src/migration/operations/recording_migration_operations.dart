@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../../driver/query_result.dart';
+import '../../driver/client/query_result.dart';
 import '../core/migration.dart';
 
 /// {@template jetleaf_recording_migration_operations}

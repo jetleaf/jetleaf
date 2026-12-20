@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../document_type_mapper.dart';
+import '../base/document_type_mapper.dart';
 
 /// {@template jetleaf_mongo_type_mapper}
 /// MongoDB BSON implementation of [DocumentTypeMapper].

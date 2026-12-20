@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../exception/mapping_exception.dart';
-import 'type_converter.dart';
+import './type_converter.dart';
 
 /// {@template jetleaf_bool_converter}
 /// [TypeConverter] mapping Dart [bool] attributes to `1`/`0` integer values

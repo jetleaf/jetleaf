@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'built_in_type_converters.dart';
-import 'type_converter.dart';
-import 'type_converter_registry.dart';
+import './built_in_type_converters.dart';
+import './type_converter.dart';
+import './type_converter_registry.dart';
 
 /// {@template jetleaf_default_type_converter_registry}
 /// Default synchronized implementation of [ConfigurableTypeConverterRegistry]

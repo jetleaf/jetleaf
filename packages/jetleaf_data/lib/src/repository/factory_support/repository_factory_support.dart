@@ -14,13 +14,13 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../dialect/database_dialect.dart';
-import '../../dialect/default_dialect_registry.dart';
-import '../../dialect/dialect_registry.dart';
-import '../../driver/connection_pool.dart';
-import '../../driver/database_client.dart';
-import '../../driver/pooled_connection.dart';
-import '../../driver/query_result.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../dialect/registry/default_dialect_registry.dart';
+import '../../dialect/registry/dialect_registry.dart';
+import '../../driver/pool/connection_pool.dart';
+import '../../driver/client/database_client.dart';
+import '../../driver/client/pooled_connection.dart';
+import '../../driver/client/query_result.dart';
 import '../../exception/mapping_exception.dart';
 import '../../mapping/auditor_aware.dart';
 import '../../mapping/default_entity_metadata_registry.dart';

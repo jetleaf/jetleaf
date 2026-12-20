@@ -14,12 +14,12 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'database_dialect.dart';
-import 'dialect_registry.dart';
-import 'mongo/mongo_dialect.dart';
-import 'mysql/mysql_dialect.dart';
-import 'postgres/postgres_dialect.dart';
-import 'sqlite/sqlite_dialect.dart';
+import '../base/database_dialect.dart';
+import './dialect_registry.dart';
+import '../mongo/mongo_dialect.dart';
+import '../mysql/mysql_dialect.dart';
+import '../postgres/postgres_dialect.dart';
+import '../sqlite/sqlite_dialect.dart';
 
 /// {@template jetleaf_default_dialect_registry}
 /// Default synchronized implementation of [ConfigurableDialectRegistry].

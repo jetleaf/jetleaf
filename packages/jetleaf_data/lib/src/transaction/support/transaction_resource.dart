@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import '../../driver/database_client.dart';
+import '../../driver/client/database_client.dart';
 
 /// {@template jetleaf_transaction_resource}
 /// The physical resource a transaction runs on.

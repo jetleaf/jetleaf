@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../mapping/column_metadata.dart';
-import '../mapping/type_converter_registry.dart';
+import '../../mapping/column_metadata.dart';
+import '../../mapping/type_converter_registry.dart';
 
 /// {@template jetleaf_sql_type_mapper}
 /// Abstract base class mapping Dart entity attributes and [ColumnMetadata]

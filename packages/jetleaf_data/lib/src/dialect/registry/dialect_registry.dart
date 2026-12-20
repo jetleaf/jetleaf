@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'database_dialect.dart';
-import 'default_dialect_registry.dart';
+import '../base/database_dialect.dart';
+import './default_dialect_registry.dart';
 
 /// {@template jetleaf_dialect_registry}
 /// Registry contract for resolving [DatabaseDialect] instances by

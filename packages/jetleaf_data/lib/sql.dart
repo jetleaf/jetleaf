@@ -28,7 +28,7 @@
 /// ```
 library;
 
-export 'src/dialect/database_dialect.dart';
-export 'src/dialect/sql_dialect.dart';
-export 'src/dialect/sql_type_mapper.dart';
-export 'src/migration/core/migration.dart';
+export './src/dialect/base/database_dialect.dart';
+export './src/dialect/base/sql_dialect.dart';
+export './src/dialect/base/sql_type_mapper.dart';
+export './src/migration/core/migration.dart';

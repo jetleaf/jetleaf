@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/query.dart';
 import '../mapping/entity_metadata.dart';
-import 'part_tree.dart';
+import './part_tree.dart';
 
 /// {@template jetleaf_query_execution}
 /// How a repository query method is resolved.

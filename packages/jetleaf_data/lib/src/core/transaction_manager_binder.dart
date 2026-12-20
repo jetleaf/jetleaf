@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import '../driver/connection_factory.dart';
+import '../driver/pool/connection_factory.dart';
 import '../transaction/manager/data_source_transaction_manager.dart';
 import '../transaction/manager/platform_transaction_manager.dart';
 import '../transaction/interceptor/transaction_interceptor.dart';

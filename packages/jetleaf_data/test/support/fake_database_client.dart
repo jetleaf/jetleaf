@@ -6,8 +6,8 @@
 
 import 'dart:async';
 
-import 'package:jetleaf_data/src/driver/database_client.dart';
-import 'package:jetleaf_data/src/driver/query_result.dart';
+import 'package:jetleaf_data/src/driver/client/database_client.dart';
+import 'package:jetleaf_data/src/driver/client/query_result.dart';
 
 /// A recorded invocation against the fake.
 final class RecordedStatement {

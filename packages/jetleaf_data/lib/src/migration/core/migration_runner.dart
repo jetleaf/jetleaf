@@ -14,12 +14,12 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../dialect/database_dialect.dart';
-import '../../driver/database_client.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../driver/client/database_client.dart';
 import '../configuration/migration_properties.dart';
 import '../engine/configurable_migration_engine.dart';
-import 'migration.dart';
-import 'migration_version.dart';
+import './migration.dart';
+import './migration_version.dart';
 
 /// {@template jetleaf_migration_run_result}
 /// The immutable summary of a [MigrationRunner.migrate] execution.

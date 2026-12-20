@@ -13,11 +13,11 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import '../../driver/database_client.dart';
-import 'migration_operations_factory.dart';
+import '../../driver/client/database_client.dart';
+import './migration_operations_factory.dart';
 import '../helpers/placeholder_replacer.dart';
 import '../core/migration.dart';
-import 'client_migration_operations.dart';
+import './client_migration_operations.dart';
 
 /// {@template jetleaf_client_migration_operations_factory}
 /// Default [MigrationOperationsFactory] that builds [ClientMigrationOperations].

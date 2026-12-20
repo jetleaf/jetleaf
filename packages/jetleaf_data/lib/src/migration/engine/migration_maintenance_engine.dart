@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../core/migration_models.dart';
-import 'migration_engine.dart';
+import './migration_engine.dart';
 
 /// {@template jetleaf_migration_maintenance_engine}
 /// Engine capability that maintains the schema history instead of applying

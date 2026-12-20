@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/entity_metadata.dart';
-import '../sql_dialect.dart';
-import 'sqlite_type_mapper.dart';
+import '../base/sql_dialect.dart';
+import './sqlite_type_mapper.dart';
 
 /// {@template jetleaf_sqlite_dialect}
 /// SQLite implementation of [SqlDialect] for embedded, in-memory, and Flutter

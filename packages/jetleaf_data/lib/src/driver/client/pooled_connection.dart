@@ -16,9 +16,11 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../annotation/transactional.dart';
-import 'database_client.dart';
-import 'query_result.dart';
+import '../../annotation/transactional.dart';
+import './database_client.dart';
+import './query_result.dart';
+
+typedef CloseablePooledConnection = FutureOr<void> Function(PooledConnection connection, bool wasInTransaction);
 
 /// {@template jetleaf_pooled_connection}
 /// A leased [DatabaseClient] connection checkout managed by a
@@ -38,16 +40,14 @@ final class PooledConnection extends DatabaseClient {
   static final Class<PooledConnection> CLASS = Class<PooledConnection>(null, PackageNames.DATA);
 
   final DatabaseClient _delegate;
-  final FutureOr<void> Function(PooledConnection connection, bool wasInTransaction)?
-      _onClose;
+  final CloseablePooledConnection? _onClose;
 
   bool _inTransaction = false;
   bool _closed = false;
 
   /// {@macro jetleaf_pooled_connection}
-  PooledConnection(
-    this._delegate, {
-    FutureOr<void> Function(PooledConnection connection, bool wasInTransaction)? onClose,
+  PooledConnection(this._delegate, {
+    CloseablePooledConnection? onClose,
   }) : _onClose = onClose;
 
   /// Returns the underlying physical [DatabaseClient] delegate.
@@ -90,8 +90,7 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
-  Future<int> execute(
-    String sql, {
+  Future<int> execute(String sql, {
     List<Object?> parameters = const [],
   }) {
     _checkOpen();
@@ -155,29 +154,22 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
-  Future<Map<String, Object?>> insertDocument(
-    String collection,
-    Map<String, Object?> document,
-  ) {
+  Future<void> resetTransactionState() => _delegate.resetTransactionState();
+
+  @override
+  Future<Map<String, Object?>> insertDocument(String collection, Map<String, Object?> document) {
     _checkOpen();
     return _delegate.insertDocument(collection, document);
   }
 
   @override
-  Future<int> updateDocuments(
-    String collection,
-    Map<String, Object?> filter,
-    Map<String, Object?> update,
-  ) {
+  Future<int> updateDocuments(String collection, Map<String, Object?> filter, Map<String, Object?> update) {
     _checkOpen();
     return _delegate.updateDocuments(collection, filter, update);
   }
 
   @override
-  Future<int> deleteDocuments(
-    String collection,
-    Map<String, Object?> filter,
-  ) {
+  Future<int> deleteDocuments(String collection, Map<String, Object?> filter) {
     _checkOpen();
     return _delegate.deleteDocuments(collection, filter);
   }
@@ -201,10 +193,7 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
-  Future<int> countDocuments(
-    String collection,
-    Map<String, Object?> filter,
-  ) {
+  Future<int> countDocuments(String collection, Map<String, Object?> filter) {
     _checkOpen();
     return _delegate.countDocuments(collection, filter);
   }
@@ -229,15 +218,19 @@ final class PooledConnection extends DatabaseClient {
       _inTransaction = false;
     }
 
+    try {
+      await resetTransactionState();
+    } on Object {
+      // Best-effort session reset before returning to pool.
+    }
+
     _closed = true;
     await _onClose?.call(this, wasInTransaction);
   }
 
   void _checkOpen() {
     if (_closed) {
-      throw StateError(
-        'This PooledConnection has been returned to the pool and is no longer usable',
-      );
+      throw IllegalStateException('This PooledConnection has been returned to the pool and is no longer usable');
     }
   }
 }

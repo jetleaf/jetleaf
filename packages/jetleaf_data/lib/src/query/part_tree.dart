@@ -20,7 +20,7 @@ import '../mapping/entity_metadata.dart';
 import '../mapping/relationship_metadata.dart';
 import '../mapping/entity_metadata_registry.dart';
 import '../paging/sort.dart';
-import 'part.dart';
+import './part.dart';
 
 /// {@template jetleaf_part_subject}
 /// The verb prefix of a derived repository method name.

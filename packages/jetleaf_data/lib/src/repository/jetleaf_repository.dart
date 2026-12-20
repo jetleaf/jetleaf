@@ -17,8 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import '../paging/page.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
-import 'crud_repository.dart';
-import 'paging_and_sort_repository.dart';
+import './crud_repository.dart';
+import './paging_and_sort_repository.dart';
 
 /// {@template jetleaf_jetleaf_repository}
 /// The complete repository contract: list-returning CRUD, paging and sorting,

@@ -28,6 +28,6 @@
 /// ```
 library;
 
-export 'src/dialect/database_dialect.dart';
-export 'src/dialect/document_dialect.dart';
-export 'src/dialect/document_type_mapper.dart';
+export './src/dialect/base/database_dialect.dart';
+export './src/dialect/base/document_dialect.dart';
+export './src/dialect/base/document_type_mapper.dart';

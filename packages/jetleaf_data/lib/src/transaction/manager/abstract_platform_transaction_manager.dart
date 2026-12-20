@@ -23,7 +23,7 @@ import '../status/default_transaction_status.dart';
 import '../status/transaction_context.dart';
 import '../status/transaction_status.dart';
 import '../support/transaction_synchronization.dart';
-import 'platform_transaction_manager.dart';
+import './platform_transaction_manager.dart';
 
 /// {@template jetleaf_abstract_platform_transaction_manager}
 /// Template implementation of [PlatformTransactionManager].
@@ -67,8 +67,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### See Also
   /// - [AbstractPlatformTransactionManager]
   /// {@endtemplate}
-  static final Class<AbstractPlatformTransactionManager> CLASS =
-      Class<AbstractPlatformTransactionManager>(null, PackageNames.DATA);
+  static final Class<AbstractPlatformTransactionManager> CLASS = Class<AbstractPlatformTransactionManager>(null, PackageNames.DATA);
 
   /// {@template jetleaf_abstract_platform_transaction_manager_nested_transaction_allowed}
   /// Whether `Propagation.nested` may create a savepoint on an existing
@@ -227,8 +226,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Returns
   /// `true` when a transaction is active, `false` otherwise.
   /// {@endtemplate}
-  bool isExistingTransaction(TransactionContext? context) =>
-      context != null && context.getResourceOrNull() != null;
+  bool isExistingTransaction(TransactionContext? context) => context != null && context.getResourceOrNull() != null;
 
   /// {@template jetleaf_abstract_platform_transaction_manager_get_max_connections}
   /// Maximum number of connections available to this manager, used to fail
@@ -283,9 +281,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
     switch (def.getPropagation()) {
       case Propagation.mandatory:
         if (!isExisting) {
-          throw MandatoryTransactionException(
-            'No transaction is active — Propagation.mandatory requires one',
-          );
+          throw MandatoryTransactionException('No transaction is active — Propagation.mandatory requires one');
         }
         return _prepareParticipating(def, existing!);
 
@@ -317,13 +313,13 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
         final context = existing!;
         final resource = context.getResourceOrNull();
         if (!_nestedTransactionAllowed || resource == null || !resource.supportsSavepoints()) {
-          throw NestedTransactionException(
-            'Propagation.nested requires savepoint support on the active transaction resource',
-          );
+          throw NestedTransactionException('Propagation.nested requires savepoint support on the active transaction resource');
         }
+
         final savepoint = context.nextSavepointName();
         await resource.createSavepoint(savepoint);
         context.pushSavepoint(savepoint);
+
         return DefaultTransactionStatus(
           definition: def,
           context: context,
@@ -353,9 +349,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
     if (!isExisting) return;
     final max = getMaxConnections();
     if (max != null && max < 2) {
-      throw TransactionSystemException(
-        '$propagation needs a second connection but the pool is limited to $max',
-      );
+      throw TransactionSystemException('$propagation needs a second connection but the pool is limited to $max');
     }
   }
 
@@ -420,17 +414,14 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// {@endtemplate}
   DefaultTransactionStatus _prepareParticipating(TransactionDefinition definition, TransactionContext context) {
     final existing = context.getDefinition();
-    if (definition.getIsolation() != Isolation.defaultIsolation &&
-        definition.getIsolation() != existing.getIsolation()) {
+    if (definition.getIsolation() != Isolation.defaultIsolation && definition.getIsolation() != existing.getIsolation()) {
       throw IllegalStateException(
         'Participating transaction requests isolation ${definition.getIsolation().name} '
         'but the existing transaction is ${existing.getIsolation().name}',
       );
     }
     if (definition.isReadOnly() && !existing.isReadOnly()) {
-      throw IllegalStateException(
-        'Participating transaction is read-only but the existing transaction is not',
-      );
+      throw IllegalStateException('Participating transaction is read-only but the existing transaction is not');
     }
 
     return DefaultTransactionStatus(definition: definition, context: context, newTransaction: false);
@@ -536,16 +527,12 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
 
         if (context.isTimedOut()) {
           await _rollbackTransaction(context);
-          throw TransactionTimedOutException(
-            'Transaction timed out after ${context.getDefinition().getTimeoutSeconds()}s',
-          );
+          throw TransactionTimedOutException('Transaction timed out after ${context.getDefinition().getTimeoutSeconds()}s');
         }
 
         if (context.isRollbackOnly()) {
           await _rollbackTransaction(context);
-          throw UnexpectedRollbackException(
-            'Transaction rolled back because it was marked rollback-only',
-          );
+          throw UnexpectedRollbackException('Transaction rolled back because it was marked rollback-only');
         }
 
         await _commitTransaction(context);

@@ -13,10 +13,10 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import '../../../dialect/sql_dialect.dart';
+import '../../../dialect/base/sql_dialect.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../diff/schema_diff.dart';
-import 'migration_script_writer.dart';
+import './migration_script_writer.dart';
 
 /// {@template jetleaf_default_migration_script_writer}
 /// Default [MigrationScriptWriter] that delegates to [SqlDialect] DDL

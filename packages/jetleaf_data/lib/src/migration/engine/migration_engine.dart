@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../dialect/database_dialect.dart';
-import '../../driver/database_client.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../driver/client/database_client.dart';
 import '../callback/migration_callback.dart';
 import '../checksum/migration_checksum.dart';
 import '../history/migration_history_repository.dart';

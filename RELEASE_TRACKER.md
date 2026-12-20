@@ -84,6 +84,11 @@ The repository entry points were moved and renamed. That is breaking for importe
 - `UnexpectedRollbackException` and `TransactionTimedOutException`.
 - A `PlatformTransactionManager` pod registered from an available `ConnectionFactory`.
 - Transaction tests for propagation, global rollback, nested transactions, isolation, timeout, synchronization and `TransactionTemplate`.
+- An `AbstractConnectionPool` hierarchy with `DefaultConnectionPool` as its concrete implementation, sharing capacity reservation, waiter queueing, idle/lifetime eviction, leak reporting, min-idle maintenance and graceful shutdown.
+- `ConnectionPoolFactory`/`DefaultConnectionPoolFactory`, registered as a pod.
+- `DatabaseExceptionTranslator`/`DefaultDatabaseExceptionTranslator` and `DatabaseTemplate` (parameter binding, row mapping, exception translation).
+- Capability contracts for `DatabaseClient`: `SqlCapableClient`, `DocumentCapableClient`, `TransactionCapableClient` and `CloseableClient`.
+- Driver tests for pool capacity, waiter cancellation, concurrent validation, session reset, lifetime eviction, min-idle, leak reporting, graceful shutdown and the database template.
 
 ### Changed
 
@@ -106,6 +111,9 @@ The repository entry points were moved and renamed. That is breaking for importe
 - `DefaultTransactionDefinition` and `@Transactional` now default to `Isolation.defaultIsolation` instead of `readCommitted`.
 - `TransactionalMethodInterceptor` is the default `TransactionInterceptor` and is registered with `@ConditionalOnMissingPod`.
 - The single data-access exception file was split into concern-grouped files under `src/exception/` (`constraint`, `concurrency`, `result`, `resource`, `transaction`, `mapping`, `migration`), with the public barrel re-exporting all of them.
+- Driver code was reorganized into `client/`, `pool/`, `mapping/` and `template/`.
+- `PoolConfiguration` gained `minIdle`, `idleTimeout`, `maxLifetime` and `leakDetectionThreshold`.
+- `PooledConnection` resets session state when a lease is returned.
 
 ### Fixed
 
@@ -117,6 +125,10 @@ The repository entry points were moved and renamed. That is breaking for importe
 - Transaction completion no longer casts to `DefaultTransactionStatus`, and a status cannot complete twice.
 - Transaction timeouts are enforced, and a requested isolation level is applied or fails loudly instead of being ignored.
 - `requiresNew` fails fast with a clear error when the pool has only one connection.
+- Concurrent pool checkouts can no longer exceed the configured maximum capacity.
+- A timed-out pool waiter no longer steals the next released connection.
+- Pool validation no longer mutates the idle list while iterating it.
+- Read-only and isolation state no longer leak from one borrower to the next.
 
 ## jetleaf (2.1.2) - after the packages above
 

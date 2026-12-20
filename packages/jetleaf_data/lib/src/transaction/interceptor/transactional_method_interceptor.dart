@@ -21,7 +21,7 @@ import '../../exception/transaction_exception.dart';
 import '../definition/default_transaction_definition.dart';
 import '../holder/zone_transaction_holder.dart';
 import '../manager/platform_transaction_manager.dart';
-import 'transaction_interceptor.dart';
+import './transaction_interceptor.dart';
 
 /// {@template jetleaf_transactional_method_interceptor}
 /// AOP [AroundMethodInterceptor] that enforces `@Transactional` boundaries on
@@ -75,8 +75,7 @@ final class TransactionalMethodInterceptor with EqualsAndHashCode implements Tra
   /// - [Class]
   /// - [PackageNames]
   /// {@endtemplate}
-  static final Class<TransactionalMethodInterceptor> CLASS =
-      Class<TransactionalMethodInterceptor>(null, PackageNames.DATA);
+  static final Class<TransactionalMethodInterceptor> CLASS = Class<TransactionalMethodInterceptor>(null, PackageNames.DATA);
 
   /// {@template transactional_method_interceptor_name}
   /// Standard infrastructure pod name for this interceptor.

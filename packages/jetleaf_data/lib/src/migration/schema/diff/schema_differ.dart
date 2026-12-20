@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'schema_diff.dart';
+import './schema_diff.dart';
 import '../snapshot/schema_snapshot.dart';
 
 /// {@template jetleaf_schema_differ}

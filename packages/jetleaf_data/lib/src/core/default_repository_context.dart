@@ -17,13 +17,13 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'data_configurer.dart';
+import './data_configurer.dart';
 import '../annotation/entity.dart';
-import '../dialect/database_dialect.dart';
-import '../dialect/default_dialect_registry.dart';
-import '../dialect/dialect_registry.dart';
-import '../driver/connection_pool.dart';
-import '../driver/database_client.dart';
+import '../dialect/base/database_dialect.dart';
+import '../dialect/registry/default_dialect_registry.dart';
+import '../dialect/registry/dialect_registry.dart';
+import '../driver/pool/connection_pool.dart';
+import '../driver/client/database_client.dart';
 import '../mapping/auditor_aware.dart';
 import '../mapping/default_entity_metadata_registry.dart';
 import '../mapping/default_type_converter_registry.dart';
@@ -35,7 +35,7 @@ import '../migration/schema/synchronizer/schema_synchronizer.dart';
 import '../repository/executor/default_repository_executor.dart';
 import '../repository/executor/repository_executor.dart';
 import '../repository/factory_support/repository_factory_support.dart';
-import 'repository_context.dart';
+import './repository_context.dart';
 
 /// {@template jetleaf_default_repository_context}
 /// The default runtime implementation of [RepositoryContext], responsible for

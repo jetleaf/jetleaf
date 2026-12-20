@@ -16,9 +16,9 @@ import 'dart:collection';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pageable.dart';
-import 'slice.dart';
-import 'sort.dart';
+import './pageable.dart';
+import './slice.dart';
+import './sort.dart';
 
 /// {@template sliced_chunk}
 /// Concrete implementation of [Slice<T>] backed by a [Pageable] and a stream of elements.

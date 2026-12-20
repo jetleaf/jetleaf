@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import 'migration_resource_loader.dart';
+import './migration_resource_loader.dart';
 
 /// {@template jetleaf_composite_migration_resource_loader}
 /// [MigrationResourceLoader] that composes several loaders.

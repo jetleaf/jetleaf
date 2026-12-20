@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'naming_strategies.dart';
+import './naming_strategies.dart';
 
 /// {@template jetleaf_naming_strategy}
 /// Strategy contract for translating Dart class and field identifiers into

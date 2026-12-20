@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'connection_factory.dart';
+import './connection_factory.dart';
 
 /// {@template jetleaf_pool_configuration}
 /// Immutable configuration settings for a [ConnectionPool].
@@ -38,26 +38,51 @@ final class PoolConfiguration with EqualsAndHashCode {
   static final Class<PoolConfiguration> CLASS = Class<PoolConfiguration>(null, PackageNames.DATA);
 
   final int _maxConnections;
+  final int _minIdle;
   final Duration _connectionTimeout;
+  final Duration _idleTimeout;
+  final Duration _maxLifetime;
+  final Duration _leakDetectionThreshold;
   final bool _validateOnCheckout;
   final String _validationQuery;
 
   /// {@macro jetleaf_pool_configuration}
   const PoolConfiguration({
     int maxConnections = 10,
+    int minIdle = 0,
     Duration connectionTimeout = const Duration(seconds: 30),
+    Duration idleTimeout = const Duration(minutes: 10),
+    Duration maxLifetime = const Duration(minutes: 30),
+    Duration leakDetectionThreshold = Duration.zero,
     bool validateOnCheckout = true,
     String validationQuery = 'SELECT 1',
   })  : _maxConnections = maxConnections,
+        _minIdle = minIdle,
         _connectionTimeout = connectionTimeout,
+        _idleTimeout = idleTimeout,
+        _maxLifetime = maxLifetime,
+        _leakDetectionThreshold = leakDetectionThreshold,
         _validateOnCheckout = validateOnCheckout,
         _validationQuery = validationQuery;
 
   /// Returns the maximum number of physical connections the pool may open.
   int getMaxConnections() => _maxConnections;
 
+  /// Returns the number of idle connections the pool tries to keep.
+  int getMinIdle() => _minIdle;
+
   /// Returns the maximum wait duration before a connection checkout times out.
   Duration getConnectionTimeout() => _connectionTimeout;
+
+  /// Returns how long an idle connection may live before being evicted.
+  Duration getIdleTimeout() => _idleTimeout;
+
+  /// Returns how long a physical connection may live before being retired.
+  Duration getMaxLifetime() => _maxLifetime;
+
+  /// Returns the lease age after which a connection is reported as leaked
+  /// (`Duration.zero` disables detection).
+  Duration getLeakDetectionThreshold() => _leakDetectionThreshold;
 
   /// Returns `true` if idle connections are validated prior to checkout.
   bool shouldValidateOnCheckout() => _validateOnCheckout;
@@ -68,12 +93,20 @@ final class PoolConfiguration with EqualsAndHashCode {
   /// Returns a new [PoolConfiguration] with updated settings.
   PoolConfiguration copyWith({
     int? maxConnections,
+    int? minIdle,
     Duration? connectionTimeout,
+    Duration? idleTimeout,
+    Duration? maxLifetime,
+    Duration? leakDetectionThreshold,
     bool? validateOnCheckout,
     String? validationQuery,
   }) => PoolConfiguration(
     maxConnections: maxConnections ?? _maxConnections,
+    minIdle: minIdle ?? _minIdle,
     connectionTimeout: connectionTimeout ?? _connectionTimeout,
+    idleTimeout: idleTimeout ?? _idleTimeout,
+    maxLifetime: maxLifetime ?? _maxLifetime,
+    leakDetectionThreshold: leakDetectionThreshold ?? _leakDetectionThreshold,
     validateOnCheckout: validateOnCheckout ?? _validateOnCheckout,
     validationQuery: validationQuery ?? _validationQuery,
   );
@@ -81,7 +114,11 @@ final class PoolConfiguration with EqualsAndHashCode {
   @override
   List<Object?> equalizedProperties() => [
     _maxConnections,
+    _minIdle,
     _connectionTimeout,
+    _idleTimeout,
+    _maxLifetime,
+    _leakDetectionThreshold,
     _validateOnCheckout,
     _validationQuery,
   ];

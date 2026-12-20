@@ -20,8 +20,8 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation.dart';
 import '../event/repository_event.dart';
-import 'repository_definition.dart';
-import 'zone_repository_invocation_holder.dart';
+import './repository_definition.dart';
+import './zone_repository_invocation_holder.dart';
 
 /// {@template jetleaf_repository_method_interceptor}
 /// A **method interceptor** for repository classes annotated with [Repository].

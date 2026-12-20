@@ -14,11 +14,11 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'limit.dart';
-import 'page_request.dart';
-import 'scroll_position.dart';
-import 'sort.dart';
-import 'unpaged.dart';
+import './limit.dart';
+import './page_request.dart';
+import './scroll_position.dart';
+import './sort.dart';
+import './unpaged.dart';
 
 /// {@template pageable}
 /// Represents a pagination request describing which slice of data should be

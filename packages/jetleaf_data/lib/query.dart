@@ -30,8 +30,8 @@
 /// ```
 library;
 
-export 'src/query/parameter_binder.dart';
-export 'src/query/part.dart';
-export 'src/query/part_tree.dart';
-export 'src/query/query_criteria.dart';
-export 'src/query/query_method.dart';
+export './src/query/parameter_binder.dart';
+export './src/query/part.dart';
+export './src/query/part_tree.dart';
+export './src/query/query_criteria.dart';
+export './src/query/query_method.dart';

@@ -49,11 +49,11 @@ library;
 
 export 'package:jetleaf_core/core.dart' show Repository;
 
-export 'src/annotation/auditing.dart';
-export 'src/annotation/entity.dart';
-export 'src/annotation/id.dart';
-export 'src/annotation/index.dart';
-export 'src/annotation/query.dart';
-export 'src/annotation/relationships.dart';
-export 'src/annotation/schema_migration.dart';
-export 'src/annotation/transactional.dart';
+export './src/annotation/auditing.dart';
+export './src/annotation/entity.dart';
+export './src/annotation/id.dart';
+export './src/annotation/index.dart';
+export './src/annotation/query.dart';
+export './src/annotation/relationships.dart';
+export './src/annotation/schema_migration.dart';
+export './src/annotation/transactional.dart';

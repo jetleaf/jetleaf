@@ -13,9 +13,9 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import '../../dialect/sql_dialect.dart';
-import '../../driver/database_client.dart';
-import 'migration_lock_manager.dart';
+import '../../dialect/base/sql_dialect.dart';
+import '../../driver/client/database_client.dart';
+import './migration_lock_manager.dart';
 
 /// {@template jetleaf_table_migration_lock_manager}
 /// [MigrationLockManager] backed by a single-row lock table.

@@ -13,12 +13,12 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import '../../dialect/database_dialect.dart';
-import '../../driver/database_client.dart';
-import 'migration_engine_factory.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../driver/client/database_client.dart';
+import './migration_engine_factory.dart';
 import '../configuration/migration_customization.dart';
-import 'configurable_migration_engine.dart';
-import 'default_migration_engine.dart';
+import './configurable_migration_engine.dart';
+import './default_migration_engine.dart';
 import '../configuration/migration_properties.dart';
 
 /// {@template jetleaf_default_migration_engine_factory}

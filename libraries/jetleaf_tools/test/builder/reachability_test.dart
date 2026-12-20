@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:jetleaf_tools/jetleaf_tools.dart';
-import 'package:jetleaf_tools/src/cache/indexer/discovered_files.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

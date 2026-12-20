@@ -18,9 +18,9 @@ import 'package:jetleaf_core/lang.dart';
 
 import 'package:jetleaf_core/logging.dart';
 
-import '../../dialect/database_dialect.dart';
-import '../../dialect/sql_dialect.dart';
-import '../../driver/database_client.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../dialect/base/sql_dialect.dart';
+import '../../driver/client/database_client.dart';
 import '../../exception/migration_exception.dart';
 import '../callback/migration_callback.dart';
 import '../checksum/migration_checksum.dart';
@@ -40,7 +40,7 @@ import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
 import '../schema/migration/entity_migration_generator.dart';
-import 'configurable_migration_engine.dart';
+import './configurable_migration_engine.dart';
 import '../history/historical_migration.dart';
 import '../helpers/migration_ignore_pattern.dart';
 import '../helpers/migration_version_support.dart';

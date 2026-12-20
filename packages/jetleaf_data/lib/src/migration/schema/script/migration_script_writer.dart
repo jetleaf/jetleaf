@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../../dialect/sql_dialect.dart';
+import '../../../dialect/base/sql_dialect.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../diff/schema_diff.dart';
 

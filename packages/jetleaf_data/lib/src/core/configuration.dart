@@ -18,7 +18,7 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../repository.dart';
-import 'repository_context.dart';
+import './repository_context.dart';
 
 /// {@template repository_context_aware}
 /// Indicates that a class is aware of and can receive a [RepositoryContext].

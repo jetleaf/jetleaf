@@ -30,6 +30,11 @@ import 'repository/repository_contract_resolver_test.dart' as repository_contrac
 import 'repository/aot_data_proxy_writer_test.dart' as aot_data_proxy_writer_test;
 import 'repository/aot_data_proxy_integration_test.dart' as aot_data_proxy_integration_test;
 import 'repository/repository_source_validator_test.dart' as repository_source_validator_test;
+import 'extension/ordering_test.dart' as extension_ordering_test;
+import 'extension/version_test.dart' as extension_version_test;
+import 'extension/host_failure_test.dart' as extension_host_failure_test;
+import 'extension/artifact_ownership_test.dart' as extension_artifact_ownership_test;
+import 'extension/context_test.dart' as extension_context_test;
 
 void main() {
   group('aot/aot_proxy_writer', () {
@@ -121,5 +126,20 @@ void main() {
   });
   group('repository/source_validator', () {
     repository_source_validator_test.main();
+  });
+  group('extension/ordering', () {
+    extension_ordering_test.main();
+  });
+  group('extension/version', () {
+    extension_version_test.main();
+  });
+  group('extension/host_failure', () {
+    extension_host_failure_test.main();
+  });
+  group('extension/artifact_ownership', () {
+    extension_artifact_ownership_test.main();
+  });
+  group('extension/context', () {
+    extension_context_test.main();
   });
 }

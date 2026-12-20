@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../driver/database_client.dart';
+import '../../driver/client/database_client.dart';
 import '../helpers/placeholder_replacer.dart';
 import '../core/migration.dart';
 

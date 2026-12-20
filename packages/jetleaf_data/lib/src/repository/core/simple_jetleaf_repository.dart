@@ -17,11 +17,11 @@ import 'dart:math';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/id.dart';
-import '../../dialect/database_dialect.dart';
-import '../../dialect/document_dialect.dart';
-import '../../dialect/sql_dialect.dart';
-import '../../driver/database_client.dart';
-import '../../driver/entity_row_mapper.dart';
+import '../../dialect/base/database_dialect.dart';
+import '../../dialect/base/document_dialect.dart';
+import '../../dialect/base/sql_dialect.dart';
+import '../../driver/client/database_client.dart';
+import '../../driver/mapping/entity_row_mapper.dart';
 import '../../exception/concurrency_exception.dart';
 import '../../exception/mapping_exception.dart';
 import '../../exception/result_exception.dart';

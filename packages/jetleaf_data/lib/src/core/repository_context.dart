@@ -16,8 +16,8 @@ import 'package:jetleaf_core/core.dart' show ApplicationEventBusAware;
 import 'package:jetleaf_core/lang.dart';
 
 import '../../repository.dart';
-import 'repository_definition.dart';
-import 'repository_method_interceptor.dart';
+import './repository_definition.dart';
+import './repository_method_interceptor.dart';
 
 /// {@template jetleaf_repository_context}
 /// A context interface for managing [Repository] definitions and providing
