@@ -124,6 +124,7 @@ Two conventions apply throughout:
 | `@Modifying(...)` | Mark an update or delete query. |
 | `@Param('name')` | Bind a method argument to a query placeholder. |
 | `@Transactional(...)` | Transaction boundary. |
+| `@SchemaMigration()` | Register a `Migration` subclass as a pod for discovery. |
 
 ## Security
 

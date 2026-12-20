@@ -1,0 +1,6 @@
+# The default kernel compiler shares an incremental kernel cache between
+# suites. With the large generated test registry that cache can hand a later
+# suite a library missing a class, producing VM "Lookup failed" load errors.
+# The source compiler compiles each suite directly and is unaffected.
+compilers:
+  - vm:source
