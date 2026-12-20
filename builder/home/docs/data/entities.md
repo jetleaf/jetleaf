@@ -7,6 +7,21 @@ description: Map Dart classes to database tables with @Entity, @Table, @Column, 
 
 An entity is a plain Dart class annotated with `@Entity()`. Jetleaf derives its metadata from the class's annotations and fields, then uses that metadata for queries, DDL generation, and result mapping. Entities need a zero-argument constructor and writable (non-`final`, non-const) fields, because the runtime instantiates them with `newInstance()` and sets columns through field setters.
 
+## Kinds of data classes
+
+The data layer uses several kinds of Dart classes. They are all ordinary classes; the annotations and where they appear decide their role.
+
+| Kind | Declared as | Used for | Documented in |
+| --- | --- | --- | --- |
+| Entity | `@Entity()` class with an `@Id` | Table or document mapping | This page |
+| Repository contract | `@Repository()` interface or abstract class extending `Repository<T, ID>` | Generated data access | [Repositories](./repositories.md) |
+| DTO projection | Plain class with a constructor | Shaped query results | [Repositories](./repositories.md#projections) |
+| Interface projection | Interface with getters | Shaped query results | [Repositories](./repositories.md#projections) |
+| Fragment implementation | Class implementing a fragment interface | Extra repository behavior | [Repositories](./repositories.md#fragments) |
+| Type converter | `BaseTypeConverter` subclass | Custom column conversion | This page |
+
+Entities are the only classes the mapping layer builds metadata for. Projections and fragment implementations are ordinary classes that the repository generator wires at build time.
+
 ## How entity metadata is built
 
 `jl build` generates the reflection registries (`registry_types`, `registry_fields`, ...) that the runtime reads. Entity metadata itself is built at runtime, on first use, by `EntityMetadataBuilder` and cached in the `EntityMetadataRegistry`. Hot reload evicts and rebuilds it.
@@ -195,6 +210,13 @@ Relationships are query-path metadata only:
 - Saving an entity does not write join columns or join tables, and DDL generation does not create them.
 - `cascade`, `fetch`, `mappedBy`, `joinTable` and `inverseJoinColumn` have no runtime effect.
 - The one working use is implicit joins in query paths: a to-one association such as `findByAddressCity` becomes a join in SQL, and a nested path in MongoDB.
+
+```dart title="lib/user_repository.dart"
+@Repository('userRepository')
+abstract interface class UserRepository extends JetleafRepository<User, int> {
+  Future<List<User>> findByAddressCity(String city);
+}
+```
 
 Load associations explicitly with a repository query for the related entity.
 

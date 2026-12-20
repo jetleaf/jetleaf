@@ -79,7 +79,9 @@ Where a default is part of the documented contract it is listed below. Where the
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `jetleaf.data.ddl-auto` | `update` when a client and dialect exist | Schema synchronization: `none`, `validate`, `update`, `create`, `create-drop`. |
+| `jetleaf.data.ddl-auto` | `update` when a client and dialect exist | Schema synchronization: `none`, `validate`, `update`, `create`, `create-drop`, `generate`. |
+| `jetleaf.data.migration.*` | See [Data configuration](../data/configuration.md) | Versioned migrations: locations, mode, history table, baseline, validation, placeholders, locking, generation. |
+| `jetleaf.data.sql.init.*` | See [Data configuration](../data/configuration.md) | Non-versioned `schema.sql`/`data.sql` initialization after migrations. |
 
 ## Scheduling
 

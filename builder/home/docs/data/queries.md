@@ -16,11 +16,28 @@ When a repository method is invoked, the proxy hands its name and arguments to t
 
 The [dialect](./dialects.md) renders the model into a statement with placeholders, the arguments are bound, the client executes it, and rows are mapped to the declared return type.
 
-Parsing happens at runtime on first invocation and the result is cached. It is not validated by `jl build`, so a name that cannot be parsed throws `QueryDerivationException` when the method is called.
+Parsing happens at runtime on first invocation and the result is cached. For
+**generated declarative repositories**, `jl build` also validates derived names
+and parameter counts against the entity (`JDR101` / `JDR102`). Hand-written
+repositories and dynamic proxies are not validated at build time, so a name
+that cannot be parsed throws `QueryDerivationException` when the method is
+called.
 
 ## Derived queries
 
-A derived query starts with a subject keyword, followed by the predicate and optional ordering or limiting clauses:
+In a **declarative repository contract** you write only the signature; the generated implementation runs it:
+
+```dart title="lib/user_repository.dart"
+Future<User?> findByEmail(String email);
+Future<List<User>> findByLastNameAndFirstName(String lastName, String firstName);
+Future<List<User>> findByAgeGreaterThanEqualAndActiveTrue(int minAge);
+Future<List<User>> findTop3ByLastNameOrderByFirstNameAsc(String lastName);
+Future<bool> existsByEmail(String email);
+Future<int> countByActiveTrue();
+Future<int> deleteByActiveFalse();
+```
+
+In a **hand-written repository** the body is the typed entry point:
 
 ```dart title="lib/user_repository.dart"
 Future<User?> findByEmail(String email) async => query();
@@ -32,7 +49,7 @@ Future<int> countByActiveTrue() async => (await query()) ?? 0;
 Future<int> deleteByActiveFalse() async => (await query()) ?? 0;
 ```
 
-`query<U>()` returns `Future<U?>`, so a non-nullable return type needs `??` or `!`.
+In a hand-written body `query<U>()` returns `Future<U?>`, so a non-nullable return type needs `??` or `!`. Generated methods do not: the executor enforces the declared cardinality.
 
 ### Subjects
 
@@ -148,22 +165,63 @@ Future<int> updateActive(
 
 ## Projections
 
-Projection return types (`Map<String, Object?>`, Dart records, projection classes) are **not supported**. Every declared-query return is mapped to an entity, except count, exists, scalar (first column) and void. A method declared to return `Future<Map<String, Object?>>` receives an entity instance and fails with a cast error.
+Generated declarative repositories can return a projection instead of the
+entity:
 
-For a subset of columns, select into a scalar return type, or select the whole entity.
+- **DTO projection**: a class with a constructor whose parameter names match
+  entity properties.
+- **Interface projection**: an interface with getters matching entity
+  properties. The generator emits a wrapper implementation.
+
+```dart
+class UserSummary {
+  final String? email;
+  final String? name;
+  const UserSummary(this.email, this.name);
+}
+
+abstract interface class UserView {
+  String? get email;
+  String? get name;
+}
+
+Future<UserSummary> getByAge(int age);
+Future<List<UserSummary>> findByAgeLessThan(int age);
+Future<UserView> getById(int id);
+Future<Page<UserView>> findByAgeIsNotNull(Pageable pageable);
+```
+
+Hand-written `@Repository` classes and the dynamic proxy still map every
+declared-query return to an entity, except count, exists, scalar (first column)
+and void. See [Repositories](./repositories.md#projections) for details.
 
 ## Reading query results
 
-The dynamic proxy's actual behavior:
+For generated declarative repositories:
 
-- Single-result methods return `null` when no row matches, regardless of whether the declared type is `T` or `T?`. More than one row throws `IncorrectResultSizeDataAccessException`.
-- Collection methods return a `List`. `querySet()` converts it because the base method does, but an abstract method declared `Future<Set<T>>` still receives a `List`.
-- `Page`-returning methods default to page 0, size 20 when no `Pageable` is passed. `Slice`-returning methods also receive a `SimplePage`.
-- `scalar` return types run a count query. `void` return types run a **delete** query even for a `find…` subject, so avoid declaring `Future<void>` for a select.
-- `@Query` methods declared to return `Page` or `Slice` throw `UnsupportedOperationException`.
+- A nullable single result returns `null` when no row matches.
+- A **required** single result (`Future<T>`) throws
+  `EmptyResultDataAccessException` when no row matches.
+- More than one row for a single result throws
+  `IncorrectResultSizeDataAccessException`.
+- Collection methods return the declared collection (`List`, `Set`,
+  `Iterable`).
+- `Page` and `Slice` results are strongly typed; `Page` also runs a count query.
+- `Stream<T>` methods execute the query as a collection and yield the rows as a
+  client-side stream.
+- `scalar` return types run a count query. `void` return types run a **delete**
+  query even for a `find…` subject, so avoid declaring `Future<void>` for a
+  select.
+- `@Query` methods declared to return `Page` or `Slice` throw
+  `UnsupportedOperationException`.
 - `queryIterable()` is eager, not lazy.
 
-Entity rows are mapped using `EntityRowMapper` and the entity's `TypeConverter`s.
+The dynamic proxy keeps the older behavior: a single result returns `null`
+regardless of nullability, and a page defaults to page 0, size 20 when no
+`Pageable` is passed.
+
+Entity rows are mapped using `EntityRowMapper` and the entity's
+`TypeConverter`s.
 
 ## Common failures
 

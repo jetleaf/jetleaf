@@ -81,6 +81,8 @@ const sidebars: SidebarsConfig = {
         'data/migrations',
         'data/dialects',
         'data/mongodb',
+        'data/configuration',
+        'data/errors',
       ],
     },
     {
@@ -136,6 +138,7 @@ const sidebars: SidebarsConfig = {
         'tooling/jl-cli',
         'tooling/proxy-generation',
         'tooling/project-builder',
+        'tooling/build-extensions',
       ],
     },
     {

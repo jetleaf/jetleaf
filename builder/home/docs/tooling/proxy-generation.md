@@ -106,9 +106,27 @@ An `interface class` is fine. It exists to be implemented. A `base class` is not
 | Advice is skipped for one call | Self-invocation inside the same object | Call through the proxy from another pod |
 | A method is never advised | It is synchronous and returns a value | Return `Future` if advice is needed |
 
+## Data repository proxies
+
+The build also generates implementations for declarative data repository contracts. These are a different family from interception proxies:
+
+- they are not wrappers around a delegate; they are the implementation,
+- they extend a Jetleaf repository base (or the abstract contract) and implement the user contract,
+- they route query methods through the repository executor,
+- they are written to `lib/_jetleaf/proxies/data/` and recorded in `.jetleaf/proxy/repository_manifest.json`.
+
+```dart title="lib/user_repository.dart"
+@Repository('userRepository')
+abstract interface class UserRepository extends JetleafRepository<User, int> {
+  Future<User?> findByEmail(String email);
+}
+```
+
+See [Repositories](../data/repositories.md) for the contract rules, result shapes, projections, fragments and validation.
+
 ## Generating and inspecting
 
-`jl build` writes proxies as part of a full build. `jl proxy` runs only the proxy pass, which is useful when you want to inspect or diff them:
+`jl build` writes proxies as part of a full build. `jl proxy` runs only the proxy pass for both families (interception and data repositories), which is useful when you want to inspect or diff them:
 
 ```bash title="terminal"
 jl proxy --verbose
