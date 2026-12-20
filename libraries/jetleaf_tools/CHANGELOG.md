@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.0
 
 ### Added
 
@@ -22,6 +22,21 @@
 - **Manifest**: `.jetleaf/proxy/repository_manifest.json` records every generated
   artifact.
 - `jetleaf_data` is now a dependency for the shared query parser and metadata model.
+
+- **Build extension architecture**: a `BuildExtension` SPI with `AbstractBuildExtension`, `BuildPhase`, `BuildMode`, `BuildApiVersion`/`BuildApiVersionRange`; `BuildContext`/`DefaultBuildContext`; `ArtifactSink` (`InMemoryArtifactSink`, `FileArtifactSink`); `DiagnosticSink`; `AnalyzerService`/`SharedAnalyzerService`; `PackageGraphService`; `BuildExtensionHost`; `BuildExtensionOrderResolver`; `BuildExtensionRegistry`/`BuildExtensionLoader`; `BuildExtensionCatalog`; and project-defined extensions discovered and run through `ProjectExtensionDiscoverer`/`runProjectExtensions`.
+- **Reachability discovery policy**: `PackageDiscovery` (`auto`, `onImport`), `PackageDiscoveryPolicy` (reads the top-level `jetleaf.discovery` pubspec key with a line-based parser, no YAML dependency), and `ReachablePackageResolver` (the abstract policy layer extended by `ReachabilityAnalyzer`). `auto` keeps seeding `jetleaf`, `jetleaf_*`, `jetson` and `jtl` as roots; `on-import` seeds a package only when the import graph reaches it. `jetson` and `jtl` opt into `on-import`.
+
+### Fixed
+
+- Generated data proxies were excluded from declarations, reachability and the AOT registrar; they are now included through a targeted `_jetleaf/proxies/data` exception.
+- The pod classifier confused the `Repository<T, ID>` contract with the `@Repository` annotation; a direct pod stereotype now wins over the annotation heuristic.
+- Repository root identities pointed at the `repository.dart` barrel instead of the libraries declaring each contract.
+- Shape diagnostics were reported for unrelated abstract classes; they now apply only after a contract root matches.
+- Repository generation was scoped to the project being built instead of every workspace dependency.
+- Generated proxies imported `/src/` libraries; type libraries are normalized to public barrels.
+- Fragment delegation injected the fragment interface into the repository itself; it now binds `<Fragment>Impl`.
+- Derived `Page<T>` results could not be cast from `SimplePage<dynamic>`; typed pages are built by the reified repository instance.
+
 
 ## 1.1.3
 

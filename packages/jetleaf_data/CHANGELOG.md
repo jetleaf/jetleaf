@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 ### Migration subsystem
 
@@ -64,6 +64,57 @@
   `DefaultEntityMetadataRegistry.get<T>()` rebuilds when a cached entry was created as
   `EntityMetadata<dynamic>` by `getForType`; relationship metadata can carry a target
   entity name.
+
+### Transaction subsystem
+
+- **Manager hierarchy** - `PlatformTransactionManager` -> `AbstractPlatformTransactionManager` (propagation, suspension, completion, timeout, global rollback and synchronization) -> `DataSourceTransactionManager` (pooled resource only).
+- **Resources and status** - `TransactionResource`, `PooledConnectionTransactionResource`, a standalone `TransactionContext`, and an expanded `TransactionStatus` (`isNestedTransaction`, `hasSavepoint`, `getSavepointName`, `markCompleted`, `isReadOnly`, `getSuspendedResources`).
+- **Synchronization** - `TransactionSynchronization`/`AbstractTransactionSynchronization` and `TransactionSynchronizationManager` for `beforeCommit`, `beforeCompletion`, `afterCommit` and `afterCompletion`.
+- **Programmatic API** - `TransactionTemplate`.
+- **Propagation and isolation** - `Propagation.nested` (savepoints) and `Isolation.defaultIsolation`.
+- **Driver capabilities** - `supportsIsolationLevels`/`setIsolationLevel` and `supportsSavepoints`/`createSavepoint`/`rollbackToSavepoint`/`releaseSavepoint` on `DatabaseClient` and `PooledConnection`.
+- **Exceptions** - `UnexpectedRollbackException` and `TransactionTimedOutException`.
+- **Auto-configuration** - a `PlatformTransactionManager` pod from an available `ConnectionFactory`, and a conditional `TransactionInterceptor` with `TransactionalMethodInterceptor` as its default.
+
+### Connection pooling and driver
+
+- **Hierarchy** - `AbstractConnectionPool` owns the algorithm and `DefaultConnectionPool` is its concrete implementation.
+- **Pool configuration** - `minIdle`, `idleTimeout`, `maxLifetime` and `leakDetectionThreshold`, plus `closeGracefully` and lease leak reporting.
+- **Factories** - `ConnectionPoolFactory`/`DefaultConnectionPoolFactory`, registered as a pod.
+- **Execution helpers** - `DatabaseExceptionTranslator`/`DefaultDatabaseExceptionTranslator` and `DatabaseTemplate`.
+- **Client capabilities** - `DatabaseClient` composes `SqlCapableClient`, `DocumentCapableClient`, `TransactionCapableClient` and `CloseableClient`.
+
+### Dialects
+
+- **Type mapper hierarchy** - a `TypeMapper` root implemented by `SqlTypeMapper` and `DocumentTypeMapper`; `SqlTypeMapper.getColumnType` is now a template method with per-dialect hooks (`getIntegerType`, `getBooleanType`, `getDecimalType`, `getJsonType`, `getDefaultType`, ...). Collections map to `JSONB`, `JSON` or `TEXT`.
+- **SQL hierarchy** - `SqlDialect` is the contract; `AbstractSqlDialect` implements it through the `SqlQueryRendering`, `SqlDmlSupport` and `SqlDdlSupport` mixins, with named `SqlRenderContext`, `JoinPlan` and `Join` helpers.
+- **Document hierarchy** - `AbstractDocumentDialect` between `DocumentDialect` and `MongoDialect`.
+- **Introspection** - schema-qualified column and index queries for every SQL engine.
+- **Registry** - `DialectRegistry.getDefaultDialect`; `ConfigurableDialectRegistry.registerDialect`, `registerUrlPattern` and `setDefaultDialect`.
+
+### Repository context and packages
+
+- `RepositoryTypeResolver`/`RepositoryTypeResolverRegistry` replace the hard-coded repository classification chain.
+- `RepositoryContextParticipant` decouples the repository context from migrations and schema synchronization; migration and schema-synchronization participants run in order.
+- `RepositoryContextDependencies` centralizes optional-pod resolution, and `EntityTypeDiscoverer` shares entity discovery.
+- `TransactionManagerBinder` is an interface with `DefaultTransactionManagerBinder`.
+- `RepositoryType` values are lowerCamelCase, `DataRepositoryDefinition` takes named parameters, and repository definition keys include the parameter signature.
+- The migration, transaction and driver packages were reorganized into concept folders.
+
+### Exceptions
+
+- The single exception file was split into concern-grouped files under `src/exception/` (`constraint`, `concurrency`, `result`, `resource`, `transaction`, `mapping`, `migration`), re-exported by the public barrel.
+
+### Compatibility notes
+
+This release is versioned as a minor, but several public contracts changed. Treat it as a major when upgrading.
+
+- `MigrationEngine` is now an interface; construct `DefaultMigrationEngine`.
+- `MigrationEvent` was renamed `MigrationCallbackContext`.
+- `DdlAutoMode`, `Isolation` and `Propagation` gained values; exhaustive switches must handle them.
+- `RepositoryType` values were renamed.
+- `TransactionContext` moved and now holds a `TransactionResource`.
+- `SqlDialect` implementers should extend `AbstractSqlDialect`.
 
 ## 2.1.0 — 2026-11-18
 

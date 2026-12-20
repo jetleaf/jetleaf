@@ -1,3 +1,10 @@
+## [2.1.3]
+
+### Changed
+
+- **Dependency alignment**: the existing caret ranges already allow `jetleaf_core 2.2.0` and `jetleaf_tools 1.2.0`, so no constraint change was required.
+- No framework API changes.
+
 ## [2.1.2]
 
 ### Changed
