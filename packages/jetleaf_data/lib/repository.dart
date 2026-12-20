@@ -45,6 +45,7 @@ import 'src/repository/executor/repository_executor.dart';
 export 'src/repository/crud_repository.dart';
 export 'src/repository/executor/default_repository_executor.dart';
 export 'src/repository/generated_repository_descriptor.dart';
+export 'src/repository/query_lookup_strategy.dart';
 export 'src/repository/jetleaf_repository.dart';
 export 'src/repository/paging_and_sort_repository.dart';
 export 'src/repository/executor/repository_executor.dart';

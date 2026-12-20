@@ -240,6 +240,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
       dialect: _factory.getDialect(),
       simple: simple,
       pageFactory: pageFactory,
+      lookupStrategy: _factory.getQueryLookupStrategy(),
     );
 
     final args = invocation.getArgument();

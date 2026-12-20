@@ -38,6 +38,8 @@ import '../engine/default_migration_engine_factory.dart';
 import '../naming/default_migration_naming_strategy.dart';
 import '../resolver/default_migration_resolver.dart';
 import '../strategy/default_migration_strategy.dart';
+import '../resource/asset_migration_resource_loader.dart';
+import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
 import 'migration_properties.dart';
@@ -258,7 +260,7 @@ final class MigrationAutoConfiguration {
   /// Registers the filesystem resource loader.
   ///
   /// It reads and writes local directories, accepting absolute paths, relative
-  /// paths and `file:` URIs, and rejects `classpath:`/`asset:` locations so an
+  /// paths and `file:` URIs so an
   /// asset-aware loader can handle them.
   ///
   /// ### Returns
@@ -266,7 +268,10 @@ final class MigrationAutoConfiguration {
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: RESOURCE_LOADER_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationResourceLoader])
-  MigrationResourceLoader migrationResourceLoader() => const FileSystemMigrationResourceLoader();
+  MigrationResourceLoader migrationResourceLoader() => const CompositeMigrationResourceLoader([
+        FileSystemMigrationResourceLoader(),
+        AssetMigrationResourceLoader(),
+      ]);
 
   /// Registers the file-backed schema snapshot repository.
   ///

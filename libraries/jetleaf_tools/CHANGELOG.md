@@ -1,3 +1,28 @@
+## Unreleased
+
+### Added
+
+- **Declarative repository generation** (`AotDataProxyWriter`): abstract
+  `@Repository` contracts are resolved with the analyzer and emitted as concrete
+  implementations under `lib/_jetleaf/proxies/data/`, then registered as pods by the
+  existing AOT registrar.
+- **Contract resolver** (`RepositoryContractResolver` and its default): root matching
+  by canonical library identity, generic substitution through `allSupertypes`,
+  entity/identifier unification across roots, concrete-type checks, and a complete
+  contract model (`JDR001`–`JDR006`).
+- **Method validation**: derived query names are validated with the runtime
+  `PartTree` against analyzer-built entity metadata (`JDR101`, `JDR102`).
+- **Source recovery**: emitter for interface and abstract-class contracts, including
+  DTO and interface projections, fragments, constructor forwarding, pod semantics,
+  typed `Page`/`Slice`, `Stream` methods, and fail-closed member classification
+  (`JDR301`–`JDR303`).
+- **Generated-source validation**: `RepositorySourceValidator` with syntax-only and
+  resolved-analyzer implementations (`JDR402`); invalid files are deleted and removed
+  from the manifest.
+- **Manifest**: `.jetleaf/proxy/repository_manifest.json` records every generated
+  artifact.
+- `jetleaf_data` is now a dependency for the shared query parser and metadata model.
+
 ## 1.1.3
 
 ### Fixed

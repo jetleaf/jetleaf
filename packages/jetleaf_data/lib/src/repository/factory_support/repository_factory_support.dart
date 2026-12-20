@@ -30,6 +30,7 @@ import '../../mapping/entity_metadata_registry.dart';
 import '../../mapping/type_converter_registry.dart';
 import '../proxyable/proxyable_repository.dart';
 import '../core/simple_jetleaf_repository.dart';
+import '../query_lookup_strategy.dart';
 
 part '_pool_leasing_client.dart';
 
@@ -157,6 +158,12 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// when they have no provider of their own.
   final AuditorAware<dynamic>? _auditorAware;
 
+  /// Optional strategy deciding between declared and derived query execution.
+  ///
+  /// `null` keeps the framework default: `@Query` wins, otherwise the method
+  /// name is derived.
+  final RepositoryQueryLookupStrategy? _queryLookupStrategy;
+
   /// Simple repositories by entity type.
   ///
   /// The key is the entity type only, so an entry created for
@@ -222,6 +229,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     DialectRegistry? dialectRegistry,
     TypeConverterRegistry? converterRegistry,
     AuditorAware<dynamic>? auditorAware,
+    RepositoryQueryLookupStrategy? queryLookupStrategy,
   })  : _client = client,
         _pool = pool,
         _dialect = dialect ?? getDefaultDialect(),
@@ -229,7 +237,8 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
         _metadataRegistry = metadataRegistry ?? DefaultEntityMetadataRegistry.getSharedInstance(),
         _dialectRegistry = dialectRegistry ?? DefaultDialectRegistry.getSharedInstance(),
         _converterRegistry = converterRegistry ?? DefaultTypeConverterRegistry.getSharedInstance(),
-        _auditorAware = auditorAware
+        _auditorAware = auditorAware,
+        _queryLookupStrategy = queryLookupStrategy
   {
     if ((_client == null) == (_pool == null)) {
       throw IllegalArgumentException('Exactly one of RepositoryFactorySupport.client and .pool must be provided');
@@ -391,6 +400,12 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final current = auditor == null ? null : await auditor.getCurrentAuditor();
   /// ```
   AuditorAware<dynamic>? getAuditorAware() => _auditorAware;
+
+  /// Returns the optional custom query lookup strategy.
+  ///
+  /// `null` means the repository proxy keeps the framework default
+  /// (declared `@Query` first, derived otherwise).
+  RepositoryQueryLookupStrategy? getQueryLookupStrategy() => _queryLookupStrategy;
 
   /// Returns the [DatabaseClient] repositories actually use.
   ///

@@ -23,6 +23,19 @@ import 'schema_snapshot_repository.dart';
 /// [SchemaSnapshotRepository] backed by a JSON file in a migration resource
 /// location.
 ///
+/// The snapshot is stored as one pretty-printed JSON document, named
+/// [DEFAULT_FILE_NAME] by default. Reads and writes go through a
+/// [MigrationResourceLoader], so the same repository works with a filesystem
+/// directory, a classpath or an asset bundle, as long as the loader supports
+/// the configured location. That makes it the durable counterpart of
+/// [InMemorySchemaSnapshotRepository]: the snapshot survives a restart and can
+/// be committed next to the migration scripts.
+///
+/// When the loader does not support the location, every operation is a no-op:
+/// [load] returns `null` and [save] or [clear] does nothing. A missing file and
+/// an empty file also load as `null`, which callers treat as "no previous
+/// snapshot".
+///
 /// ### Usage Example
 /// ```dart
 /// final repository = FileSchemaSnapshotRepository(
@@ -30,18 +43,66 @@ import 'schema_snapshot_repository.dart';
 ///   location: 'db/migration',
 /// );
 /// ```
+///
+/// ### See Also
+/// - [SchemaSnapshot]
+/// - [MigrationResourceLoader]
 /// {@endtemplate}
 final class FileSchemaSnapshotRepository implements SchemaSnapshotRepository {
+  /// {@template jetleaf_file_schema_snapshot_repository_class}
   /// Reflective [Class] handle for [FileSchemaSnapshotRepository].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor: it identifies the
+  /// type in the materialized runtime registry so `Class<T>()` comparisons and
+  /// lookups work without `dart:mirrors`.
+  /// {@endtemplate}
   static final Class<FileSchemaSnapshotRepository> CLASS = Class<FileSchemaSnapshotRepository>(null, PackageNames.DATA);
-  /// Default snapshot file name.
+
+  /// {@template jetleaf_file_schema_snapshot_repository_default_file_name}
+  /// Default name of the snapshot file: `jetleaf-schema-snapshot.json`.
+  ///
+  /// Used when the constructor's file name is not supplied. It is the file to
+  /// commit alongside the migration scripts so every machine starts from the
+  /// same known schema.
+  /// {@endtemplate}
   static const String DEFAULT_FILE_NAME = 'jetleaf-schema-snapshot.json';
 
+  /// {@template jetleaf_file_schema_snapshot_repository_loader_field}
+  /// Loader that reads and writes the snapshot resource.
+  ///
+  /// It abstracts the storage medium, so this repository never touches the
+  /// filesystem directly. Every operation first asks it whether it [supports]
+  /// the configured location.
+  /// {@endtemplate}
   final MigrationResourceLoader _loader;
+
+  /// {@template jetleaf_file_schema_snapshot_repository_location_field}
+  /// Directory, classpath or asset path that holds the snapshot file.
+  ///
+  /// It is passed verbatim to the loader, so its syntax depends on the loader
+  /// in use (for example a relative directory or a package asset path).
+  /// {@endtemplate}
   final String _location;
+
+  /// {@template jetleaf_file_schema_snapshot_repository_file_name_field}
+  /// Name of the snapshot file inside [_location].
+  ///
+  /// It defaults to [DEFAULT_FILE_NAME]; a custom name is useful when several
+  /// schemas or datasources share one directory.
+  /// {@endtemplate}
   final String _fileName;
 
-  /// {@macro jetleaf_file_schema_snapshot_repository}
+  /// {@template jetleaf_file_schema_snapshot_repository_constructor}
+  /// Creates a file-backed snapshot repository.
+  ///
+  /// ### Parameters
+  /// - [loader]: reads and writes the snapshot resource.
+  /// - [location]: the directory or resource path containing the file.
+  /// - [fileName]: the snapshot file name; defaults to [DEFAULT_FILE_NAME].
+  ///
+  /// The constructor only stores its arguments; no I/O happens until [load],
+  /// [save] or [clear] is called.
+  /// {@endtemplate}
   FileSchemaSnapshotRepository({
     required MigrationResourceLoader loader,
     required String location,
@@ -66,9 +127,7 @@ final class FileSchemaSnapshotRepository implements SchemaSnapshotRepository {
       return null;
     }
 
-    return SchemaSnapshot.fromJson(
-      Map<String, Object?>.from(jsonDecode(content) as Map),
-    );
+    return SchemaSnapshot.fromJson(Map<String, Object?>.from(jsonDecode(content) as Map));
   }
 
   @override

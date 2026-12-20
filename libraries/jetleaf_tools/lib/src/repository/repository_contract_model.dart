@@ -292,6 +292,12 @@ final class RepositoryMethodModel with EqualsAndHashCode {
   /// Whether the member declares type parameters.
   final bool hasTypeParameters;
 
+  /// Type parameter declaration source, for example `<T extends User>`.
+  final String typeParametersSource;
+
+  /// Names of the declared type parameters, in order.
+  final List<String> typeParameterNames;
+
   /// Declared parameters.
   final List<RepositoryParameterModel> parameters;
 
@@ -313,6 +319,8 @@ final class RepositoryMethodModel with EqualsAndHashCode {
     required this.isOperator,
     required this.isStatic,
     required this.hasTypeParameters,
+    required this.typeParametersSource,
+    required this.typeParameterNames,
     required this.parameters,
     required this.query,
     this.projection,
@@ -330,6 +338,8 @@ final class RepositoryMethodModel with EqualsAndHashCode {
     isOperator,
     isStatic,
     hasTypeParameters,
+    typeParametersSource,
+    typeParameterNames,
     parameters,
     query,
     projection,

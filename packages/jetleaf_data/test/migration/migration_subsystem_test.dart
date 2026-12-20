@@ -603,7 +603,10 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
       expect(properties.mode, MigrationMode.migrate);
       expect(configuration.migrationResolver(), isA<DefaultMigrationResolver>());
       expect(configuration.migrationChecksum(), isA<FnV1aMigrationChecksum>());
-      expect(configuration.migrationResourceLoader(), isA<FileSystemMigrationResourceLoader>());
+      expect(configuration.migrationResourceLoader(), isA<CompositeMigrationResourceLoader>());
+      final loaders = (configuration.migrationResourceLoader() as CompositeMigrationResourceLoader).getLoaders();
+      expect(loaders.whereType<FileSystemMigrationResourceLoader>(), hasLength(1));
+      expect(loaders.whereType<AssetMigrationResourceLoader>(), hasLength(1));
       expect(configuration.schemaDiffer(), isA<DefaultSchemaDiffer>());
       expect(configuration.migrationScriptWriter(), isA<DefaultMigrationScriptWriter>());
       expect(configuration.migrationStrategy(), isA<DefaultMigrationStrategy>());
@@ -705,6 +708,33 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
 
       final repeatable = migrations.firstWhere((migration) => migration.isRepeatable());
       expect(repeatable.getId(), 'seed');
+    });
+  });
+
+  group('Migration resource loaders', () {
+    test('asset loader accepts package paths, rejects absolute ones, and is read-only', () async {
+      const loader = AssetMigrationResourceLoader();
+
+      expect(loader.supports('resources/db/migration'), isTrue);
+      expect(loader.supports('/tmp/migrations'), isFalse);
+
+      await expectLater(
+        loader.write('resources/db/migration', 'V1__x.sql', '--'),
+        throwsA(isA<MigrationException>()),
+      );
+      await expectLater(
+        loader.read('resources/db/migration', 'V1__missing.sql'),
+        throwsA(isA<MigrationException>()),
+      );
+    });
+
+    test('composite aggregates listings and falls through failed reads', () async {
+      final empty = _RecordingLoader();
+      final populated = _RecordingLoader()..files['db'] = {'V1__x.sql': 'CREATE TABLE x (id INTEGER);'};
+      final composite = CompositeMigrationResourceLoader([empty, populated]);
+
+      expect(await composite.list('db'), ['V1__x.sql']);
+      expect(await composite.read('db', 'V1__x.sql'), contains('CREATE TABLE'));
     });
   });
 

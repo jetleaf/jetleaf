@@ -25,21 +25,24 @@ import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
 
 /// {@template jetleaf_ddl_auto_mode}
-/// Controls how [AutoSchemaSynchronizer] synchronizes `@Entity` models with
-/// the database schema during application startup, hot reload, or restart.
+/// Controls how the schema layer synchronizes `@Entity` models with the
+/// database schema during application startup, hot reload, or restart.
 ///
-/// Configured via the `jetleaf.data.ddl-auto` environment property:
-/// - [none] — disables automatic DDL synchronization
-/// - [validate] — verifies all `@Entity` tables and columns exist; throws
-///   [MigrationException] on mismatch
-/// - [update] — creates missing tables/indexes and issues `ALTER TABLE ... ADD
-///   COLUMN` for new entity fields (default when a data source is configured)
-/// - [create] — drops and recreates all entity tables on startup
-/// - [createDrop] — creates tables on startup and drops them on shutdown
-/// - [generate] — emits versioned migrations from the entity/snapshot diff and
-///   applies them through the migration engine (requires
-///   `jetleaf.data.migration.generate-location` to be writable for the script
-///   and snapshot to persist)
+/// The value comes from the `jetleaf.data.ddl-auto` environment property.
+/// `DefaultRepositoryContext` reads it with [parse] (defaulting to [update]
+/// when the property is absent), skips synchronization for [none] and
+/// [generate], and passes the rest to the [SchemaSynchronizer]. The migration
+/// engine also reads it, because [generate] is handled there rather than by
+/// [AutoSchemaSynchronizer].
+///
+/// | Value | Effect |
+/// | --- | --- |
+/// | [none] | No automatic DDL. |
+/// | [validate] | Fail when a table or column is missing. |
+/// | [update] | Create missing tables and add missing columns. |
+/// | [create] | Drop and recreate every entity table. |
+/// | [createDrop] | [create] on startup, drop on shutdown. |
+/// | [generate] | Write versioned migrations from the metadata diff. |
 ///
 /// ### Usage Example
 /// ```dart
@@ -50,33 +53,139 @@ import '../../../mapping/entity_metadata_registry.dart';
 ///   mode: mode,
 /// );
 /// ```
+///
+/// ### See Also
+/// - [SchemaSynchronizer]
+/// - [SchemaSynchronizationResult]
 /// {@endtemplate}
 enum DdlAutoMode {
+  /// {@template jetleaf_ddl_auto_mode_none}
   /// Disables automatic schema synchronization.
+  ///
+  /// [AutoSchemaSynchronizer.synchronize] returns an empty
+  /// [SchemaSynchronizationResult] without inspecting or changing the
+  /// database. Use it when migrations or an external tool own the schema.
+  ///
+  /// ### Notes
+  /// - [AutoSchemaSynchronizer.dropAll] does not consult the mode, so a direct
+  ///   call still drops tables; the repository context only calls it for
+  ///   [createDrop].
+  /// {@endtemplate}
   none,
 
-  /// Validates that all mapped tables and columns exist without modifying DDL.
+  /// {@template jetleaf_ddl_auto_mode_validate}
+  /// Checks that every mapped table and column exists, changing nothing.
+  ///
+  /// [AutoSchemaSynchronizer.synchronize] inspects each entity table and
+  /// throws a [MigrationException] when the table is missing or when one of
+  /// the metadata's columns is absent. No DDL is executed in this mode, which
+  /// makes it suitable for CI or production where another process owns the
+  /// schema.
+  ///
+  /// ### Notes
+  /// - Column comparison is case-insensitive: metadata names are lowercased
+  ///   and matched against the inspected names.
+  /// - An inspection query that fails is treated like a missing table, so the
+  ///   error message may say "table does not exist" even when the table exists
+  ///   but could not be read.
+  /// {@endtemplate}
   validate,
 
-  /// Creates missing tables/indexes and adds newly introduced entity columns.
+  /// {@template jetleaf_ddl_auto_mode_update}
+  /// Creates missing tables and adds newly introduced entity columns.
+  ///
+  /// For each entity, [AutoSchemaSynchronizer.synchronize] inspects the
+  /// existing columns first:
+  /// - when the inspection returns nothing, it runs `CREATE TABLE IF NOT
+  ///   EXISTS` and creates the entity's indexes;
+  /// - otherwise it issues `ALTER TABLE ... ADD COLUMN` for every mapped
+  ///   column that is not present, logs each addition at info level, and
+  ///   re-creates the entity's indexes.
+  ///
+  /// It never alters, renames or drops an existing column, and it leaves
+  /// columns that are no longer mapped in place. This is the default mode when
+  /// `jetleaf.data.ddl-auto` is not set.
+  ///
+  /// ### Notes
+  /// - An empty inspection result also means the inspection query failed, so
+  ///   a create is attempted and relies on `IF NOT EXISTS`.
+  /// - Indexes on an existing table are created on every pass. If the dialect
+  ///   does not support `CREATE INDEX IF NOT EXISTS` and the index already
+  ///   exists, the underlying driver may reject the statement.
+  /// {@endtemplate}
   update,
 
+  /// {@template jetleaf_ddl_auto_mode_create}
   /// Drops existing entity tables and recreates them on startup.
+  ///
+  /// [AutoSchemaSynchronizer.synchronize] runs `DROP TABLE IF EXISTS` for each
+  /// entity, then `CREATE TABLE IF NOT EXISTS` with its indexes. It is
+  /// destructive: every row in the entity tables is lost, so it is meant for
+  /// development and tests rather than shared data.
+  ///
+  /// ### See Also
+  /// - [createDrop]
+  /// {@endtemplate}
   create,
 
-  /// Drops and recreates entity tables on startup, then drops them on shutdown.
+  /// {@template jetleaf_ddl_auto_mode_create_drop}
+  /// Drops and recreates entity tables on startup, then drops them on
+  /// shutdown.
+  ///
+  /// During startup it behaves like [create]. `DefaultRepositoryContext`
+  /// remembers the synchronizer and the synchronized entity types, and on
+  /// destroy it calls [AutoSchemaSynchronizer.dropAll] because
+  /// [SchemaSynchronizer.getMode] returns this value. Tables are dropped in
+  /// reverse order of the entity list.
+  ///
+  /// ### Notes
+  /// - Parsed from both `create-drop` and `createdrop` by [DdlAutoMode.parse].
+  /// - The final drop means data written during the run is discarded.
+  /// {@endtemplate}
   createDrop,
 
+  /// {@template jetleaf_ddl_auto_mode_generate}
   /// Emits versioned migrations from the difference between entity metadata
   /// and the last recorded schema snapshot, then applies them through the
   /// migration engine.
+  ///
+  /// This mode is driven by the migration engine, not by
+  /// [AutoSchemaSynchronizer]: its `synchronize` performs no DDL for this
+  /// value, and `DefaultRepositoryContext` skips schema synchronization
+  /// entirely. It requires `jetleaf.data.migration.generate-location` to be
+  /// writable so the generated script and snapshot can persist.
+  ///
+  /// ### See Also
+  /// - [none]
+  /// - [update]
+  /// {@endtemplate}
   generate;
 
   /// {@template jetleaf_ddl_auto_mode_parse}
-  /// Parses a [DdlAutoMode] from a configuration string (e.g. `'update'`,
-  /// `'create-drop'`, `'validate'`, `'create'`, or `'none'`).
+  /// Parses a [DdlAutoMode] from the `jetleaf.data.ddl-auto` configuration
+  /// value.
   ///
-  /// Throws a [MigrationException] if [value] does not match any supported mode.
+  /// Matching is case-insensitive and ignores surrounding whitespace.
+  /// `create-drop` and `createdrop` both map to [DdlAutoMode.createDrop].
+  /// `DefaultRepositoryContext` calls this only when the property is set; an
+  /// absent property defaults to [DdlAutoMode.update].
+  ///
+  /// ### Parameters
+  /// - [value]: one of `none`, `validate`, `update`, `create`, `create-drop`,
+  ///   `createdrop` or `generate`.
+  ///
+  /// ### Returns
+  /// The matching mode.
+  ///
+  /// ### Throws
+  /// [MigrationException] when [value] does not match any supported mode; the
+  /// message quotes the rejected value and lists the accepted values.
+  ///
+  /// ### Example
+  /// ```dart
+  /// DdlAutoMode.parse('UPDATE');     // DdlAutoMode.update
+  /// DdlAutoMode.parse('create-drop'); // DdlAutoMode.createDrop
+  /// ```
   /// {@endtemplate}
   static DdlAutoMode parse(String value) {
     return switch (value.trim().toLowerCase()) {
@@ -94,33 +203,127 @@ enum DdlAutoMode {
 }
 
 /// {@template jetleaf_schema_synchronizer}
-/// Contract for synchronizing `@Entity` metadata with the physical schema.
+/// Contract for reconciling `@Entity` metadata with the physical database
+/// schema.
 ///
-/// The default implementation is [AutoSchemaSynchronizer], created through
-/// `SchemaSynchronizerFactory` so applications can replace it.
+/// A synchronizer receives the entity types registered for a repository
+/// context and aligns their tables, columns and indexes with the database
+/// according to [getMode]. `DefaultRepositoryContext` obtains one from a
+/// `SchemaSynchronizerFactory` during startup (and after structural changes or
+/// hot reload), runs [synchronize], and keeps it so that `create-drop` mode can
+/// call [dropAll] on shutdown. [AutoSchemaSynchronizer] is the default
+/// implementation; applications can replace it by registering another
+/// factory.
+///
+/// ### Contract and invariants
+/// - Implementations must be safe to call repeatedly on startup and hot
+///   reload; callers do not coordinate concurrent runs.
+/// - [synchronize] is a no-op, returning an empty result, when there is
+///   nothing to do (mode [DdlAutoMode.none], no entity types, or a dialect
+///   that cannot execute DDL).
+/// - [dropAll] is the shutdown counterpart of [DdlAutoMode.createDrop] and is
+///   not guarded by the mode itself.
+///
+/// ### See Also
+/// - [DdlAutoMode]
+/// - [SchemaSynchronizationResult]
+/// - [AutoSchemaSynchronizer]
 /// {@endtemplate}
 abstract interface class SchemaSynchronizer {
+  /// {@template jetleaf_schema_synchronizer_class}
   /// Reflective [Class] handle for [SchemaSynchronizer].
+  ///
+  /// A [Class] is Jetleaf's descriptor of a Dart type, carrying the runtime
+  /// [Type] and owning package. The context uses it to look up
+  /// synchronizer-related pods by type rather than by name.
+  ///
+  /// ### See Also
+  /// - [AutoSchemaSynchronizer.CLASS]
+  /// {@endtemplate}
   static final Class<SchemaSynchronizer> CLASS = Class<SchemaSynchronizer>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_schema_synchronizer_get_mode}
   /// Returns the configured [DdlAutoMode].
+  ///
+  /// The mode decides what [synchronize] does: nothing, validation, creation,
+  /// updates or migration generation. The repository context reads it before
+  /// synchronizing (to skip [DdlAutoMode.none] and [DdlAutoMode.generate]) and
+  /// again on shutdown to decide whether [dropAll] is needed.
+  ///
+  /// ### Returns
+  /// The mode supplied when the synchronizer was created; it does not change
+  /// during the synchronizer's lifetime.
+  /// {@endtemplate}
   DdlAutoMode getMode();
 
+  /// {@template jetleaf_schema_synchronizer_synchronize}
   /// Synchronizes the schema for [entityTypes].
+  ///
+  /// What runs depends on [getMode]: [DdlAutoMode.validate] only checks,
+  /// [DdlAutoMode.update] creates missing tables and columns,
+  /// [DdlAutoMode.create] and [DdlAutoMode.createDrop] recreate tables, and
+  /// [DdlAutoMode.none] and [DdlAutoMode.generate] do nothing. The order of
+  /// [entityTypes] is preserved, so a table that depends on another should be
+  /// listed after it.
+  ///
+  /// ### Parameters
+  /// - [entityTypes]: the entity classes whose tables should exist. An empty
+  ///   iterable is a no-op.
+  ///
+  /// ### Returns
+  /// A [SchemaSynchronizationResult] listing the tables and indexes created,
+  /// the columns added, the tables dropped and the DDL statements executed in
+  /// order. It is empty when nothing ran.
+  ///
+  /// ### Throws
+  /// [MigrationException] in [DdlAutoMode.validate] when a table or column is
+  /// missing. Errors from the driver or dialect propagate for the other
+  /// modes.
+  ///
+  /// ### See Also
+  /// - [SchemaSynchronizationResult]
+  /// - [AutoSchemaSynchronizer.synchronize]
+  /// {@endtemplate}
   Future<SchemaSynchronizationResult> synchronize(Iterable<Type> entityTypes);
 
-  /// Drops the tables for [entityTypes] (used by `create-drop`).
+  /// {@template jetleaf_schema_synchronizer_drop_all}
+  /// Drops the tables for [entityTypes], in reverse order.
+  ///
+  /// Used by `create-drop` mode during context shutdown, after the synchronizer
+  /// has already synchronized these types. Reversing the list mirrors create
+  /// order, so tables that depend on others are dropped first. The statement
+  /// is `DROP TABLE IF EXISTS`, so types without a resolvable table are
+  /// skipped by the dialect rather than failing.
+  ///
+  /// ### Parameters
+  /// - [entityTypes]: the entity classes whose tables should be removed. An
+  ///   empty iterable is a no-op.
+  ///
+  /// ### Returns
+  /// A future that completes when every drop statement has executed.
+  ///
+  /// ### Notes
+  /// - The mode is not checked here; the caller decides when to invoke it.
+  /// - Non-[SqlDialect] dialects return immediately without touching the
+  ///   database.
+  /// {@endtemplate}
   Future<void> dropAll(Iterable<Type> entityTypes);
 }
 
 /// {@template jetleaf_schema_synchronization_result}
-/// Immutable summary of DDL actions executed by
+/// Immutable summary of the DDL actions executed by
 /// [AutoSchemaSynchronizer.synchronize].
 ///
-/// Captures the tables created ([getTablesCreated]), columns added via
-/// `ALTER TABLE` ([getColumnsAdded]), indexes created ([getIndexesCreated]),
-/// tables dropped ([getTablesDropped]), and the full list of executed SQL
-/// statements ([getStatementsExecuted]).
+/// The synchronizer accumulates each action as it runs and builds one result
+/// per call, so callers can log, assert on, or persist what changed without
+/// re-querying the database. It records tables created
+/// ([getTablesCreated]), columns added via `ALTER TABLE` ([getColumnsAdded]),
+/// indexes created ([getIndexesCreated]), tables dropped ([getTablesDropped]),
+/// and the full ordered list of executed SQL statements
+/// ([getStatementsExecuted]).
+///
+/// Equality is value-based over the five lists, so two results with the same
+/// contents compare equal.
 ///
 /// ### Usage Example
 /// ```dart
@@ -128,27 +331,89 @@ abstract interface class SchemaSynchronizer {
 /// print('Created tables: ${result.getTablesCreated()}');
 /// print('Added columns: ${result.getColumnsAdded()}');
 /// ```
+///
+/// ### See Also
+/// - [SchemaSynchronizer.synchronize]
 /// {@endtemplate}
 final class SchemaSynchronizationResult with EqualsAndHashCode {
+  /// {@template jetleaf_schema_synchronization_result_class}
   /// Reflective [Class] handle for [SchemaSynchronizationResult].
+  ///
+  /// A [Class] describes a Dart type to the pod container. It is useful when a
+  /// result is inspected reflectively, for example in diagnostics that walk the
+  /// pods or types of a context.
+  ///
+  /// ### See Also
+  /// - [SchemaSynchronizationResult]
+  /// {@endtemplate}
   static final Class<SchemaSynchronizationResult> CLASS = Class<SchemaSynchronizationResult>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_schema_synchronization_result_tables_created}
   /// Physical table names created during synchronization.
+  ///
+  /// Backing store for [getTablesCreated]; a table is appended when its
+  /// `CREATE TABLE` statement succeeds. The list is made unmodifiable by the
+  /// constructor, so it cannot change after the result is built.
+  /// {@endtemplate}
   final List<String> _tablesCreated;
 
+  /// {@template jetleaf_schema_synchronization_result_columns_added}
   /// `table.column` identifiers added via `ALTER TABLE ... ADD COLUMN`.
+  ///
+  /// Backing store for [getColumnsAdded]. Each entry joins the table name and
+  /// the column name with a dot, in the order the columns were added. The list
+  /// is unmodifiable.
+  /// {@endtemplate}
   final List<String> _columnsAdded;
 
+  /// {@template jetleaf_schema_synchronization_result_indexes_created}
   /// Physical index names created during synchronization.
+  ///
+  /// Backing store for [getIndexesCreated], filled after each successful
+  /// `CREATE INDEX` statement. The list is unmodifiable.
+  /// {@endtemplate}
   final List<String> _indexesCreated;
 
+  /// {@template jetleaf_schema_synchronization_result_tables_dropped}
   /// Physical table names dropped prior to recreation.
+  ///
+  /// Backing store for [getTablesDropped], filled in [DdlAutoMode.create] and
+  /// [DdlAutoMode.createDrop]. The list is unmodifiable.
+  /// {@endtemplate}
   final List<String> _tablesDropped;
 
+  /// {@template jetleaf_schema_synchronization_result_statements_executed}
   /// Ordered list of DDL statements executed during synchronization.
+  ///
+  /// Backing store for [getStatementsExecuted]. Statements appear in
+  /// execution order, interleaving drops, creates, index creates and column
+  /// alters. The list is unmodifiable.
+  /// {@endtemplate}
   final List<String> _statementsExecuted;
 
-  /// {@macro jetleaf_schema_synchronization_result}
+  /// {@template jetleaf_schema_synchronization_result_constructor}
+  /// Creates a result from the accumulated DDL actions.
+  ///
+  /// The synchronizer builds this at the end of a pass. Each list is copied
+  /// into an unmodifiable view, so later changes to the arguments do not affect
+  /// the result. All parameters are optional and default to empty lists, which
+  /// produces an "nothing happened" result.
+  ///
+  /// ### Parameters
+  /// - [tablesCreated]: physical table names created.
+  /// - [columnsAdded]: `table.column` identifiers added.
+  /// - [indexesCreated]: physical index names created.
+  /// - [tablesDropped]: physical table names dropped.
+  /// - [statementsExecuted]: the DDL statements in execution order.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final result = SchemaSynchronizationResult(
+  ///   tablesCreated: ['users'],
+  ///   statementsExecuted: ['CREATE TABLE IF NOT EXISTS users (...)'],
+  /// );
+  /// ```
+  /// {@endtemplate}
   SchemaSynchronizationResult({
     List<String> tablesCreated = const [],
     List<String> columnsAdded = const [],
@@ -161,19 +426,45 @@ final class SchemaSynchronizationResult with EqualsAndHashCode {
         _tablesDropped = List.unmodifiable(tablesDropped),
         _statementsExecuted = List.unmodifiable(statementsExecuted);
 
+  /// {@template jetleaf_schema_synchronization_result_get_tables_created}
   /// Returns the table names created during synchronization.
+  ///
+  /// ### Returns
+  /// An unmodifiable list, empty when no table was created.
+  /// {@endtemplate}
   List<String> getTablesCreated() => _tablesCreated;
 
+  /// {@template jetleaf_schema_synchronization_result_get_columns_added}
   /// Returns the `table.column` identifiers added via `ALTER TABLE`.
+  ///
+  /// ### Returns
+  /// An unmodifiable list, empty when no column was added.
+  /// {@endtemplate}
   List<String> getColumnsAdded() => _columnsAdded;
 
+  /// {@template jetleaf_schema_synchronization_result_get_indexes_created}
   /// Returns the index names created during synchronization.
+  ///
+  /// ### Returns
+  /// An unmodifiable list, empty when no index was created.
+  /// {@endtemplate}
   List<String> getIndexesCreated() => _indexesCreated;
 
+  /// {@template jetleaf_schema_synchronization_result_get_tables_dropped}
   /// Returns the table names dropped during synchronization.
+  ///
+  /// ### Returns
+  /// An unmodifiable list, empty unless [DdlAutoMode.create] or
+  /// [DdlAutoMode.createDrop] ran.
+  /// {@endtemplate}
   List<String> getTablesDropped() => _tablesDropped;
 
-  /// Returns all DDL statements executed during synchronization.
+  /// {@template jetleaf_schema_synchronization_result_get_statements_executed}
+  /// Returns all DDL statements executed during synchronization, in order.
+  ///
+  /// ### Returns
+  /// An unmodifiable list suitable for logging or replaying the pass.
+  /// {@endtemplate}
   List<String> getStatementsExecuted() => _statementsExecuted;
 
   @override
@@ -187,12 +478,18 @@ final class SchemaSynchronizationResult with EqualsAndHashCode {
 }
 
 /// {@template jetleaf_auto_schema_synchronizer}
-/// Automatically synchronizes `@Entity` model definitions with the target
-/// database schema on application startup, hot reload, or context restart.
+/// Default [SchemaSynchronizer] that aligns `@Entity` definitions with the
+/// target database schema on startup, hot reload, or context restart.
 ///
-/// Supports [DdlAutoMode.none], [DdlAutoMode.validate], [DdlAutoMode.update],
-/// [DdlAutoMode.create], and [DdlAutoMode.createDrop] across relational
-/// [SqlDialect] implementations.
+/// It resolves each entity's [EntityMetadata] from a registry, renders DDL
+/// with an [SqlDialect], and executes it over a [DatabaseClient] either
+/// directly or leased from a [ConnectionFactory]. [DdlAutoMode.none],
+/// [DdlAutoMode.validate], [DdlAutoMode.update], [DdlAutoMode.create] and
+/// [DdlAutoMode.createDrop] are handled here; [DdlAutoMode.generate] is left
+/// to the migration engine.
+///
+/// It is normally created by `DefaultSchemaSynchronizerFactory` rather than
+/// directly, but constructing it is useful in tests or scripts.
 ///
 /// ### Usage Example
 /// ```dart
@@ -207,31 +504,106 @@ final class SchemaSynchronizationResult with EqualsAndHashCode {
 /// ### See Also
 /// - [DdlAutoMode]
 /// - [SchemaSynchronizationResult]
-/// - `SchemaGenerator`
+/// - [SchemaSynchronizer]
 /// {@endtemplate}
 final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynchronizer {
+  /// {@template jetleaf_auto_schema_synchronizer_class}
   /// Reflective [Class] handle for [AutoSchemaSynchronizer].
+  ///
+  /// A [Class] is Jetleaf's descriptor of a Dart type. The repository context
+  /// uses it to resolve the synchronizer by type when it configures migration
+  /// support.
+  ///
+  /// ### See Also
+  /// - [SchemaSynchronizer.CLASS]
+  /// {@endtemplate}
   static final Class<AutoSchemaSynchronizer> CLASS = Class<AutoSchemaSynchronizer>(null, PackageNames.DATA);
 
-  /// Direct [DatabaseClient] used when no [ConnectionFactory] pool is supplied.
+  /// {@template jetleaf_auto_schema_synchronizer_client}
+  /// Direct [DatabaseClient] used when no [ConnectionFactory] pool is
+  /// supplied.
+  ///
+  /// Set from the constructor's `client` argument. The constructor asserts
+  /// that either this or [_connectionFactory] is non-null. When it is set,
+  /// [_withClient] runs every statement on the same client and never closes
+  /// it; the caller owns its lifecycle.
+  /// {@endtemplate}
   final DatabaseClient? _client;
 
+  /// {@template jetleaf_auto_schema_synchronizer_connection_factory}
   /// [ConnectionFactory] used to lease and release connections per sync pass.
+  ///
+  /// Consulted only when [_client] is null. [_withClient] leases one
+  /// connection for the pass and closes it when the pass completes, including
+  /// when it throws, so the connection returns to the pool.
+  /// {@endtemplate}
   final ConnectionFactory? _connectionFactory;
 
+  /// {@template jetleaf_auto_schema_synchronizer_dialect}
   /// Target [DatabaseDialect] used to render DDL and introspection queries.
+  ///
+  /// Only [SqlDialect] implementations execute DDL. For any other dialect both
+  /// [synchronize] and [dropAll] return without touching the database, so a
+  /// document-store dialect is a silent no-op.
+  /// {@endtemplate}
   final DatabaseDialect _dialect;
 
+  /// {@template jetleaf_auto_schema_synchronizer_metadata_registry}
   /// Registry used to resolve [EntityMetadata] for each `@Entity` type.
+  ///
+  /// Set from the constructor's `metadataRegistry` argument, defaulting to
+  /// [DefaultEntityMetadataRegistry.instance]. Metadata supplies the table
+  /// name, columns and indexes the synchronizer renders.
+  /// {@endtemplate}
   final EntityMetadataRegistry _metadataRegistry;
 
+  /// {@template jetleaf_auto_schema_synchronizer_mode}
   /// Configured synchronization mode controlling DDL execution behavior.
+  ///
+  /// Exposed by [getMode] and read on every [synchronize] call. It is fixed at
+  /// construction and not changed afterwards.
+  /// {@endtemplate}
   final DdlAutoMode _mode;
 
-  /// Logger for emitting schema migration diagnostics.
+  /// {@template jetleaf_auto_schema_synchronizer_logger}
+  /// Logger for emitting schema synchronization diagnostics.
+  ///
+  /// Resolved from [LogFactory] for [AutoSchemaSynchronizer]. It is used to
+  /// report added columns at info level, and the message is only emitted when
+  /// [Log.getIsInfoEnabled] is true.
+  /// {@endtemplate}
   final Log _logger = LogFactory.getLog(AutoSchemaSynchronizer);
 
-  /// {@macro jetleaf_auto_schema_synchronizer}
+  /// {@template jetleaf_auto_schema_synchronizer_constructor}
+  /// Creates a synchronizer bound to a client or a connection pool.
+  ///
+  /// Prefer a [DatabaseClient] when the caller already owns one, and a
+  /// [ConnectionFactory] when connections should be leased per pass. The
+  /// dialect is the only mandatory resource besides one of those two.
+  ///
+  /// ### Parameters
+  /// - [client]: a direct database client.
+  /// - [connectionFactory]: a pool leased per sync pass when [client] is null.
+  /// - [dialect]: the target dialect; required.
+  /// - [metadataRegistry]: source of entity metadata. Defaults to
+  ///   [DefaultEntityMetadataRegistry.instance].
+  /// - [mode]: synchronization mode. Defaults to [DdlAutoMode.update].
+  ///
+  /// ### Throws
+  /// An [AssertionError] when both [client] and [connectionFactory] are null.
+  /// Dart only evaluates assertions in checked mode, so a release build can
+  /// construct an unusable instance; the failure then surfaces later as a null
+  /// dereference on the first sync pass.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final synchronizer = AutoSchemaSynchronizer(
+  ///   connectionFactory: connectionPool,
+  ///   dialect: const PostgreSqlDialect(),
+  ///   mode: DdlAutoMode.validate,
+  /// );
+  /// ```
+  /// {@endtemplate}
   AutoSchemaSynchronizer({
     DatabaseClient? client,
     ConnectionFactory? connectionFactory,
@@ -245,15 +617,9 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
         _metadataRegistry = metadataRegistry ?? DefaultEntityMetadataRegistry.instance,
         _mode = mode;
 
-  /// Returns the configured [DdlAutoMode].
   @override
   DdlAutoMode getMode() => _mode;
 
-  /// {@template jetleaf_auto_schema_synchronizer_synchronize}
-  /// Synchronizes the database schema for all [entityTypes] according to
-  /// [getMode], creating missing tables/indexes, adding new entity columns, or
-  /// validating existing schema structure.
-  /// {@endtemplate}
   @override
   Future<SchemaSynchronizationResult> synchronize(Iterable<Type> entityTypes) async {
     if (_mode == DdlAutoMode.none) {
@@ -345,10 +711,6 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     });
   }
 
-  /// {@template jetleaf_auto_schema_synchronizer_drop_all}
-  /// Drops all tables corresponding to [entityTypes] in reverse registration
-  /// order when [DdlAutoMode.createDrop] is active during context shutdown.
-  /// {@endtemplate}
   @override
   Future<void> dropAll(Iterable<Type> entityTypes) async {
     final dialect = _dialect;
@@ -370,9 +732,23 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   }
 
   /// {@template jetleaf_auto_schema_synchronizer_create_table_and_indexes}
-  /// Executes `CREATE TABLE IF NOT EXISTS` followed by `CREATE INDEX`
-  /// statements for [metadata] and records the executed DDL in the result
-  /// accumulators.
+  /// Creates a table and its indexes for [metadata].
+  ///
+  /// Executes `CREATE TABLE IF NOT EXISTS` through
+  /// [SqlDialect.buildCreateTableQuery], then one `CREATE INDEX` statement per
+  /// index via [SqlDialect.buildCreateIndexQuery]. Every executed statement is
+  /// appended to [statements], and the created table and index names are
+  /// appended to [tablesCreated] and [indexesCreated].
+  ///
+  /// Used by [synchronize] in [DdlAutoMode.create], [DdlAutoMode.createDrop]
+  /// and when [DdlAutoMode.update] finds no existing table.
+  ///
+  /// ### Parameters
+  /// - [client]: the connection that executes the DDL.
+  /// - [dialect]: the SQL dialect that renders the statements.
+  /// - [metadata]: the entity whose table is created.
+  /// - [tablesCreated], [indexesCreated], [statements]: accumulators mutated
+  ///   in place for the caller's final result.
   /// {@endtemplate}
   Future<void> _createTableAndIndexes(
     DatabaseClient client,
@@ -396,9 +772,25 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   }
 
   /// {@template jetleaf_auto_schema_synchronizer_inspect_existing_columns}
-  /// Queries the target database via [SqlDialect.buildInspectColumnsQuery] and
-  /// returns the lowercase set of existing column names for [metadata]'s table,
-  /// or an empty set if the table does not yet exist.
+  /// Returns the lowercase names of the columns that already exist for
+  /// [metadata]'s table.
+  ///
+  /// Runs [SqlDialect.buildInspectColumnsQuery] through [client] and reads
+  /// `column_name`, `COLUMN_NAME` or `name` from every returned row, lowercasing
+  /// each name so comparisons with metadata column names are
+  /// case-insensitive. [DdlAutoMode.update] and [DdlAutoMode.validate] use it
+  /// to detect a missing table or newly added entity fields.
+  ///
+  /// ### Returns
+  /// The existing column names in lowercase, or an empty set when the table
+  /// does not exist.
+  ///
+  /// ### Notes
+  /// An empty set is also returned when the query itself fails: the error is
+  /// swallowed, so callers cannot distinguish a missing table from an
+  /// inspection failure. In [DdlAutoMode.validate] both cases surface as a
+  /// "table does not exist" [MigrationException]; in [DdlAutoMode.update] both
+  /// lead to a create attempt that relies on `IF NOT EXISTS`.
   /// {@endtemplate}
   Future<Set<String>> _inspectExistingColumns(
     DatabaseClient client,
@@ -421,8 +813,18 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   }
 
   /// {@template jetleaf_auto_schema_synchronizer_with_client}
-  /// Executes [action] using the direct [_client] when provided, or leases and
-  /// subsequently closes a connection from [_connectionFactory].
+  /// Runs [action] with a [DatabaseClient].
+  ///
+  /// Uses [_client] directly when it is set. Otherwise leases a connection from
+  /// [_connectionFactory] and closes it in a `finally` block, so the
+  /// connection is returned to the pool even when [action] throws. Both
+  /// [synchronize] and [dropAll] funnel their database work through it.
+  ///
+  /// ### Parameters
+  /// - [action]: the work to run against the resolved client.
+  ///
+  /// ### Returns
+  /// Whatever [action] returns.
   /// {@endtemplate}
   Future<T> _withClient<T>(Future<T> Function(DatabaseClient client) action) async {
     final direct = _client;

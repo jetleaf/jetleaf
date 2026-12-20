@@ -17,6 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../exception/data_access_exception.dart';
 import '../mapping/default_entity_metadata_registry.dart';
 import '../mapping/entity_metadata.dart';
+import '../mapping/relationship_metadata.dart';
 import '../mapping/entity_metadata_registry.dart';
 import '../paging/sort.dart';
 import 'part.dart';
@@ -703,6 +704,7 @@ final class PartTree with EqualsAndHashCode {
   static PartTree parse(String methodName, {
     required EntityMetadata<dynamic> metadata,
     EntityMetadataRegistry? metadataRegistry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   }) {
     final registry = metadataRegistry ?? DefaultEntityMetadataRegistry.instance;
     var remaining = methodName;
@@ -803,10 +805,10 @@ final class PartTree with EqualsAndHashCode {
     // 6. Parse predicate
     final predicate = segmentSource == null || segmentSource.isEmpty
         ? null
-        : _parsePredicate(segmentSource, metadata, methodName, registry);
+        : _parsePredicate(segmentSource, metadata, methodName, registry, metadataResolver);
 
     // 7. Parse ordering
-    final sort = _parseOrderBy(orderBySource, metadata, methodName, registry);
+    final sort = _parseOrderBy(orderBySource, metadata, methodName, registry, metadataResolver);
 
     return PartTree(
       subject: subject,
@@ -837,6 +839,7 @@ final class PartTree with EqualsAndHashCode {
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   ) {
     final tokens = <String>[];
     final buffer = StringBuffer();
@@ -891,7 +894,7 @@ final class PartTree with EqualsAndHashCode {
       }
 
       lastWasConnective = false;
-      final part = _parseSegment(token, metadata, methodName, registry);
+      final part = _parseSegment(token, metadata, methodName, registry, metadataResolver);
       andChildren.add(PartCriterion(part));
     }
 
@@ -930,6 +933,7 @@ final class PartTree with EqualsAndHashCode {
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   ) {
     if (segment.isEmpty) {
       throw QueryDerivationException(
@@ -973,7 +977,7 @@ final class PartTree with EqualsAndHashCode {
         }
 
         final resolved =
-            _resolvePropertyPath(property, metadata, methodName, registry);
+            _resolvePropertyPath(property, metadata, methodName, registry, metadataResolver);
         return Part(
           property: resolved,
           operator: operator,
@@ -982,7 +986,7 @@ final class PartTree with EqualsAndHashCode {
       }
     }
 
-    final resolved = _resolvePropertyPath(remaining, metadata, methodName, registry);
+    final resolved = _resolvePropertyPath(remaining, metadata, methodName, registry, metadataResolver);
     return Part(
       property: resolved,
       operator: PartOperator.equals,
@@ -1015,6 +1019,7 @@ final class PartTree with EqualsAndHashCode {
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   ) {
     final path = <String>[];
     var current = metadata;
@@ -1074,7 +1079,7 @@ final class PartTree with EqualsAndHashCode {
 
         final relationship = current.getRelationshipByProperty(matched.name);
         try {
-          current = registry.getForType(relationship!.getTargetEntity());
+          current = _resolveTargetMetadata(relationship!, registry, metadataResolver);
         } on Object catch (error) {
           throw QueryDerivationException(
             'Cannot resolve relationship "${matched.name}" (target ${relationship!.getTargetEntity()}): $error',
@@ -1085,6 +1090,24 @@ final class PartTree with EqualsAndHashCode {
     }
 
     return path.join('.');
+  }
+
+  /// Resolves the metadata of a relationship target.
+  ///
+  /// Prefers the name recorded on [relationship] when the caller supplied a
+  /// [metadataResolver]; otherwise falls back to the runtime [Type] through
+  /// [registry]. Build-time tooling uses the name path because analyzed
+  /// entities have no runtime [Type].
+  static EntityMetadata<dynamic> _resolveTargetMetadata(
+    RelationshipMetadata relationship,
+    EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
+  ) {
+    final targetName = relationship.getTargetEntityName();
+    if (targetName != null && metadataResolver != null) {
+      return metadataResolver(targetName);
+    }
+    return registry.getForType(relationship.getTargetEntity());
   }
 
   /// Normalizes a name for matching.
@@ -1145,6 +1168,7 @@ final class PartTree with EqualsAndHashCode {
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   ) {
     if (source.isEmpty) {
       return Sort.UNSORTED;
@@ -1154,7 +1178,7 @@ final class PartTree with EqualsAndHashCode {
     var remaining = source;
 
     while (remaining.isNotEmpty) {
-      final resolution = _resolveLeadingPath(remaining, metadata, methodName, registry);
+      final resolution = _resolveLeadingPath(remaining, metadata, methodName, registry, metadataResolver);
       remaining = remaining.substring(resolution.consumed);
 
       var direction = SortDirection.ASC;
@@ -1187,6 +1211,7 @@ final class PartTree with EqualsAndHashCode {
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
+    EntityMetadata<dynamic> Function(String name)? metadataResolver,
   ) {
     var current = metadata;
     var remaining = source;
@@ -1249,7 +1274,7 @@ final class PartTree with EqualsAndHashCode {
       }
 
       try {
-        current = registry.getForType(relationship.getTargetEntity());
+        current = _resolveTargetMetadata(relationship, registry, metadataResolver);
       } catch (_) {
         break;
       }

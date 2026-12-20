@@ -3,18 +3,23 @@ import 'dart:io';
 import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:path/path.dart' as p;
 
 import '../repository/emitter/default_repository_source_emitter.dart';
 import '../repository/emitter/repository_source_emitter.dart';
 import '../repository/manifest/json_repository_manifest_writer.dart';
 import '../repository/manifest/repository_manifest_writer.dart';
+import '../repository/repository_contract_model.dart';
 import '../repository/repository_diagnostic.dart';
 import '../repository/resolver/default_repository_contract_resolver.dart';
 import '../repository/resolver/repository_contract_resolver.dart';
 import '../repository/scanner/default_repository_source_scanner.dart';
 import '../repository/scanner/repository_source_scanner.dart';
+import '../repository/validator/analyzer_entity_metadata_factory.dart';
+import '../repository/validator/default_repository_method_validator.dart';
 import '../repository/validator/parse_repository_source_validator.dart';
+import '../repository/validator/repository_method_validator.dart';
 import '../repository/validator/repository_source_validator.dart';
 import 'aot_sub_registrar_writer.dart';
 import 'package:jetleaf_core/lang.dart' hide ClassDeclaration;
@@ -71,17 +76,21 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
   /// [AnalysisContextRepositorySourceValidator] so type errors are caught too.
   final RepositorySourceValidator validator;
 
+  /// Validates derived query methods before source is emitted.
+  final RepositoryMethodValidator methodValidator;
+
   /// {@macro jetleaf_tools_aot_data_proxy_writer}
   ///
   /// All collaborators default to the framework implementations; supply your
   /// own to replace resolution, emission, manifest persistence, source
-  /// discovery or validation.
+  /// discovery, method validation or generated-source validation.
   const AotDataProxyWriter({
     this.resolver = const DefaultRepositoryContractResolver(),
     this.emitter = const DefaultRepositorySourceEmitter(),
     this.manifestWriter = const JsonRepositoryManifestWriter(),
     this.scanner = const DefaultRepositorySourceScanner(),
     this.validator = const ParseRepositorySourceValidator(),
+    this.methodValidator = const DefaultRepositoryMethodValidator(),
   });
 
   /// Generates repository implementations for [projectRoot].
@@ -124,6 +133,8 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
     final collection = AnalysisContextCollection(includedPaths: [root.path]);
     final artifacts = <RepositoryManifestArtifact>[];
     final candidates = <({String path, RepositoryManifestArtifact artifact})>[];
+    final pending = <({String relativePath, RepositoryContractModel model})>[];
+    final elementsByName = <String, ClassElement>{};
 
     try {
       final files = await scanner.scan(libDir);
@@ -138,7 +149,14 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
 
         for (final declaration in result.unit.declarations.whereType<ClassDeclaration>()) {
           final element = declaration.declaredFragment?.element;
-          if (element == null || !element.isAbstract) continue;
+          if (element == null) continue;
+
+          final elementName = element.name;
+          if (elementName != null) {
+            elementsByName.putIfAbsent(elementName, () => element);
+          }
+
+          if (!element.isAbstract) continue;
 
           // Generic contracts are reusable bases, not pods: a pod needs
           // concrete entity and identifier types. Concrete subinterfaces are
@@ -183,47 +201,77 @@ final class AotDataProxyWriter extends AotSubRegistrarWriter {
             continue;
           }
 
-          final model = resolution.model!;
-          final base = relativePath.substring(
-            0,
-            relativePath.length - Constant.DART_FILE_EXTENSION.length,
-          );
-          final proxyRelative = p.join(
-            Constant.JETLEAF_GENERATED_DIR_NAME,
-            Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME,
-            Constant.DATA_PROXY_DIR_NAME,
-            '${base}_${_toSnakeCase(model.contract.name)}'
-            '${Constant.PROXY_FILE_EXTENSION}',
-          );
-          final proxyPath = p.join(libDir.path, proxyRelative);
-          final proxyUriPath = p.split(proxyRelative).join('/');
-          final implementationLibraryUri = '${Constant.PACKAGE_URI_PREFIX}$packageName/$proxyUriPath';
-
-          final emission = emitter.emit(
-            model: model,
-            implementationLibraryUri: implementationLibraryUri,
-          );
-
-          if (!emission.isValid) {
-            _logDiagnostics(emission.diagnostics, log);
-            continue;
-          }
-
-          final proxyFile = File(proxyPath);
-          await proxyFile.parent.create(recursive: true);
-          await proxyFile.writeAsString(emission.source!);
-
-          candidates.add((
-            path: proxyPath,
-            artifact: RepositoryManifestArtifact(
-              source: relativePath.split(p.separator).join('/'),
-              contract: model.contract.toString(),
-              implementation: emission.implementationClassName,
-              output: proxyUriPath,
-              podName: model.podName,
-            ),
+          pending.add((
+            relativePath: relativePath,
+            model: resolution.model!,
           ));
         }
+      }
+      final metadataFactory = AnalyzerEntityMetadataFactory(elementsByName);
+      for (final entry in pending) {
+        final model = entry.model;
+
+        // Validate derived queries against the entity model before emitting
+        // anything. Unknown entities are skipped conservatively.
+        final entityMetadata = metadataFactory.tryResolve(model.entityType.name);
+        if (entityMetadata != null) {
+          final validations = methodValidator.validate(
+            model: model,
+            entityMetadata: entityMetadata,
+            metadataResolver: metadataFactory.resolve,
+          );
+          final diagnostics = <RepositoryDiagnostic>[
+            for (final validation in validations) ...validation.diagnostics,
+          ];
+          if (diagnostics.isNotEmpty) {
+            for (final diagnostic in diagnostics) {
+              log('  data-proxy: ${diagnostic.format()}');
+            }
+            continue;
+          }
+        }
+
+        final relativePath = entry.relativePath;
+        final base = relativePath.substring(
+          0,
+          relativePath.length - Constant.DART_FILE_EXTENSION.length,
+        );
+        final proxyRelative = p.join(
+          Constant.JETLEAF_GENERATED_DIR_NAME,
+          Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME,
+          Constant.DATA_PROXY_DIR_NAME,
+          '${base}_${_toSnakeCase(model.contract.name)}'
+          '${Constant.PROXY_FILE_EXTENSION}',
+        );
+        final proxyPath = p.join(libDir.path, proxyRelative);
+        final proxyUriPath = p.split(proxyRelative).join('/');
+        final implementationLibraryUri =
+            '${Constant.PACKAGE_URI_PREFIX}$packageName/$proxyUriPath';
+
+        final emission = emitter.emit(
+          model: model,
+          implementationLibraryUri: implementationLibraryUri,
+        );
+
+        if (!emission.isValid) {
+          _logDiagnostics(emission.diagnostics, log);
+          continue;
+        }
+
+        final proxyFile = File(proxyPath);
+        await proxyFile.parent.create(recursive: true);
+        await proxyFile.writeAsString(emission.source!);
+
+        candidates.add((
+          path: proxyPath,
+          artifact: RepositoryManifestArtifact(
+            source: relativePath.split(p.separator).join('/'),
+            contract: model.contract.toString(),
+            implementation: emission.implementationClassName,
+            output: proxyUriPath,
+            podName: model.podName,
+          ),
+        ));
       }
     } finally {
       collection.dispose();

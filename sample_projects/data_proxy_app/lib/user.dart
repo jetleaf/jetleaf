@@ -1,5 +1,7 @@
 import 'package:jetleaf_data/annotation.dart';
 
+import 'address.dart';
+
 @Entity()
 @Table(name: 'users')
 class User {
@@ -13,6 +15,9 @@ class User {
   String? name;
   bool? active;
   int? age;
+
+  @ManyToOne(joinColumn: 'address_id')
+  Address? address;
 
   User();
 }

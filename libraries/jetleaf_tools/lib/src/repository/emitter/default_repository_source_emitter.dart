@@ -196,14 +196,6 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
           );
           continue;
         }
-        if (method.hasTypeParameters) {
-          error(
-            RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
-            'Fragment method ${method.name} declares type parameters; generic '
-            'fragment delegation is not supported in this increment.',
-          );
-          continue;
-        }
         if (fragmentMethods.containsKey(method.name)) {
           error(
             RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
@@ -264,11 +256,20 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
         continue;
       }
 
-      if (_futureValueType(method.returnType) == null) {
+      final streamValue = _streamValueType(method.returnType);
+      if (_futureValueType(method.returnType) == null && streamValue == null) {
         error(
           RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
           '${method.name} returns ${method.returnType.displayName}; repository '
-          'query methods must return Future<T>.',
+          'query methods must return Future<T> or Stream<T>.',
+        );
+        continue;
+      }
+      if (streamValue != null && method.projection != null) {
+        error(
+          RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
+          '${method.name} streams a projection; projection streams are not '
+          'supported in this increment.',
         );
         continue;
       }
@@ -604,6 +605,11 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     RepositoryMethodModel method,
     String entityName,
   ) {
+    final streamValue = _streamValueType(method.returnType);
+    if (streamValue != null) {
+      _writeStreamMethod(buffer, method, streamValue);
+      return;
+    }
     if (method.projection != null) {
       _writeProjectionMethod(buffer, method, entityName);
       return;
@@ -683,11 +689,15 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     String field,
     RepositoryMethodModel method,
   ) {
+    final typeArguments = method.typeParameterNames.isEmpty
+        ? ''
+        : '<${method.typeParameterNames.join(', ')}>';
     buffer
       ..writeln('  @override')
       ..writeln('  ${method.returnType.displayName} ${method.name}'
-          '${_parameterList(method)} =>')
-      ..writeln('      $field.${method.name}(${_methodCallArguments(method)});')
+          '${method.typeParametersSource}${_parameterList(method)} =>')
+      ..writeln('      $field.${method.name}$typeArguments'
+          '(${_methodCallArguments(method)});')
       ..writeln();
   }
 
@@ -877,6 +887,54 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     final constructor =
         projection.constructorName.isEmpty ? '' : '.${projection.constructorName}';
     return '${projection.type.name}$constructor($arguments)';
+  }
+
+  /// Writes a `Stream<T>` override.
+  ///
+  /// The query is executed as a collection inside `when(...)`, so the
+  /// interceptor still binds the invocation, and the rows are then yielded as
+  /// a stream. This is a client-side stream over a materialized result: no
+  /// cursor or connection stays open after the query completes.
+  void _writeStreamMethod(
+    StringBuffer buffer,
+    RepositoryMethodModel method,
+    TypeRef value,
+  ) {
+    buffer.writeln('  @override');
+    if (method.query.isDeclared) {
+      final native = method.query.nativeQuery ? ', nativeQuery: true' : '';
+      buffer.writeln("  @Query('${_escape(method.query.query!)}'$native)");
+    }
+    if (method.query.isModifying) {
+      final clear =
+          method.query.clearAutomatically ? 'clearAutomatically: true' : '';
+      buffer.writeln('  @Modifying($clear)');
+    }
+
+    buffer
+      ..writeln('  ${method.returnType.displayName} ${method.name}'
+          '${_parameterList(method)} async* {')
+      ..writeln('    final rows = await when<Iterable<${value.displayName}>>(')
+      ..writeln('      () => queryIterable<${value.displayName}>(),')
+      ..writeln('      this,')
+      ..writeln("      '${method.name}',")
+      ..writeln('      ${_executableArgument(method)},')
+      ..writeln('      _implClass,')
+      ..writeln('    );')
+      ..writeln('    yield* Stream.fromIterable(rows);')
+      ..writeln('  }')
+      ..writeln();
+  }
+
+  /// Returns the `T` of a `Stream<T>` return type, or `null` when the type is
+  /// not a non-nullable stream.
+  TypeRef? _streamValueType(TypeRef returnType) {
+    if (returnType.name != 'Stream' ||
+        returnType.arguments.length != 1 ||
+        returnType.isNullable) {
+      return null;
+    }
+    return returnType.arguments.single;
   }
 
   /// Rebuilds the Dart parameter list of [method].

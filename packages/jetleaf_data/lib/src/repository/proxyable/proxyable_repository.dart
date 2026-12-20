@@ -18,6 +18,7 @@ import '../../query/query_criteria.dart';
 import '../../query/query_method.dart';
 import '../../transaction/zone_transaction_holder.dart';
 import '../core/simple_jetleaf_repository.dart';
+import '../query_lookup_strategy.dart';
 
 part '_dispatching_crud_repository.dart';
 part '_querying_repository.dart';
@@ -112,6 +113,12 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// page.
   final PageFactory? _pageFactory;
 
+  /// Optional strategy deciding between declared and derived execution.
+  ///
+  /// `null` keeps the framework default. The strategy cannot affect CRUD
+  /// dispatch, which runs before [QueryMethod] is built.
+  final RepositoryQueryLookupStrategy? _lookupStrategy;
+
   /// Creates a proxy for [repositoryClass].
   ///
   /// ### Parameters
@@ -133,9 +140,11 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     required super.dialect,
     SimpleJetleafRepository<dynamic, Object?>? simple,
     PageFactory? pageFactory,
+    RepositoryQueryLookupStrategy? lookupStrategy,
   })  : _repositoryClass = repositoryClass,
         _client = client,
         _pageFactory = pageFactory,
+        _lookupStrategy = lookupStrategy,
         super(simple: simple ?? SimpleJetleafRepository<dynamic, Object?>(metadata, client, dialect));
 
   /// Returns the reflective [Class] of the proxied repository contract.
@@ -288,7 +297,17 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       methodName: memberName,
     );
 
-    if (queryMethod.getExecution() == QueryExecution.declared) {
+    final defaultExecution = queryMethod.getExecution();
+    final execution = _lookupStrategy?.resolve(queryMethod, defaultExecution) ?? defaultExecution;
+
+    if (execution == QueryExecution.declared) {
+      if (queryMethod.getDeclaredQuery() == null) {
+        throw QueryDerivationException(
+          'Lookup strategy selected a declared query for $memberName, but the '
+          'method has no @Query',
+          methodName: memberName,
+        );
+      }
       return _executeDeclared(queryMethod, ordered);
     }
 
@@ -339,7 +358,9 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// A [Pageable] or [Sort] among the arguments is extracted rather than bound
   /// as a value.
   Future<dynamic> _executeDerived(QueryMethod queryMethod, List<Object?> orderedArguments) async {
-    final tree = queryMethod.getTree()!;
+    // A lookup strategy may force the derived path for a method that also has
+    // @Query; in that case the tree was not parsed up front.
+    final tree = queryMethod.getTree() ?? PartTree.parse(queryMethod.getName(), metadata: metadata);
     final pageable = orderedArguments.whereType<Pageable>().firstOrNull;
     final explicitSort = orderedArguments.whereType<Sort>().firstOrNull;
 
@@ -381,6 +402,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
 
         return rows.firstOrNull;
       case ReturnKind.collection:
+      case ReturnKind.stream:
         final criteria = _selectCriteria(
           tree,
           bound.getPositional(),
@@ -571,7 +593,12 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
 
         return mapper.mapRow(result.getRows().single);
       case ReturnKind.collection:
-        return [for (final row in result.getRows()) mapper.mapRow(row)];
+      case ReturnKind.stream:
+        return [
+          for (final row in result.getRows()) ...[
+            mapper.mapRow(row)
+          ]
+        ];
       case ReturnKind.count:
         return (result.getRows().firstOrNull?.values.first as num?)?.toInt() ?? 0;
       case ReturnKind.exists:

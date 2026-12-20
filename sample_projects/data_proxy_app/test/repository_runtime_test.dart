@@ -2,6 +2,8 @@ import 'package:data_proxy_app/_jetleaf/test.dart';
 import 'package:data_proxy_app/account_repository.dart';
 import 'package:data_proxy_app/data_config.dart';
 import 'package:data_proxy_app/data_proxy_application.dart';
+import 'package:data_proxy_app/dev_repository.dart';
+import 'package:data_proxy_app/primary_repository.dart';
 import 'package:data_proxy_app/user.dart';
 import 'package:data_proxy_app/user_repository.dart';
 import 'package:jetleaf/jetleaf.dart';
@@ -34,6 +36,14 @@ void main() {
         // Collections, ordering, comparisons, In, Top and Iterable.
         expect(await users.findByActiveTrueOrderByNameAsc(), hasLength(1));
         expect(await users.findByAgeGreaterThanEqual(30), hasLength(1));
+        expect(await users.findByAddressCity('London'), hasLength(1));
+        expect(
+          config.client.statements.any(
+            (sql) => sql.toUpperCase().contains('JOIN'),
+          ),
+          isTrue,
+          reason: 'nested paths must join the relationship table',
+        );
 
         // DTO projections: the generated method maps the entity to the DTO.
         final summary = await users.getByAge(36);
@@ -46,6 +56,9 @@ void main() {
         final view = await users.getById(36);
         expect(view.email, 'ada@example.com');
         expect(view.name, 'Ada');
+        final viewPage = await users.findByAgeIsNotNull(PageRequest(0, 10));
+        expect(viewPage.getTotalElements(), 1);
+        expect(viewPage.getContent().single.email, 'ada@example.com');
         final slice =
             await users.findByAgeGreaterThan(30, PageRequest(0, 10));
         expect(slice.getContent(), hasLength(1));
@@ -59,6 +72,7 @@ void main() {
         // Count, exists and derived delete.
         expect(await users.countByActiveTrue(), 1);
         expect(await users.existsByEmail('ada@example.com'), isTrue);
+        expect(await users.findByNameIsNotNull().toList(), hasLength(1));
         expect(await users.deleteByEmail('ada@example.com'), 1);
 
         // Inherited CRUD, paging and save.
@@ -112,6 +126,12 @@ void main() {
         );
         expect(await users.findByEmail('missing@example.com'), isNull);
 
+        // @Primary picks the generated repository over the hand-written one.
+        final primary = await context.get(Class<PrimaryRepository>());
+        expect(primary.runtimeType.toString(), contains('JLData'));
+        // @Profile keeps the dev repository out of the default context.
+        expect(await context.containsType(Class<DevRepository>()), isFalse);
+
         // Every call really reached the recording driver.
         expect(config.client.statements, isNotEmpty);
         expect(
@@ -126,6 +146,38 @@ void main() {
         await context!.close();
       }
     },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
+    'profile-scoped repositories activate with the dev profile',
+    () async {
+      final application = JetleafApplication(DataProxyApplication())
+        ..setAotRegistrar(registerTestGeneratedArtifacts)
+        ..setAdditionalProfiles({'dev'});
+      final context = await application.create(
+        const ['--jetleaf.application.type=none'],
+        null,
+      );
+      expect(context, isNotNull);
+
+      try {
+        expect(
+          context!.getEnvironment().getActiveProfiles(),
+          contains('dev'),
+        );
+        expect(
+          context.getPodFactory().containsDefinition('devRepository'),
+          isTrue,
+        );
+        final repository = await context.get(Class<DevRepository>());
+        expect(await repository.findByEmail('ada@example.com'), isNotNull);
+      } finally {
+        await context!.close();
+      }
+    },
+    skip: 'AOT pod registration runs during bootstrap, before active profiles '
+        'are available. Requires deferred/conditional pod registration.',
     timeout: const Timeout(Duration(minutes: 3)),
   );
 }

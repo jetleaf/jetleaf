@@ -22,12 +22,29 @@ import 'default_migration_engine.dart';
 import '../configuration/migration_properties.dart';
 
 /// {@template jetleaf_default_migration_engine_factory}
-/// Default [MigrationEngineFactory] that constructs a [MigrationEngine].
+/// The default [MigrationEngineFactory]: it builds a [DefaultMigrationEngine].
+///
+/// It is the seam between configuration and the engine. The initializer
+/// resolves the client, dialect, properties and a [MigrationCustomization],
+/// and this factory turns them into one engine, wiring every customization
+/// collaborator (history repository, lock manager, sources, resolver,
+/// checksum, callbacks, placeholders, operations factory and the optional
+/// generator/entity-type provider).
+///
+/// Register a different factory pod to build a different engine.
 /// {@endtemplate}
 final class DefaultMigrationEngineFactory implements MigrationEngineFactory {
   /// Reflective [Class] handle for [DefaultMigrationEngineFactory].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<DefaultMigrationEngineFactory> CLASS = Class<DefaultMigrationEngineFactory>(null, PackageNames.DATA);
-  /// {@macro jetleaf_default_migration_engine_factory}
+
+  /// Creates the stateless factory.
+  ///
+  /// It has no configuration: everything comes from the arguments of
+  /// `create`.
   const DefaultMigrationEngineFactory();
 
   @override
@@ -36,20 +53,19 @@ final class DefaultMigrationEngineFactory implements MigrationEngineFactory {
     required DatabaseDialect dialect,
     required MigrationProperties properties,
     required MigrationCustomization customization,
-  }) =>
-      DefaultMigrationEngine(
-        client: client,
-        dialect: dialect,
-        historyRepository: customization.historyRepository,
-        lockManager: customization.lockManager,
-        sources: customization.sources,
-        resolver: customization.resolver,
-        checksum: customization.checksum,
-        callbacks: customization.callbacks,
-        properties: properties,
-        placeholders: customization.placeholders,
-        operationsFactory: customization.operationsFactory,
-        generator: customization.generator,
-        entityTypeProvider: customization.entityTypeProvider,
-      );
+  }) => DefaultMigrationEngine(
+    client: client,
+    dialect: dialect,
+    historyRepository: customization.historyRepository,
+    lockManager: customization.lockManager,
+    sources: customization.sources,
+    resolver: customization.resolver,
+    checksum: customization.checksum,
+    callbacks: customization.callbacks,
+    properties: properties,
+    placeholders: customization.placeholders,
+    operationsFactory: customization.operationsFactory,
+    generator: customization.generator,
+    entityTypeProvider: customization.entityTypeProvider,
+  );
 }

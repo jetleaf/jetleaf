@@ -23,6 +23,9 @@ abstract interface class TestUserRepository {
   Future<int> deleteByLastName(String lastName);
   Future<TestUser?> findTopByOrderByCreatedAtDesc();
 
+  @Query('SELECT * FROM users', nativeQuery: true)
+  Future<List<TestUser>> findByLastNameAndActiveTrue(String lastName);
+
   @Query('SELECT * FROM users WHERE email_address = :email', nativeQuery: true)
   Future<TestUser?> findByEmailNative(@Param('email') String email);
 
@@ -46,11 +49,16 @@ void main() {
     users = EntityMetadataRegistry.instance.get<TestUser>();
   });
 
-  ProxyableRepository proxy(FakeDatabaseClient client) => ProxyableRepository(
+  ProxyableRepository proxy(
+    FakeDatabaseClient client, {
+    RepositoryQueryLookupStrategy? lookupStrategy,
+  }) =>
+      ProxyableRepository(
         repositoryClass: Class<TestUserRepository>(),
         metadata: users,
         client: client,
         dialect: const SqliteDialect(),
+        lookupStrategy: lookupStrategy,
       );
 
   Map<String, Object?> row(int id, {String email = 'ada@example.com', String? lastName}) => {
@@ -194,6 +202,17 @@ void main() {
     expect(client.recorded.single.sql, contains('ORDER BY "created_at" DESC'));
   });
 
+  test('query lookup strategy can force a derived execution', () async {
+    final client = FakeDatabaseClient(defaultRows: [row(7)]);
+    final repo = proxy(client, lookupStrategy: const _ForceDerived());
+
+    await (repo as dynamic).findByLastNameAndActiveTrue('Lovelace');
+
+    final statement = client.recorded.single;
+    expect(statement.sql, contains('"last_name" = ?'));
+    expect(statement.sql, contains('"is_active"'));
+  });
+
   test('toString is handled synchronously', () {
     final client = FakeDatabaseClient();
     final repo = proxy(client);
@@ -210,4 +229,17 @@ void main() {
       throwsA(isA<UnsupportedOperationException>()),
     );
   });
+}
+
+/// Forces the derived path for one method to prove the strategy hook.
+final class _ForceDerived implements RepositoryQueryLookupStrategy {
+  const _ForceDerived();
+
+  @override
+  QueryExecution resolve(QueryMethod method, QueryExecution defaultExecution) {
+    if (method.getName() == 'findByLastNameAndActiveTrue') {
+      return QueryExecution.derived;
+    }
+    return defaultExecution;
+  }
 }

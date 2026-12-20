@@ -91,6 +91,16 @@ Use `{@template snake_case_name}` / `{@endtemplate}` for shared blocks and
 `{@macro snake_case_name}` to reuse them. Template names must be unique in the
 package.
 
+Every documented type and member gets its own template block, named uniquely -
+prefix it with the file and member, for example
+`jetleaf_sql_migration_history_repository_record_applied`. The block holds the
+full documentation: overview, contract and invariants, parameters, returns,
+throws, behavior, notes, example and see-also, as they apply. A member whose
+doc is a single sentence is not finished.
+
+`{@macro}` is only for genuine repetition, such as an alias or a concept shared
+by several members.
+
 Alias methods use a template on the canonical method and a macro on the alias:
 
 ```dart

@@ -20,11 +20,15 @@ abstract interface class UserRepository extends JetleafRepository<User, int>
 
   Future<List<User>> findByAgeGreaterThanEqual(int age);
 
+  Future<List<User>> findByAddressCity(String city);
+
   Future<UserSummary> getByAge(int age);
 
   Future<List<UserSummary>> findByAgeLessThan(int age);
 
   Future<UserView> getById(int age);
+
+  Future<Page<UserView>> findByAgeIsNotNull(Pageable pageable);
 
   Future<Slice<User>> findByAgeGreaterThan(int age, Pageable pageable);
 
@@ -39,6 +43,8 @@ abstract interface class UserRepository extends JetleafRepository<User, int>
   Future<int> countByActiveTrue();
 
   Future<bool> existsByEmail(String email);
+
+  Stream<User> findByNameIsNotNull();
 
   Future<int> deleteByEmail(String email);
 

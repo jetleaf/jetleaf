@@ -94,7 +94,7 @@ export 'src/migration/sql/sql_statement_splitter.dart';
 export 'src/migration/lock/table_migration_lock_manager.dart';
 export 'src/migration/configuration/migration_auto_configuration.dart';
 export 'src/migration/configuration/migration_initializer.dart';
-export 'src/migration/event/migration_event.dart';
+export 'src/event/migration_event.dart';
 export 'src/migration/schema/script/default_migration_script_writer.dart';
 export 'src/migration/schema/diff/default_schema_differ.dart';
 export 'src/migration/schema/generator/default_schema_generator.dart';

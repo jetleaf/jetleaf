@@ -129,7 +129,6 @@ final class AotPodRegistryWriter extends AotSubRegistrarWriter {
     ConditionalOnPod().runtimeType.toString(),
     ConditionalOnMissingPod().runtimeType.toString(),
     ConditionalOnExpression(Object()).runtimeType.toString(),
-    Profile([]).runtimeType.toString(),
     'ConditionalOnWebApplication',
     'ConditionalOnNotWebApplication',
   };
@@ -295,11 +294,12 @@ final class AotPodRegistryWriter extends AotSubRegistrarWriter {
     var factoryMethodPodsEmitted = 0;
 
     writeNestedPartHeader(buffer, 'AOT Pods Sub-Registry for [$packageName]');
-    buffer.writeln('Future<void> $fnName(DefaultListablePodFactory factory) async {');
+    buffer.writeln('Future<void> $fnName(DefaultListablePodFactory factory, Set<String> activeProfiles) async {');
 
     for (final component in podComponents) {
       final className = component.getName();
       final libraryUri = component.getLibrary().getUri();
+      final profile = _profileCondition(component, classByName);
 
       String prefix = '';
       if (libraryUri.isNotEmpty && !libraryUri.startsWith(Constant.DART_URI_PREFIX)) {
@@ -339,6 +339,11 @@ final class AotPodRegistryWriter extends AotSubRegistrarWriter {
         '      ..design.isPrimary = $isPrimary',
         '      ..lifecycle.isLazy = $isLazy',
       ];
+      if (profile != null) {
+        buffer.writeln(
+          '  if (_matchesProfile(activeProfiles, ${_profileList(profile.profiles)}, ${profile.negate})) {',
+        );
+      }
       buffer.writeln('''  if (!factory.containsDefinition('${escapeDartStringLiteral(podName)}')) {
     await factory.registerDefinition('${escapeDartStringLiteral(podName)}', RootPodDefinition(
 ${definitionArguments.join('\n')}
@@ -346,6 +351,9 @@ ${definitionArguments.join('\n')}
 ${definitionCascades.join('\n')}
     );
   }''');
+      if (profile != null) {
+        buffer.writeln('  }');
+      }
     }
 
     // Configuration factory methods are pods too. In pure AOT mode there is no
@@ -353,6 +361,7 @@ ${definitionCascades.join('\n')}
     for (final component in components) {
       if (!_isConfiguration(component, classByName)) continue;
 
+      final configurationProfile = _profileCondition(component, classByName);
       final configurationName = _resolvePodName(component, classByName);
       final configurationUri = component.getLibrary().getUri();
       final configurationPrefix = libraryAliases[configurationUri] != null
@@ -408,6 +417,11 @@ ${definitionCascades.join('\n')}
           ? 'Class<$returnTypePrefix$returnTypeName>()'
           : 'Class.fromQualifiedName(\'${escapeDartStringLiteral(effectiveReturnType.getPointerQualifiedName())}\')';
 
+        if (configurationProfile != null) {
+          factoryMethodBuffer.writeln(
+            '  if (_matchesProfile(activeProfiles, ${_profileList(configurationProfile.profiles)}, ${configurationProfile.negate})) {',
+          );
+        }
         factoryMethodBuffer.writeln('''  if (!factory.containsDefinition('${escapeDartStringLiteral(preferredName)}')) {
       await factory.registerDefinition('${escapeDartStringLiteral(preferredName)}', RootPodDefinition(
         type: $effectiveReturnTypeRef,
@@ -425,6 +439,9 @@ ${factoryMethodCascades.join('\n')}
 ${factoryMethodCascades.join('\n')}
       );
     }''');
+        if (configurationProfile != null) {
+          factoryMethodBuffer.writeln('  }');
+        }
         factoryMethodPodsEmitted++;
       }
     }
@@ -699,6 +716,42 @@ ${factoryMethodCascades.join('\n')}
 
     return null;
   }
+
+  /// Reads a `@Profile` annotation from [component], if present.
+  ///
+  /// Returns the profile names and the `negate` flag, or `null` when the
+  /// component is not profile-scoped. The first non-empty `@Profile` wins.
+  ({List<String> profiles, bool negate})? _profileCondition(
+    ClassDeclaration component,
+    Map<String, ClassDeclaration> classByName,
+  ) {
+    for (final annotation in component.getAnnotations()) {
+      if (!matchesOrExtendsAnnotation(
+        annotation.getName(),
+        const {'Profile'},
+        classByName,
+      )) {
+        continue;
+      }
+
+      final values = annotation.getUserProvidedValues();
+      final raw = values['profiles'] ?? values['value'] ?? values[r'$0'];
+      final profiles = raw is List
+          ? [
+              for (final entry in raw)
+                if (entry != null) entry.toString(),
+            ]
+          : const <String>[];
+
+      if (profiles.isEmpty) continue;
+      return (profiles: profiles, negate: values['negate'] == true);
+    }
+    return null;
+  }
+
+  /// Renders [profiles] as an escaped Dart string list.
+  String _profileList(List<String> profiles) =>
+      '[${profiles.map((profile) => "'${escapeDartStringLiteral(profile)}'").join(', ')}]';
 
   /// Resolves the explicit or default pod name for [component].
   ///

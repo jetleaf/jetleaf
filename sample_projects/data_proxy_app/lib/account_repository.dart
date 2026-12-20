@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:jetleaf_core/annotation.dart';
-import 'package:jetleaf_data/annotation.dart';
 import 'package:jetleaf_data/paging.dart';
 import 'package:jetleaf_data/repository.dart' hide Repository;
 

@@ -17,6 +17,13 @@ class DataConfig {
           'name': 'Ada',
           'active': 1,
           'age': 36,
+          'address_id': 1,
+        },
+      ],
+      'addresses': [
+        {
+          'id': 1,
+          'city': 'London',
         },
       ],
       'accounts': [

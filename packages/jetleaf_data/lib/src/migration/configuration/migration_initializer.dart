@@ -45,6 +45,8 @@ import '../resolver/default_migration_resolver.dart';
 import '../strategy/default_migration_strategy.dart';
 import '../history/document_migration_history_repository.dart';
 import '../source/file_migration_source.dart';
+import '../resource/asset_migration_resource_loader.dart';
+import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
 import '../lock/noop_migration_lock_manager.dart';
@@ -52,7 +54,7 @@ import '../helpers/placeholder_replacer.dart';
 import '../source/pod_migration_source.dart';
 import '../history/sql_migration_history_repository.dart';
 import '../lock/table_migration_lock_manager.dart';
-import '../event/migration_event.dart';
+import '../../event/migration_event.dart';
 import 'migration_customization.dart';
 import '../core/migration_models.dart';
 import 'migration_properties.dart';
@@ -217,7 +219,10 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
 
       final loader = await _resolve<MigrationResourceLoader>(
         MigrationResourceLoader.CLASS,
-        () => const FileSystemMigrationResourceLoader(),
+        () => const CompositeMigrationResourceLoader([
+          FileSystemMigrationResourceLoader(),
+          AssetMigrationResourceLoader(),
+        ]),
       );
       final naming = await _resolve<MigrationNamingStrategy>(
         MigrationNamingStrategy.CLASS,

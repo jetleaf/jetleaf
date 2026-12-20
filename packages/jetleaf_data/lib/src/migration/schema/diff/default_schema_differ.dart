@@ -18,17 +18,84 @@ import 'schema_differ.dart';
 import '../snapshot/schema_snapshot.dart';
 
 /// {@template jetleaf_default_schema_differ}
-/// Deterministic, additive-first [SchemaDiffer].
+/// Deterministic, additive-first [SchemaDiffer] used by the schema
+/// synchronizer and the migration generator.
 ///
-/// Tables are compared by lowercase name. For each surviving table, columns
-/// and indexes are compared by lowercase name. Statements are ordered so that
-/// creation happens before alteration and removal happens last:
-/// create table → add column → alter column → add index → drop index →
-/// drop column → drop table.
+/// The differ treats the two snapshots as sets of named objects. Tables are
+/// compared by lowercase name; for each table that exists on both sides, its
+/// columns and indexes are compared the same way. Each difference becomes one
+/// [SchemaChange] carrying the snapshot objects involved, and the final list is
+/// re-ordered so that creation happens before alteration and removal happens
+/// last:
+///
+/// 1. create table
+/// 2. add column / alter column
+/// 3. add index
+/// 4. drop index
+/// 5. drop column
+/// 6. drop table
+///
+/// The ordering is what lets a migration script writer execute the changes
+/// sequentially: a table exists before its columns are added, and dependent
+/// objects are gone before the table is dropped.
+///
+/// ### Contract and invariants
+/// - The output is deterministic: table, column and index names are collected
+///   into sorted lists, so the same pair of snapshots always yields the same
+///   change list.
+/// - A renamed table, column or index appears as a removal plus an addition,
+///   because matching is by name only; there is no rename detection.
+/// - A changed column is one [SchemaChangeKind.alterColumn]; a changed index
+///   yields two changes, a [SchemaChangeKind.dropIndex] and a
+///   [SchemaChangeKind.addIndex]. In the final list the addition comes before
+///   the removal, following the ordering above.
+/// - New tables are created before any of their columns or indexes are
+///   touched, and dropped tables are removed only after everything else.
+/// - `SchemaColumn` and `SchemaIndex` equality decides whether a member
+///   changed, so a default-value-only column change is still an alteration.
+///
+/// ### Notes
+/// - The differ reads snapshots only; it never opens a connection or inspects
+///   the live database.
+/// - A table that exists only in the previous snapshot is dropped even if it
+///   still has indexes, because the whole table is going away.
+///
+/// ### See Also
+/// - [SchemaDiffer]
+/// - [SchemaDiff]
+/// - [SchemaChange]
+/// - [SchemaChangeKind]
 /// {@endtemplate}
 final class DefaultSchemaDiffer implements SchemaDiffer {
+  /// {@template jetleaf_default_schema_differ_class}
   /// Reflective [Class] handle for [DefaultSchemaDiffer].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs a Dart type
+  /// with the package that owns it, so type lookups and equality checks work
+  /// without `dart:mirrors`. The handle is registered under
+  /// [PackageNames.DATA] and is used by the runtime when this differ is
+  /// registered or resolved as a pod, and by code that needs to compare type
+  /// tokens.
+  /// {@endtemplate}
   static final Class<DefaultSchemaDiffer> CLASS = Class<DefaultSchemaDiffer>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_default_schema_differ_constructor}
+  /// Creates a stateless differ.
+  ///
+  /// All diffing state lives in locals inside [diff], so the instance stores
+  /// nothing and a single `const DefaultSchemaDiffer()` can be shared across
+  /// callers. Concurrent calls to [diff] do not interfere with each other.
+  ///
+  /// ### Returns
+  /// A const instance. Any two instances are interchangeable.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final differ = DefaultSchemaDiffer();
+  /// final diff = differ.diff(previousSnapshot, currentSnapshot);
+  /// ```
+  /// {@endtemplate}
+  ///
   /// {@macro jetleaf_default_schema_differ}
   const DefaultSchemaDiffer();
 

@@ -203,6 +203,12 @@ abstract final class RepositoryDiagnosticCodes {
   /// is legal.
   static const String UNIMPLEMENTABLE_CONCRETE_METHOD = 'JDR303';
 
+  /// A derived query method name could not be parsed or resolved.
+  static const String INVALID_DERIVED_QUERY = 'JDR101';
+
+  /// A derived query's predicate count does not match its parameters.
+  static const String DERIVED_QUERY_PARAMETER_MISMATCH = 'JDR102';
+
   /// Generated repository source failed validation.
   ///
   /// Emitted by `RepositorySourceValidator` implementations with the

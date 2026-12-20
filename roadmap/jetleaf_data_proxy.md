@@ -538,24 +538,27 @@ These decisions require prototypes or evidence, and must be closed before the co
 | Derived queries | Supported subset | Delegated to the runtime `PartTree` engine |
 | Declared queries | Implemented | Native SQL and JQL; `@Param` binding |
 | Modifying queries | Implemented | `int` and `void` results |
-| Result shapes | Partially implemented | Single, nullable single, `List`, `Set`, `Iterable`, `Page`, `Slice`, count, exists, `void` |
-| DTO projections | Implemented | Constructor mapping for single and collection results; `Page`/`Slice` mapping |
-| Interface projections | Rejected | Explicit `JDR301` diagnostic |
+| Result shapes | Implemented | Single, nullable single, `List`, `Set`, `Iterable`, `Page`, `Slice`, `Stream`, count, exists, `void` |
+| DTO projections | Implemented | Constructor mapping for single, collection, `Page` and `Slice` results |
+| Interface projections | Implemented | Generated wrapper forwarding getters; works in single, collection and `Page` results |
 | Fragments | Implemented | `<Interface>Fragment` → `<Interface>FragmentImpl` in the same library |
 | Constructor forwarding | Implemented | Super parameters for extendable abstract contracts |
 | Descriptor versioning | Implemented | `GeneratedRepositoryDescriptor` + `JDR402`/version exception |
 | Result cardinality | Implemented | `EmptyResultDataAccessException` in the shared executor |
 | Generic repository bases | Supported | Generic bases are skipped; concrete subinterfaces resolve |
+| Query lookup strategy | Implemented | `RepositoryQueryLookupStrategy` wired through factory, executor and proxy |
+| Build-time query validation | Implemented | `PartTree` name resolver + analyzer metadata; `JDR101`/`JDR102` |
+| Nested relationship paths | Verified | `findByAddressCity` generates a join and hydrates |
+| `@Primary` | Verified | Two candidates; the generated `@Primary` pod wins |
+| `@Profile` | Partial | Annotation propagated, but AOT conditional-pod registration excludes it |
 | Publishing | Not ready | Needs the remaining items below |
 
 ### Remaining before a stable release
 
-1. Streaming results (`Stream`/cursor) with cancellation and transaction lifetime rules.
-2. A user-configurable query lookup strategy.
-3. Build-time derived-query and entity-property validation.
-4. Interface projections.
-5. The full parallel `jetleaf_data` test run still fails during AOT test-registry initialization on `TestNoId`; individual files and small groups pass.
-6. Versioning, changelog and migration documentation for both packages.
+1. `@Profile`-scoped pod registration (AOT conditional pods).
+2. Generic query methods.
+3. The full parallel `jetleaf_data` test run still fails during AOT test-registry initialization on `TestNoId`; individual files, groups and the aggregate pass.
+4. Versioning, changelog and migration documentation for both packages.
 
 ---
 

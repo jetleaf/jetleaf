@@ -409,19 +409,29 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
       : Constant.RELOAD_GENERATED_ARTIFACTS_FN_NAME;
     buffer.writeln('bool _runtimeInitialized = false;');
     buffer.writeln();
+    buffer.writeln('/// Whether [profiles] is satisfied by [activeProfiles].');
+    buffer.writeln('///');
+    buffer.writeln('/// An empty profile list always matches. Otherwise at least one profile');
+    buffer.writeln('/// must be active; [negate] inverts the result (`@Profile(negate: true)`).');
+    buffer.writeln('bool _matchesProfile(Set<String> activeProfiles, List<String> profiles, bool negate) {');
+    buffer.writeln('  if (profiles.isEmpty) return true;');
+    buffer.writeln('  final matches = profiles.any(activeProfiles.contains);');
+    buffer.writeln('  return negate ? !matches : matches;');
+    buffer.writeln('}');
+    buffer.writeln();
     buffer.writeln('/// Registers generated declarations, members, and pods into [factory].');
     buffer.writeln('/// Pure Dart closures — zero runtime reflection.');
-    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool force = false]) async {');
+    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool force = false, Set<String> activeProfiles = const {}]) async {');
     buffer.writeln('  _initRuntime(force);');
     buffer.writeln('  if (factory == null) return;');
     for (final fn in podFns) {
-      buffer.writeln('  await $fn(factory);');
+      buffer.writeln('  await $fn(factory, activeProfiles);');
     }
     buffer.writeln('}');
     buffer.writeln();
     buffer.writeln('/// Re-binds [MaterializedLibrary] dispatch tables and pod definitions after a Hot Reload.');
-    buffer.writeln('Future<void> $reloadName([DefaultListablePodFactory? factory]) =>');
-    buffer.writeln('    $registrarName(factory, true);');
+    buffer.writeln('Future<void> $reloadName([DefaultListablePodFactory? factory, Set<String> activeProfiles = const {}]) =>');
+    buffer.writeln('    $registrarName(factory, true, activeProfiles);');
     buffer.writeln();
     buffer.writeln('/// Registers runtime hints and constructors.');
     buffer.writeln('void _initRuntime([bool force = false]) {');
@@ -451,7 +461,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     buffer.writeln('  Future<void> configure(ApplicationContext context) async {');
     buffer.writeln('    final podFactory = context.getPodFactory();');
     buffer.writeln('    if (podFactory is DefaultListablePodFactory) {');
-    buffer.writeln('      await $registrarName(podFactory);');
+    buffer.writeln('      await $registrarName(podFactory, false, context.getEnvironment().getActiveProfiles().toSet());');
     buffer.writeln('    }');
     buffer.writeln('  }');
     buffer.writeln();

@@ -45,6 +45,26 @@
 - **Extension bases** — `AbstractMigrationCallback` and
   `AbstractMigrationResourceLoader`.
 
+### Declarative repository runtime
+
+- **Generated repository support** — `GeneratedRepositoryDescriptor` (descriptor
+  schema version guard), `RepositoryMetadataVersionException`, and
+  `EmptyResultDataAccessException` for required single results that return no rows.
+- **Typed pages** — `Repository.createPage` builds a real `Page<T>` from the reified
+  repository type, so the erased proxy no longer forces `SimplePage<dynamic>`.
+- **Query lookup strategy** — `RepositoryQueryLookupStrategy` can override the
+  declared-vs-derived decision; wired through `RepositoryFactorySupport`,
+  `DefaultRepositoryExecutor` and `ProxyableRepository`.
+- **Name-based `PartTree` resolution** — optional `metadataResolver` callback plus
+  `RelationshipMetadata.targetEntityName`, so build tooling can validate derived
+  queries against analyzed entities that have no runtime `Type`.
+- **Stream results** — `ReturnKind.stream` classifies `Stream<T>` methods; derived and
+  declared queries execute as collections for them.
+- **Fixes** — `SimplePage.map` / `SlicedChunk.convert` no longer recurse;
+  `DefaultEntityMetadataRegistry.get<T>()` rebuilds when a cached entry was created as
+  `EntityMetadata<dynamic>` by `getForType`; relationship metadata can carry a target
+  entity name.
+
 ## 2.1.0 — 2026-11-18
 
 **Full implementation of `roadmap/jetleaf_data.md`** — the persistence layer is

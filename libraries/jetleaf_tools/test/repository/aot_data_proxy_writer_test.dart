@@ -75,7 +75,18 @@ class Profile {
   const Profile(this.profiles, {this.negate = false});
 }
 ''');
-      _write(fixture, 'lib/user.dart', 'class User {}\n');
+      _write(
+        fixture,
+        'lib/user.dart',
+        'class User {\n'
+            '  int? id;\n'
+            '  String? email;\n'
+            '  String? name;\n'
+            '  bool? active;\n'
+            '  int? age;\n'
+            '  String? lastName;\n'
+            '}\n',
+      );
     });
 
     tearDown(() => fixture.deleteSync(recursive: true));
@@ -221,11 +232,11 @@ import 'repository.dart';
 import 'user.dart';
 
 abstract interface class GenericRepository<T, ID> extends JetleafRepository<T, ID> {
-  Future<T?> findOne();
+  Future<T?> findByEmail(String email);
 }
 
 abstract interface class UserRepository extends GenericRepository<User, String> {
-  Future<User?> findByEmail(String email);
+  Future<User?> findByName(String name);
 }
 ''');
 
@@ -249,7 +260,7 @@ import 'user.dart';
 import 'user_view.dart';
 
 abstract interface class ProjectionRepository extends JetleafRepository<User, String> {
-  Future<UserView> getViewByEmail(String email);
+  Future<UserView> getByEmail(String email);
 }
 ''');
 
@@ -268,6 +279,42 @@ abstract interface class ProjectionRepository extends JetleafRepository<User, St
       );
       expect(source, contains('String? get email => _entity.email;'));
       expect(source, contains(r'$$JLData$$Projection_UserView(entity)'));
+    });
+
+    test('rejects derived methods with unknown properties', () async {
+      _write(fixture, 'lib/invalid_query_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+
+abstract interface class InvalidQueryRepository extends JetleafRepository<User, String> {
+  Future<User?> findByUnknownProperty(String value);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 0);
+      expect(logs.join('\n'), contains('JDR101'));
+    });
+
+    test('rejects derived methods with mismatched parameter counts', () async {
+      _write(fixture, 'lib/arity_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+
+abstract interface class ArityRepository extends JetleafRepository<User, String> {
+  Future<User?> findByEmail();
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 0);
+      expect(logs.join('\n'), contains('JDR102'));
     });
 
     test('does not emit for concrete repository classes', () async {
@@ -355,11 +402,15 @@ import 'user.dart';
 
 abstract interface class UserSearchFragment {
   Future<List<User>> search(String term);
+  T pick<T extends User>(T value);
 }
 
 class UserSearchFragmentImpl implements UserSearchFragment {
   @override
   Future<List<User>> search(String term) async => [];
+
+  @override
+  T pick<T extends User>(T value) => value;
 }
 ''');
       _write(fixture, 'lib/fragment_repository.dart', '''
@@ -392,6 +443,8 @@ abstract interface class FragmentRepository extends JetleafRepository<User, Stri
         ),
       );
       expect(source, contains('_userSearchFragment.search(term)'));
+      expect(source, contains('T pick<T extends User>(T value) =>'));
+      expect(source, contains('_userSearchFragment.pick<T>(value);'));
     });
 
     test('rejects interface projections with non-getter members', () async {
@@ -409,7 +462,7 @@ import 'user.dart';
 import 'user_view.dart';
 
 abstract interface class BadProjectionRepository extends JetleafRepository<User, String> {
-  Future<UserView> getViewByEmail(String email);
+  Future<UserView> getByEmail(String email);
 }
 ''');
 
@@ -434,7 +487,7 @@ import 'repository.dart';
 import 'user.dart';
 
 abstract interface class NamedProjectionRepository extends JetleafRepository<User, String> {
-  Future<NamedSummary> getSummaryByEmail(String email);
+  Future<NamedSummary> getByEmail(String email);
 }
 ''');
 

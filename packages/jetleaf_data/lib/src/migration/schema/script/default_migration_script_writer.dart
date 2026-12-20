@@ -23,13 +23,57 @@ import 'migration_script_writer.dart';
 /// builders whenever metadata is available, and falls back to escaped raw SQL
 /// otherwise.
 ///
+/// Each [SchemaChange] is mapped to one or more statements. When the entity
+/// metadata for the change's table is known, the dialect builders render the
+/// statement so schema and catalog qualification, quoting and generated-id
+/// handling are preserved. Without metadata, the writer reconstructs a minimal
+/// statement from the snapshot.
+///
 /// Statements that cannot be expressed portably (for example altering a
-/// column on SQLite) are emitted as `-- MANUAL REVIEW:` comments rather than
-/// silently dropped.
+/// column on a dialect whose [SqlDialect.supportsAlterColumn] is `false`) are
+/// emitted as `-- MANUAL REVIEW:` comments rather than silently dropped, so a
+/// human can finish the migration.
+///
+/// ### Contract and invariants
+/// - Entity metadata is matched case-insensitively by table name.
+/// - When metadata is found, the dialect's builders render the statement so
+///   schema and catalog qualification are preserved.
+/// - When metadata is missing, most changes still render from the snapshot
+///   with [SqlDialect.escapeIdentifier]; the result is valid SQL but does not
+///   know about constraints the snapshot did not record. A
+///   [SchemaChangeKind.createTable] change without metadata produces no
+///   statement, because a table cannot be created from a name alone.
+/// - An [SchemaChangeKind.alterColumn] without metadata, or on a dialect
+///   without in-place alteration, produces a comment. A uniqueness change on an
+///   otherwise alterable column also produces a comment.
+/// - [SchemaChangeKind.dropColumn] is always rendered as raw
+///   `ALTER TABLE ... DROP COLUMN`, qualified by the entity table when known.
+///
+/// ### See Also
+/// - [MigrationScriptWriter]
+/// - [SchemaDiff]
+/// - [SchemaChange]
+/// - [SqlDialect]
 /// {@endtemplate}
 final class DefaultMigrationScriptWriter implements MigrationScriptWriter {
+  /// {@template jetleaf_default_migration_script_writer_class}
   /// Reflective [Class] handle for [DefaultMigrationScriptWriter].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor, pairing the Dart type
+  /// with its owning package. It is used for type-token lookups and equality
+  /// without `dart:mirrors`, and is registered under [PackageNames.DATA].
+  /// {@endtemplate}
   static final Class<DefaultMigrationScriptWriter> CLASS = Class<DefaultMigrationScriptWriter>(null, PackageNames.DATA);
+  /// {@template jetleaf_default_migration_script_writer_constructor}
+  /// Creates a stateless writer.
+  ///
+  /// All rendering state lives in locals inside [write], so the instance
+  /// stores nothing and one `const` instance can be reused for every diff.
+  ///
+  /// ### Returns
+  /// A const instance.
+  /// {@endtemplate}
+  ///
   /// {@macro jetleaf_default_migration_script_writer}
   const DefaultMigrationScriptWriter();
 
@@ -142,6 +186,23 @@ final class DefaultMigrationScriptWriter implements MigrationScriptWriter {
     return statements;
   }
 
+  /// {@template jetleaf_default_migration_script_writer_index_of}
+  /// Finds the declared index named [name] on [entity].
+  ///
+  /// Used to bridge a snapshot index (whose name is folded to lowercase) back
+  /// to the metadata object the dialect builders need. It walks the entity's
+  /// indexes linearly, which is fine for the small number an entity declares.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity metadata to search, or `null` when the table is
+  ///   unknown.
+  /// - [name]: the index name from the snapshot.
+  ///
+  /// ### Returns
+  /// The matching [EntityIndex], or `null` when [entity] is `null` or no index
+  /// matches. Matching is case-insensitive because snapshot names are folded
+  /// to lowercase while metadata keeps the declared spelling.
+  /// {@endtemplate}
   EntityIndex? _indexOf(EntityMetadata<dynamic>? entity, String name) {
     if (entity == null) return null;
     final lower = name.toLowerCase();

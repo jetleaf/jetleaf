@@ -93,6 +93,13 @@ enum ReturnKind {
   /// The proxy executes a count query for it, so the first column of the first
   /// row is returned.
   scalar,
+
+  /// Streaming result (`Stream<T>`).
+  ///
+  /// The proxy executes the query as a collection and the generated method
+  /// yields the rows as a stream. Streaming is a client-side view over a
+  /// materialized result in this increment; no cursor is kept open.
+  stream,
 }
 
 /// {@template jetleaf_query_method}
@@ -357,6 +364,11 @@ final class QueryMethod with EqualsAndHashCode {
   /// that is unavailable, the raw return type text is unwrapped and matched.
   /// Anything unrecognized is [ReturnKind.single].
   static ReturnKind resolveReturnKind(Method method) {
+    final rawReturn = method.getReturnType().toString().trim();
+    if (rawReturn.startsWith('Stream<')) {
+      return ReturnKind.stream;
+    }
+
     try {
       final component = method.componentType<dynamic>();
       if (component != null) {

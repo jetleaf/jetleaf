@@ -1,4 +1,3 @@
-import 'package:jetleaf_core/lang.dart';
 // ---------------------------------------------------------------------------
 // 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
 //
@@ -15,19 +14,21 @@ import 'package:jetleaf_core/lang.dart';
 
 import 'dart:io';
 
-import 'migration_resource_loader.dart';
+import 'package:jetleaf_core/lang.dart';
+
 import '../../exception/data_access_exception.dart';
+import 'migration_resource_loader.dart';
 
 /// {@template jetleaf_filesystem_migration_resource_loader}
 /// [MigrationResourceLoader] that reads and writes local directories.
 ///
-/// Supported locations are absolute paths, relative paths, and `file:` URIs.
-/// `classpath:` and `asset:` locations are rejected so that asset-aware
-/// loaders can handle them.
+/// Locations are ordinary paths: absolute, relative, or `file:` URIs.
 /// {@endtemplate}
 final class FileSystemMigrationResourceLoader implements MigrationResourceLoader {
   /// Reflective [Class] handle for [FileSystemMigrationResourceLoader].
-  static final Class<FileSystemMigrationResourceLoader> CLASS = Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
+  static final Class<FileSystemMigrationResourceLoader> CLASS =
+      Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
+
   /// {@macro jetleaf_filesystem_migration_resource_loader}
   const FileSystemMigrationResourceLoader();
 
@@ -39,8 +40,7 @@ final class FileSystemMigrationResourceLoader implements MigrationResourceLoader
   }
 
   @override
-  bool supports(String location) =>
-      !location.startsWith('classpath:') && !location.startsWith('asset:');
+  bool supports(String location) => true;
 
   @override
   Future<bool> exists(String location) => Directory(_pathOf(location)).exists();

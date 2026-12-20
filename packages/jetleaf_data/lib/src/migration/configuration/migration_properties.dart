@@ -86,11 +86,11 @@ final class MigrationProperties {
   /// the run entirely, like [enabled] being false.
   MigrationMode mode = MigrationMode.migrate;
 
-  /// Locations scanned for SQL migrations (filesystem, `classpath:` or
-  /// `asset:` depending on the registered loaders).
+  /// Locations scanned for SQL migrations (plain filesystem or package-relative
+  /// asset paths, depending on the registered loaders).
   ///
   /// Searched in order by the loaders that support them. The filesystem loader
-  /// accepts paths and `file:` URIs; `classpath:` and `asset:` need an
+  /// accepts paths and `file:` URIs; package assets need an
   /// asset-aware loader. A missing location only fails when
   /// [failOnMissingLocations] is set.
   List<String> locations = const ['db/migration'];

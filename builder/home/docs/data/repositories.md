@@ -51,9 +51,43 @@ class UserRepository extends JetleafRepository<User, String> {
 - `@Repository()` classes are discovered by `DataAutoConfiguration`'s component scan.
 - A method that cannot be derived throws `QueryDerivationException` when called, not at build time.
 
-### Abstract contracts and dynamic proxies
+### Interface and abstract-class repositories
 
-If you prefer a pure interface with no method bodies, declare an `abstract interface class` and create a proxy with `RepositoryFactorySupport`:
+Instead of writing method bodies, declare the contract and let the build generate the implementation:
+
+```dart title="lib/user_repository.dart"
+@Repository('userRepository')
+abstract interface class UserRepository extends JetleafRepository<User, String> {
+  Future<User?> findByEmail(String email);
+  Future<List<User>> findByActiveTrueOrderByNameAsc();
+  Future<int> countByActiveTrue();
+
+  @Query('UPDATE users SET active = :active WHERE id = :id', nativeQuery: true)
+  @Modifying(clearAutomatically: true)
+  Future<int> setActive(@Param('id') String id, @Param('active') bool active);
+}
+```
+
+`jl build` resolves the contract, validates every derived method with the same parser the runtime uses, and emits a concrete implementation under `lib/_jetleaf/proxies/data/`. The generated class is registered as one pod for the contract, so inject it normally:
+
+```dart
+final users = await context.get(Class<UserRepository>());
+```
+
+Rules and capabilities:
+
+- The contract must extend `Repository<T, ID>`, directly or through another interface.
+- Entity and ID types must be concrete and consistent across every inherited root.
+- `Future` results may be single, nullable single, `List`, `Set`, `Iterable`, `Page`, `Slice`, count, exists or `void`; `Stream<T>` methods are also generated.
+- DTO projections use a class constructor; interface projections use getters.
+- Repository fragments are interface methods implemented by `<Interface>FragmentImpl` in the same library.
+- Constructor dependencies of an extendable abstract class are forwarded to the generated implementation.
+- `@Scope`, `@Lazy`, `@Primary` and `@Profile` are propagated; profile-scoped pods still depend on AOT conditional registration.
+- Unsupported declarations fail the build with a `JDR...` diagnostic instead of producing broken code.
+
+### Dynamic proxies for tests
+
+The dynamic proxy remains available for `dynamic` call sites and tests:
 
 ```dart title="lib/user_query_contract.dart"
 abstract interface class UserQueryContract implements Repository<User, String> {
@@ -73,7 +107,7 @@ final ada = await users.findByEmail('ada@example.com');
 
 The contract must extend or implement a generic repository type so the factory can infer the entity; otherwise `createDynamic` throws `EntityMappingException`.
 
-The dynamic proxy implements `noSuchMethod` and dispatches to the same derivation and query engine, but it is intended for dynamic call sites or tests. For production AOT builds, prefer annotated `@Repository()` classes or generated proxies.
+The dynamic proxy implements `noSuchMethod` and dispatches to the same derivation and query engine, but it is intended for dynamic call sites or tests. For production AOT builds, use the generated contract repositories above.
 
 ## CRUD operations
 

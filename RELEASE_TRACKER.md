@@ -95,6 +95,7 @@ The repository entry points were moved and renamed. That is breaking for importe
 
 ### Fixed
 
+- The asset migration resource loader resolves migrations through Jetleaf's `Asset`/`AssetPathResource` model (`Runtime.getAllAssets()` first, then filesystem or bundled assets via `AssetLoaderInterface`) instead of Spring-style `classpath:`/`asset:` location schemes.
 - Failed migrations are recorded in the schema history instead of only throwing.
 - Document-store history records complete rows (`type`, `installed_by`, `execution_time`, `success`), and SQL history tolerates legacy four-column tables.
 - Repeatable migrations rerun only when their checksum changes.

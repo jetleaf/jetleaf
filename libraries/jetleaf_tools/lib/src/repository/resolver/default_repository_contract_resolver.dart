@@ -531,6 +531,10 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       isOperator: isOperator,
       isStatic: member.isStatic,
       hasTypeParameters: member.typeParameters.isNotEmpty,
+      typeParametersSource: _typeParametersSource(member.typeParameters),
+      typeParameterNames: [
+        for (final parameter in member.typeParameters) ?parameter.name,
+      ],
       query: _queryMetadata(member),
       projection: _projectionFor(member, entityType),
       parameters: _parameterModels(member.formalParameters),
@@ -702,6 +706,25 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       isModifying: isModifying,
       clearAutomatically: clearAutomatically,
     );
+  }
+
+  /// Renders type parameter declarations for a method signature.
+  ///
+  /// Returns an empty string when there are none. Bounds are kept when they add
+  /// information (`T extends User`), and omitted for an implicit `Object`
+  /// bound.
+  String _typeParametersSource(List<TypeParameterElement> parameters) {
+    if (parameters.isEmpty) return '';
+
+    final rendered = parameters.map((parameter) {
+      final bound = parameter.bound;
+      final boundText = bound == null || bound.isDartCoreObject
+          ? ''
+          : ' extends ${bound.getDisplayString()}';
+      return '${parameter.name ?? ''}$boundText';
+    }).join(', ');
+
+    return '<$rendered>';
   }
 
   /// Reads the `@Param` name from [parameter]'s resolved constants.

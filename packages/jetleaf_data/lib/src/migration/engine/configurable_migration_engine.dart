@@ -18,14 +18,41 @@ import 'migration_generation_engine.dart';
 import 'migration_maintenance_engine.dart';
 
 /// {@template jetleaf_configurable_migration_engine}
-/// Fully capable engine contract combining execution, maintenance, and
-/// generation, and adding the mode dispatcher.
+/// The fully capable engine contract.
 ///
-/// Mirrors `ConfigurableListablePodFactory`, which combines
-/// `ListablePodFactory` and `ConfigurablePodFactory`.
+/// It composes the three engine roles:
+/// - [MigrationExecutorEngine] for `migrate`, `validate` and `info`;
+/// - [MigrationMaintenanceEngine] for `baseline`, `repair`, `clean` and
+///   `undo`;
+/// - [MigrationGenerationEngine] for `generate`.
+///
+/// On top of them it adds [execute], which dispatches one call by mode. That
+/// is what the initializer and the strategy invoke.
+///
+/// ### Example
+/// ```dart
+/// final result = await engine.execute(MigrationMode.migrate);
+/// ```
+///
+/// ### See Also
+/// - [MigrationMode] for the available operations.
+/// - [MigrationResult] for the outcome.
 /// {@endtemplate}
 abstract interface class ConfigurableMigrationEngine
     implements MigrationExecutorEngine, MigrationMaintenanceEngine, MigrationGenerationEngine {
   /// Executes [mode], optionally supplying entity types for generation.
+  ///
+  /// ### Parameters
+  /// - [mode]: the operation. It maps one-to-one to a method of this engine.
+  /// - [entityTypes]: entity types for [MigrationMode.generate]. Ignored by
+  ///   every other mode.
+  ///
+  /// ### Returns
+  /// The result reported by the chosen operation. [MigrationMode.none]
+  /// returns an empty result without touching the database.
+  ///
+  /// ### Throws
+  /// Whatever the chosen operation throws, for example
+  /// `MigrationException` for a validation failure or a database error.
   Future<MigrationResult> execute(MigrationMode mode, {Iterable<Type> entityTypes = const []});
 }
