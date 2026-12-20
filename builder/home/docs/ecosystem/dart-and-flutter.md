@@ -9,6 +9,10 @@ A Jetleaf API and a Flutter app are both written in Dart, but they run on differ
 
 Sharing code is useful exactly where it does not depend on either platform.
 
+![Jetleaf logo](/img/logo.png) ![Dart logo](/img/dart.svg) ![Flutter logo](/img/flutter.svg)
+
+*One language, three marks: the framework, the language and the UI toolkit.*
+
 ## The dependency direction
 
 ```text title="workspace layout"

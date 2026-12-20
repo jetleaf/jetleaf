@@ -48,17 +48,78 @@ void main(List<String> args) async {
 
 ## How an application boots
 
-```mermaid
-flowchart TD
-    A["main()"] --> B["Load args, environment, profiles"]
-    B --> C["Scan components"]
-    C --> D["Register pod definitions"]
-    D --> E["Create singletons"]
-    E --> F["Start web server and runners"]
-    F --> G["Publish ready events"]
-    G --> H["Serve traffic"]
-    H --> I["Close context"]
-```
+<div class="boot-diagram">
+<svg viewBox="0 0 900 400" role="img" aria-label="Jetleaf boot sequence">
+  <defs>
+    <marker id="boot-arrowhead" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L6,3 L0,6 z" class="boot-arrowhead" />
+    </marker>
+  </defs>
+  <line x1="270" y1="65" x2="330" y2="65" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="570" y1="65" x2="630" y2="65" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="750" y1="100" x2="750" y2="165" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="630" y1="200" x2="570" y2="200" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="330" y1="200" x2="270" y2="200" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="150" y1="235" x2="150" y2="300" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="270" y1="335" x2="330" y2="335" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <line x1="570" y1="335" x2="630" y2="335" class="boot-edge" marker-end="url(#boot-arrowhead)" />
+  <g>
+    <rect x="30" y="30" width="240" height="70" class="boot-node" />
+    <text x="46" y="52" class="boot-node-index">01</text>
+    <text x="46" y="72" class="boot-node-text">main()</text>
+    <text x="46" y="88" class="boot-node-sub">Entry point starts</text>
+  </g>
+  <g>
+    <rect x="330" y="30" width="240" height="70" class="boot-node" />
+    <text x="346" y="52" class="boot-node-index">02</text>
+    <text x="346" y="72" class="boot-node-text">Load environment</text>
+    <text x="346" y="88" class="boot-node-sub">Arguments, profiles, properties</text>
+  </g>
+  <g>
+    <rect x="630" y="30" width="240" height="70" class="boot-node" />
+    <text x="646" y="52" class="boot-node-index">03</text>
+    <text x="646" y="72" class="boot-node-text">Scan components</text>
+    <text x="646" y="88" class="boot-node-sub">Generated metadata is read</text>
+  </g>
+  <g>
+    <rect x="630" y="165" width="240" height="70" class="boot-node" />
+    <text x="646" y="187" class="boot-node-index">04</text>
+    <text x="646" y="207" class="boot-node-text">Register pods</text>
+    <text x="646" y="223" class="boot-node-sub">Definitions and conditions</text>
+  </g>
+  <g>
+    <rect x="330" y="165" width="240" height="70" class="boot-node" />
+    <text x="346" y="187" class="boot-node-index">05</text>
+    <text x="346" y="207" class="boot-node-text">Create singletons</text>
+    <text x="346" y="223" class="boot-node-sub">Wiring and post-construct</text>
+  </g>
+  <g>
+    <rect x="30" y="165" width="240" height="70" class="boot-node" />
+    <text x="46" y="187" class="boot-node-index">06</text>
+    <text x="46" y="207" class="boot-node-text">Start server and runners</text>
+    <text x="46" y="223" class="boot-node-sub">Web, CLI or worker</text>
+  </g>
+  <g>
+    <rect x="30" y="300" width="240" height="70" class="boot-node" />
+    <text x="46" y="322" class="boot-node-index">07</text>
+    <text x="46" y="342" class="boot-node-text">Publish ready</text>
+    <text x="46" y="358" class="boot-node-sub">Ready events and hooks</text>
+  </g>
+  <g>
+    <rect x="330" y="300" width="240" height="70" class="boot-node" />
+    <text x="346" y="322" class="boot-node-index">08</text>
+    <text x="346" y="342" class="boot-node-text">Serve traffic</text>
+    <text x="346" y="358" class="boot-node-sub">Requests or scheduled work</text>
+  </g>
+  <g>
+    <rect x="630" y="300" width="240" height="70" class="boot-node" />
+    <text x="646" y="322" class="boot-node-index">09</text>
+    <text x="646" y="342" class="boot-node-text">Close context</text>
+    <text x="646" y="358" class="boot-node-sub">Pre-destroy and cleanup</text>
+  </g>
+</svg>
+</div></div>
+</div>
 
 Read [AOT compilation](./core-concepts/aot.md) for the mechanics behind component scanning and generated registries, or start with the [installation guide](./getting-started/installation.md).
 

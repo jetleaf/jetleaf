@@ -156,3 +156,52 @@
   color: var(--jl-color-dark-text-muted);
   user-select: none;
 }
+
+
+/* Boot sequence diagram (docs/intro.md) */
+
+.boot-diagram {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+}
+
+.boot-diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 760px;
+  height: auto;
+}
+
+.boot-node {
+  fill: var(--jl-canvas);
+  stroke: var(--jl-border);
+  stroke-width: 1;
+}
+
+.boot-node-index {
+  fill: var(--jl-primary);
+  font-family: var(--jl-font-mono);
+  font-size: 10px;
+}
+
+.boot-node-text {
+  fill: var(--jl-text);
+  font-family: var(--jl-font-display-family);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.boot-node-sub {
+  fill: var(--jl-text-muted);
+  font-family: var(--jl-font-mono);
+  font-size: 10.5px;
+}
+
+.boot-edge {
+  stroke: var(--jl-border-strong);
+  stroke-width: 1;
+}
+
+.boot-arrowhead {
+  fill: var(--jl-border-strong);
+}

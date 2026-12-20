@@ -87,6 +87,10 @@ When the factory is present, the server binds with `HttpServer.bindSecure` and `
 
 A request that asks for a protocol upgrade (for example `Upgrade: websocket`) does not go through handler mapping. The dispatcher publishes `HttpUpgradedEvent(request, response)` on the event bus and returns, so a listener can take over the connection. `jetleaf_web` does not implement WebSocket itself; an extension or your own event listener does.
 
+![Request pipeline: filters, dispatcher, argument binding, controller, response, with an exception branch](/img/diagrams/web-request.svg)
+
+*Filters wrap the exchange, the dispatcher resolves the handler, and a thrown exception leaves the pipeline for the resolvers.*
+
 ## Request processing, step by step
 
 1. The server accepts the connection and builds a `ServerHttpRequest` and `ServerHttpResponse`.

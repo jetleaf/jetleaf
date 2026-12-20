@@ -1,23 +1,44 @@
 ---
 title: Transactions
-description: Declare transactional boundaries with @Transactional, choose propagation and isolation, and programmatically manage transactions with PlatformTransactionManager.
+description: Declare transactional boundaries with @Transactional, choose propagation and isolation, use savepoints, synchronize callbacks, and manage transactions programmatically with PlatformTransactionManager or TransactionTemplate.
 ---
 
 # Transactions
 
-Persistent work that spans several repository calls should commit or roll back as one unit. Jetleaf provides declarative transactions with `@Transactional` and a programmatic API through `PlatformTransactionManager`.
+A transaction is a unit of work that either fully happens or does not happen at all. If you transfer money between two accounts and the second write fails, the first write must be undone; otherwise the books no longer balance.
 
-## The transaction lifecycle
+Jetleaf gives you two ways to express that:
 
-The interceptor is a generated proxy around the annotated method. The `TransactionManagerBinder` resolves the `PlatformTransactionManager` once at startup and binds it to the interceptor. On entry the interceptor obtains a `TransactionStatus` and runs the method inside a forked `Zone` bound to a `TransactionContext`. On exit it commits if the method returned and the status is not rollback-only, or rolls back if it threw or was marked rollback-only.
+- **Declarative**: annotate a method with `@Transactional()` and let the AOP container open, commit, or roll back the boundary for you.
+- **Programmatic**: ask a `PlatformTransactionManager` for a `TransactionStatus`, or run a callback with `TransactionTemplate`.
 
-Only the participant that started the physical transaction releases the connection. A joined participant (`required`, `mandatory`, or `supports` with an existing transaction) leaves the connection leased by the outer owner: its commit is a no-op, and its rollback only marks the shared context rollback-only.
+Both go through the same engine, so propagation, savepoints, timeouts, and rollback rules behave identically.
 
-The `Zone` binding is what lets repository calls deeper in the call graph join the same transaction, including across `await` boundaries. It is also why a direct self-call bypasses the boundary: the proxy is never entered.
+## The mental model
+
+Think of a transaction as a **sticky note attached to the current asynchronous execution**.
+
+- When a transactional method starts and no note exists, Jetleaf takes a database connection, starts a transaction, writes a note, and sticks it to the current `Zone`.
+- Any repository call made from that code, including after an `await`, reads the same note and reuses the same connection.
+- A nested transactional call either **joins** the existing note (shares the transaction), **shadows** it with a new note (`requiresNew`, `notSupported`), or **creates a savepoint** inside it (`nested`).
+- When the outermost method finishes, the note is removed and the connection is committed or rolled back and returned to the pool.
+
+This is why transactions survive `await` boundaries and why calling a transactional method with `this.method()` bypasses them: the proxy never runs, so no note is created.
+
+## The lifecycle
+
+1. The generated proxy sees `@Transactional` and asks the bound `PlatformTransactionManager` for a `TransactionStatus`.
+2. The manager applies the propagation rule, possibly starting a physical transaction and leasing a connection.
+3. The interceptor runs the method inside a child `Zone` bound to the transaction context.
+4. On normal return it calls `commit(status)`.
+5. On a throwable that matches `rollbackFor` (and not `noRollbackFor`) it calls `rollback(status)`.
+6. The manager triggers completion callbacks, commits or rolls back the connection, and releases it only if this participant started the physical transaction.
+
+A **joined** participant leaves the connection with its outer owner: its `commit` is a no-op, and its `rollback` marks the shared transaction rollback-only.
 
 ## `@Transactional`
 
-Annotate a method or an entire class:
+Annotate a method, or a whole class:
 
 ```dart title="lib/transfer_service.dart"
 @Service()
@@ -40,65 +61,83 @@ class TransferService {
 }
 ```
 
-If the method throws, the interceptor checks the thrown object against `noRollbackFor` first and `rollbackFor` second. A match rolls back; otherwise the transaction is committed and the exception still propagates. If the method returns normally, the transaction commits.
-
-| Option | Default | Description |
+| Option | Default | Meaning |
 | --- | --- | --- |
 | `propagation` | `Propagation.required` | How an existing transaction is handled. |
-| `isolation` | `Isolation.readCommitted` | Declared isolation level. The built-in manager stores it but does not apply it. |
-| `timeoutSeconds` | `30` | Declared timeout. The built-in manager does not enforce it. |
-| `readOnly` | `false` | Marks the transaction read-only; applied only when a new transaction starts. |
-| `rollbackFor` | `[ClassType<Exception>(), ClassType<Error>()]` | Object types that trigger rollback. |
-| `noRollbackFor` | `[]` | Object types that commit instead of rolling back; checked first. |
+| `isolation` | `Isolation.defaultIsolation` | Requested isolation level. The database default is used unless you set one, and unsupported levels fail loudly. |
+| `timeoutSeconds` | `30` | Maximum duration. `0` disables the timeout. Enforced at commit time. |
+| `readOnly` | `false` | Read-only hint applied when a new transaction starts. It is a hint, not a write blocker. |
+| `rollbackFor` | `[ClassType<Exception>(), ClassType<Error>()]` | Throwable types that roll back. |
+| `noRollbackFor` | `[]` | Throwable types that commit instead; checked before `rollbackFor`. |
 
-`@Transactional` works on service methods invoked through generated proxies. Make sure the class is a pod, and run `jl build` after adding or changing methods.
+`@Transactional` only works through proxies. The class must be a pod, and AOT applications must be rebuilt after changing the annotation.
 
 ## Propagation
 
-| Value | Existing transaction | No transaction |
+Propagation answers one question: *a transaction is (or is not) already running, what should this call do?*
+
+| Propagation | Existing transaction | No transaction |
 | --- | --- | --- |
-| `required` | Joins the outer transaction. | Starts a new transaction. |
-| `requiresNew` | Suspends the outer transaction and starts an independent one. | Starts a new transaction. |
-| `mandatory` | Joins the outer transaction. | Throws `MandatoryTransactionException`. |
-| `supports` | Joins the outer transaction. | Runs without a transaction. |
-| `notSupported` | Suspends the outer transaction. | Runs without a transaction. |
-| `never` | Throws `TransactionSystemException`. | Runs without a transaction. |
+| `required` | Join it. | Start one. |
+| `requiresNew` | Suspend it and start an independent one. | Start one. |
+| `mandatory` | Join it. | Throw `MandatoryTransactionException`. |
+| `supports` | Join it. | Run without a transaction. |
+| `notSupported` | Suspend it. | Run without a transaction. |
+| `never` | Throw `TransactionSystemException`. | Run without a transaction. |
+| `nested` | Create a savepoint inside it. | Start one. |
 
-The ambient transaction is tracked in a forked `Zone`. `requiresNew` shadows the outer transaction in a child zone and starts an independent one; it does not suspend or release the outer physical transaction, which stays open holding its connection. A nested `requiresNew` therefore needs a second pooled connection and can time out with `CannotGetDatabaseConnectionException` when the pool is small. A `rollbackOnly` mark on a joined participant propagates to the outermost owner so the whole unit rolls back.
+"Suspension" is implemented by shadowing the outer context in a child `Zone`. The outer physical transaction stays open and keeps its connection while the inner call runs. An independent `requiresNew` transaction therefore needs a **second** connection, and the manager fails fast with a clear `TransactionSystemException` when the pool's maximum is one instead of deadlocking.
 
-Joining an existing transaction ignores the inner `isolation`, `timeoutSeconds` and `readOnly`; they only apply when a new transaction starts.
+### Examples
 
 ```dart title="lib/audit_service.dart"
 @Transactional(propagation: Propagation.requiresNew)
 Future<void> writeAudit(AuditEntry entry) async {
+  // Commits even if the caller's transaction later rolls back.
   await _audits.save(entry);
 }
 ```
 
-In this example the audit entry commits even if the caller's transaction later rolls back, because it runs in a separate transaction.
+```dart title="lib/report_service.dart"
+@Transactional(propagation: Propagation.supports, readOnly: true)
+Future<Report> buildReport(ReportRequest request) async {
+  // Joins a caller's transaction, or runs without one.
+  // Never forces a transaction just to read.
+}
+```
 
 ## Isolation
 
-`Isolation` values map to the standard SQL levels:
+Isolation decides how much a transaction can see of other concurrent transactions.
 
 | Value | Prevents |
 | --- | --- |
-| `readUncommitted` | Nothing; permits dirty, non-repeatable, and phantom reads. |
+| `defaultIsolation` | Nothing by itself; the database's default applies. |
+| `readUncommitted` | Nothing; allows dirty, non-repeatable and phantom reads. |
 | `readCommitted` | Dirty reads. |
 | `repeatableRead` | Dirty and non-repeatable reads. |
-| `serializable` | Dirty, non-repeatable, and phantom reads. |
+| `serializable` | Dirty, non-repeatable and phantom reads. |
 
-Use the weakest level that meets your consistency requirements.
+The manager applies the level through `DatabaseClient.setIsolationLevel` when the request is not `defaultIsolation`. If the driver reports `supportsIsolationLevels() == false`, the transaction is rolled back and a `TransactionSystemException` explains why. A level is never silently ignored.
 
-`isolation` is currently metadata only: `DataSourceTransactionManager` never issues `SET TRANSACTION ISOLATION LEVEL`, and `DatabaseClient` has no isolation hook. A custom `PlatformTransactionManager` could read it from `status.getDefinition()`; the built-in one does not.
+Joining an existing transaction with a different explicit isolation level (or with `readOnly: true` against a read-write transaction) is rejected with `IllegalStateException`, because the outer transaction already chose its semantics.
+
+## Timeouts
+
+`timeoutSeconds` is a real deadline measured from the start of the physical transaction. When it elapses:
+
+- `commit` rolls the transaction back and throws `TransactionTimedOutException`.
+- A timeout of `0` disables the check.
+
+The timeout does not interrupt a running statement; it guarantees that an overlong transaction is not committed.
 
 ## Read-only transactions
 
-`readOnly: true` marks the transaction read-only with the manager and can pass a hint to the driver. It is applied only when the call starts a new transaction, and it is not a guarantee that writes fail. Use it for multi-query reads, and keep real writes out of those methods.
+`readOnly: true` is applied to the connection when a new transaction starts. It is useful for multi-query reads and can let a database optimize. It is **not** a guarantee that writes fail. Keep writes out of read-only methods.
 
 ## Rollback rules
 
-By default, `Exception` and `Error` roll back the transaction. Use `rollbackFor` and `noRollbackFor` to refine this when a checked failure should not undo successful writes, or when a custom error should force rollback:
+By default, `Exception` and `Error` roll back. Use `rollbackFor` and `noRollbackFor` when a specific failure should not undo successful writes, or a custom error must force a rollback.
 
 ```dart title="lib/report_service.dart"
 @Transactional(
@@ -108,19 +147,149 @@ By default, `Exception` and `Error` roll back the transaction. Use `rollbackFor`
   readOnly: true,
 )
 Future<Report> buildReport(ReportRequest request) async {
-  // read-only transaction; no rollback for duplicate notification skips
+  // ...
 }
 ```
 
-## Transaction manager resolution
+An exception caught *inside* the method does not trigger a rollback. Rethrow it, or call `status.setRollbackOnly()`.
 
-`DataAutoConfiguration` registers `TransactionalMethodInterceptor` and a `TransactionManagerBinder`. At startup the manager is resolved in this order:
+## Global rollback: `UnexpectedRollbackException`
 
-1. An explicit `PlatformTransactionManager` pod, if registered.
-2. Otherwise, a `DataSourceTransactionManager` built from the available `ConnectionFactory` pod.
-3. Otherwise the interceptor stays unbound: the application still starts, and the first `@Transactional` call throws `TransactionSystemException`.
+Inner participants share the outer transaction. If an inner `required` call fails, it marks the shared transaction rollback-only. The outer caller may have swallowed the error and continued, but the transaction can no longer commit.
 
-To use an explicit manager, register it as a pod:
+Jetleaf refuses to pretend: the outer `commit` rolls back and throws `UnexpectedRollbackException`. If you see it, an inner transactional call failed and its error was swallowed. Do not catch and ignore exceptions from transactional calls without a plan.
+
+## The manager hierarchy
+
+```
+PlatformTransactionManager                 (contract)
+  └─ AbstractPlatformTransactionManager     (propagation, suspension, completion,
+                                            timeout, global rollback, synchronization)
+       └─ DataSourceTransactionManager      (pooled connection resource only)
+```
+
+`AbstractPlatformTransactionManager` is a template: it owns the algorithm and delegates resource work to hooks you can override in a custom manager:
+
+| Hook | Responsibility |
+| --- | --- |
+| `doGetTransaction()` | Return the ambient `TransactionContext`, if any. |
+| `doBegin(context, definition)` | Start the physical transaction and attach a resource. |
+| `doCommit(context)` / `doRollback(context)` | Finish the physical transaction. |
+| `doSetRollbackOnly(context)` | Mark the shared transaction rollback-only. |
+| `doClose(context)` | Release the resource. |
+| `doSuspend(context)` / `doResume(context)` | Optional resource-level suspension. |
+| `getMaxConnections()` | Capacity hint used to fail fast for `requiresNew`. |
+
+A custom manager for another resource implements those hooks; propagation, savepoints, synchronization and timeout handling come for free.
+
+## Programmatic transactions
+
+### `TransactionTemplate` (recommended)
+
+```dart title="lib/import_service.dart"
+@Service()
+class ImportService {
+  final TransactionTemplate _template;
+  final ImportBatchRepository _batches;
+
+  ImportService(PlatformTransactionManager tx, this._batches)
+      : _template = TransactionTemplate(
+          tx,
+          definition: const DefaultTransactionDefinition(
+            propagation: Propagation.requiresNew,
+            timeoutSeconds: 120,
+          ),
+        );
+
+  Future<void> importBatch(List<Record> records) async {
+    await _template.execute((status) async {
+      for (final record in records) {
+        await _batches.insert(record);
+      }
+    });
+  }
+}
+```
+
+`execute` commits on a normal return and rolls back when the callback throws, then rethrows. The callback runs inside the transaction's zone, so synchronization callbacks and repository calls behave exactly as under `@Transactional`.
+
+### Manual manager
+
+```dart title="lib/import_service.dart"
+final definition = const DefaultTransactionDefinition(
+  propagation: Propagation.requiresNew,
+  isolation: Isolation.serializable,
+  timeoutSeconds: 120,
+);
+
+final status = await transactionManager.getTransaction(definition);
+try {
+  await doWork();
+  await transactionManager.commit(status);
+} catch (_) {
+  await transactionManager.rollback(status);
+  rethrow;
+}
+```
+
+`TransactionStatus` exposes:
+
+| Member | Meaning |
+| --- | --- |
+| `getDefinition()` | The definition governing this participant. |
+| `isNewTransaction()` | This participant started the physical transaction. |
+| `isNestedTransaction()` / `hasSavepoint()` / `getSavepointName()` | Savepoint details for `nested`. |
+| `isRollbackOnly()` / `setRollbackOnly()` | Shared rollback mark. |
+| `isCompleted()` / `markCompleted()` | Completion state; a status cannot complete twice. |
+| `isReadOnly()` | The definition's read-only flag. |
+| `getSuspendedResources()` | Outer resources suspended by `requiresNew`/`notSupported`. |
+| `getContext()` | The shared `TransactionContext`, or `null` when unbound. |
+
+## Completion callbacks
+
+Register work that must run around commit or rollback:
+
+```dart title="lib/audit_service.dart"
+final class AuditSynchronization extends AbstractTransactionSynchronization {
+  @override
+  Future<void> afterCommit() async => await audit.flush();
+
+  @override
+  Future<void> afterCompletion(TransactionOutcome outcome) async {
+    log.info('transaction finished: ${outcome.name}');
+  }
+}
+
+@Transactional()
+Future<void> updateProfile(Profile profile) async {
+  await _profiles.save(profile);
+
+  TransactionSynchronizationManager.registerSynchronization(AuditSynchronization());
+}
+```
+
+`TransactionSynchronization` has `suspend`, `resume`, `beforeCommit(readOnly)`, `beforeCompletion`, `afterCommit` and `afterCompletion(TransactionOutcome)`. `TransactionOutcome` is `committed`, `rolledBack`, or `unknown`. `afterCompletion` runs in reverse registration order. Registration is available only while a transaction context is bound to the current zone.
+
+## Nested transactions and savepoints
+
+`Propagation.nested` uses a database savepoint when joining an existing transaction:
+
+```dart
+@Transactional(propagation: Propagation.nested)
+Future<void> importOne(Record record) async {
+  await _records.insert(record); // rolled back to the savepoint if this throws
+}
+```
+
+If the nested call fails, Jetleaf rolls back to its savepoint; the outer transaction can catch the error and continue. This requires `DatabaseClient.supportsSavepoints()`. Without savepoint support, the manager throws `NestedTransactionException`.
+
+## Resolving the manager
+
+`DataAutoConfiguration` registers a `TransactionInterceptor`, a `TransactionManagerBinder`, and, when a `ConnectionFactory` pod exists, a `PlatformTransactionManager`. At startup the binder resolves:
+
+1. An explicit `PlatformTransactionManager` pod.
+2. Otherwise a `DataSourceTransactionManager` built from the `ConnectionFactory`.
+3. Otherwise the interceptor stays unbound and the first `@Transactional` call throws `TransactionSystemException`.
 
 ```dart title="lib/transaction_config.dart"
 @Configuration()
@@ -131,55 +300,22 @@ class TransactionConfig {
 }
 ```
 
-`DataSourceTransactionManager` supports transaction-aware connections through `ConnectionFactory` (including `DefaultConnectionPool`) and releases the connection when the transaction that started it commits or rolls back. Any uncommitted transaction is rolled back when a leased connection returns to the pool.
-
-There are no savepoints and no `nested` propagation, and the package has no transaction-template helper: the manual `getTransaction`/`commit`/`rollback` pattern below is the programmatic option.
-
-## Programmatic transactions
-
-When you need fine-grained control, inject `PlatformTransactionManager` and use `DefaultTransactionDefinition`:
-
-```dart title="lib/import_service.dart"
-@Service()
-class ImportService {
-  final PlatformTransactionManager _tx;
-  final ImportBatchRepository _batches;
-
-  ImportService(this._tx, this._batches);
-
-  Future<void> importBatch(List<Record> records) async {
-    final definition = const DefaultTransactionDefinition(
-      propagation: Propagation.requiresNew,
-      isolation: Isolation.serializable,
-      timeoutSeconds: 120,
-    );
-
-    final status = await _tx.getTransaction(definition);
-    try {
-      for (final record in records) {
-        await _batches.insert(record);
-      }
-      await _tx.commit(status);
-    } catch (_) {
-      if (!status.isCompleted()) {
-        await _tx.rollback(status);
-      }
-      rethrow;
-    }
-  }
-}
-```
-
-`TransactionStatus` exposes `isNewTransaction()`, `isRollbackOnly()`, `setRollbackOnly()`, `isCompleted()`, and `getContext()`. Calling `setRollbackOnly()` marks the transaction so the manager rolls back at commit time.
-
-## Transaction naming
-
-For logging, tracing, and debugging, `DefaultTransactionDefinition` accepts a `name`. Include the business operation so slow-transaction logs identify the feature rather than just the service class.
-
 ## Common pitfalls
 
-- Calling a `@Transactional` method directly with `this.method()` bypasses the proxy. Inject the service through its interface or call from another pod.
-- Long-running HTTP calls inside a transaction hold database connections. Keep transactions to persistence work.
-- `readOnly: true` is a hint; the database may enforce it, and the manager marks the transaction accordingly.
-- Exceptions caught inside the method do not trigger rollback. Rethrow or mark the transaction rollback-only.
-- AOT apps must be rebuilt after changing `@Transactional` annotations so interception metadata stays current.
+- A self-call (`this.method()`) bypasses the proxy and the transaction.
+- Long HTTP calls inside a transaction hold a connection. Keep transactions to persistence work.
+- `readOnly: true` is a hint, not a write blocker.
+- Swallowed exceptions lead to `UnexpectedRollbackException` at the outer commit.
+- `requiresNew` needs a second connection; ensure the pool can provide one.
+- `nested` needs savepoint support in the driver.
+- AOT applications must be rebuilt after changing `@Transactional` annotations.
+
+## Errors
+
+| Error | When |
+| --- | --- |
+| `MandatoryTransactionException` | `mandatory` without an active transaction. |
+| `NestedTransactionException` | `nested` without savepoint support. |
+| `UnexpectedRollbackException` | Commit attempted on a rollback-only transaction. |
+| `TransactionTimedOutException` | The timeout elapsed before commit. |
+| `TransactionSystemException` | No manager bound, `never` with an active transaction, isolation unsupported, or commit/rollback failure. |

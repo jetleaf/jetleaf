@@ -110,7 +110,11 @@
 }
 
 .body table {
-  width: 100%;
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: max-content;
   border-collapse: collapse;
   margin: 1.25rem 0;
   font-size: 0.875rem;

@@ -18,7 +18,7 @@ The relational features that depend on DDL mostly do not apply:
 - Automatic schema synchronization is skipped for document dialects, so `ddl-auto` has no effect.
 - `MongoDialect` can still *render* commands: `buildCreateTableQuery` returns `db.createCollection(...)`, `buildDropTableQuery` returns a drop, and `buildCreateIndexQuery` returns a real `createIndex(...)`. A `SchemaGenerator` or a migration can apply them; `AutoSchemaSynchronizer` does not.
 - Entity indexes are not applied automatically. Render them from `EntityIndex` metadata or create them in MongoDB yourself.
-- Migrations still call `MigrationOperations.execute`, so document migrations are statement-oriented and run without a transaction (see below).
+- Migrations use the same engine: `MigrationOperations` also exposes the document operations (`insertDocument`, `findDocuments`, `updateDocuments`, `deleteDocuments`), and the history is stored as documents. The migration path has no transaction on document clients (see below).
 
 ## Register the dialect
 
@@ -86,7 +86,7 @@ The [query grammar](./queries.md) is the same. The dialect turns the resulting p
 | --- | --- | --- |
 | Schema | Tables, columns, DDL | Collections, documents, no DDL |
 | Joins | Supported by JQL and native SQL | Not applicable; embed or duplicate data for the read |
-| Migrations | Applied to the schema inside a transaction | `up()` still runs `execute()`; bookkeeping is stored as documents, without a transaction |
+| Migrations | Applied to the schema inside a transaction | `up()` can run SQL or document operations; bookkeeping is stored as documents, without a transaction |
 | Transactions | Managed by the transaction manager | Depends on the deployment and the client |
 | Indexes | Entity metadata and migrations | Rendered by `MongoDialect`, not applied automatically |
 

@@ -57,7 +57,7 @@ export default function Community() {
           Package versions and changelogs are published on pub.dev. For the
           changes across a release, see the{' '}
           <a href="https://github.com/jetleaf/jetleaf/releases">GitHub releases</a>{' '}
-          page and the <Link to="/docs/reference/release-notes">release notes</Link>.
+          page and the <Link to="/release">release notes</Link>.
         </p>
       </PageSection>
     </MarketingPage>
