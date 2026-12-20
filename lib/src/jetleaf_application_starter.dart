@@ -23,13 +23,8 @@ import 'entry/application_type_filter.dart';
 ///
 /// ### Example
 /// ```dart
-/// @JetleafApplicationStarterStarter()
-/// class MyApplication {
-///   static void main() {
-///     // Launch the application
-///     Jetleaf.run(MyApplication);
-///   }
-/// }
+/// @JetleafApplicationStarter()
+/// class MyApplication {}
 /// ```
 /// {@endtemplate}
 @EnableAutoConfiguration()

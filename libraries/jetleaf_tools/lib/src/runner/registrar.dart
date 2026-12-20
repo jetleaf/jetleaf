@@ -12,7 +12,6 @@ import 'package:vm_service/vm_service.dart' show LibraryRef;
 import 'package:vm_service/vm_service_io.dart';
 
 import '../cache/indexer/build_command.dart' as builder;
-import '../cache/jetleaf_paths.dart';
 import '../cache/manager/cacheable_manager.dart';
 import '../utils/utils.dart';
 
@@ -131,10 +130,11 @@ AotRegistrar? getBoundAotRegistrar({bool forTests = false}) {
 /// {@endtemplate}
 Directory resolveProjectRoot([Directory? explicitRoot]) {
   if (explicitRoot != null) return explicitRoot.absolute;
+
   final cwd = Directory.current.absolute;
   try {
     final scriptUri = Platform.script;
-    if (scriptUri.scheme == 'file' && scriptUri.path.endsWith('.dart')) {
+    if (scriptUri.scheme == 'file' && scriptUri.path.endsWith(Constant.DART_FILE_EXTENSION)) {
       final scriptFile = File.fromUri(scriptUri).absolute;
       if (p.isWithin(cwd.path, scriptFile.path) || !File(p.join(cwd.path, Constant.PUBSPEC_YAML_FILE_NAME)).existsSync()) {
         var dir = scriptFile.parent;
@@ -142,6 +142,7 @@ Directory resolveProjectRoot([Directory? explicitRoot]) {
           if (File(p.join(dir.path, Constant.PUBSPEC_YAML_FILE_NAME)).existsSync()) {
             return dir;
           }
+
           final parent = dir.parent;
           if (parent.path == dir.path) break;
           dir = parent;
@@ -149,6 +150,7 @@ Directory resolveProjectRoot([Directory? explicitRoot]) {
       }
     }
   } catch (_) {}
+
   return cwd;
 }
 
@@ -303,9 +305,7 @@ Future<bool> ensureDevelopmentRuntime({
 /// Scans `lib/`, `bin/`, and `resources/` (plus `test/` when [forTests] is
 /// `true`), ignoring generated files under `lib/_jetleaf/` and `*.g.dart` so
 /// build outputs do not self-trigger subsequent rebuilds.
-bool _hasSourceNewerThan(
-  Directory root,
-  DateTime baseline, {
+bool _hasSourceNewerThan(Directory root, DateTime baseline, {
   bool forTests = false,
 }) {
   final pubspec = File(p.join(root.path, Constant.PUBSPEC_YAML_FILE_NAME));
@@ -325,7 +325,7 @@ bool _hasSourceNewerThan(
     for (final entity in dir.listSync(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final rel = p.relative(entity.path, from: root.path);
-      if (rel.startsWith(generatedPrefix) || rel.endsWith('.g.dart')) {
+      if (rel.startsWith(generatedPrefix) || rel.endsWith(Constant.GENERATED_FILE_EXTENSION)) {
         continue;
       }
 
@@ -442,7 +442,7 @@ Future<void> _syncAndBindIsolateAotRegistry({
       } else if (reloadSources && startedWebServer && !forTests && !isRunningFromDill && Platform.environment['JETLEAF_BOOTSTRAPPED'] != '1') {
         final isolate = await service.getIsolate(isolateId);
         currentRootUri = isolate.rootLib?.uri;
-        shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith('package:'));
+        shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith(Constant.PACKAGE_URI_PREFIX));
       }
 
       if (bindRegistrar && !shouldBootstrapChild) {
@@ -463,7 +463,7 @@ Future<void> _syncAndBindIsolateAotRegistry({
             .timeout(const Duration(seconds: 10));
         } else if (!forTests && !isRunningFromDill && Platform.environment['JETLEAF_BOOTSTRAPPED'] != '1') {
           currentRootUri = isolate.rootLib?.uri;
-          shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith('package:'));
+          shouldBootstrapChild = currentRootUri != null && (currentRootUri.startsWith('file:') || currentRootUri.startsWith(Constant.PACKAGE_URI_PREFIX));
         }
       }
     } finally {
@@ -520,8 +520,8 @@ Future<void> _runBootstrappedChild({
   final shape = await _entryMainShapeFor(currentRootUri, root);
   final call = shape.takesArgs ? 'entry.main(args)' : 'entry.main()';
   final tail = shape.returnsVoid
-      ? '$call;'
-      : 'final result = $call;\n  if (result is Future) await result;';
+    ? '$call;'
+    : 'final result = $call;\n  if (result is Future) await result;';
 
   await bootstrapFile.writeAsString(
     "// ignore_for_file: unused_import, duplicate_import\n"
@@ -571,20 +571,18 @@ Future<void> _runBootstrappedChild({
 ///
 /// Falls back to `(takesArgs: true, returnsVoid: false)` if the source file
 /// cannot be located or parsed.
-Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(
-  String uriString,
-  Directory root,
-) async {
+Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(String uriString, Directory root) async {
   try {
     File? entryFile;
     if (uriString.startsWith('file:')) {
       entryFile = File.fromUri(Uri.parse(uriString));
-    } else if (uriString.startsWith('package:')) {
-      final parts = uriString.substring('package:'.length).split('/');
+    } else if (uriString.startsWith(Constant.PACKAGE_URI_PREFIX)) {
+      final parts = uriString.substring(Constant.PACKAGE_URI_PREFIX.length).split('/');
       if (parts.length > 1) {
         entryFile = File(p.join(root.path, Constant.LIB, parts.skip(1).join(p.separator)));
       }
     }
+
     if (entryFile != null && entryFile.existsSync()) {
       final content = await entryFile.readAsString();
       final result = parseString(content: content, throwIfDiagnostics: false);
@@ -598,5 +596,6 @@ Future<({bool takesArgs, bool returnsVoid})> _entryMainShapeFor(
       }
     }
   } catch (_) {}
+  
   return (takesArgs: true, returnsVoid: false);
 }

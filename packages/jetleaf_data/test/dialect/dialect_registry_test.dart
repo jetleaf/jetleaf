@@ -51,7 +51,7 @@ void main() {
   });
 
   test('custom dialect can be registered without touching the framework', () {
-    final registry = DialectRegistry();
+    final registry = DefaultDialectRegistry();
     registry.register('mydb', () => const SqliteDialect());
 
     expect(registry.get('mydb'), isA<SqliteDialect>());
@@ -59,8 +59,8 @@ void main() {
   });
 
   test('defaults registry is independent instances', () {
-    final one = DialectRegistry.defaults();
-    final two = DialectRegistry.defaults();
+    final one = DefaultDialectRegistry.defaults();
+    final two = DefaultDialectRegistry.defaults();
 
     one.register('only_one', () => const SqliteDialect());
     expect(two.supports('only_one'), isFalse);

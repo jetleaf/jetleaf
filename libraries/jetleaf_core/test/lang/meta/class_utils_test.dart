@@ -5,6 +5,48 @@ import 'test_data.dart';
 @JetleafTest()
 void main() {
   ensureTestAotRegisteredSync();
+  group('isAssignableToError', () {
+    test('recognizes synthesized Dart core errors', () {
+      for (final type in <Type>[
+        StateError,
+        ArgumentError,
+        RangeError,
+        IndexError,
+        TypeError,
+        NoSuchMethodError,
+        ConcurrentModificationError,
+        UnimplementedError,
+        UnsupportedError,
+        StackOverflowError,
+        OutOfMemoryError,
+        AssertionError,
+        FormatException,
+        Error,
+        Exception,
+      ]) {
+        expect(
+          ClassUtils.isAssignableToError(Class.forType(type)),
+          isTrue,
+          reason: '$type should resolve as an error type',
+        );
+      }
+    });
+
+    test('does not classify ordinary types as errors', () {
+      expect(ClassUtils.isAssignableToError(Class.forType(String)), isFalse);
+      expect(ClassUtils.isAssignableToError(Class.forType(List)), isFalse);
+    });
+
+    test('synthesizes the core error superclass chain', () {
+      final hierarchy = ClassUtils.getClassHierarchy(Class.forType(StateError))
+          .map((clazz) => clazz.getType())
+          .toSet();
+
+      expect(hierarchy, contains(Error));
+      expect(hierarchy, contains(Object));
+    });
+  });
+
   group('ClassUtils Tests', () {
     group('getClassHierarchy', () {
       test('should return hierarchy for basic class', () {

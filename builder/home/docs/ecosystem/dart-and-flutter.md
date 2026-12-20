@@ -60,16 +60,16 @@ class Article {
   });
 
   factory Article.fromJson(Map<String, Object?> json) => Article(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        slug: json['slug'] as String,
-      );
+    id: json['id'] as String,
+    title: json['title'] as String,
+    slug: json['slug'] as String,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'title': title,
-        'slug': slug,
-      };
+    'id': id,
+    'title': title,
+    'slug': slug,
+  };
 }
 ```
 
@@ -94,8 +94,8 @@ class ArticleApi {
     final response = await _client.get(_base.resolve('/api/articles'));
     final data = jsonDecode(response.body) as List;
     return data
-        .map((item) => Article.fromJson(item as Map<String, Object?>))
-        .toList();
+      .map((item) => Article.fromJson(item as Map<String, Object?>))
+      .toList();
   }
 }
 ```

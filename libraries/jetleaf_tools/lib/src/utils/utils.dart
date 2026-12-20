@@ -1,4 +1,4 @@
-import 'dart:collection';
+import 'dart:collection' as collection;
 import 'dart:io';
 import 'dart:isolate';
 
@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../scanner/runtime_scanner_configuration.dart';
+import 'package:jetleaf_core/lang.dart' hide StringExtensions;
 
 /// {@template reflect_utils}
 /// Utility class for reflection-related operations in Jetleaf.
@@ -160,7 +161,7 @@ class RuntimeUtils {
 
       // Search upward for the nearest pubspec.yaml
       while (currentDir != null && currentDir.path != currentDir.parent.path) {
-        final pubspecFile = File('${currentDir.path}${Platform.pathSeparator}pubspec.yaml');
+        final pubspecFile = File('${currentDir.path}${Platform.pathSeparator}${Constant.PUBSPEC_YAML_FILE_NAME}');
         
         if (pubspecFile.existsSync()) {
           try {
@@ -431,8 +432,8 @@ class RuntimeUtils {
       || type == List 
       || type == Iterable 
       || type is Iterable
-      || type == Queue
-      || type == HashSet;
+      || type == collection.Queue
+      || type == collection.HashSet;
   }
 
   /// Determines if the type is a list type.
@@ -469,7 +470,7 @@ class RuntimeUtils {
   static bool isMapType(Type type) {
     return isStringAMapType(type.toString())
       || type == Map 
-      || type == HashMap
+      || type == collection.HashMap
       || type is Map
       || _isKeyValueContainerType(type);
   }
@@ -530,8 +531,8 @@ class RuntimeUtils {
     // dependency check keeps freshly created projects usable before `init`.
     if (File('${dir.path}/Jetleaf').existsSync()) return true;
     if (Directory('${dir.path}/.jetleaf').existsSync()) return true;
-    if (_hasJetLeafStarterDep(File('${dir.path}/pubspec.yaml'))) return true;
-    if (_hasJetLeafBuildDep(File('${dir.path}/pubspec.yaml'))) return true;
+    if (_hasJetLeafStarterDep(File('${dir.path}/${Constant.PUBSPEC_YAML_FILE_NAME}'))) return true;
+    if (_hasJetLeafBuildDep(File('${dir.path}/${Constant.PUBSPEC_YAML_FILE_NAME}'))) return true;
     if (_hasJetLeafBuildPackage(File('${dir.path}/.dart_tool/package_config.json'))) {
       return true;
     }

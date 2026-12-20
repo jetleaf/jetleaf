@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'jl_command.dart';
+import 'package:jetleaf_core/lang.dart';
 
 /// {@template version_command}
 /// Prints the `jetleaf_build` package version.
@@ -44,7 +45,7 @@ Description:
       // bin/jl.dart -> libraries/jetleaf_tools/bin -> walk up to package root.
       var dir = Directory(Platform.script.toFilePath()).parent;
       for (var i = 0; i < 4; i++) {
-        final pubspec = File('${dir.path}/pubspec.yaml');
+        final pubspec = File('${dir.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
         if (await pubspec.exists()) {
           for (final line in await pubspec.readAsLines()) {
             final t = line.trim();
@@ -56,6 +57,6 @@ Description:
         dir = dir.parent;
       }
     } catch (_) {}
-    return 'unknown';
+    return Constant.UNKNOWN_PACKAGE_NAME;
   }
 }

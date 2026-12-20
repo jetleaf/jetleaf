@@ -9,7 +9,7 @@ import '../../lang/meta/test_data.dart' show ensureTestAotRegisteredSync;
 /// interface whose declaration is not in the runtime type registry.
 Class<Object> syntheticClass(String name) {
   final library = StandardLibraryDeclaration(
-    uri: 'package:synthetic/$name.dart',
+    uri: '${Constant.SYNTHETIC_PACKAGE}/$name.dart',
     name: name,
     isPublic: true,
     isSynthetic: true,
@@ -32,7 +32,7 @@ Class<Object> syntheticClass(String name) {
     isSynthetic: true,
     isAbstract: true,
     isInterface: true,
-    qualifiedName: 'package:synthetic/$name.dart.$name',
+    qualifiedName: '${Constant.SYNTHETIC_PACKAGE}/$name.dart.$name',
   );
   return Class<Object>.declared(declaration, ProtectionDomain.current());
 }

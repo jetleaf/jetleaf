@@ -120,7 +120,7 @@ void main() {
         return null;
       });
 
-      runner = MigrationRunner(client, const SqliteDialect());
+      runner = DefaultMigrationRunner(client, const SqliteDialect());
     });
 
     test('applies pending migrations in version order and records them', () async {
@@ -217,7 +217,7 @@ void main() {
 
         return null;
       });
-      runner = MigrationRunner(client, const SqliteDialect());
+      runner = DefaultMigrationRunner(client, const SqliteDialect());
 
       await expectLater(
         () => runner.migrate([failing]),
@@ -236,7 +236,7 @@ void main() {
 
     test('mongo path records migrations through the document client', () async {
       final mongoClient = FakeDatabaseClient();
-      final mongoRunner = MigrationRunner(mongoClient, const MongoDialect());
+      final mongoRunner = DefaultMigrationRunner(mongoClient, const MongoDialect());
 
       final result = await mongoRunner.migrate([createUsersTable(), addIndex()]);
 

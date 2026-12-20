@@ -923,13 +923,13 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
       isAbstract: false,
       isSynthetic: true,
       library: StandardLibraryDeclaration(
-        uri: 'package:synthetic/$arg.dart',
+        uri: '${Constant.SYNTHETIC_PACKAGE}/$arg.dart',
         parentPackage: MaterialPackage(
           name: 'synthetic',
           version: '0.0.0',
           isRootPackage: false,
           filePath: '',
-          rootUri: 'package:synthetic/',
+          rootUri: '${Constant.SYNTHETIC_PACKAGE}/',
           jetleafDependencies: [],
           dependencies: [],
           devDependencies: [],

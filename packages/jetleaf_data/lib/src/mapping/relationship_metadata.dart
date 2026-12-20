@@ -61,6 +61,7 @@ final class RelationshipMetadata with EqualsAndHashCode {
   final Type _fieldType;
   final RelationshipType _type;
   final Type _targetEntity;
+  final String? _targetEntityName;
   final String? _mappedBy;
   final String? _joinColumn;
   final String? _joinTable;
@@ -75,6 +76,7 @@ final class RelationshipMetadata with EqualsAndHashCode {
     required Type fieldType,
     required RelationshipType type,
     required Type targetEntity,
+    String? targetEntityName,
     String? mappedBy,
     String? joinColumn,
     String? joinTable,
@@ -86,6 +88,7 @@ final class RelationshipMetadata with EqualsAndHashCode {
         _fieldType = fieldType,
         _type = type,
         _targetEntity = targetEntity,
+        _targetEntityName = targetEntityName,
         _mappedBy = mappedBy,
         _joinColumn = joinColumn,
         _joinTable = joinTable,
@@ -105,6 +108,13 @@ final class RelationshipMetadata with EqualsAndHashCode {
 
   /// Returns the target entity [Type].
   Type getTargetEntity() => _targetEntity;
+
+  /// Returns the target entity name, when known.
+  ///
+  /// Runtime metadata resolves the target through [getTargetEntity]. Build-time
+  /// tooling has no [Type] for analyzed sources, so it records the name here
+  /// and resolves it through a name-based metadata resolver.
+  String? getTargetEntityName() => _targetEntityName;
 
   /// Returns the inverse-side property owning the mapping, if any.
   String? getMappedBy() => _mappedBy;
@@ -143,6 +153,7 @@ final class RelationshipMetadata with EqualsAndHashCode {
     _fieldType,
     _type,
     _targetEntity,
+    _targetEntityName,
     _mappedBy,
     _joinColumn,
     _joinTable,

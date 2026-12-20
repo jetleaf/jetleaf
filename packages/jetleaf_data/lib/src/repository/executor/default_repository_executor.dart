@@ -1,0 +1,352 @@
+// ---------------------------------------------------------------------------
+// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+//
+// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+//
+// This source file is part of the JetLeaf Framework and is protected
+// under copyright law. You may not copy, modify, or distribute this file
+// except in compliance with the JetLeaf license.
+//
+// For licensing terms, see the LICENSE file in the root of this project.
+// ---------------------------------------------------------------------------
+//
+// 🔧 Powered by Hapnium — the Dart backend engine 🍃
+
+import 'package:jetleaf_core/intercept.dart';
+import 'package:jetleaf_core/lang.dart';
+
+import '../../../repository.dart';
+import '../../core/zone/zone_repository_invocation_holder.dart';
+import '../../exception/result_exception.dart';
+import '../../paging/page.dart';
+import '../../paging/pageable.dart';
+import '../../paging/sort.dart';
+
+/// {@template jetleaf_default_repository_executor}
+/// Default production implementation of [RepositoryExecutor], backed by
+/// [RepositoryFactorySupport].
+///
+/// [DefaultRepositoryExecutor] connects Jetleaf's class-based repository
+/// hierarchy ([Repository], [CrudRepository], [ListCrudRepository],
+/// [PagingAndSortRepository], [ListPagingAndSortRepository],
+/// [JetleafRepository]) with the entity-mapping, dialect and query-derivation
+/// engine in [SimpleJetleafRepository] and [ProxyableRepository].
+///
+/// ### Two entry paths
+/// 1. **Direct executor methods.** [findById], [findAll], [save], [delete],
+///    [findPage], [deleteAllInBatch] and the rest resolve the entity's
+///    [SimpleJetleafRepository] through [_repoFor] and call it.
+/// 2. **Query entry points.** When a custom method on a `@Repository` class is
+///    intercepted by `RepositoryMethodInterceptor`, the active
+///    [MethodInvocation] is bound in [ZoneRepositoryInvocationHolder]. A call
+///    to `query()`, `queryList()` or `querySet()` inside that method reaches
+///    [execute] or [executeIterable], which dispatch the bound invocation
+///    through [_dispatchInvocation]: the method name is parsed (or its
+///    `@Query` read), the arguments are bound, and the query runs against the
+///    configured dialect and client.
+///
+/// ### Entity resolution
+/// The target entity type comes from the repository passed to the executor, or
+/// from the invocation target. It must be a concrete type: a `dynamic` or
+/// `Object` entity yields no result. Metadata, the simple repository, the
+/// client and the dialect are all obtained from the factory.
+///
+/// ### Configuration
+/// The executor holds one [RepositoryFactorySupport]. Register your own
+/// executor subclass as a pod to change client or dialect selection; see
+/// [getFactory] for the backing configuration.
+///
+/// ### Usage Example
+/// ```dart
+/// Future<User?> loadUser(
+///   RepositoryFactorySupport factory,
+///   Repository<User, String> users,
+/// ) {
+///   final executor = DefaultRepositoryExecutor(factory);
+///   return executor.findById<User, String>('user-1', users);
+/// }
+/// ```
+///
+/// ### See Also
+/// - [RepositoryExecutor], the contract.
+/// - [RepositoryFactorySupport], the configuration source.
+/// - [SimpleJetleafRepository] and [ProxyableRepository], the execution
+///   engine.
+/// {@endtemplate}
+class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
+  /// Reflective class descriptor for [DefaultRepositoryExecutor].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
+  static final Class<DefaultRepositoryExecutor> CLASS = Class<DefaultRepositoryExecutor>(null, PackageNames.DATA);
+
+  /// The factory that supplies entity metadata, simple repositories, the
+  /// database client and the dialect for every operation.
+  ///
+  /// [DefaultRepositoryExecutor] holds one factory for its lifetime. It is
+  /// used by:
+  ///
+  /// - [_repoFor], which creates or looks up the entity's
+  ///   [SimpleJetleafRepository];
+  /// - [_dispatchInvocation], which reads the metadata registry, the simple
+  ///   repository, the effective client and the dialect from it;
+  /// - [getFactory], which exposes it to callers.
+  ///
+  /// It is also part of the executor's equality: two executors are equal when
+  /// they wrap the same factory.
+  final RepositoryFactorySupport _factory;
+
+  /// Creates an executor backed by [factory].
+  ///
+  /// ### Parameters
+  /// - [factory]: supplies entity metadata, simple repositories, the client and
+  ///   the dialect for every operation.
+  const DefaultRepositoryExecutor(this._factory);
+
+  /// Returns the backing [RepositoryFactorySupport].
+  ///
+  /// Use it to reach the configured [DatabaseClient], [DatabaseDialect],
+  /// [EntityMetadataRegistry] or [TypeConverterRegistry] from code that already
+  /// holds the executor, for example a custom [RepositoryExecutor] subclass or
+  /// a test.
+  RepositoryFactorySupport getFactory() => _factory;
+
+  /// Returns the [SimpleJetleafRepository] that performs operations for
+  /// [repository].
+  ///
+  /// Two cases:
+  ///
+  /// - When the generic [T] is concrete (not `dynamic` or `Object`), it calls
+  ///   `createSimple<T, ID>()`. The factory caches simple repositories by
+  ///   entity type, so repeated calls share one instance.
+  /// - Otherwise it reads the entity type from the repository and calls
+  ///   `createForType`, casting the result. Use this when only the runtime
+  ///   repository knows its entity type.
+  SimpleJetleafRepository<T, ID> _repoFor<T, ID>(Repository<T, ID> repository) {
+    if (T != dynamic && T != Object) {
+      return _factory.createSimple<T, ID>();
+    }
+    final entityType = repository.getType();
+    return _factory.createForType(entityType) as SimpleJetleafRepository<T, ID>;
+  }
+
+  /// Executes a single-value query and enforces the result cardinality.
+  ///
+  /// The active invocation is read from [ZoneRepositoryInvocationHolder] and
+  /// dispatched to the derived/declared query engine. When the engine yields
+  /// an `Iterable`, the first element is the single result.
+  ///
+  /// A `null` result is returned for nullable types, `dynamic`, `void`,
+  /// `Never` and `Null`. For every other type it throws
+  /// [EmptyResultDataAccessException]: the declared return type requires a
+  /// value, and silently returning `null` would surface later as a cast error
+  /// in generated or hand-written code. Returning more than one row is already
+  /// rejected by the query engine.
+  @override
+  Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async {
+    final invocation = ZoneRepositoryInvocationHolder.getCurrent();
+    if (invocation == null) {
+      return null;
+    }
+
+    final result = await _dispatchInvocation(invocation, repository);
+    final value = result is Iterable ? (result.isEmpty ? null : result.first) : result;
+    if (value == null && _requiresValue<T>()) {
+      throw EmptyResultDataAccessException(
+        'Query ${invocation.getMethod().getName()} returned no result, but '
+        '${T.toString()} is non-nullable',
+      );
+    }
+    return value as T?;
+  }
+
+  /// Whether a `null` result for [T] is an error rather than a valid value.
+  ///
+  /// Nullable types, `dynamic`, `void`, `Never` and `Null` can legitimately
+  /// receive `null`; every other type represents a required value.
+  bool _requiresValue<T>() {
+    final name = T.toString();
+    if (name == 'dynamic' || name == 'void' || name == 'Never' || name == 'Null') {
+      return false;
+    }
+    return !name.endsWith('?');
+  }
+
+  @override
+  Future<Iterable<T>> executeIterable<T>([Repository<dynamic, dynamic>? repository]) async {
+    final invocation = ZoneRepositoryInvocationHolder.getCurrent();
+    if (invocation == null) {
+      return const [];
+    }
+
+    final result = await _dispatchInvocation(invocation, repository);
+    if (result == null) {
+      return const [];
+    }
+    if (result is Iterable) {
+      return result.cast<T>();
+    }
+    return <T>[result as T];
+  }
+
+  /// Builds a proxy for [invocation] and runs the derived or declared query.
+  ///
+  /// ### Parameters
+  /// - [invocation]: the intercepted repository call, carrying the target, the
+  ///   method and the bound arguments.
+  /// - [repository]: the repository to resolve the entity type from. When
+  ///   `null`, the invocation's target is used.
+  ///
+  /// ### Resolution steps
+  ///
+  /// 1. The target is [repository] when supplied, otherwise the invocation's
+  ///    target.
+  /// 2. The entity type is read from the target when it is a [Repository]. A
+  ///    `null`, `dynamic` or `Object` type returns `null`: there is no entity
+  ///    to map.
+  /// 3. Entity metadata comes from the factory's metadata registry, and the
+  ///    simple repository is created for the entity type.
+  /// 4. A [ProxyableRepository] is built for the method's declaring class
+  ///    with the factory's effective client and dialect.
+  /// 5. Arguments are normalized: positional arguments stay a list, and named
+  ///    arguments are converted from `String` keys to [Symbol] keys, the form
+  ///    [ProxyableRepository.invokeMethod] expects.
+  ///
+  /// ### Returns
+  /// Whatever the proxy returns: an entity, a list, a count, `null`, and so
+  /// on. Exceptions from query derivation, conversion or the database
+  /// propagate to the caller.
+  Future<dynamic> _dispatchInvocation(MethodInvocation<dynamic> invocation, Repository<dynamic, dynamic>? repository) async {
+    final target = repository ?? invocation.getTarget();
+    final method = invocation.getMethod();
+    final entityType = target is Repository ? target.getType() : null;
+    if (entityType == null || entityType == dynamic || entityType == Object) {
+      return null;
+    }
+
+    final metadata = _factory.getMetadataRegistry().getForType(entityType);
+    final simple = _factory.createForType(entityType);
+    // The repository instance carries reified type arguments
+    // (`JetleafRepository<Account, String>`), so its page factory produces a
+    // real `Page<Account>` even though the proxy itself is erased.
+    final pageFactory = target is Repository
+      ? (List<dynamic> rows, Pageable pageable, int total) => target.createPage(rows, pageable, total)
+      : null;
+    final proxy = ProxyableRepository(
+      repositoryClass: method.getDeclaringClass(),
+      metadata: metadata,
+      client: _factory.getEffectiveClient(),
+      dialect: _factory.getDialect(),
+      simple: simple,
+      pageFactory: pageFactory,
+      lookupStrategy: _factory.getQueryLookupStrategy(),
+    );
+
+    final args = invocation.getArgument();
+    final positional = args?.getPositionalArguments() ?? const <Object?>[];
+    final namedStrings = args?.getNamedArguments() ?? const <String, Object?>{};
+    final namedSymbols = <Symbol, Object?>{
+      for (final entry in namedStrings.entries) ...{
+        Symbol(entry.key): entry.value
+      },
+    };
+
+    return proxy.invokeMethod(method, positional, namedSymbols);
+  }
+
+  @override
+  Future<T?> findById<T, ID>(ID id, Repository<T, ID> repository) => _repoFor(repository).findById(id);
+
+  @override
+  Future<T?> findByProperty<T, ID>(
+    String property,
+    bool ignoreCase,
+    Repository<T, ID> repository, [
+    Object? value,
+  ]) => _repoFor(repository).findByProperty(property, ignoreCase, value);
+
+  @override
+  Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) => _repoFor(repository).existsById(id);
+
+  @override
+  Future<Iterable<T>> findAll<T, ID>(Repository<T, ID> repository) => _repoFor(repository).findAll();
+
+  @override
+  Future<Iterable<T>> findAllById<T, ID>(
+    Iterable<ID> ids,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).findAllById(ids);
+
+  @override
+  Future<int> getCount<T, ID>(Repository<T, ID> repository) => _repoFor(repository).count();
+
+  @override
+  Future<S> save<T, ID, S extends T>(
+    S entity,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).save<S>(entity);
+
+  @override
+  Future<Iterable<S>> saveAll<T, ID, S extends T>(
+    Iterable<S> entities,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).saveAll<S>(entities);
+
+  @override
+  Future<void> flush<T, ID>(Repository<T, ID> repository) => _repoFor(repository).flush();
+
+  @override
+  Future<S> saveAndFlush<T, ID, S extends T>(
+    S entity,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).saveAndFlush<S>(entity);
+
+  @override
+  Future<List<S>> saveAllAndFlush<T, ID, S extends T>(
+    Iterable<S> entities,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).saveAllAndFlush<S>(entities);
+
+  @override
+  Future<void> deleteById<T, ID>(ID id, Repository<T, ID> repository) => _repoFor(repository).deleteById(id);
+
+  @override
+  Future<void> deleteEntity<T, ID>(T entity, Repository<T, ID> repository) => _repoFor(repository).delete(entity);
+
+  @override
+  Future<void> deleteAllById<T, ID>(
+    Iterable<ID> ids,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).deleteAllById(ids);
+
+  @override
+  Future<void> deleteAllEntities<T, ID>(
+    Iterable<T> entities,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).deleteAllByEntities(entities);
+
+  @override
+  Future<void> deleteAllInBatch<T, ID>(
+    Iterable<T> entities,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).deleteAllInBatch(entities);
+
+  @override
+  Future<void> deleteAll<T, ID>(Repository<T, ID> repository) => _repoFor(repository).deleteAllRecords();
+
+  @override
+  Future<Iterable<T>> findAllSorted<T, ID>(
+    Sort sort,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).findAllSorted(sort);
+
+  @override
+  Future<Page<T>> findPage<T, ID>(
+    Pageable pageable,
+    Repository<T, ID> repository,
+  ) => _repoFor(repository).findPage(pageable);
+
+  @override
+  List<Object?> equalizedProperties() => [_factory, runtimeType];
+}

@@ -238,10 +238,10 @@ Future<Article> create(@RequestBody() CreateArticle draft) {
 ```dart title="lib/api_exception_handler.dart"
 @ExceptionHandler([ClassType<ConstraintViolationException>()])
 ResponseBody<Map<String, Object>> invalid(ConstraintViolationException ex) =>
-    ResponseBody.of(HttpStatus.UNPROCESSABLE_ENTITY, {
-      'error': 'validation_failed',
-      'violations': ex.report.getViolations().map((v) => v.getMessage()).toList(),
-    });
+  ResponseBody.of(HttpStatus.UNPROCESSABLE_ENTITY, {
+    'error': 'validation_failed',
+    'violations': ex.report.getViolations().map((v) => v.getMessage()).toList(),
+  });
 ```
 
 See [Validation](../ecosystem/validation.md).

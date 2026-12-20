@@ -1,5 +1,121 @@
 # Changelog
 
+## 2.2.0
+
+### Migration subsystem
+
+- **Configurable, discoverable migrations** — `MigrationAutoConfiguration`,
+  `MigrationProperties` (`jetleaf.data.migration.*`, mirroring `spring.flyway.*`
+  and `spring.jpa.hibernate.ddl-auto`), and `MigrationInitializer`, wired into
+  `DefaultRepositoryContext` so migrations run before `ddl-auto`.
+- **Pluggable SPI** — `MigrationSource`, `MigrationResolver`,
+  `MigrationHistoryRepository`, `MigrationLockManager`, `MigrationCallback`,
+  `MigrationStrategy`, `MigrationNamingStrategy`, `MigrationChecksum`,
+  `MigrationResourceLoader`, each with a default implementation registered via
+  `@ConditionalOnMissingPod`.
+- **Flyway-parity engine** — `MigrationEngine` with migrate, validate, info,
+  baseline, repair, clean, undo, and generate; repeatable and undo migrations;
+  out-of-order, target, cherry-pick, placeholders, grouping, dry-run, table
+  locking, failed-run history, and per-migration callbacks.
+- **File-based migrations** — `FileMigrationSource`, a quote/comment-aware
+  `SqlStatementSplitter`, filesystem and asset resource loaders, and SQL
+  callback scripts (`SqlScriptMigrationCallback`).
+- **Entity-driven generation** — `SchemaSnapshot`, `SchemaDiffer`,
+  `MigrationScriptWriter`, and `EntityMigrationGenerator` turn `@Entity` changes
+  into versioned SQL migrations (`ddl-auto: generate`), with destructive-change
+  guardrails.
+- **Dialect DDL** — `SqlDialect.buildColumnType`, `buildDropColumnQuery`,
+  `buildRenameColumnQuery`, `buildAlterColumnTypeQuery`,
+  `buildAlterColumnNullabilityQuery`, and `buildDropIndexQuery`.
+- **Customization hooks** — `MigrationConfigurer`, `MigrationEngineFactory`,
+  `MigrationOperationsFactory`, and `MigrationCustomization`, so every engine
+  collaborator can be replaced from the pod system.
+- **Migration discovery stereotype** — `@SchemaMigration` registers a
+  `Migration` subclass as a pod.
+- **Additional configuration** — `schema`, placeholder
+  prefix/suffix/replacement, `ignore-migration-patterns`,
+  `skip-executing-migrations`, `validate-migration-naming`, `init-sqls`,
+  `encoding`, `clean-on-validation-error`, `mixed`, `dry-run-output`, and
+  `skip-default-callbacks`.
+- **SQL initialization** — `SqlInitProperties`/`SqlInitRunner`
+  (`jetleaf.data.sql.init.*`) for `schema.sql`/`data.sql`, run after
+  migrations.
+- **Legacy runner** — `MigrationRunner` is now a facade over
+  `MigrationEngine` with fully injectable collaborators.
+- **Extension bases** — `AbstractMigrationCallback` and
+  `AbstractMigrationResourceLoader`.
+
+### Declarative repository runtime
+
+- **Generated repository support** — `GeneratedRepositoryDescriptor` (descriptor
+  schema version guard), `RepositoryMetadataVersionException`, and
+  `EmptyResultDataAccessException` for required single results that return no rows.
+- **Typed pages** — `Repository.createPage` builds a real `Page<T>` from the reified
+  repository type, so the erased proxy no longer forces `SimplePage<dynamic>`.
+- **Query lookup strategy** — `RepositoryQueryLookupStrategy` can override the
+  declared-vs-derived decision; wired through `RepositoryFactorySupport`,
+  `DefaultRepositoryExecutor` and `ProxyableRepository`.
+- **Name-based `PartTree` resolution** — optional `metadataResolver` callback plus
+  `RelationshipMetadata.targetEntityName`, so build tooling can validate derived
+  queries against analyzed entities that have no runtime `Type`.
+- **Stream results** — `ReturnKind.stream` classifies `Stream<T>` methods; derived and
+  declared queries execute as collections for them.
+- **Fixes** — `SimplePage.map` / `SlicedChunk.convert` no longer recurse;
+  `DefaultEntityMetadataRegistry.get<T>()` rebuilds when a cached entry was created as
+  `EntityMetadata<dynamic>` by `getForType`; relationship metadata can carry a target
+  entity name.
+
+### Transaction subsystem
+
+- **Manager hierarchy** - `PlatformTransactionManager` -> `AbstractPlatformTransactionManager` (propagation, suspension, completion, timeout, global rollback and synchronization) -> `DataSourceTransactionManager` (pooled resource only).
+- **Resources and status** - `TransactionResource`, `PooledConnectionTransactionResource`, a standalone `TransactionContext`, and an expanded `TransactionStatus` (`isNestedTransaction`, `hasSavepoint`, `getSavepointName`, `markCompleted`, `isReadOnly`, `getSuspendedResources`).
+- **Synchronization** - `TransactionSynchronization`/`AbstractTransactionSynchronization` and `TransactionSynchronizationManager` for `beforeCommit`, `beforeCompletion`, `afterCommit` and `afterCompletion`.
+- **Programmatic API** - `TransactionTemplate`.
+- **Propagation and isolation** - `Propagation.nested` (savepoints) and `Isolation.defaultIsolation`.
+- **Driver capabilities** - `supportsIsolationLevels`/`setIsolationLevel` and `supportsSavepoints`/`createSavepoint`/`rollbackToSavepoint`/`releaseSavepoint` on `DatabaseClient` and `PooledConnection`.
+- **Exceptions** - `UnexpectedRollbackException` and `TransactionTimedOutException`.
+- **Auto-configuration** - a `PlatformTransactionManager` pod from an available `ConnectionFactory`, and a conditional `TransactionInterceptor` with `TransactionalMethodInterceptor` as its default.
+
+### Connection pooling and driver
+
+- **Hierarchy** - `AbstractConnectionPool` owns the algorithm and `DefaultConnectionPool` is its concrete implementation.
+- **Pool configuration** - `minIdle`, `idleTimeout`, `maxLifetime` and `leakDetectionThreshold`, plus `closeGracefully` and lease leak reporting.
+- **Factories** - `ConnectionPoolFactory`/`DefaultConnectionPoolFactory`, registered as a pod.
+- **Execution helpers** - `DatabaseExceptionTranslator`/`DefaultDatabaseExceptionTranslator` and `DatabaseTemplate`.
+- **Client capabilities** - `DatabaseClient` composes `SqlCapableClient`, `DocumentCapableClient`, `TransactionCapableClient` and `CloseableClient`.
+
+### Dialects
+
+- **Type mapper hierarchy** - a `TypeMapper` root implemented by `SqlTypeMapper` and `DocumentTypeMapper`; `SqlTypeMapper.getColumnType` is now a template method with per-dialect hooks (`getIntegerType`, `getBooleanType`, `getDecimalType`, `getJsonType`, `getDefaultType`, ...). Collections map to `JSONB`, `JSON` or `TEXT`.
+- **SQL hierarchy** - `SqlDialect` is the contract; `AbstractSqlDialect` implements it through the `SqlQueryRendering`, `SqlDmlSupport` and `SqlDdlSupport` mixins, with named `SqlRenderContext`, `JoinPlan` and `Join` helpers.
+- **Document hierarchy** - `AbstractDocumentDialect` between `DocumentDialect` and `MongoDialect`.
+- **Introspection** - schema-qualified column and index queries for every SQL engine.
+- **Registry** - `DialectRegistry.getDefaultDialect`; `ConfigurableDialectRegistry.registerDialect`, `registerUrlPattern` and `setDefaultDialect`.
+
+### Repository context and packages
+
+- `RepositoryTypeResolver`/`RepositoryTypeResolverRegistry` replace the hard-coded repository classification chain.
+- `RepositoryContextParticipant` decouples the repository context from migrations and schema synchronization; migration and schema-synchronization participants run in order.
+- `RepositoryContextDependencies` centralizes optional-pod resolution, and `EntityTypeDiscoverer` shares entity discovery.
+- `TransactionManagerBinder` is an interface with `DefaultTransactionManagerBinder`.
+- `RepositoryType` values are lowerCamelCase, `DataRepositoryDefinition` takes named parameters, and repository definition keys include the parameter signature.
+- The migration, transaction and driver packages were reorganized into concept folders.
+
+### Exceptions
+
+- The single exception file was split into concern-grouped files under `src/exception/` (`constraint`, `concurrency`, `result`, `resource`, `transaction`, `mapping`, `migration`), re-exported by the public barrel.
+
+### Compatibility notes
+
+This release is versioned as a minor, but several public contracts changed. Treat it as a major when upgrading.
+
+- `MigrationEngine` is now an interface; construct `DefaultMigrationEngine`.
+- `MigrationEvent` was renamed `MigrationCallbackContext`.
+- `DdlAutoMode`, `Isolation` and `Propagation` gained values; exhaustive switches must handle them.
+- `RepositoryType` values were renamed.
+- `TransactionContext` moved and now holds a `TransactionResource`.
+- `SqlDialect` implementers should extend `AbstractSqlDialect`.
+
 ## 2.1.0 — 2026-11-18
 
 **Full implementation of `roadmap/jetleaf_data.md`** — the persistence layer is

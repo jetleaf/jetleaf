@@ -743,9 +743,9 @@ final class ClassUtils {
     _ensureInitialized();
 
     if (object is Class) {
-      return Class<Throwable>(null, PackageNames.LANG).isAssignableFrom(object) ||
-          Class<Exception>(null, PackageNames.DART).isAssignableFrom(object) ||
-          Class<Error>(null, PackageNames.DART).isAssignableFrom(object);
+      return Class<Throwable>(null, PackageNames.LANG).isAssignableFrom(object)
+        || Class<Exception>(null, PackageNames.DART).isAssignableFrom(object)
+        || Class<Error>(null, PackageNames.DART).isAssignableFrom(object);
     }
 
     final clazz = object.getClass();

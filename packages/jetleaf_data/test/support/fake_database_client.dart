@@ -6,8 +6,8 @@
 
 import 'dart:async';
 
-import 'package:jetleaf_data/src/driver/database_client.dart';
-import 'package:jetleaf_data/src/driver/query_result.dart';
+import 'package:jetleaf_data/src/driver/client/database_client.dart';
+import 'package:jetleaf_data/src/driver/client/query_result.dart';
 
 /// A recorded invocation against the fake.
 final class RecordedStatement {
@@ -30,7 +30,7 @@ typedef StatementHandler = QueryResult? Function(
 );
 
 /// A fake [DatabaseClient] for unit tests.
-final class FakeDatabaseClient extends DatabaseClient {
+class FakeDatabaseClient extends DatabaseClient {
   /// Every statement executed, in order.
   final List<RecordedStatement> recorded = [];
 
@@ -57,6 +57,9 @@ final class FakeDatabaseClient extends DatabaseClient {
 
   /// Read-only flag observed on the delegate.
   bool? readOnlyFlag;
+
+  /// Every read-only value the delegate received, in order.
+  final List<bool> readOnlyHistory = [];
 
   /// Number of times [close] was called.
   int closeCount = 0;
@@ -153,7 +156,10 @@ final class FakeDatabaseClient extends DatabaseClient {
   Future<void> rollbackTransaction() async => transactionRollbackCount++;
 
   @override
-  Future<void> setReadOnly(bool readOnly) async => readOnlyFlag = readOnly;
+  Future<void> setReadOnly(bool readOnly) async {
+    readOnlyFlag = readOnly;
+    readOnlyHistory.add(readOnly);
+  }
 
   @override
   Future<int?> lastInsertId() async => nextLastInsertId;

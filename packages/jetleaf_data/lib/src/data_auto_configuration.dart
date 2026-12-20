@@ -16,16 +16,21 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'core/transaction_manager_binder.dart';
-import 'core/default_repository_context.dart';
-import 'core/repository_context.dart';
-import 'dialect/default_dialect_registry.dart';
-import 'dialect/dialect_registry.dart';
+import 'core/configuration/transaction_manager_binder.dart';
+import 'core/context/default_repository_context.dart';
+import 'core/context/repository_context.dart';
+import 'dialect/registry/default_dialect_registry.dart';
+import 'dialect/registry/dialect_registry.dart';
 import 'mapping/default_entity_metadata_registry.dart';
 import 'mapping/default_type_converter_registry.dart';
 import 'mapping/entity_metadata_registry.dart';
 import 'mapping/type_converter_registry.dart';
-import 'transaction/transaction_interceptor.dart';
+import 'transaction/interceptor/transaction_interceptor.dart';
+import 'transaction/interceptor/transactional_method_interceptor.dart';
+import 'transaction/manager/platform_transaction_manager.dart';
+import 'transaction/manager/data_source_transaction_manager.dart';
+import 'driver/pool/connection_factory.dart';
+import 'driver/pool/connection_pool_factory.dart';
 
 /// {@template jetleaf_data_auto_configuration}
 /// Auto-configuration pod for the **JetLeaf Data module**.
@@ -67,6 +72,12 @@ final class DataAutoConfiguration {
   /// The pod name for the transaction-manager binder.
   static const String TRANSACTION_MANAGER_BINDER_POD_NAME = "jetleaf.data.transactionManagerBinder";
 
+  /// The pod name for the platform transaction manager.
+  static const String PLATFORM_TRANSACTION_MANAGER_POD_NAME = "jetleaf.data.platformTransactionManager";
+
+  /// The pod name for the connection pool factory.
+  static const String CONNECTION_POOL_FACTORY_POD_NAME = "jetleaf.data.connectionPoolFactory";
+
   /// Registers a [RepositoryContext] pod if none exists.
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: REPOSITORY_CONTEXT_POD_NAME)
@@ -91,15 +102,32 @@ final class DataAutoConfiguration {
   @ConditionalOnMissingPod(values: [TypeConverterRegistry])
   TypeConverterRegistry typeConverterRegistry() => DefaultTypeConverterRegistry.getSharedInstance();
 
-  /// Registers the [TransactionalMethodInterceptor] for `@Transactional`
+  /// Registers the [TransactionInterceptor] for `@Transactional`
   /// interception.
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: TRANSACTIONAL_INTERCEPTOR_POD_NAME)
-  TransactionalMethodInterceptor transactionalMethodInterceptor() => TransactionalMethodInterceptor();
+  @ConditionalOnMissingPod(values: [TransactionInterceptor])
+  TransactionInterceptor transactionInterceptor() => TransactionalMethodInterceptor();
+
+  /// Registers a [PlatformTransactionManager] when a [ConnectionFactory] is
+  /// available, so `@Transactional` works without manual wiring.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: PLATFORM_TRANSACTION_MANAGER_POD_NAME)
+  @ConditionalOnMissingPod(values: [PlatformTransactionManager])
+  @ConditionalOnPod([ConnectionFactory])
+  PlatformTransactionManager platformTransactionManager(ConnectionFactory connectionFactory) =>
+      DataSourceTransactionManager(connectionFactory);
+
+  /// Registers the default [ConnectionPoolFactory].
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: CONNECTION_POOL_FACTORY_POD_NAME)
+  @ConditionalOnMissingPod(values: [ConnectionPoolFactory])
+  ConnectionPoolFactory connectionPoolFactory() => const DefaultConnectionPoolFactory();
 
   /// Registers the [TransactionManagerBinder] which binds the interceptor to
   /// an available transaction manager at startup.
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: TRANSACTION_MANAGER_BINDER_POD_NAME)
-  TransactionManagerBinder transactionManagerBinder() => TransactionManagerBinder();
+  @ConditionalOnMissingPod(values: [TransactionManagerBinder])
+  TransactionManagerBinder transactionManagerBinder() => DefaultTransactionManagerBinder();
 }

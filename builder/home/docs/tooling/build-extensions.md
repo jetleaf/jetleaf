@@ -14,9 +14,10 @@ There are two kinds:
 
 1. **Built-in extensions** shipped with `jetleaf_tools`, selected from the
    command line.
-2. **Project-defined extensions** written inside your own app. `jl build`
-   discovers them, compiles them into a generated entrypoint and runs them in
-   your project's package context.
+2. **Project-provided extensions** written in your app or shipped by one of its
+   dependencies (including dev dependencies). `jl build` discovers them,
+   compiles them into a generated entrypoint and runs them in your project's
+   package context.
 
 ## Running a built-in extension
 
@@ -74,6 +75,39 @@ The artifact appears at `.jetleaf/build/app_extension.txt`.
 Put extensions under `lib/` but **not** under `lib/build/`. Discovery excludes
 build output directories.
 :::
+
+### Extensions from packages
+
+An extension does not have to live in the app. Any package in the build's package
+graph can provide one, including a dev dependency:
+
+```dart title="my_extension_package/lib/my_build_extension.dart"
+import 'package:jetleaf_tools/jetleaf_tools.dart';
+
+final class MyBuildExtension extends AbstractBuildExtension {
+  const MyBuildExtension();
+
+  @override
+  String obtainId() => 'my-build';
+
+  @override
+  Future<void> run(BuildContext context) async {
+    // write artifacts, inspect components, report diagnostics
+  }
+}
+```
+
+Once the package is a dependency of the app, `jl build` discovers the class,
+adds it to `.jetleaf/build/extension_entrypoint.dart` and runs it. Requirements:
+
+- the class is concrete and its supertype chain reaches `BuildExtension`;
+- it has an unnamed constructor callable with no arguments;
+- its library is importable from the app's package context (a normal dependency
+  or dev dependency);
+- its library is not under `test/`, and it is not one of `jetleaf_tools`'
+  own built-ins (those use `--extension=`).
+
+Duplicate extension ids across packages fail the build with both ids reported.
 
 ## The extension contract
 
@@ -258,8 +292,10 @@ test or a specialized build.
 - Extensions need an unnamed constructor callable with no arguments.
 - Project-defined extensions run after the normal build finishes; they cannot
   change the cache or the AOT registrar that was already written.
-- Only the root package's extensions are auto-run; dependency extensions are
-  not re-executed.
+- Extensions are discovered in the root package and in dependencies and dev
+  dependencies; `jetleaf_tools`' own built-ins and `test/` sources are excluded.
+- Dependency-provided extensions run automatically. An explicit allowlist
+  (`--allow-build-extensions`) is a planned follow-up.
 - Running a project extension re-runs discovery and analysis once in the
   entrypoint process.
 - Running project code at build time is trusted execution, like a dev

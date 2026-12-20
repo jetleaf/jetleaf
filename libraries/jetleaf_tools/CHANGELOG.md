@@ -1,3 +1,43 @@
+## 1.2.0
+
+### Added
+
+- **Declarative repository generation** (`AotDataProxyWriter`): abstract
+  `@Repository` contracts are resolved with the analyzer and emitted as concrete
+  implementations under `lib/_jetleaf/proxies/data/`, then registered as pods by the
+  existing AOT registrar.
+- **Contract resolver** (`RepositoryContractResolver` and its default): root matching
+  by canonical library identity, generic substitution through `allSupertypes`,
+  entity/identifier unification across roots, concrete-type checks, and a complete
+  contract model (`JDR001`–`JDR006`).
+- **Method validation**: derived query names are validated with the runtime
+  `PartTree` against analyzer-built entity metadata (`JDR101`, `JDR102`).
+- **Source recovery**: emitter for interface and abstract-class contracts, including
+  DTO and interface projections, fragments, constructor forwarding, pod semantics,
+  typed `Page`/`Slice`, `Stream` methods, and fail-closed member classification
+  (`JDR301`–`JDR303`).
+- **Generated-source validation**: `RepositorySourceValidator` with syntax-only and
+  resolved-analyzer implementations (`JDR402`); invalid files are deleted and removed
+  from the manifest.
+- **Manifest**: `.jetleaf/proxy/repository_manifest.json` records every generated
+  artifact.
+- `jetleaf_data` is now a dependency for the shared query parser and metadata model.
+
+- **Build extension architecture**: a `BuildExtension` SPI with `AbstractBuildExtension`, `BuildPhase`, `BuildMode`, `BuildApiVersion`/`BuildApiVersionRange`; `BuildContext`/`DefaultBuildContext`; `ArtifactSink` (`InMemoryArtifactSink`, `FileArtifactSink`); `DiagnosticSink`; `AnalyzerService`/`SharedAnalyzerService`; `PackageGraphService`; `BuildExtensionHost`; `BuildExtensionOrderResolver`; `BuildExtensionRegistry`/`BuildExtensionLoader`; `BuildExtensionCatalog`; and project-defined extensions discovered and run through `ProjectExtensionDiscoverer`/`runProjectExtensions`.
+- **Reachability discovery policy**: `PackageDiscovery` (`auto`, `onImport`), `PackageDiscoveryPolicy` (reads the top-level `jetleaf.discovery` pubspec key with a line-based parser, no YAML dependency), and `ReachablePackageResolver` (the abstract policy layer extended by `ReachabilityAnalyzer`). `auto` keeps seeding `jetleaf`, `jetleaf_*`, `jetson` and `jtl` as roots; `on-import` seeds a package only when the import graph reaches it. `jetson` and `jtl` opt into `on-import`.
+
+### Fixed
+
+- Generated data proxies were excluded from declarations, reachability and the AOT registrar; they are now included through a targeted `_jetleaf/proxies/data` exception.
+- The pod classifier confused the `Repository<T, ID>` contract with the `@Repository` annotation; a direct pod stereotype now wins over the annotation heuristic.
+- Repository root identities pointed at the `repository.dart` barrel instead of the libraries declaring each contract.
+- Shape diagnostics were reported for unrelated abstract classes; they now apply only after a contract root matches.
+- Repository generation was scoped to the project being built instead of every workspace dependency.
+- Generated proxies imported `/src/` libraries; type libraries are normalized to public barrels.
+- Fragment delegation injected the fragment interface into the repository itself; it now binds `<Fragment>Impl`.
+- Derived `Page<T>` results could not be cast from `SimplePage<dynamic>`; typed pages are built by the reified repository instance.
+
+
 ## 1.1.3
 
 ### Fixed

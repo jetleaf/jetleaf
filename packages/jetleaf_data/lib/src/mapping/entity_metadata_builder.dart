@@ -19,7 +19,7 @@ import '../annotation/entity.dart';
 import '../annotation/id.dart';
 import '../annotation/index.dart';
 import '../annotation/relationships.dart';
-import '../exception/data_access_exception.dart';
+import '../exception/mapping_exception.dart';
 import 'column_metadata.dart';
 import 'entity_metadata.dart';
 import 'entity_metadata_registry.dart';

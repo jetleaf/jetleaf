@@ -125,11 +125,16 @@ abstract class SlicedChunk<T> extends Slice<T> {
   ///
   /// Returns a new `List<U>` containing the transformed elements.
   ///
+  /// This is the primitive that [Slice] mapping builds on; it materializes the
+  /// chunk once and maps the resulting list. It must not call `map`, because
+  /// `SimplePage.map` is itself implemented in terms of `convert`.
+  ///
   /// ### Example
   /// ```dart
   /// final ids = chunk.convert((user) => user.id);
   /// ```
-  List<U> convert<U>(U Function(T item) converter) => map(converter).collect();
+  List<U> convert<U>(U Function(T item) converter) =>
+      toList().map(converter).toList(growable: false);
 
   @override
   List<Object?> equalizedProperties() => [_pageable];

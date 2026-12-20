@@ -12,6 +12,8 @@ packages/
 
 # Publishing documentation (not part of any package archive)
 publishable.md
+RELEASE_TRACKER.md
+doc_guide.md
 
 # Monorepo tooling and sample applications
 # Anchor this to the root: an unanchored `builder/` also excluded

@@ -5,6 +5,7 @@ import 'package:jetleaf_core/lang.dart' show Constant;
 import 'package:path/path.dart' as p;
 
 import 'abstract_file_locator_utility.dart';
+import 'package:jetleaf_core/lang.dart';
 
 /// {@template abstract_file_loader_utility}
 /// A high-level loading and URI-resolution utility built on top of
@@ -188,6 +189,6 @@ abstract class AbstractFileLoaderUtility extends AbstractFileLocatorUtility {
       currentPackageName = nameMatch.group(1)!;
       return currentPackageName!;
     }
-    throw Exception('Could not find package name in pubspec.yaml');
+    throw Exception('Could not find package name in ${Constant.PUBSPEC_YAML_FILE_NAME}');
   }
 }

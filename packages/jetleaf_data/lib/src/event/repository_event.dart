@@ -16,19 +16,56 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../core/repository_definition.dart';
+import '../core/definition/repository_definition.dart';
 
 /// {@template jetleaf_repository_event}
-/// Base event class for **repository-related application events**.
+/// The base of repository-related application events.
 ///
-/// All repository events extend [RepositoryEvent] and are associated with a
-/// [RepositoryDefinition] as the source.
+/// It extends [ApplicationEvent], so instances flow through Jetleaf's event
+/// bus like any other application event, and it fixes the source type to
+/// [RepositoryDefinition]: the event always describes which repository it came
+/// from.
+///
+/// ### Contract and invariants
+/// - [getSource] returns the repository definition.
+/// - The package name is always `PackageNames.DATA`.
+/// - The timestamp may be supplied or generated lazily on read.
+/// - It is abstract: only concrete subtypes such as
+///   [InterceptedRepositoryMethodEvent] are published.
+///
+/// ### Listening
+/// Subscribe to this base type to observe every repository event, or to a
+/// subtype for one kind:
+/// ```dart
+/// @EventListener(EventType<RepositoryEvent>())
+/// void onRepositoryEvent(RepositoryEvent event) {
+///   print(event.getSource());
+/// }
+/// ```
+///
+/// ### See Also
+/// - [InterceptedRepositoryMethodEvent]
+/// - [RepositoryDefinition]
 /// {@endtemplate}
 abstract class RepositoryEvent extends ApplicationEvent {
+  /// {@template jetleaf_repository_event_class_handle}
   /// Reflective class descriptor for [RepositoryEvent].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<RepositoryEvent> CLASS = Class<RepositoryEvent>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_repository_event}
+  /// {@template jetleaf_repository_event_constructor}
+  /// Creates a repository event.
+  ///
+  /// ### Parameters
+  /// - [source]: the repository definition that produced the event; it is the
+  ///   event source.
+  /// - [timestamp]: when it occurred; optional, and generated on read when
+  ///   omitted.
+  /// {@endtemplate}
   const RepositoryEvent(RepositoryDefinition super.source, super.timestamp);
 
   @override
@@ -36,10 +73,11 @@ abstract class RepositoryEvent extends ApplicationEvent {
 }
 
 /// {@template jetleaf_intercepted_repository_method_event}
-/// Event triggered when a **repository method is intercepted** by JetLeaf’s
-/// method interception system.
+/// Published when a repository method call is intercepted.
 ///
-/// Encapsulates a [MethodInvocation] to provide access to the intercepted call.
+/// It carries the [MethodInvocation] so a listener can inspect the target, the
+/// method and the arguments. The repository method interceptor publishes it
+/// before the method executes.
 ///
 /// ### Usage Example
 /// ```dart
@@ -50,14 +88,34 @@ abstract class RepositoryEvent extends ApplicationEvent {
 @Generic(InterceptedRepositoryMethodEvent)
 final class InterceptedRepositoryMethodEvent<T> extends RepositoryEvent {
   /// Reflective class descriptor for [InterceptedRepositoryMethodEvent].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()`
+  /// comparisons and lookups work without mirrors.
   static final Class<InterceptedRepositoryMethodEvent> CLASS = Class<InterceptedRepositoryMethodEvent>(null, PackageNames.DATA);
 
   /// The intercepted method invocation.
+  ///
+  /// It exposes the target object, the reflected method and the bound
+  /// arguments, and is typed to the invocation's result type [T].
   final MethodInvocation<T> _invocation;
 
-  /// {@macro jetleaf_intercepted_repository_method_event}
+  /// Creates an intercepted-method event.
+  ///
+  /// ### Parameters
+  /// - [source]: the repository definition.
+  /// - [invocation]: the intercepted call.
+  /// - [timestamp]: optional; generated on read when omitted.
   const InterceptedRepositoryMethodEvent(super.source, this._invocation, super.timestamp);
 
   /// Returns the [MethodInvocation] associated with this intercepted event.
+  ///
+  /// ### Returns
+  /// The invocation supplied at construction.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final method = event.getInvocation().getMethod();
+  /// ```
   MethodInvocation<T> getInvocation() => _invocation;
 }

@@ -83,14 +83,13 @@ AuthenticationManager authenticationManager(
   UserDetailsService users,
   PasswordEncoder encoder,
   JwtTokenProvider jwt,
-) =>
-    ProviderManager([
-      DaoAuthenticationProvider(
-        userDetailsService: users,
-        passwordEncoder: encoder,
-      ),
-      jwt,
-    ]);
+) => ProviderManager([
+  DaoAuthenticationProvider(
+    userDetailsService: users,
+    passwordEncoder: encoder,
+  ),
+  jwt,
+]);
 ```
 
 Because the provider is in the manager, a bearer token is authenticated by the same path as a password login. The result is an `Authentication` with authorities extracted from the roles claim.

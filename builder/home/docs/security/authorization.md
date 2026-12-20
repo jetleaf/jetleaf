@@ -18,43 +18,37 @@ If no chain matches a request, the proxy passes it through unsecured. That is de
 class WebSecurityConfig {
   @Pod()
   SecurityFilterChain publicChain() => (HttpSecurity()
-        ..securityMatcher(PathPatternMatcher('/health/**'))
-        ..order(-1)
-        ..authorizeHttpRequests((auth) => auth.anyRequest().permitAll()))
-      .build();
+    ..securityMatcher(PathPatternMatcher('/health/**'))
+    ..order(-1)
+    ..authorizeHttpRequests((auth) => auth.anyRequest().permitAll()))
+  .build();
 
   @Pod()
-  SecurityFilterChain apiChain(
-    AuthenticationManager manager,
-    RoleHierarchy hierarchy,
-  ) =>
-      (HttpSecurity()
-            ..securityMatcher(PathPatternMatcher('/api/**'))
-            ..order(0)
-            ..csrf((csrf) => csrf.disable())
-            ..cors((cors) => cors.configuration(const CorsConfiguration(
-                  allowedOrigins: ['https://app.example.com'],
-                  allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-                  allowedHeaders: ['Authorization', 'Content-Type'],
-                  allowCredentials: true,
-                  maxAgeSeconds: 3600,
-                )))
-            ..headers(const SecurityHeadersConfig(
-              strictTransportSecurity: 'max-age=31536000; includeSubDomains',
-              contentSecurityPolicy: "default-src 'self'",
-            ))
-            ..sessionManagement(
-              (session) => session
-                  .sessionCreationPolicy(SessionCreationPolicy.stateless),
-            )
-            ..roleHierarchy(hierarchy)
-            ..authenticationManager(manager)
-            ..addFilterBefore(AuditFilter(), AuthenticationFilter)
-            ..authorizeHttpRequests((auth) => auth
-                .requestMatchers(['/api/public/**']).permitAll()
-                .requestMatcher('/api/admin/**').hasRole('ADMIN')
-                .anyRequest().authenticated()))
-          .build();
+  SecurityFilterChain apiChain(AuthenticationManager manager, RoleHierarchy hierarchy) => (HttpSecurity()
+      ..securityMatcher(PathPatternMatcher('/api/**'))
+      ..order(0)
+      ..csrf((csrf) => csrf.disable())
+      ..cors((cors) => cors.configuration(const CorsConfiguration(
+        allowedOrigins: ['https://app.example.com'],
+        allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Authorization', 'Content-Type'],
+        allowCredentials: true,
+        maxAgeSeconds: 3600,
+      )))
+      ..headers(const SecurityHeadersConfig(
+        strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+        contentSecurityPolicy: "default-src 'self'",
+      ))
+      ..sessionManagement((session) => session.sessionCreationPolicy(SessionCreationPolicy.stateless))
+      ..roleHierarchy(hierarchy)
+      ..authenticationManager(manager)
+      ..addFilterBefore(AuditFilter(), AuthenticationFilter)
+      ..authorizeHttpRequests((auth) => auth
+        .requestMatchers(['/api/public/**']).permitAll()
+        .requestMatcher('/api/admin/**').hasRole('ADMIN')
+        .anyRequest().authenticated())
+      )
+    .build();
 }
 ```
 
@@ -191,11 +185,7 @@ final class ApiKeyAuthenticationFilter extends SecurityFilter {
   int get order => -55;
 
   @override
-  Future<void> doFilter(
-    ServerHttpRequest request,
-    ServerHttpResponse response,
-    FilterChain chain,
-  ) async {
+  Future<void> doFilter(ServerHttpRequest request, ServerHttpResponse response, FilterChain chain) async {
     final key = request.getHeaders().getFirst('X-Api-Key');
     if (key != null && key.isNotEmpty) {
       final result = await authenticationManager.authenticate(
@@ -225,9 +215,7 @@ Customize error responses per chain:
 
 ```dart title="lib/web_security_config.dart"
 ..exceptionHandling((exceptions) {
-  exceptions.authenticationEntryPoint(
-    const BearerAuthenticationEntryPoint(realm: 'orders-api'),
-  );
+  exceptions.authenticationEntryPoint(const BearerAuthenticationEntryPoint(realm: 'orders-api'));
   exceptions.accessDeniedHandler(const JsonAccessDeniedHandler());
 })
 ```

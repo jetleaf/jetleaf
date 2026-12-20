@@ -240,7 +240,7 @@ void main() {
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
       expect(client.transactionRollbackCount, 0);
       expect(outerContext!.isRollbackOnly(), isTrue);
-      await manager.commit(outer);
+      await expectLater(manager.commit(outer), throwsA(isA<UnexpectedRollbackException>()));
 
       expect(client.transactionRollbackCount, 1);
       expect(client.transactionCommitCount, 0);
@@ -254,19 +254,22 @@ void main() {
         inner.setRollbackOnly();
       });
 
-      await manager.commit(outer);
+      await expectLater(manager.commit(outer), throwsA(isA<UnexpectedRollbackException>()));
 
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
       expect(client.transactionCommitCount, 0);
       expect(client.transactionRollbackCount, 1);
     });
 
-    test('readOnly marks the connection read-only', () async {
+    test('readOnly marks the connection read-only and resets it on release', () async {
       final status = await manager.getTransaction(def(readOnly: true));
-      await manager.commit(status);
 
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
       expect(client.readOnlyFlag, isTrue);
+
+      await manager.commit(status);
+      expect(client.readOnlyHistory, contains(true));
+      expect(client.readOnlyFlag, isFalse);
     });
 
     test('connection released back to the factory after commit', () async {
@@ -294,11 +297,11 @@ void main() {
       expect(client.transactionRollbackCount, 1);
     });
 
-    test('using a closed lease throws StateError', () async {
+    test('using a closed lease throws IllegalStateException', () async {
       final connection = await factory.getConnection();
       await connection.close();
 
-      expect(() => connection.query('SELECT 1'), throwsA(isA<StateError>()));
+      expect(() => connection.query('SELECT 1'), throwsA(isA<IllegalStateException>()));
     });
 
     test('closing twice is a no-op', () async {
@@ -391,7 +394,8 @@ void main() {
       await call<int>('readOnlyTx', (service) => service.readOnlyTx());
 
       final client = factory.created.single.getDelegate() as FakeDatabaseClient;
-      expect(client.readOnlyFlag, isTrue);
+      expect(client.readOnlyHistory, contains(true));
+      expect(client.readOnlyFlag, isFalse);
     });
 
     test('throws TransactionSystemException when no manager is bound', () async {

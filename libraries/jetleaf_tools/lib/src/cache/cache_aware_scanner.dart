@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../builder/runtime_builder.dart';
 import '../file_utility/file_utility.dart';
+import 'source_manifest.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../scanner/default_runtime_scanner_summary.dart';
 import '../scanner/application_runtime_scanner.dart';
@@ -10,10 +11,9 @@ import '../scanner/runtime_scanner.dart';
 import '../scanner/runtime_scanner_configuration.dart';
 import '../scanner/runtime_scanner_summary.dart';
 import 'manager/cacheable_manager.dart';
-import 'models.dart';
 import 'indexer/declaration_builder.dart';
 import 'indexer/file_discovery.dart';
-import 'scanner/cache_scanners.dart';
+import 'writer/cacheable_writer.dart';
 
 /// {@template cache_aware_scanner}
 /// A pure Dart AOT caching decorator around [RuntimeScanner].
@@ -42,18 +42,20 @@ class CacheAwareScanner implements RuntimeScanner {
   });
 
   @override
-  Future<RuntimeScannerSummary> scan(
-    RuntimeScannerConfiguration configuration,
-    List<String> args, {
+  Future<RuntimeScannerSummary> scan(RuntimeScannerConfiguration configuration, List<String> args, {
     Directory? source,
   }) async {
     final effectiveSource = source ?? _source ?? Directory.current;
     final forTests = !configuration.skipTests;
+    // Snapshot the sources before analysis: a save that lands mid-scan must
+    // not be recorded as current against the declarations we just built.
+    final sourceEntries = collectSourceFileEntries(
+      effectiveSource,
+      forTests: forTests,
+    );
 
     if (_scanInProgress != null) {
-      RuntimeBuilder.logVerboseInfo(
-        "Scan already in progress — waiting for existing scan to complete...",
-      );
+      RuntimeBuilder.logVerboseInfo("Scan already in progress — waiting for existing scan to complete...");
       return await _scanInProgress!.future;
     }
 
@@ -61,17 +63,10 @@ class CacheAwareScanner implements RuntimeScanner {
     RuntimeScannerSummary? summary;
 
     try {
-      final fingerprint = CacheManager.generateFingerprint(
-        skipTests: !forTests,
-      );
+      final fingerprint = CacheManager.generateFingerprint(skipTests: !forTests);
 
       // 1. Try loading from cache
-      if (!configuration.reload &&
-          CacheManager.isValid(
-            effectiveSource,
-            configFingerprint: fingerprint,
-            forTests: forTests,
-          )) {
+      if (!configuration.reload && CacheManager.isValid(effectiveSource, configFingerprint: fingerprint, forTests: forTests)) {
         RuntimeBuilder.logVerboseInfo("Cache hit — loading declarations from cache...");
         final cached = CacheManager.load(
           effectiveSource,
@@ -92,9 +87,7 @@ class CacheAwareScanner implements RuntimeScanner {
       }
 
       if (configuration.buildMode == RuntimeBuildMode.strict) {
-        throw StateError(
-          'Jetleaf runtime cache is missing for the manifest. Run `jl build` again.',
-        );
+        throw StateError('Jetleaf runtime cache is missing for the manifest. Run `jl build` again.');
       }
 
       // 2. Cache miss — run AST builder
@@ -119,6 +112,7 @@ class CacheAwareScanner implements RuntimeScanner {
           components: components,
           fingerprint: fingerprint,
           forTests: forTests,
+          fileEntries: sourceEntries,
         );
 
         final freshCache = CacheManager.load(
@@ -153,6 +147,7 @@ class CacheAwareScanner implements RuntimeScanner {
             components: decls,
             fingerprint: fingerprint,
             forTests: forTests,
+            fileEntries: sourceEntries,
           );
         }
       }
@@ -177,9 +172,7 @@ class CacheAwareScanner implements RuntimeScanner {
     List<String> args, {
     bool forTests = false,
   }) async {
-    RuntimeBuilder.logVerboseInfo(
-      "Cache hit — loading ${cacheResult.components.length} cached components...",
-    );
+    RuntimeBuilder.logVerboseInfo("Cache hit — loading ${cacheResult.components.length} cached components...");
 
     registerCachedDeclarations(cacheResult.components);
 
@@ -226,7 +219,7 @@ class CacheAwareScanner implements RuntimeScanner {
   }
 
   Future<String> _readPackageName(Directory directory) async {
-    final pubspec = File('${directory.path}/pubspec.yaml');
+    final pubspec = File('${directory.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
     if (pubspec.existsSync()) {
       final lines = await pubspec.readAsLines();
       for (final line in lines) {
@@ -236,6 +229,6 @@ class CacheAwareScanner implements RuntimeScanner {
         }
       }
     }
-    return 'unknown';
+    return Constant.UNKNOWN_PACKAGE_NAME;
   }
 }

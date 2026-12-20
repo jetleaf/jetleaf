@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/query.dart';
-import '../exception/data_access_exception.dart';
+import '../exception/mapping_exception.dart';
 import '../mapping/type_converter_registry.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
@@ -23,26 +23,69 @@ import 'part.dart';
 import 'part_tree.dart';
 
 /// {@template jetleaf_bound_parameters}
-/// Immutable container holding the bound arguments for a repository query
-/// execution, including positional bind values, named `:param` bindings, and
-/// extracted [Pageable] or [Sort] arguments.
+/// The bound arguments for one repository query execution.
+///
+/// It carries three things:
+/// - positional bind values, in the order the statement expects them;
+/// - named bindings for `:param` placeholders;
+/// - the [Pageable] or [Sort] extracted from the method arguments, when the
+///   method declared one.
+///
+/// [ParameterBinder] produces instances of this type. The collections are
+/// stored as given: the binder passes unmodifiable ones, but a caller that
+/// constructs this class directly is responsible for not mutating them
+/// afterwards.
 /// {@endtemplate}
 final class BoundParameters with EqualsAndHashCode {
   /// Reflective [Class] handle for [BoundParameters].
   static final Class<BoundParameters> CLASS = Class<BoundParameters>(null, PackageNames.DATA);
 
   /// Empty parameter bindings constant.
+  ///
+  /// No positional values, no named values, and no page or sort. Useful as a
+  /// neutral default when a query has no parameters.
   static const BoundParameters empty = BoundParameters(
     positional: [],
     named: {},
   );
 
+  /// Ordered positional bind values.
+  /// Positional bind values, in statement order.
+  ///
+  /// Produced by [ParameterBinder.bindDerived] or taken from the tail of a
+  /// named binding's arguments. Exposed by [getPositional].
   final List<Object?> _positional;
+
+  /// Named bindings, keyed by placeholder name without the `:`.
+  /// Named bind values for `:placeholder`s, keyed without the colon.
+  ///
+  /// Produced by [ParameterBinder.bindNamed]. Exposed by [getNamed].
   final Map<String, Object?> _named;
+
+  /// The page request extracted from the method arguments, if any.
+  /// The [Pageable] extracted from the method arguments, if any.
+  ///
+  /// It is kept apart from the bind values so the caller can apply the page to
+  /// the statement. Exposed by [getPageable].
   final Pageable? _pageable;
+
+  /// The sort extracted from the method arguments, if any.
+  /// The [Sort] extracted from the method arguments, if any.
+  ///
+  /// It is kept apart from the bind values so the caller can apply the ordering
+  /// to the statement. Exposed by [getSort].
   final Sort? _sort;
 
-  /// {@macro jetleaf_bound_parameters}
+  /// Creates a binding result.
+  ///
+  /// ### Parameters
+  /// - [positional]: values for positional placeholders.
+  /// - [named]: values for `:name` placeholders.
+  /// - [pageable]: an optional page request separated from the values.
+  /// - [sort]: an optional sort separated from the values.
+  ///
+  /// The collections are stored by reference; pass unmodifiable ones if the
+  /// result must be immutable.
   const BoundParameters({
     required List<Object?> positional,
     required Map<String, Object?> named,
@@ -54,15 +97,27 @@ final class BoundParameters with EqualsAndHashCode {
         _sort = sort;
 
   /// Returns the ordered positional bind values.
+  ///
+  /// ### Returns
+  /// The list supplied at construction, in statement order. It may be empty.
   List<Object?> getPositional() => _positional;
 
   /// Returns the named parameter bindings (`:name`).
+  ///
+  /// ### Returns
+  /// A map from placeholder name (without `:`) to value. It may be empty.
   Map<String, Object?> getNamed() => _named;
 
   /// Returns the extracted [Pageable] argument, if provided.
+  ///
+  /// ### Returns
+  /// The page request found among the method arguments, or `null`.
   Pageable? getPageable() => _pageable;
 
   /// Returns the extracted [Sort] argument, if provided.
+  ///
+  /// ### Returns
+  /// The sort found among the method arguments, or `null`.
   Sort? getSort() => _sort;
 
   @override
@@ -75,29 +130,106 @@ final class BoundParameters with EqualsAndHashCode {
 }
 
 /// {@template jetleaf_parameter_binder}
-/// Binds repository method arguments to query parameters for both **derived
-/// queries** ([PartTree]) and **declared queries** (`@Query`).
+/// Turns repository method arguments into the values a query executes with.
 ///
-/// Converts bound values into their database column representations via
-/// [TypeConverterRegistry], applies SQL `LIKE` wildcard wrapping for
-/// `StartingWith`/`EndingWith`/`Containing`, and extracts trailing [Pageable]
-/// and [Sort] arguments.
+/// Two binding modes share one class:
+/// - [bindDerived] for derived queries: it walks a [PartTree] and consumes one
+///   argument per predicate parameter, in method-name order.
+/// - [bindNamed] for declared queries: it maps arguments to `:name`
+///   placeholders using `@Param` or the Dart parameter name.
+///
+/// Both modes:
+/// - separate [Pageable] and [Sort] arguments from the value arguments;
+/// - convert every value to its column representation through
+///   [TypeConverterRegistry];
+/// - wrap `StartingWith`, `EndingWith` and `Containing` string values with SQL
+///   `LIKE` wildcards;
+/// - return [BoundParameters].
+///
+/// The static helpers [normalizeArguments] and [normalizeExecutableArgument]
+/// line the raw or intercepted arguments up with the method's declaration
+/// order before binding.
+///
+/// ### Errors
+/// Binding failures throw [QueryDerivationException], with the repository
+/// method name in the message.
+///
+/// ### Example
+/// ```dart
+/// final binder = ParameterBinder();
+/// final ordered = ParameterBinder.normalizeArguments(
+///   positional,
+///   named,
+///   method,
+///   methodName: 'findByLastName',
+/// );
+/// final bound = binder.bindDerived(
+///   ordered,
+///   tree,
+///   methodName: 'findByLastName',
+/// );
+/// ```
 /// {@endtemplate}
 final class ParameterBinder with EqualsAndHashCode {
   /// Reflective [Class] handle for [ParameterBinder].
   static final Class<ParameterBinder> CLASS = Class<ParameterBinder>(null, PackageNames.DATA);
 
+  /// The registry that converts Dart values to column values.
+  ///
+  /// Converters turn a Dart attribute value into the representation a column
+  /// expects (and back), so the binder hands the dialect values it can bind
+  /// directly.
   final TypeConverterRegistry _converters;
 
+  /// Creates a binder.
+  ///
+  /// ### Parameters
+  /// - [converters]: the registry to use. Defaults to
+  ///   [TypeConverterRegistry.instance].
+  ///
   /// {@macro jetleaf_parameter_binder}
   ParameterBinder([TypeConverterRegistry? converters])
       : _converters = converters ?? TypeConverterRegistry.instance;
 
   /// Returns the [TypeConverterRegistry] used by this binder.
+  ///
+  /// ### Returns
+  /// The registry passed to the constructor, or the shared default.
   TypeConverterRegistry getConverters() => _converters;
 
   /// Normalizes positional and named call arguments into the declaration order
   /// of [method]'s parameters.
+  ///
+  /// ### Parameters
+  /// - [positionalArguments]: the arguments passed positionally.
+  /// - [namedArguments]: the arguments passed by name, keyed by [Symbol].
+  /// - [method]: the method whose parameter list defines the order.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// One entry per declared parameter, in declaration order. Optional
+  /// parameters that were not supplied become `null`. Extra positional
+  /// arguments are appended at the end.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when a required parameter has no argument.
+  ///
+  /// ### Behavior
+  /// Positional parameters consume the positional arguments in order; named
+  /// parameters are matched by `Symbol(parameter name)`. Named arguments that
+  /// match no parameter are ignored.
+  ///
+  /// ### Example
+  /// For `Future<User?> find(String email, {bool active = true})`:
+  /// ```dart
+  /// final ordered = ParameterBinder.normalizeArguments(
+  ///   ['ada@example.com'],
+  ///   {Symbol('active'): false},
+  ///   method,
+  ///   methodName: 'find',
+  /// );
+  /// // ['ada@example.com', false]
+  /// ```
   static List<Object?> normalizeArguments(
     List<Object?> positionalArguments,
     Map<Symbol, Object?> namedArguments,
@@ -146,8 +278,18 @@ final class ParameterBinder with EqualsAndHashCode {
     return result;
   }
 
-  /// Normalizes an [ExecutableArgument] from JetLeaf's interception pipeline
+  /// Normalizes an [ExecutableArgument] from Jetleaf's interception pipeline
   /// into declaration order for [method].
+  ///
+  /// ### Parameters
+  /// - [argument]: the intercepted invocation's arguments, with named entries
+  ///   keyed by `String`.
+  /// - [method]: the method whose parameter list defines the order.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// The same result as [normalizeArguments], after converting the named keys
+  /// to [Symbol]s.
   static List<Object?> normalizeExecutableArgument(
     ExecutableArgument argument,
     Method method, {
@@ -167,6 +309,30 @@ final class ParameterBinder with EqualsAndHashCode {
   }
 
   /// Binds [orderedArguments] against a derived [tree].
+  ///
+  /// ### Parameters
+  /// - [orderedArguments]: arguments in method declaration order, usually from
+  ///   [normalizeArguments].
+  /// - [tree]: the parsed method name, whose parts define the predicates.
+  /// - [methodName]: the name used in error messages.
+  ///
+  /// ### Returns
+  /// A [BoundParameters] with the positional values for each predicate
+  /// parameter, an empty named map, and the extracted [Pageable]/[Sort].
+  ///
+  /// ### Behavior
+  /// - [Pageable] and [Sort] arguments are removed from the value stream and
+  ///   kept on the result. If several are supplied, the last one wins.
+  /// - Parts are consumed in order, `part.getParameterCount()` values each.
+  /// - `In` and `NotIn` require an [Iterable] and convert each element to its
+  ///   column value.
+  /// - `StartingWith`, `EndingWith`, `Containing` and `NotContaining` wrap
+  ///   string values with `%`.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when there are too few arguments for a part,
+  /// when an `In`/`NotIn` argument is not iterable, or when arguments remain
+  /// after all parts are consumed.
   BoundParameters bindDerived(
     List<Object?> orderedArguments,
     PartTree tree, {
@@ -235,6 +401,25 @@ final class ParameterBinder with EqualsAndHashCode {
   }
 
   /// Binds [orderedArguments] for a `@Query`-declared [method].
+  ///
+  /// ### Parameters
+  /// - [orderedArguments]: arguments in method declaration order.
+  /// - [method]: supplies the parameter names and `@Param` annotations.
+  /// - [methodName]: the name used for context.
+  /// - [query]: the declared statement. It is accepted for callers that have
+  ///   it, but binding currently uses only the method parameters.
+  ///
+  /// ### Returns
+  /// A [BoundParameters] whose named map holds one entry per value argument,
+  /// keyed by `@Param`'s name or the Dart parameter name, plus any extracted
+  /// [Pageable]/[Sort]. Arguments beyond the declared parameters become
+  /// positional values.
+  ///
+  /// ### Behavior
+  /// - [Pageable] and [Sort] arguments are extracted and not bound by name.
+  /// - Duplicate names overwrite earlier entries.
+  /// - Named bindings the query does not use are simply ignored later.
+  /// - Placeholder existence is not checked here; the query expander checks it.
   BoundParameters bindNamed(
     List<Object?> orderedArguments,
     Method method, {
@@ -277,6 +462,11 @@ final class ParameterBinder with EqualsAndHashCode {
     );
   }
 
+  /// Converts one Dart value to its column representation.
+  ///
+  /// `null` stays `null`, an [Iterable] is converted element by element into a
+  /// list, and anything else goes through [TypeConverterRegistry.toColumn]
+  /// with its runtime type.
   Object? _toColumn(Object? value) {
     if (value == null) return null;
     if (value is Iterable) {
@@ -285,6 +475,14 @@ final class ParameterBinder with EqualsAndHashCode {
     return _converters.toColumn(value, value.runtimeType);
   }
 
+  /// Adds `LIKE` wildcards around a string value when the part needs them.
+  ///
+  /// Only [String] values are wrapped:
+  /// - `StartingWith`: `value%`
+  /// - `EndingWith`: `%value`
+  /// - `Containing` and `NotContaining`: `%value%`
+  ///
+  /// Any other operator or value is returned unchanged.
   Object? _wrapLikeValue(Part part, Object? value) {
     if (value is! String) return value;
 
@@ -305,7 +503,18 @@ final class ParameterBinder with EqualsAndHashCode {
   List<Object?> equalizedProperties() => [_converters];
 }
 
+/// Sentinel that distinguishes "argument not supplied" from an explicit
+/// `null` while normalizing arguments.
+///
+/// [ParameterBinder.normalizeArguments] fills slots with it, then replaces
+/// remaining sentinels with `null` for optional parameters or reports a missing
+/// argument for required ones.
 final class _Unset {
+  /// The single sentinel instance.
+  ///
+  /// It marks a parameter slot that has received no argument yet, so an
+  /// explicit `null` can be told apart from "not supplied".
   static final _Unset instance = _Unset._();
+
   const _Unset._();
 }

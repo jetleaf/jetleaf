@@ -14,9 +14,9 @@ import '../cache/indexer/declaration_builder.dart';
 import '../cache/indexer/file_discovery.dart';
 import '../aot/aot_proxy_writer.dart';
 import '../cache/manager/cacheable_manager.dart';
-import '../cache/scanner/cache_scanners.dart';
+import '../cache/writer/cacheable_writer.dart';
+import '../cache/source_manifest.dart';
 import '../aot/aot_registrar_writer.dart';
-import '../cache/jetleaf_paths.dart';
 import '../utils/jetleaf_json.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../utils/utils.dart';
@@ -159,6 +159,53 @@ abstract final class JetleafVmPaths {
   }
 }
 
+/// Structural signature of one class declaration.
+///
+/// Captures what a plain method-body hot reload cannot apply: hierarchy,
+/// constructors and injected fields. Body and method-signature edits leave it
+/// unchanged, so callers can tell "reload" from "reboot" without parsing
+/// diffs.
+String _classSignature(ClassDeclaration declaration) {
+  final buffer = StringBuffer(declaration.getQualifiedName());
+  final superClass = declaration.getSuperClass();
+  if (superClass != null) buffer.write('|extends:${superClass.getName()}');
+  for (final iface in declaration.getInterfaces()) {
+    buffer.write('|implements:${iface.getName()}');
+  }
+  for (final mixin in declaration.getMixins()) {
+    buffer.write('|with:${mixin.getName()}');
+  }
+  for (final annotation in declaration.getAnnotations()) {
+    buffer.write('|@${annotation.getName()}');
+  }
+  for (final constructor in declaration.getConstructors()) {
+    buffer.write('|ctor:${constructor.getName()}(');
+    for (final param in constructor.getParameters()) {
+      buffer.write('${param.getLinkDeclaration().getName()},');
+    }
+    buffer.write(')');
+  }
+  for (final field in declaration.getFields()) {
+    buffer.write('|field:${field.getName()}:${field.getType()}');
+  }
+  for (final method in declaration.getMethods()) {
+    buffer.write('|method:${method.getName()}(');
+    for (final param in method.getParameters()) {
+      buffer.write('${param.getLinkDeclaration().getName()},');
+    }
+    buffer.write(')->${method.getReturnType().getName()}');
+  }
+  return buffer.toString();
+}
+
+/// Maps every production class to its [_classSignature].
+Map<String, String> _structuralSignatures(
+  List<ClassDeclaration> components,
+) => {
+  for (final component in components)
+    component.getQualifiedName(): _classSignature(component),
+};
+
 /// {@template warm_summary}
 /// Result of a one-shot cache warm run.
 ///
@@ -192,6 +239,14 @@ final class _WarmSummary {
   /// Wall-clock cost in milliseconds.
   final int durationMs;
 
+  /// Structural signature per production class (qualified name -> shape of
+  /// its constructors, methods, fields, hierarchy and annotations).
+  ///
+  /// Diffing this between warm cycles detects additions, removals and any
+  /// change that cannot be applied by a plain method-body hot reload, which
+  /// is what decides between reload and isolate reboot.
+  final Map<String, String> signatures;
+
   /// {@macro warm_summary}
   const _WarmSummary({
     required this.packageName,
@@ -202,6 +257,7 @@ final class _WarmSummary {
     required this.assetCount,
     required this.fingerprint,
     required this.durationMs,
+    this.signatures = const {},
   });
 }
 
@@ -211,6 +267,13 @@ final class _WarmSummary {
 /// Private to the `jetleaf_vm` library, keyed per entry in
 /// [JetleafVM._live] instead of the old single global VM.
 final class _LiveEntry {
+  _LiveEntry() {
+    // A VM can die while parked and complete [commandPortReady] with an
+    // error. With no run waiting, that would surface as an unhandled async
+    // error; this listener marks it handled without consuming it for runs.
+    unawaited(commandPortReady.future.then((_) {}, onError: (_) {}));
+  }
+
   /// Incremental compiler for this entry's stub.
   FrontendServerClient? frontend;
 
@@ -322,6 +385,20 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
 
   /// True while the initial boot or a rewarm owns the cache/VMs.
   bool _warming = false;
+
+  /// Completes whenever [_warming] flips back to false.
+  Completer<void>? _warmGate;
+
+  /// Paths saved while a warm was running, replayed afterwards instead of
+  /// being dropped (the watcher already cleared its own buffer).
+  final Set<String> _pendingChanges = {};
+
+  /// True while the pending-change queue is being drained.
+  bool _changeDrainRunning = false;
+
+  /// Structural signature of production classes from the last warm, used to
+  /// decide between an in-place reload and an isolate reboot.
+  Map<String, String>? _lastSignatures;
 
   /// Completes when initial discovery, cache warming, and eager VM boots are
   /// finished. Control requests wait for this before running entries.
@@ -465,7 +542,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     _watcher = JetleafWatcher(projectRoot: _root, onChanged: _onFilesChanged);
     await _watcher!.start();
 
-    _warming = true;
+    _beginWarm();
     unawaited(_bootSequence());
     return _exitCode.future;
   }
@@ -505,6 +582,10 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   }) async {
     final stopwatch = Stopwatch()..start();
     final packageName = _resolvePackageName(dir);
+    // Snapshot before analysis so a save during the scan invalidates the
+    // cache on the next load instead of being recorded as current.
+    final prodSourceEntries = collectSourceFileEntries(dir);
+    final testSourceEntries = collectSourceFileEntries(dir, forTests: true);
 
     onEvent?.call({
       'type': 'warm_started',
@@ -592,11 +673,14 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       components: prodComponents,
       fingerprint: prodFingerprint,
       forTests: false,
+      fileEntries: prodSourceEntries,
     );
 
-    // 4. Regenerate the test-only AOT registry (production registry is
-    //    untouched — `lib/_jetleaf/test/` carries the full src+test
-    //    component set for the warm test runtime and `jl test` stubs).
+    // 4. Regenerate both AOT registries. The main registry is what a warm
+    //    entry isolate actually dispatches through, so leaving it at the last
+    //    `jl build` output means new classes/methods are invisible to hot
+    //    reload and restart. The test registry carries the full src+test set
+    //    for the warm test runtime and `jl test` stubs.
     try {
       onEvent?.call({
         'type': 'warm_progress',
@@ -607,11 +691,12 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         projectRoot: dir,
         packageName: packageName,
       );
+      await aotWriter.writeAotRegistrar(components: prodComponents, forTests: false);
       await aotWriter.writeAotRegistrar(components: components, forTests: true);
     } catch (e) {
       onEvent?.call({
         'type': 'warm_warning',
-        'message': 'failed to write _jetleaf/test/: $e',
+        'message': 'failed to write _jetleaf registries: $e',
       });
     }
 
@@ -620,6 +705,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       components: components,
       fingerprint: testFingerprint,
       forTests: true,
+      fileEntries: testSourceEntries,
     );
 
     stopwatch.stop();
@@ -632,6 +718,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       assetCount: testSummary.assets.length,
       fingerprint: prodFingerprint,
       durationMs: stopwatch.elapsedMilliseconds,
+      signatures: _structuralSignatures(prodComponents),
     );
 
     onEvent?.call({
@@ -657,13 +744,13 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// **Returns:** the package name, or `unknown` when unreadable.
   static String _resolvePackageName(Directory dir) {
     try {
-      for (final line in File('${dir.path}/pubspec.yaml').readAsLinesSync()) {
+      for (final line in File('${dir.path}/${Constant.PUBSPEC_YAML_FILE_NAME}').readAsLinesSync()) {
         if (line.trimLeft().startsWith('name:')) {
           return line.split(':').last.trim();
         }
       }
     } catch (_) {}
-    return 'unknown';
+    return Constant.UNKNOWN_PACKAGE_NAME;
   }
 
   // ------------------------------------------------------------ boot flow
@@ -687,6 +774,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
 
       _log('Warming cache ...');
       final summary = await _warmProject(_root);
+      _lastSignatures = summary.signatures;
       for (final status in _states.values) {
         status.fingerprint = summary.fingerprint;
       }
@@ -711,7 +799,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       _emit({'type': 'daemon_error', 'error': e.toString()});
       _log('Failed to boot: $e');
     } finally {
-      _warming = false;
+      _endWarm();
       _managerState = _startupError == null ? 'ready' : 'failed';
       _writeManagerFile();
 
@@ -960,6 +1048,19 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         if (live.process == process) live.process = null;
         _log('vm exited for $key ($code)');
 
+        // Nobody will ever answer on a dead VM: fail waiters now instead of
+        // leaving `jl run` hanging until its 10 minute timeout.
+        if (!live.commandPortReady.isCompleted) {
+          live.commandPortReady.completeError(
+            StateError('VM for $key exited before its command server was ready ($code)'),
+          );
+        }
+        if (!live.runtimeReadySignal.isCompleted) {
+          live.runtimeReadySignal.completeError(
+            StateError('VM for $key exited before the Jetleaf runtime was ready ($code)'),
+          );
+        }
+
         if (!_stopping && identical(_live[key], live)) {
           unawaited(() async {
             await _disposeLive(key);
@@ -1207,10 +1308,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   }
 
   /// Sends a command to the resident generated entry stub.
-  Future<bool> _sendEntryCommand(
-    String key,
-    _LiveEntry live,
-    Map<String, Object?> command, {
+  Future<bool> _sendEntryCommand(String key, _LiveEntry live, Map<String, Object?> command, {
     required Duration timeout,
   }) async {
     final port = await live.commandPortReady.future.timeout(timeout);
@@ -1294,8 +1392,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   ///   `run_complete`, `run_error`) for control-channel streaming.
   ///
   /// **Returns:** when the run completes (or fails and is recorded).
-  Future<void> runEntry(
-    String file, {
+  Future<void> runEntry(String file, {
     List<String> args = const [],
     bool? forTests,
     void Function(Map<String, Object?> event)? emit,
@@ -1510,10 +1607,10 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     String? entry,
   }) async {
     final uris = changedUris.isEmpty
-        ? _live.keys
-            .map((k) => _rootUriFor(p.join(_root.path, k)).toString())
-            .toList()
-        : changedUris;
+      ? _live.keys
+        .map((k) => _rootUriFor(p.join(_root.path, k)).toString())
+        .toList()
+      : changedUris;
     final reloaded = <String>[];
     for (final candidate in _live.entries) {
       if (entry != null && entry.isNotEmpty && candidate.key != entry) continue;
@@ -1525,17 +1622,22 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       final frontend = live.frontend;
       final service = live.service;
       if (frontend == null || service == null) continue;
+      // Deleted files are still part of the delta but cannot be compiled;
+      // passing them used to abort the whole batch.
+      final compilable = uris.where(_uriExists).toList();
       try {
-        final compilation = await frontend.compile(uris.map(Uri.parse).toList());
-        final dillOutput = compilation.dillOutput;
-        if (dillOutput == null) continue;
-        frontend.accept();
-        final vmInfo = await service.getVM();
-        final rootLibUri = Uri.file(dillOutput).toString();
-        for (final isolateRef in vmInfo.isolates ?? []) {
-          final id = isolateRef.id;
-          if (id == null) continue;
-          await service.reloadSources(id, pause: false, rootLibUri: rootLibUri);
+        if (compilable.isNotEmpty) {
+          final compilation = await frontend.compile(compilable.map(Uri.parse).toList());
+          final dillOutput = compilation.dillOutput;
+          if (dillOutput == null) continue;
+          frontend.accept();
+          final vmInfo = await service.getVM();
+          final rootLibUri = Uri.file(dillOutput).toString();
+          for (final isolateRef in vmInfo.isolates ?? []) {
+            final id = isolateRef.id;
+            if (id == null) continue;
+            await service.reloadSources(id, pause: false, rootLibUri: rootLibUri);
+          }
         }
         await _notifyEntry(candidate.key, live, {
           'type': 'reload',
@@ -1565,9 +1667,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       final libRoot = p.join(_root.path, 'lib');
       if (p.isWithin(libRoot, path)) {
         final relative = p.relative(path, from: libRoot);
-        result.add(
-          'package:${_resolvePackageName(_root)}/${relative.replaceAll(r'\', '/')}',
-        );
+        result.add('package:${_resolvePackageName(_root)}/${relative.replaceAll(r'\', '/')}');
       }
     }
     return result.toList();
@@ -1579,17 +1679,14 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// `HotReloadCoordinator`, so this does not depend on symbol resolution in
   /// an arbitrary root library. Best-effort: a parked VM without a live
   /// command server is simply logged and skipped.
-  Future<void> _notifyEntry(
-    String key,
-    _LiveEntry live,
-    Map<String, Object?> command,
-  ) async {
+  Future<void> _notifyEntry(String key, _LiveEntry live, Map<String, Object?> command) async {
     try {
       await _sendEntryCommand(
         key,
         live,
         command,
-        timeout: const Duration(seconds: 30),
+        // The reload command now re-runs the runtime scan before returning.
+        timeout: const Duration(minutes: 5),
       );
     } catch (e) {
       _log('reload notification skipped for $key: $e');
@@ -1603,7 +1700,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       if (_stopping || _warming) {
         return ReloadOutcome.failure('manager is busy');
       }
-      _warming = true;
+      _beginWarm();
       try {
         if (req.trigger == ToolingTrigger.fileChange) {
           await _rediscover(log: false);
@@ -1616,7 +1713,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         _writeVmFile();
         return ReloadOutcome(ok: true, entries: reloaded);
       } finally {
-        _warming = false;
+        _endWarm();
       }
     },
   );
@@ -1633,8 +1730,8 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         return ReloadOutcome.failure('manager is busy');
       }
       final keys = _live.keys
-          .where((k) => req.entry == null || req.entry!.isEmpty || k == req.entry)
-          .toList();
+        .where((k) => req.entry == null || req.entry!.isEmpty || k == req.entry)
+        .toList();
       if (keys.isEmpty) {
         return ReloadOutcome.failure('no live entry: ${req.entry ?? ''}');
       }
@@ -1667,18 +1764,71 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     },
   );
 
-  /// Save-time update: re-runs discovery (new files boot lazily on next
-  /// run, deleted files are dropped), rewarms the shared cache, then
-  /// incrementally recompiles + `reloadSources` every idle live VM.
-  /// Busy VMs are skipped with a log line. Ignored while stopping or
-  /// while the initial boot is still warming.
+  /// Marks the start of a warm/cache/VM-owning section.
+  void _beginWarm() {
+    _warming = true;
+    _warmGate ??= Completer<void>();
+  }
+
+  /// Marks the end of a warm section and wakes queued work.
+  void _endWarm() {
+    _warming = false;
+    final gate = _warmGate;
+    _warmGate = null;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
+
+  /// Waits until no warm owns the project.
+  Future<void> _awaitWarm() async {
+    while (_warming && !_stopping) {
+      final gate = _warmGate;
+      if (gate == null) break;
+      await gate.future;
+    }
+  }
+
+  /// True when [path] is generated output that must never re-trigger a warm.
+  bool _isGeneratedPath(String path) {
+    final normalized = p.normalize(path);
+    return normalized.contains('/${Constant.WORKSPACE_DIR_NAME}/') || normalized.contains('/_jetleaf/');
+  }
+
+  /// Save-time update: queues [changedPaths], then replays the queue once the
+  /// current warm finishes. Edits are never dropped, even when they arrive
+  /// during boot or a reload.
   ///
   /// **Parameters:**
   /// - [changedPaths]: absolute paths from the debounce window.
   ///
-  /// **Returns:** when cache, VMs and state are current again.
+  /// **Returns:** when the queue has drained for this caller.
   Future<void> _onFilesChanged(List<String> changedPaths) async {
-    if (_stopping || _warming) return;
+    if (_stopping) return;
+    _pendingChanges.addAll(changedPaths.where((path) => !_isGeneratedPath(path)));
+    await _drainPendingChanges();
+  }
+
+  /// Serializes change processing and drains saved changes in order.
+  Future<void> _drainPendingChanges() async {
+    if (_changeDrainRunning) return;
+    _changeDrainRunning = true;
+    try {
+      while (_pendingChanges.isNotEmpty && !_stopping) {
+        await _awaitWarm();
+        if (_stopping || _pendingChanges.isEmpty) break;
+        final batch = _pendingChanges.toList();
+        _pendingChanges.clear();
+        await _processChangeBatch(batch);
+      }
+    } finally {
+      _changeDrainRunning = false;
+    }
+  }
+
+  /// Rewarms from the changed files, then reloads or reboots the live VMs.
+  ///
+  /// A change that alters class/constructor/method shape cannot be applied by
+  /// a method-body hot reload, so it reboots the isolate from a fresh dill.
+  Future<void> _processChangeBatch(List<String> changedPaths) async {
     final displayPaths = changedPaths
       .map((abs) => p.relative(abs, from: _root.path))
       .toList();
@@ -1688,27 +1838,81 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       'file${displayPaths.length == 1 ? '' : 's'}: '
       '${displayPaths.join(', ')}',
     );
-    final outcome = await handleReloadRequest(
-      ReloadRequest(
-        trigger: ToolingTrigger.fileChange,
-        changedUris: changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
-      ),
-    );
-    if (!outcome.ok) {
-      _log('Rewarm failed: ${outcome.message ?? 'unknown error'}');
+
+    _WarmSummary summary;
+    _beginWarm();
+    try {
+      await _rediscover(log: false);
+      summary = await _warmProject(_root);
+    } catch (e) {
+      _log('Rewarm failed: $e');
+      return;
+    } finally {
+      _endWarm();
+    }
+
+    final structural = _isStructuralChange(summary.signatures);
+    _lastSignatures = summary.signatures;
+
+    // A structural change cannot be applied by a method-body reload, and
+    // rebinding the generated dispatch tables in place is not reliable yet,
+    // so reboot the isolate from a freshly compiled dill.
+    if (structural) {
+      final rebooted = await _rebootLiveEntries();
+      _log(
+        'structural change: rebooted ${rebooted.length} '
+        'vm${rebooted.length == 1 ? '' : 's'}',
+      );
+      for (final identity in rebooted) {
+        _log('  rebooted vm $identity');
+      }
       return;
     }
-    if (outcome.entries.isEmpty) {
+
+    final reloaded = await _reloadLiveEntries(
+      changedUris: changedPaths.map((path) => _rootUriFor(path).toString()).toList(),
+    );
+    if (reloaded.isEmpty) {
       _log('updated, no vms reloaded');
     } else {
       _log(
-        'updated, reloaded ${outcome.entries.length} '
-        'vm${outcome.entries.length == 1 ? '' : 's'}:',
+        'updated, reloaded ${reloaded.length} '
+        'vm${reloaded.length == 1 ? '' : 's'}:',
       );
-      for (final identity in outcome.entries) {
+      for (final identity in reloaded) {
         _log('  reloaded vm $identity');
       }
     }
+  }
+
+  /// True when [next] differs from the previous warm's signatures in any way
+  /// that a body-only reload cannot apply.
+  bool _isStructuralChange(Map<String, String> next) {
+    final previous = _lastSignatures;
+    if (previous == null) return false;
+    if (previous.length != next.length) return true;
+    for (final entry in next.entries) {
+      if (previous[entry.key] != entry.value) return true;
+    }
+    return false;
+  }
+
+  /// Tears down and re-boots every live entry from a freshly compiled dill.
+  ///
+  /// This is the correctness path for structural changes: the new isolate
+  /// re-runs the runtime scan and re-binds the regenerated AOT registry, so
+  /// added/removed/changed definitions cannot survive from the old isolate.
+  Future<List<String>> _rebootLiveEntries() async {
+    final rebooted = <String>[];
+    for (final key in _live.keys.toList()) {
+      if (_stopping) break;
+      await _disposeLive(key);
+      final status = _states[key];
+      if (status != null) status.state = EntryState.warming;
+      await _bootEntry(key);
+      if (_live.containsKey(key)) rebooted.add(key);
+    }
+    return rebooted;
   }
 
   // ------------------------------------------------------ control channel
@@ -2113,6 +2317,17 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   ///
   /// **Returns:** the invalidation URI for incremental compiles.
   Uri _rootUriForFile(File file) => _rootUriFor(file.absolute.path);
+
+  /// True when the path behind [uri] still exists on disk.
+  ///
+  /// Reload batches include deleted files; compiling them would fail the
+  /// whole compile. `org-dartlang-root:///<abs>` parses with a doubled
+  /// leading slash, so the path is collapsed before the existence check.
+  bool _uriExists(String uri) {
+    final path = Uri.tryParse(uri)?.path;
+    if (path == null || path.isEmpty) return true;
+    return File(path.replaceFirst(RegExp(r'^/+'), '/')).existsSync();
+  }
 
   /// Emits [event] as a JSON line in `--machine` mode and always
   /// forwards it to [onEvent] subscribers (control streaming included).

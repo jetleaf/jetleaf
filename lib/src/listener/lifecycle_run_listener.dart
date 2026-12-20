@@ -54,6 +54,7 @@ import 'run_listener.dart';
 /// {@endtemplate}
 final class LifecycleRunListener implements ApplicationRunListener {
   final Log _logger = LogFactory.getLog(LifecycleRunListener);
+
   /// A collection of methods annotated with [OnContextLoaded].
   ///
   /// These methods are invoked after the Jetleaf [ConfigurableApplicationContext]

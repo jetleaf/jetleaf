@@ -14,31 +14,91 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../mapping/column_metadata.dart';
-import '../sql_type_mapper.dart';
+import '../base/sql_type_mapper.dart';
 
 /// {@template jetleaf_sqlite_type_mapper}
 /// SQLite implementation of [SqlTypeMapper] based on SQLite type affinities.
+///
+/// SQLite stores values in a small set of storage classes (NULL, INTEGER,
+/// REAL, TEXT, BLOB) and applies type affinity to declared column types
+/// rather than enforcing a strict type. This mapper therefore collapses many
+/// Dart types onto a few declared types and lets the values themselves carry
+/// the richer type.
+///
+/// [SqlTypeMapper] maps Dart field types and `ColumnMetadata` descriptors to
+/// SQL DDL column types. This subclass overrides only the type names where
+/// SQLite differs from the base defaults.
+///
+/// ### Type mapping
+/// | Dart type | SQLite column type |
+/// | --- | --- |
+/// | `String` | `TEXT` (the length is ignored) |
+/// | `int` | `INTEGER` |
+/// | `bool` | `INTEGER` |
+/// | `double` / `num` | `REAL` |
+/// | `DateTime` | `TEXT` |
+/// | `List` / `Map` / `Set` | `TEXT` |
+/// | Unmapped types | `TEXT` |
+/// | Auto-increment `@Id` | `INTEGER PRIMARY KEY AUTOINCREMENT` |
+///
+/// ### Notes
+/// Because `bool`, `DateTime` and collections all become `TEXT` or
+/// `INTEGER`, the converter registry is what restores the Dart type on read.
+///
+/// ### See Also
+/// - [SqlTypeMapper]
+/// - `SqliteDialect`
 /// {@endtemplate}
 final class SqliteTypeMapper extends SqlTypeMapper {
+  /// {@template jetleaf_sqlite_type_mapper_class}
   /// Reflective [Class] handle for [SqliteTypeMapper].
+  ///
+  /// [Class] is JetLeaf's runtime type descriptor. The handle records the
+  /// represented type and the `PackageNames.DATA` package marker so the pod
+  /// and class-scanning infrastructure can identify and register this mapper
+  /// reflectively. The mapper never reads it.
+  ///
+  /// ### Notes
+  /// - The first constructor argument is `null`, which lets [Class] fall back
+  ///   to the current protection domain.
+  /// - It is a `static final` singleton shared by every [SqliteTypeMapper]
+  ///   instance.
+  /// {@endtemplate}
   static final Class<SqliteTypeMapper> CLASS = Class<SqliteTypeMapper>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_sqlite_type_mapper}
+  /// {@template jetleaf_sqlite_type_mapper_constructor}
+  /// Creates a SQLite type mapper.
+  ///
+  /// ### Parameters
+  /// - `converters`: an optional `TypeConverterRegistry` used to convert
+  ///   values between entity attributes and column values. When omitted, the
+  ///   shared default registry is used.
+  ///
+  /// ### Returns
+  /// A [SqliteTypeMapper] ready to be returned by `SqliteDialect.getTypeMapper`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final mapper = SqliteTypeMapper();
+  /// final columnType = mapper.getColumnType(column);
+  /// ```
+  /// {@endtemplate}
   SqliteTypeMapper([super.converters]);
 
   @override
-  String getColumnType(ColumnMetadata column) {
-    final type = column.getFieldType();
+  String getStringType(int? length) => 'TEXT';
 
-    if (type == String) return 'TEXT';
-    if (type == int || column.isVersion()) return 'INTEGER';
-    if (type == double || type == num) return 'REAL';
-    if (type == bool) return 'INTEGER';
-    if (type == DateTime) return 'TEXT';
+  @override
+  String getIntegerType() => 'INTEGER';
 
-    return 'TEXT';
-  }
+  @override
+  String getBooleanType() => 'INTEGER';
+
+  @override
+  String getJsonType() => 'TEXT';
+
+  @override
+  String getDefaultType() => 'TEXT';
 
   @override
   String getAutoIncrementColumnType() => 'INTEGER PRIMARY KEY AUTOINCREMENT';

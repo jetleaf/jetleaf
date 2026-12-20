@@ -110,7 +110,7 @@ void main() {
       );
 
       final rendered = dialect.renderQuery(criteria);
-      expect(rendered.getSql(), contains('"last_name" IN (NULL)'));
+      expect(rendered.getSql(), contains('1 = 0'));
       expect(rendered.getParameters(), isEmpty);
     });
 

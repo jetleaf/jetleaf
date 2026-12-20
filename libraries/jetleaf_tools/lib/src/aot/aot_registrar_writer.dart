@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../cache/jetleaf_paths.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'aot_annotation_registry_writer.dart';
+import 'aot_sdk_type_registry_writer.dart';
 import 'aot_constructor_registry_writer.dart';
 import 'aot_field_registry_writer.dart';
 import 'aot_method_registry_writer.dart';
@@ -34,6 +34,7 @@ import 'aot_type_registry_writer.dart';
 /// lib/_jetleaf/
 /// ├── registry.g.dart                    <-- Master library file (orchestrator & SPI)
 /// ├── registry_annotations.g.dart       <-- Annotation instance deserializer & factory
+/// ├── registry_sdk_types.g.dart         <-- Dart SDK throwable hierarchy metadata
 /// ├── <current_package>/
 /// │   ├── registry_pods.g.dart          <-- Direct IoC pod definitions & suppliers
 /// │   ├── registry_types.g.dart         <-- Class type tokens & qualified name mapping
@@ -59,9 +60,10 @@ import 'aot_type_registry_writer.dart';
 /// [_initAotRuntime()]                             [Register Pods]
 ///        │                                                 │
 ///        ├─► Register Types (Tokens & Names)               ├─► Register Pod Definitions
-///        ├─► Register Constructors (Tear-offs & Closures)  ├─► Bind Instance Suppliers
-///        ├─► Register Field Getters/Setters                ├─► Wire Init Hooks (@PostConstruct)
-///        ├─► Register Method Invokers                      └─► Wire Destroy Hooks (@PreDestroy)
+///        ├─► Register SDK Throwable Hierarchies           ├─► Bind Instance Suppliers
+///        ├─► Register Constructors (Tear-offs & Closures)  ├─► Wire Init Hooks (@PostConstruct)
+///        ├─► Register Field Getters/Setters                └─► Wire Destroy Hooks (@PreDestroy)
+///        ├─► Register Method Invokers
 ///        └─► Register Annotation Factories
 /// ```
 ///
@@ -92,6 +94,9 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
   /// Specialized sub-writer for registering runtime class type tokens.
   final AotTypeRegistryWriter _typeWriter;
 
+  /// Specialized sub-writer for registering Dart SDK throwable hierarchies.
+  final AotSdkTypeRegistryWriter _sdkTypeWriter;
+
   /// Specialized sub-writer for registering constructor factories.
   final AotConstructorRegistryWriter _constructorWriter;
 
@@ -110,11 +115,29 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     required this.packageName,
     this._podWriter = const AotPodRegistryWriter(),
     this._typeWriter = const AotTypeRegistryWriter(),
+    this._sdkTypeWriter = const AotSdkTypeRegistryWriter(),
     this._constructorWriter = const AotConstructorRegistryWriter(),
     this._fieldWriter = const AotFieldRegistryWriter(),
     this._methodWriter = const AotMethodRegistryWriter(),
     this._annotationWriter = const AotAnnotationRegistryWriter(),
   });
+
+  /// Whether [libraryUri] belongs to generated registry output that must not
+  /// be registered as an application component.
+  ///
+  /// Everything under `lib/_jetleaf/` is excluded except generated data
+  /// repository implementations: those are ordinary pods that must be
+  /// registered so they can be injected by their contract type.
+  bool _isExcludedGeneratedRegistry(String libraryUri) {
+    if (!libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
+      return false;
+    }
+    return !libraryUri.contains(
+      '/${Constant.JETLEAF_GENERATED_DIR_NAME}/'
+      '${Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME}/'
+      '${Constant.DATA_PROXY_DIR_NAME}/',
+    );
+  }
 
   /// Generates the complete modular AOT registry files under `lib/_jetleaf/` from [components].
   ///
@@ -125,6 +148,8 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
   /// 3. **Package Partitioning**: Segregates components by their originating package name.
   /// 4. **Sub-Registry Generation**: Invokes [_podWriter], [_typeWriter], [_constructorWriter],
   ///    [_fieldWriter], [_methodWriter], and [_annotationWriter] to output package-scoped `part` files.
+  ///    Also invokes [_sdkTypeWriter] to emit the shared SDK throwable hierarchy part and its
+  ///    required SDK library imports.
   /// 5. **Master File Assembly**: Emits the master registry under
   ///    `lib/_jetleaf/main/registry.g.dart` (or `lib/_jetleaf/test/registry.g.dart`
   ///    for `[forTests]`), exposing the runtime registration entry point and
@@ -162,7 +187,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
           !_testFileUsesAotRegistry(libraryUri, testFileUsesRegistryCache)) {
         continue;
       }
-      if (libraryUri.isNotEmpty && !libraryUri.startsWith('dart:') && !libraryUri.startsWith('package:synthetic') && !libraryUri.endsWith('.g.dart') && !libraryUri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/')) {
+      if (libraryUri.isNotEmpty && !libraryUri.startsWith(Constant.DART_URI_PREFIX) && !libraryUri.startsWith(Constant.SYNTHETIC_PACKAGE) && !libraryUri.endsWith(Constant.GENERATED_FILE_EXTENSION) && !_isExcludedGeneratedRegistry(libraryUri)) {
         if (!libraryAliases.containsKey(libraryUri)) {
           libraryAliases[libraryUri] = 'p${libraryAliases.length}';
         }
@@ -187,14 +212,14 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
         final dartFiles = libDir
           .listSync(recursive: true)
           .whereType<File>()
-          .where((f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart') && !f.path.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/'));
+          .where((f) => f.path.endsWith(Constant.DART_FILE_EXTENSION) && !f.path.endsWith(Constant.GENERATED_FILE_EXTENSION) && !f.path.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/'));
         for (final file in dartFiles) {
           try {
             final content = file.readAsStringSync();
             final importMatches = RegExp(r"""^\s*import\s+['"](package:[^'"]+)['"]""", multiLine: true).allMatches(content);
             for (final m in importMatches) {
               final uri = m.group(1);
-              if (uri != null && !uri.endsWith('.g.dart') && !uri.contains('/src/') && !uri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/') && !libraryAliases.containsKey(uri)) {
+              if (uri != null && !uri.endsWith(Constant.GENERATED_FILE_EXTENSION) && !uri.contains('/src/') && !uri.contains('/${Constant.JETLEAF_GENERATED_DIR_NAME}/') && !libraryAliases.containsKey(uri)) {
                 libraryAliases[uri] = 'p${libraryAliases.length}';
               }
             }
@@ -350,11 +375,21 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     final annotationFn = await _annotationWriter.write(generatedRootDir: generatedRootDir);
     partPaths.add(Constant.REGISTRY_ANNOTATIONS_FILE_NAME);
 
+    final sdkResult = await _sdkTypeWriter.write(generatedRootDir: generatedRootDir);
+    if (sdkResult != null) {
+      partPaths.add(sdkResult.partPath);
+    }
+
     // 3. Write master library file `lib/_jetleaf/<main|test>/registry.g.dart`
     final buffer = StringBuffer();
     writeGeneratedHeader(buffer, 'AOT Master Registry for [$packageName]');
     for (final imp in baseImports) {
       buffer.writeln(imp);
+    }
+    if (sdkResult != null) {
+      for (final imp in sdkResult.importLines) {
+        buffer.writeln(imp);
+      }
     }
     for (final entry in libraryAliases.entries) {
       buffer.writeln("import '${entry.key}' as ${entry.value};");
@@ -374,24 +409,37 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
       : Constant.RELOAD_GENERATED_ARTIFACTS_FN_NAME;
     buffer.writeln('bool _runtimeInitialized = false;');
     buffer.writeln();
+    buffer.writeln('/// Whether [profiles] is satisfied by [activeProfiles].');
+    buffer.writeln('///');
+    buffer.writeln('/// An empty profile list always matches. Otherwise at least one profile');
+    buffer.writeln('/// must be active; [negate] inverts the result (`@Profile(negate: true)`).');
+    buffer.writeln('bool _matchesProfile(Set<String> activeProfiles, List<String> profiles, bool negate) {');
+    buffer.writeln('  if (profiles.isEmpty) return true;');
+    buffer.writeln('  final matches = profiles.any(activeProfiles.contains);');
+    buffer.writeln('  return negate ? !matches : matches;');
+    buffer.writeln('}');
+    buffer.writeln();
     buffer.writeln('/// Registers generated declarations, members, and pods into [factory].');
     buffer.writeln('/// Pure Dart closures — zero runtime reflection.');
-    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool force = false]) async {');
+    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool force = false, Set<String> activeProfiles = const {}]) async {');
     buffer.writeln('  _initRuntime(force);');
     buffer.writeln('  if (factory == null) return;');
     for (final fn in podFns) {
-      buffer.writeln('  await $fn(factory);');
+      buffer.writeln('  await $fn(factory, activeProfiles);');
     }
     buffer.writeln('}');
     buffer.writeln();
     buffer.writeln('/// Re-binds [MaterializedLibrary] dispatch tables and pod definitions after a Hot Reload.');
-    buffer.writeln('Future<void> $reloadName([DefaultListablePodFactory? factory]) =>');
-    buffer.writeln('    $registrarName(factory, true);');
+    buffer.writeln('Future<void> $reloadName([DefaultListablePodFactory? factory, Set<String> activeProfiles = const {}]) =>');
+    buffer.writeln('    $registrarName(factory, true, activeProfiles);');
     buffer.writeln();
     buffer.writeln('/// Registers runtime hints and constructors.');
     buffer.writeln('void _initRuntime([bool force = false]) {');
     buffer.writeln('  if (_runtimeInitialized && !force) return;');
     buffer.writeln('  _runtimeInitialized = true;');
+    if (sdkResult != null) {
+      buffer.writeln('  ${sdkResult.functionName}();');
+    }
     for (final fn in typeFns) {
       buffer.writeln('  $fn();');
     }
@@ -413,7 +461,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     buffer.writeln('  Future<void> configure(ApplicationContext context) async {');
     buffer.writeln('    final podFactory = context.getPodFactory();');
     buffer.writeln('    if (podFactory is DefaultListablePodFactory) {');
-    buffer.writeln('      await $registrarName(podFactory);');
+    buffer.writeln('      await $registrarName(podFactory, false, context.getEnvironment().getActiveProfiles().toSet());');
     buffer.writeln('    }');
     buffer.writeln('  }');
     buffer.writeln();
@@ -434,19 +482,7 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     final facadeName = forTests ? 'test.dart' : 'main.dart';
     final facadeFile = File('${facadeDir.path}/$facadeName');
     await facadeFile.writeAsString('''
-// ---------------------------------------------------------------------------
-// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
-//
-// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
-//
-// This source file is part of the Jetleaf Framework and is protected
-// under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the Jetleaf license.
-//
-// For licensing terms, see the LICENSE file in the root of this project.
-// ---------------------------------------------------------------------------
-//
-// 🔧 Powered by Hapnium — the Dart backend engine 🍃
+${Constant.getHeader()}
 
 /// Jetleaf ${forTests ? 'test' : 'production'} artifact registry exports.
 ///
@@ -520,8 +556,8 @@ Future<Object?> _resolveConfigValue<T>(PodFactory factory, String expression, Cl
   /// - `'package:jetleaf_core/core.dart'` -> `'jetleaf_core'`
   /// - `'file:///some/path/file.dart'` -> [fallbackPackageName]
   String _extractPackageName(String libraryUri, String fallbackPackageName) {
-    if (libraryUri.startsWith('package:')) {
-      final withoutScheme = libraryUri.substring('package:'.length);
+    if (libraryUri.startsWith(Constant.PACKAGE_URI_PREFIX)) {
+      final withoutScheme = libraryUri.substring(Constant.PACKAGE_URI_PREFIX.length);
       final slashIndex = withoutScheme.indexOf('/');
       if (slashIndex > 0) {
         return withoutScheme.substring(0, slashIndex);
@@ -562,8 +598,8 @@ Future<Object?> _resolveConfigValue<T>(PodFactory factory, String expression, Cl
       for (final match in importPattern.allMatches(content)) {
         final rawImport = match.group(1);
         if (rawImport == null ||
-            rawImport.startsWith('dart:') ||
-            rawImport.startsWith('package:')) {
+            rawImport.startsWith(Constant.DART_URI_PREFIX) ||
+            rawImport.startsWith(Constant.PACKAGE_URI_PREFIX)) {
           continue;
         }
         final resolvedUri = Uri.parse(fileUri).resolve(rawImport).toString();

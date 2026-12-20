@@ -63,31 +63,29 @@ class JetleafException extends RuntimeException {
 /// {@endtemplate}
 class MissingAotRegistrarException extends RuntimeException {
   /// {@macro missing_aot_registrar_exception}
-  MissingAotRegistrarException([String? message])
-      : super(
-          message ??
-              'No AOT registrar was provided for this production or AOT build.\n\n'
-              'In development mode, Jetleaf automatically generates and binds the AOT registrar. '
-              'In production or AOT-compiled builds (e.g. `dart compile exe`, `dart.vm.product=true`), '
-              'dynamic source scanning is disabled, so you must:\n'
-              '  1. Build the application artifacts:\n'
-              '       jl build\n'
-              '  2. Import the generated registry and pass `registerGeneratedArtifacts` at startup:\n\n'
-              '     Using `JetleafApplication.run`:\n'
-              '       import \'package:my_app/_jetleaf/main.dart\';\n\n'
-              '       Future<void> main(List<String> args) async {\n'
-              '         await JetleafApplication.run(\n'
-              '           MyApplication,\n'
-              '           args,\n'
-              '           aotRegistrar: registerGeneratedArtifacts,\n'
-              '         );\n'
-              '       }\n\n'
-              '     Or using `JetleafApplication` directly:\n'
-              '       import \'package:my_app/_jetleaf/main.dart\';\n\n'
-              '       Future<void> main(List<String> args) async {\n'
-              '         final app = JetleafApplication(MyApplication);\n'
-              '         app.setAotRegistrar(registerGeneratedArtifacts);\n'
-              '         await app.create(args);\n'
-              '       }',
-        );
+  MissingAotRegistrarException([String? message]) : super(message ??
+    'No AOT registrar was provided for this production or AOT build.\n\n'
+    'In development mode, Jetleaf automatically generates and binds the AOT registrar. '
+    'In production or AOT-compiled builds (e.g. `dart compile exe`, `dart.vm.product=true`), '
+    'dynamic source scanning is disabled, so you must:\n'
+    '  1. Build the application artifacts:\n'
+    '       jl build\n'
+    '  2. Import the generated registry and pass `registerGeneratedArtifacts` at startup:\n\n'
+    '     Using `JetleafApplication.run`:\n'
+    '       import \'package:my_app/_jetleaf/main.dart\';\n\n'
+    '       Future<void> main(List<String> args) async {\n'
+    '         await JetleafApplication.run(\n'
+    '           MyApplication,\n'
+    '           args,\n'
+    '           aotRegistrar: registerGeneratedArtifacts,\n'
+    '         );\n'
+    '       }\n\n'
+    '     Or using `JetleafApplication` directly:\n'
+    '       import \'package:my_app/_jetleaf/main.dart\';\n\n'
+    '       Future<void> main(List<String> args) async {\n'
+    '         final app = JetleafApplication(MyApplication);\n'
+    '         app.setAotRegistrar(registerGeneratedArtifacts);\n'
+    '         await app.create(args);\n'
+    '       }',
+  );
 }

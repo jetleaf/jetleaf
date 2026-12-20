@@ -28,7 +28,14 @@
 /// ```
 library;
 
-export 'src/dialect/database_dialect.dart';
-export 'src/dialect/sql_dialect.dart';
-export 'src/dialect/sql_type_mapper.dart';
-export 'src/migration/migration.dart';
+export 'src/dialect/base/database_dialect.dart';
+export 'src/dialect/base/sql_dialect.dart';
+export 'src/dialect/base/sql_type_mapper.dart';
+export 'src/dialect/sql/abstract_sql_dialect.dart';
+export 'src/dialect/sql/join.dart';
+export 'src/dialect/sql/join_plan.dart';
+export 'src/dialect/sql/sql_ddl_support.dart';
+export 'src/dialect/sql/sql_dml_support.dart';
+export 'src/dialect/sql/sql_query_rendering.dart';
+export 'src/dialect/sql/sql_render_context.dart';
+export 'src/migration/core/migration.dart';

@@ -116,8 +116,7 @@ class HttpClientConfig {
   late int timeoutMs;
 
   @Pod()
-  HttpClient httpClient() =>
-      HttpClient()..connectionTimeout = Duration(milliseconds: timeoutMs);
+  HttpClient httpClient() => HttpClient()..connectionTimeout = Duration(milliseconds: timeoutMs);
 }
 ```
 
@@ -249,9 +248,7 @@ class AppConfig {
     @Value('#{database.url}') String url,
     @Value('#{database.username}') String username,
     @Value('#{database.password}') String password,
-  ) {
-    return DataSource(url: url, username: username, password: password);
-  }
+  ) => DataSource(url: url, username: username, password: password);
 
   @Pod(value: 'createHttpClient')
   HttpClient httpClient() => HttpClient();

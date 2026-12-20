@@ -164,6 +164,14 @@ import 'registrar.dart';
 /// - [RuntimeScannerConfiguration]
 /// - [RuntimeScannerSummary]
 /// - [Runtime]
+/// Clears the in-isolate declaration caches so the next [runScan] rebuilds
+/// them from the current cache/registry instead of merging into stale state.
+///
+/// Used by the generated `jl dev` entry stubs after a hot reload: without it,
+/// removed classes stay registered forever and modified ones keep old
+/// metadata alongside the new.
+void resetRuntimeDeclarations() => Runtime.cleanup();
+
 Future<RuntimeScannerSummary> runScan({
   Directory? source,
   RuntimeScannerConfiguration? config,

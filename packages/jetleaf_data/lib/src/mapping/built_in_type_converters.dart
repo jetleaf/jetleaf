@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../exception/data_access_exception.dart';
+import '../exception/mapping_exception.dart';
 import 'type_converter.dart';
 
 /// {@template jetleaf_bool_converter}

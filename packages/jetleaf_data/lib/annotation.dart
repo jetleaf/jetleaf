@@ -25,6 +25,7 @@
 /// - **Querying**: `@Query`, `@Modifying`, `@Param`
 /// - **Transactions**: `@Transactional`, `Propagation`, `Isolation`
 /// - **Repository Stereotype**: `@Repository` (re-exported from `jetleaf_core`)
+/// - **Schema Migrations**: `@SchemaMigration`
 ///
 /// ### Usage Example
 /// ```dart
@@ -54,4 +55,5 @@ export 'src/annotation/id.dart';
 export 'src/annotation/index.dart';
 export 'src/annotation/query.dart';
 export 'src/annotation/relationships.dart';
+export 'src/annotation/schema_migration.dart';
 export 'src/annotation/transactional.dart';

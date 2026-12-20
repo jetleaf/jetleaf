@@ -108,14 +108,14 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
     final scanRoots = resolveEffectiveComponentScanRoots(components);
     await for (final entity in libDir.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
-      if (!entity.path.endsWith('.dart')) continue;
+      if (!entity.path.endsWith(Constant.DART_FILE_EXTENSION)) continue;
       final relPath = p.relative(entity.path, from: libDir.path);
-      if (relPath.startsWith('_jetleaf${p.separator}proxies${p.separator}') ||
-          relPath.startsWith('_jetleaf${p.separator}main${p.separator}') ||
-          relPath.startsWith('_jetleaf${p.separator}test${p.separator}')) {
+      if (relPath.startsWith('${Constant.JETLEAF_GENERATED_DIR_NAME}${p.separator}${Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME}${p.separator}') ||
+          relPath.startsWith('${Constant.JETLEAF_GENERATED_DIR_NAME}${p.separator}${Constant.MAIN_DIR_NAME}${p.separator}') ||
+          relPath.startsWith('${Constant.JETLEAF_GENERATED_DIR_NAME}${p.separator}${Constant.TEST_DIR_NAME}${p.separator}')) {
         continue;
       }
-      if (relPath.endsWith('.g.dart') || relPath.endsWith('.freezed.dart')) {
+      if (relPath.endsWith(Constant.GENERATED_FILE_EXTENSION) || relPath.endsWith(Constant.FREEZED_FILE_EXTENSION)) {
         continue;
       }
 
@@ -152,7 +152,7 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
         // proxy with the class name or they clobber each other silently.
         final className = decl.namePart.typeName.lexeme;
         final classSnake = _toSnakeCase(className);
-        final base = relPath.replaceAll('.dart', '');
+        final base = relPath.replaceAll(Constant.DART_FILE_EXTENSION, '');
         final proxyPath = p.join(proxyDir.path, '${base}_$classSnake.proxy.dart');
         final proxySource = _buildProxySource(
           className: decl.namePart.typeName.lexeme,
@@ -350,7 +350,7 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
     final source = directive.toSource();
     final uriString = directive.uri;
     final value = uriString.stringValue ?? '';
-    if (value.startsWith('package:') || value.startsWith('dart:')) {
+    if (value.startsWith(Constant.PACKAGE_URI_PREFIX) || value.startsWith(Constant.DART_URI_PREFIX)) {
       return source;
     }
     final relative = p.posix.normalize(p.join(originDir, value));

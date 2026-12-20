@@ -237,8 +237,7 @@ final class MoneyConverter extends BaseTypeConverter {
   Object? toColumn(Object? value) => value is Money ? value.cents : value;
 
   @override
-  Object? fromColumn(Object? value, Type attributeType) =>
-      value is int ? Money.fromCents(value) : value;
+  Object? fromColumn(Object? value, Type attributeType) => value is int ? Money.fromCents(value) : value;
 }
 ```
 

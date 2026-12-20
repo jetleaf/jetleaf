@@ -114,7 +114,7 @@ abstract class AbstractFileLocatorUtility extends AbstractFileUtility {
   /// - [packageName] — Optional package name used for advanced internal filters.
   Future<void> _scanDirectoryForDartFiles(Directory dir, LocatedFiles located, Set<String> filesToScan, Set<String> filesToExclude, [String packageName = "", Directory? pkgRoot]) async {
     await for (final entity in dir.list(recursive: true, followLinks: false)) {
-      if (entity is File && entity.path.endsWith('.dart')) {
+      if (entity is File && entity.path.endsWith(Constant.DART_FILE_EXTENSION)) {
         final normalizedPath = p.normalize(entity.absolute.path);
 
         // Skip .dart_tool and build directories
@@ -363,7 +363,7 @@ abstract class AbstractFileLocatorUtility extends AbstractFileUtility {
   /// Returns a `Set<String>` containing only dependency identifiers.
   /// {@endtemplate}
   Future<Set<String>> extractPubspecDependencyKeys(Directory packageRoot) async {
-    final pubspecFile = File('${packageRoot.path}/pubspec.yaml');
+    final pubspecFile = File('${packageRoot.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
 
     if (!await pubspecFile.exists()) return {};
 
@@ -504,7 +504,7 @@ abstract class AbstractFileLocatorUtility extends AbstractFileUtility {
 
     // 1. Find non-Dart files in the current project directory
     await for (final entity in projectDir.list(recursive: true, followLinks: false)) {
-      if (entity is File && !entity.path.endsWith('.dart')) {
+      if (entity is File && !entity.path.endsWith(Constant.DART_FILE_EXTENSION)) {
         if (shouldIncludeFile(entity.absolute.path)) {
           nonDartFiles.add(entity);
         }
@@ -522,7 +522,7 @@ abstract class AbstractFileLocatorUtility extends AbstractFileUtility {
 
         if (includePackage && !excludePackage && await packageRoot.exists()) {
           await for (final entity in packageRoot.list(recursive: true, followLinks: false)) {
-            if (entity is File && !entity.path.endsWith('.dart')) {
+            if (entity is File && !entity.path.endsWith(Constant.DART_FILE_EXTENSION)) {
               if (shouldIncludeFile(entity.absolute.path)) {
                 nonDartFiles.add(entity);
               }

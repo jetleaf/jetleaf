@@ -4,17 +4,38 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart' as ast;
 import 'package:path/path.dart' as p;
 
-import 'package:jetleaf_core/declaration.dart';
 import 'discovered_files.dart';
+import 'package:jetleaf_core/lang.dart';
 
+/// {@template jetleaf_tools_parsed_unit}
+/// One analyzed library unit plus the source context needed to build
+/// declarations from it.
+///
+/// Produced in the first pass of [DeclarationBuilder.build]: the file is
+/// parsed once, its package URI is resolved (following `part of` to the owning
+/// library), and its imports are indexed for later link resolution.
+/// {@endtemplate}
 class _ParsedUnit {
+  /// The source file.
   final File file;
+
+  /// Name of the package that owns [file].
   final String packageName;
+
+  /// Canonical `package:` URI of the library, or a `file:` URI when the file
+  /// lies outside a package's `lib/` directory.
   final String uri;
+
+  /// Source lines, used to compute declaration line numbers.
   final List<String> lines;
+
+  /// Parsed AST of [file].
   final ast.CompilationUnit unit;
+
+  /// Import URIs referenced by [unit], normalized to package or file URIs.
   final Set<String> imports;
 
+  /// {@macro jetleaf_tools_parsed_unit}
   const _ParsedUnit({
     required this.file,
     required this.packageName,
@@ -25,13 +46,32 @@ class _ParsedUnit {
   });
 }
 
+/// {@template jetleaf_tools_pending_annotation}
+/// An annotation whose arguments were captured syntactically and whose
+/// metadata is resolved in the final pass.
+///
+/// Annotations are built before all classes are known, so constructor
+/// parameter names, field types and defaults cannot be resolved yet. Instances
+/// are queued in [DeclarationBuilder._pendingAnnotations] and completed by
+/// `_resolveAnnotations`.
+/// {@endtemplate}
 class _PendingAnnotation {
+  /// The partially built annotation declaration.
   final StandardAnnotationDeclaration declaration;
+
+  /// Simple annotation class name, for example `Query`.
   final String name;
+
+  /// Named constructor used at the annotation site, or an empty string.
   final String constructorName;
+
+  /// Positional arguments, evaluated from the AST in source order.
   final List<dynamic> positionalArgs;
+
+  /// Named arguments, keyed by their source names.
   final Map<String, dynamic> namedArgs;
 
+  /// {@macro jetleaf_tools_pending_annotation}
   const _PendingAnnotation({
     required this.declaration,
     required this.name,
@@ -41,11 +81,26 @@ class _PendingAnnotation {
   });
 }
 
+/// {@template jetleaf_tools_pending_super_param}
+/// A `super.name` constructor parameter whose type and default value must be
+/// copied from the superclass constructor or field.
+///
+/// Dart allows `super(name)`, which has no declared type at the use site. The
+/// information lives in the superclass hierarchy, which is only fully indexed
+/// after all units are built, so the parameter is queued and resolved by
+/// `_resolveSuperParameters`.
+/// {@endtemplate}
 class _PendingSuperParam {
+  /// The parameter declaration to complete.
   final StandardParameterDeclaration parameter;
+
+  /// Name of the class declaring the constructor that uses `super.name`.
   final String className;
+
+  /// Name of the forwarded parameter.
   final String paramName;
 
+  /// {@macro jetleaf_tools_pending_super_param}
   const _PendingSuperParam({
     required this.parameter,
     required this.className,
@@ -53,23 +108,73 @@ class _PendingSuperParam {
   });
 }
 
-/// Builds declarations from discovered files using the analyzer.
+/// {@template jetleaf_tools_declaration_builder}
+/// Builds Jetleaf declarations from discovered Dart files using the analyzer.
 ///
-/// Returns [ClassDeclaration] objects directly — no intermediate
-/// representation needed.
+/// The builder is a three-pass pipeline over [DiscoveredFiles]:
+///
+/// 1. **Parse and index** — every analyzable file is parsed; package URIs,
+///    imports, top-level constants and class-static constants are indexed.
+/// 2. **Build declarations** — classes, mixins and enums become
+///    [ClassDeclaration]s with constructors, fields, methods, annotations and
+///    supertype links.
+/// 3. **Resolve** — pending `super` parameters, link targets and annotation
+///    metadata are completed once every declaration is known.
+///
+/// The result is a list of [ClassDeclaration]s directly; no intermediate
+/// representation is exposed. Files that cannot be parsed are skipped rather
+/// than failing the build.
+/// {@endtemplate}
 final class DeclarationBuilder {
+  /// Top-level `const`/`final` initializers, keyed by variable name.
+  ///
+  /// Used by `_evalAstExpression` to evaluate annotation arguments that
+  /// reference constants.
   final Map<String, ast.Expression> _topLevelConsts = {};
+
+  /// Static class constants, keyed by `ClassName.member`.
   final Map<String, ast.Expression> _classStaticConsts = {};
+
+  /// Annotations waiting for constructor and field metadata resolution.
   final List<_PendingAnnotation> _pendingAnnotations = [];
+
+  /// `super` parameters waiting for their superclass declaration.
   final List<_PendingSuperParam> _pendingSuperParams = [];
+
+  /// Every link created during a build, resolved in one pass.
   final List<StandardLinkDeclaration> _allLinks = [];
+
+  /// Constant names currently being evaluated, guarded against cycles.
   final Set<String> _evaluatingConsts = {};
+
+  /// Class whose body is currently being built, used to resolve unqualified
+  /// static constants.
   String? _currentClassName;
+
+  /// URI of the unit currently being built.
   String? _currentUri;
+
+  /// Origin unit of each registered link, keyed by identity.
   final Map<StandardLinkDeclaration, String> _linkOriginUri = Map.identity();
+
+  /// Import URIs per unit URI, used to resolve links to imported classes.
   final Map<String, Set<String>> _importsByUri = {};
 
-  /// Builds class declarations from discovered files.
+  /// Builds class declarations from [files] in [packageName].
+  ///
+  /// Clears all per-build state, then runs the three passes described on
+  /// [DeclarationBuilder]:
+  ///
+  /// 1. parse every analyzable file and index package URIs, imports and
+  ///    constants;
+  /// 2. build declarations for classes, mixins and enums;
+  /// 3. resolve queued `super` parameters, links and annotation metadata.
+  ///
+  /// [files] supplies the analyzable sources and package metadata;
+  /// [packageName] is the fallback owner when a file has no package mapping.
+  ///
+  /// A file that cannot be read or parsed is skipped without failing the
+  /// build. Returns every declaration that was built.
   Future<List<ClassDeclaration>> build({required DiscoveredFiles files, required String packageName}) async {
     _topLevelConsts.clear();
     _classStaticConsts.clear();
@@ -83,12 +188,16 @@ final class DeclarationBuilder {
 
     final parsedUnits = <_ParsedUnit>[];
 
+    // Generated data repository implementations are normally excluded as
+    // generated output, but they must be part of the declarations so the pod
+    // and type registries can wire them.
+    final sourceFiles = <File>{...files.getAnalyzableDartFiles()};
+    sourceFiles.addAll(files.getGeneratedDataProxyFiles());
+
     // Pass 1: Parse AST units and index static/top-level constant declarations
-    for (final file in files.getAnalyzableDartFiles()) {
+    for (final file in sourceFiles) {
       try {
-        final owner = files.packageNames[file.path] ??
-            files.packageNames[file.absolute.path] ??
-            packageName;
+        final owner = files.packageNames[file.path] ?? files.packageNames[file.absolute.path] ?? packageName;
         final content = await file.readAsString();
         final result = parseString(content: content, throwIfDiagnostics: false);
         final unit = result.unit;
@@ -107,7 +216,7 @@ final class DeclarationBuilder {
           } else if (directive is ast.ImportDirective) {
             final importStr = directive.uri.stringValue;
             if (importStr != null && importStr.isNotEmpty) {
-              if (importStr.startsWith('package:') || importStr.startsWith('dart:')) {
+              if (importStr.startsWith(Constant.PACKAGE_URI_PREFIX) || importStr.startsWith(Constant.DART_URI_PREFIX)) {
                 imports.add(importStr);
               } else {
                 final resolved = p.normalize(p.join(p.dirname(uri), importStr));
@@ -165,7 +274,14 @@ final class DeclarationBuilder {
     return components;
   }
 
-  /// Indexes top-level and class-level `static const` expressions for constant evaluation.
+  /// Indexes top-level and class-level `static const`/`static final`
+  /// initializers for constant evaluation.
+  ///
+  /// Top-level entries are keyed by variable name. Class statics are keyed by
+  /// `ClassName.member`, and are also added under their simple name when that
+  /// name is free, so unqualified references can still resolve. During
+  /// evaluation the current class's static is preferred over the top-level
+  /// entry, matching Dart's lexical lookup inside a class body.
   void _indexConstants(ast.CompilationUnit unit) {
     for (final decl in unit.declarations) {
       if (decl is ast.TopLevelVariableDeclaration) {
@@ -194,7 +310,12 @@ final class DeclarationBuilder {
     }
   }
 
-  /// Builds class declarations from a pre-parsed [_ParsedUnit].
+  /// Builds all declarations of one parsed unit.
+  ///
+  /// Creates the synthetic [StandardLibraryDeclaration] for [parsed] and maps
+  /// each top-level class, mixin and enum to its declaration. The library is
+  /// public and non-synthetic; its parent package carries the owner name and an
+  /// unknown version, because declaration resolution does not need versions.
   List<ClassDeclaration> _buildLibraryFromUnit(_ParsedUnit parsed) {
     final unit = parsed.unit;
     final uri = parsed.uri;
@@ -208,7 +329,7 @@ final class DeclarationBuilder {
       isSynthetic: false,
       parentPackage: MaterialPackage(
         name: parsed.packageName,
-        version: 'unknown',
+        version: Constant.UNKNOWN_PACKAGE_NAME,
         isRootPackage: false,
         filePath: null,
         rootUri: null,
@@ -231,7 +352,19 @@ final class DeclarationBuilder {
     return declarations;
   }
 
-  /// Builds a class declaration from an AST node.
+  /// Builds a class declaration from [node].
+  ///
+  /// Fields are collected first so constructors and parameters can resolve
+  /// untyped field-formal and `super` parameters against their declared field
+  /// types. Constructors and methods are built next, a synthetic default
+  /// constructor is added for non-abstract classes without one, and the
+  /// superclass, interfaces, mixins, type parameters and annotations are
+  /// recorded.
+  ///
+  /// [uri] is the owning library URI, [lines] the source lines used for the
+  /// declaration location, and [library] the parent declaration.
+  /// `_currentClassName` is set for the duration of the call so constant
+  /// evaluation can resolve unqualified static members.
   ClassDeclaration _buildClass(ast.ClassDeclaration node, String uri, List<String> lines, LibraryDeclaration library) {
     final name = node.namePart.typeName.lexeme;
     final prevClassName = _currentClassName;
@@ -363,7 +496,11 @@ final class DeclarationBuilder {
     }
   }
 
-  /// Builds a mixin declaration from an AST node.
+  /// Builds a mixin declaration from [node].
+  ///
+  /// Mixins have no constructors, a `superClass` of `null`, and capture
+  /// `implements` interfaces plus `on` constraints. Fields and methods are
+  /// built like class members.
   ClassDeclaration _buildMixin(ast.MixinDeclaration node, String uri, List<String> lines, LibraryDeclaration library) {
     final name = node.name.lexeme;
     final isPublic = !_isPrivateName(name);
@@ -423,7 +560,12 @@ final class DeclarationBuilder {
     );
   }
 
-  /// Builds an enum declaration from an AST node.
+  /// Builds an enum declaration from [node].
+  ///
+  /// Enums are modeled as class-like declarations: fields, constructors,
+  /// methods, interfaces and mixins are captured, and each enum constant
+  /// becomes a [StandardEnumFieldDeclaration] linked to
+  /// `<qualifiedName>.<constant>` with its declaration index as position.
   ClassDeclaration _buildEnum(ast.EnumDeclaration node, String uri, List<String> lines, LibraryDeclaration library) {
     final name = node.namePart.typeName.lexeme;
     final isPublic = !_isPrivateName(name);
@@ -522,7 +664,13 @@ final class DeclarationBuilder {
     );
   }
 
-  /// Builds a constructor declaration from an AST node.
+  /// Builds a constructor declaration from [node].
+  ///
+  /// The parent class link points at [qualifiedClassName]. [fieldTypes],
+  /// [fieldLinks] and [fieldNullability] let untyped field-formal and `super`
+  /// parameters inherit the corresponding field declaration. `const` and
+  /// `factory` modifiers are preserved; the source location is `null` because
+  /// constructors are reached through their parent class.
   ConstructorDeclaration _buildConstructor(
     ast.ConstructorDeclaration node,
     String className,
@@ -564,7 +712,12 @@ final class DeclarationBuilder {
     );
   }
 
-  /// Builds field declarations from a field declaration node.
+  /// Builds field declarations from [node].
+  ///
+  /// Every variable in a multi-variable field declaration becomes its own
+  /// [StandardFieldDeclaration]. Field-level and variable-level annotations are
+  /// merged in source order, and static/late/const/final/nullability modifiers
+  /// are preserved.
   List<FieldDeclaration> _buildFields(
     ast.FieldDeclaration node,
     String className,
@@ -608,7 +761,13 @@ final class DeclarationBuilder {
     return fields;
   }
 
-  /// Registers a link declaration for post-pass qualified name resolution.
+  /// Registers [link] for the post-pass in `_resolveLinks`.
+  ///
+  /// Records the link's origin unit when one is active, so the link can later
+  /// be resolved against the declaring library's own declarations before
+  /// falling back to imported libraries and the global name index.
+  ///
+  /// Returns [link] unchanged so callers can inline registration.
   StandardLinkDeclaration _registerLink(StandardLinkDeclaration link) {
     _allLinks.add(link);
     if (_currentUri != null) {
@@ -617,7 +776,11 @@ final class DeclarationBuilder {
     return link;
   }
 
-  /// Builds a [StandardLinkDeclaration] from an arbitrary [ast.TypeAnnotation].
+  /// Builds a [StandardLinkDeclaration] from [typeNode].
+  ///
+  /// Named types recurse through `_buildNamedTypeLink` to capture type
+  /// arguments. Other annotations (function types, records, `dynamic`, ...)
+  /// fall back to their source text with any trailing `?` stripped.
   StandardLinkDeclaration _buildTypeAnnotationLink(ast.TypeAnnotation? typeNode) {
     if (typeNode is ast.NamedType) {
       return _buildNamedTypeLink(typeNode);
@@ -634,7 +797,11 @@ final class DeclarationBuilder {
     ));
   }
 
-  /// Builds a [StandardLinkDeclaration] from an AST [ast.NamedType], recursively capturing type arguments.
+  /// Builds a [StandardLinkDeclaration] from [namedType].
+  ///
+  /// Captures the simple name, publicness and every nested type argument
+  /// recursively. The pointer qualified name starts as the simple name and is
+  /// resolved later by `_resolveLinks`.
   StandardLinkDeclaration _buildNamedTypeLink(ast.NamedType namedType) {
     final name = namedType.name.lexeme;
     final typeArgs = <LinkDeclaration>[];
@@ -654,7 +821,13 @@ final class DeclarationBuilder {
     ));
   }
 
-  /// Builds a method declaration from an AST node.
+  /// Builds a method declaration from [node].
+  ///
+  /// Setters are stored with a trailing `=` so getters and setters share one
+  /// name space. Return type, nullability, parameters, annotations and
+  /// modifiers (`static`, `abstract`, `external`, getter/setter, async) are
+  /// preserved. A method is abstract when its body is empty and it is not
+  /// `external`.
   MethodDeclaration _buildMethod(
     ast.MethodDeclaration node,
     String className,
@@ -693,7 +866,22 @@ final class DeclarationBuilder {
     );
   }
 
-  /// Builds parameter declarations from a parameter list.
+  /// Builds parameter declarations from [params].
+  ///
+  /// Handles every analyzer 14 parameter form uniformly:
+  /// - typed parameters use their declared type;
+  /// - function-typed parameters become `Function` links, with nullability
+  ///   from the function suffix;
+  /// - untyped field-formal and `super` parameters inherit the enclosing
+  ///   class's field metadata;
+  /// - untyped optional parameters fall back to `dynamic`.
+  ///
+  /// Default values are evaluated from the AST, using the declared type as a
+  /// hint for collection literals. Parameters keep their index, named /
+  /// optional / required flags, annotations and publicness.
+  ///
+  /// Untyped `super` parameters are queued in [_pendingSuperParams] for the
+  /// final pass, because the superclass may not be built yet.
   List<ParameterDeclaration> _buildParameters(
     ast.FormalParameterList? params,
     LibraryDeclaration library, {
@@ -814,7 +1002,10 @@ final class DeclarationBuilder {
     return parameters;
   }
 
-  /// Builds a list of [AnnotationDeclaration]s from an AST metadata node list.
+  /// Builds annotation declarations for every annotation in [metadata].
+  ///
+  /// Returns an empty list for an empty node list. Each annotation is built by
+  /// `_buildAnnotation` and queued for metadata resolution.
   List<AnnotationDeclaration> _buildAnnotations(ast.NodeList<ast.Annotation> metadata, LibraryDeclaration library) {
     if (metadata.isEmpty) return const [];
     return [
@@ -824,7 +1015,15 @@ final class DeclarationBuilder {
     ];
   }
 
-  /// Builds an annotation declaration and queues it for post-pass field/argument resolution.
+  /// Builds one annotation and queues it for resolution.
+  ///
+  /// Supports `@Name`, `@prefix.Name`, `@Name.constructor` and
+  /// `@prefix.Name.constructor`, positional and named arguments, and type
+  /// arguments (recorded as `__typeArgument` / `__typeArguments`). Positional
+  /// arguments are also exposed as `$0`, `$1`, ... and the first one as
+  /// `value` when no explicit `value` exists, matching the runtime convention.
+  ///
+  /// The returned declaration is incomplete until `_resolveAnnotations` runs.
   AnnotationDeclaration _buildAnnotation(ast.Annotation meta, LibraryDeclaration library) {
     String annName;
     String ctorName = meta.constructorName?.name ?? '';
@@ -923,7 +1122,12 @@ final class DeclarationBuilder {
     return decl;
   }
 
-  /// Resolves `super.param` types and default values by walking the superclass hierarchy.
+  /// Resolves queued `super.name` parameters.
+  ///
+  /// Walks the superclass chain of each pending parameter's class, looking for
+  /// a matching field first (declared type) and then a constructor parameter
+  /// (type and default). The first concrete match wins and cycles are guarded
+  /// by a visited set. Unresolved parameters keep their dynamic fallback.
   void _resolveSuperParameters(Map<String, ClassDeclaration> classByName) {
     for (final pending in _pendingSuperParams) {
       var current = classByName[pending.className];
@@ -978,7 +1182,16 @@ final class DeclarationBuilder {
     }
   }
 
-  /// Enriches all [StandardLinkDeclaration]s with resolved qualified names and canonical URIs.
+  /// Resolves every registered link's qualified name.
+  ///
+  /// Links start with their simple name as the pointer qualified name. For
+  /// each unresolved link, resolution searches, in order:
+  ///
+  /// 1. the link's origin library;
+  /// 2. libraries imported by that origin;
+  /// 3. the global simple-name index.
+  ///
+  /// A match records the target's qualified name and canonical URI.
   void _resolveLinks(Map<String, ClassDeclaration> classByName, Map<String, Map<String, ClassDeclaration>> classesByUri) {
     for (final link in _allLinks) {
       final name = link.getName();
@@ -1016,7 +1229,19 @@ final class DeclarationBuilder {
     }
   }
 
-  /// Enriches all [_PendingAnnotation]s with constructor parameter names, field metadata, and defaults.
+  /// Completes every queued annotation with resolved metadata.
+  ///
+  /// For each pending annotation:
+  ///
+  /// 1. locate its class, synthesizing a declaration for known SDK
+  ///    annotations such as `Deprecated`;
+  /// 2. merge named arguments and positional arguments mapped through the
+  ///    target constructor's parameter order;
+  /// 3. collect fields, parameter types and defaults across the annotation
+  ///    class hierarchy;
+  /// 4. build the final field map and resolved link, including synthetic
+  ///    `__typeArgument` entries;
+  /// 5. publish everything through `resolveMetadata`.
   void _resolveAnnotations(Map<String, ClassDeclaration> classByName) {
     for (final pending in _pendingAnnotations) {
       var annClass = classByName[pending.name];
@@ -1189,6 +1414,16 @@ final class DeclarationBuilder {
   }
 
   /// Evaluates a constant AST expression into a Dart runtime value.
+  ///
+  /// Supports null, boolean, numeric and string literals (including adjacent
+  /// strings and interpolation), symbols, parentheses, unary `-`/`!`, simple
+  /// `+`/`-`/`*`, list/set/map literals with element type inference, type
+  /// literals, `Duration` construction, and references to indexed top-level or
+  /// class-static constants.
+  ///
+  /// [declaredType] is a hint used to disambiguate `{}` literals as maps.
+  /// Anything unsupported falls back to its source text, so callers receive a
+  /// best-effort value rather than an error.
   dynamic _evalAstExpression(ast.Expression? expr, [String? declaredType]) {
     if (expr == null) return null;
     if (expr is ast.NullLiteral) return null;
@@ -1342,7 +1577,11 @@ final class DeclarationBuilder {
     return expr.toSource();
   }
 
-  /// Evaluates a `Duration(...)` AST argument list into a [Duration] instance.
+  /// Evaluates a `Duration(...)` argument list.
+  ///
+  /// Reads named `days`, `hours`, `minutes`, `seconds`, `milliseconds` and
+  /// `microseconds` arguments, coercing numeric values and ignoring unknown
+  /// names. Returns a [Duration] with the collected components.
   Duration _evalDurationArgs(ast.ArgumentList argumentList) {
     int days = 0;
     int hours = 0;
@@ -1389,7 +1628,9 @@ final class DeclarationBuilder {
     );
   }
 
-  /// Checks whether a type annotation is nullable (ends with `?` or is `dynamic`).
+  /// Whether [type] admits `null`.
+  ///
+  /// True for a missing annotation, an explicit `?`, `dynamic` and `Object?`.
   bool _isNullableType(ast.TypeAnnotation? type) {
     if (type == null) return true;
     if (type.question != null) return true;
@@ -1397,16 +1638,20 @@ final class DeclarationBuilder {
     return src.endsWith('?') || src == 'dynamic' || src == 'Object?';
   }
 
-  /// Resolves a type annotation to a string.
+  /// Renders [type] as source text, or `dynamic` when absent.
   String _resolveType(ast.TypeAnnotation? type) {
     if (type == null) return 'dynamic';
     return type.toString();
   }
 
-  /// Whether a name is private (starts with underscore).
+  /// Whether [name] is library-private (starts with `_`).
   bool _isPrivateName(String name) => name.startsWith('_');
 
-  /// Gets the start line number for an AST node.
+  /// One-based line of [node]'s start offset.
+  ///
+  /// Walks [lines], accumulating character counts (including line breaks)
+  /// until the node offset is passed. Returns `0` for empty source and the
+  /// last line when the offset is out of range.
   int _getStartLine(ast.AstNode node, List<String> lines) {
     if (lines.isEmpty) return 0;
     int charCount = 0;
@@ -1417,7 +1662,12 @@ final class DeclarationBuilder {
     return lines.length;
   }
 
-  /// Resolves a file path to a package URI.
+  /// Maps [filePath] to a `package:` URI for [packageName].
+  ///
+  /// Finds the last `lib/` segment and returns everything after it as the
+  /// package path. When the path is inside the current project's `lib/` but
+  /// the segment search failed, the project-relative path is used. Otherwise
+  /// the file is outside any package library and a `file://` URI is returned.
   String _resolveToPackageUri(String filePath, String packageName) {
     if (filePath.isEmpty) return '';
 
@@ -1451,26 +1701,25 @@ final class DeclarationBuilder {
     'Deprecated': ['message'],
   };
 
-  /// Builds a minimal declaration for a Dart SDK built-in annotation so
-  /// callers can resolve field names and user-provided values uniformly.
   /// Synthesizes a minimal declaration for a Dart SDK built-in annotation
   /// so that project scans treat it like an ordinary class.
   ///
-  /// The returned class has a single named positional parameter per Dart
-  /// constructor parameter name declared on the built-in annotation, which is
-  /// precisely what `_resolveAnnotations` needs to map user-provided
-  /// positional arguments to their declared names (e.g. `@Deprecated('msg')`
-  /// resolves `message: 'msg'`).
+  /// The returned class lives in `dart:core`, is synthetic, and has one field
+  /// and one constructor parameter per entry in
+  /// [_builtInAnnotationPositionalParameters]. That is precisely what
+  /// `_resolveAnnotations` needs to map user-provided positional arguments to
+  /// their declared names (e.g. `@Deprecated('msg')` resolves
+  /// `message: 'msg'`).
   ClassDeclaration _synthesizeBuiltInAnnotation(String name) {
     final positionalOrder = _builtInAnnotationPositionalParameters[name] ?? const <String>[];
 
     final library = StandardLibraryDeclaration(
-      uri: 'dart:core',
-      name: 'dart:core',
+      uri: Constant.DART_CORE_LIBRARY,
+      name: Constant.DART_CORE_LIBRARY,
       isPublic: true,
       isSynthetic: true,
       parentPackage: MaterialPackage(
-        name: 'dart:core',
+        name: Constant.DART_CORE_LIBRARY,
         version: '0.0.0',
         isRootPackage: false,
         filePath: null,
@@ -1563,7 +1812,7 @@ final class DeclarationBuilder {
       qualifiedName: qualifiedName,
       isFinal: false,
       isRecord: false,
-      packageUri: 'dart:core',
+      packageUri: Constant.DART_CORE_LIBRARY,
       simpleName: name,
       kind: TypeKind.classType,
     );

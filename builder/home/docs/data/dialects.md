@@ -205,22 +205,31 @@ final class PgDatabaseClient extends DatabaseClient {
 
   @override
   Future<void> beginTransaction() => _begin();
+  
   @override
   Future<void> commitTransaction() => _commit();
+  
   @override
   Future<void> rollbackTransaction() => _rollback();
+  
   @override
   Future<void> setReadOnly(bool readOnly) => _setReadOnly(readOnly);
+  
   @override
   bool supportsIsolationLevels() => true;
+  
   @override
   Future<void> setIsolationLevel(Isolation isolation) => _setIsolation(isolation);
+  
   @override
   bool supportsSavepoints() => true;
+  
   @override
   Future<void> createSavepoint(String name) => _savepoint(name);
+  
   @override
   Future<void> rollbackToSavepoint(String name) => _rollbackTo(name);
+  
   @override
   Future<void> releaseSavepoint(String name) => _release(name);
 }

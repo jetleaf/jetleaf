@@ -143,10 +143,10 @@ Too-large uploads throw `MaxUploadSizeExceededException` or `MaxUploadSizePerFil
 class UploadAdvice {
   @ExceptionHandler([ClassType<MaxUploadSizeExceededException>()])
   ResponseBody<Map<String, String>> tooLarge(MaxUploadSizeExceededException ex) =>
-      ResponseBody.of(HttpStatus.PAYLOAD_TOO_LARGE, {
-        'error': 'too_large',
-        'message': ex.message,
-      });
+    ResponseBody.of(HttpStatus.PAYLOAD_TOO_LARGE, {
+      'error': 'too_large',
+      'message': ex.message,
+    });
 }
 ```
 

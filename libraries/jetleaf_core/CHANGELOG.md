@@ -1,3 +1,22 @@
+## 2.2.0
+
+### Added
+
+- SDK type-hierarchy metadata on `MaterializedLibrary`: `registerTypeHierarchy`, `superClassOfType`, `interfacesOfType` and `qualifiedNameOfType`.
+- Synthesized Dart SDK declarations now report their real owning library (for example `dart:core.StateError`) and take part in `Class` assignability and subclass checks.
+- `Constant` entries for source and generated file extensions (`.dart`, `.g.dart`, `.freezed.dart`) and the `package:` URI prefix.
+- `JetleafPaths` helpers for the main and test cache directories under the workspace.
+
+### Fixed
+
+- `@ExceptionHandler(StateError)` did not match synthesized Dart SDK error types in AOT reflection. Synthesized declarations now get their superclass and interface links from generated metadata instead of hardcoded lists.
+
+### Changed
+
+- Cache path and serializer helpers were updated for the workspace cache layout.
+- The runtime material library now synthesizes declarations from the registered hierarchy.
+- Repeated `'package:synthetic'` literals were replaced with `Constant.SYNTHETIC_PACKAGE`.
+
 ## 2.1.0
 
 ### Added

@@ -42,16 +42,12 @@ class AuditService {
 The generator writes a class that implements the service, holds a delegate and routes interceptable calls through `Interceptable.when`:
 
 ```dart title="lib/_jetleaf/proxies/service/audit_service_audit_service.proxy.dart"
-final class $$JLInterfaced$$AuditService
-    with Interceptable
-    implements AuditService, ClassGettable<AuditService> {
+final class $$JLInterfaced$$AuditService with Interceptable implements AuditService, ClassGettable<AuditService> {
   final AuditService delegate;
 
   $$JLInterfaced$$AuditService(this.delegate);
 
-  static Class<AuditService> getRealClass() => Class.fromQualifiedName(
-        'package:my_app/service/audit_service.dart.AuditService',
-      );
+  static Class<AuditService> getRealClass() => Class.fromQualifiedName('package:my_app/service/audit_service.dart.AuditService');
 
   @override
   Future<int> record(AuditRequest request) async {
@@ -65,9 +61,7 @@ final class $$JLInterfaced$$AuditService
   }
 
   @override
-  Class<AuditService> toClass() => Class.fromQualifiedName(
-        'package:my_app/service/audit_service.dart.AuditService',
-      );
+  Class<AuditService> toClass() => Class.fromQualifiedName('package:my_app/service/audit_service.dart.AuditService');
 }
 ```
 

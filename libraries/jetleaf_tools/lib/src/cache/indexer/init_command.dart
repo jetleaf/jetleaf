@@ -2,7 +2,26 @@ import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
 
-/// Init command — creates Jetleaf config file.
+/// Init command: creates the Jetleaf configuration file for a project.
+///
+/// [args] are the raw CLI arguments after the executable name, typically
+/// `['init', ...]`. The command name itself is dropped, so the first
+/// non-flag argument is the target directory; when absent, the current
+/// directory is used.
+///
+/// Supported flags:
+/// - `--recursive` / `-r`: scan [targetDir] for every Dart project and
+///   initialize each one instead of only the target itself.
+///
+/// Without `--recursive`, a directory that already contains a
+/// `pubspec.yaml` is initialized directly, and an existing `Jetleaf`
+/// configuration is reported and left untouched. With `--recursive`, the
+/// directory tree is scanned for `pubspec.yaml` files (skipping
+/// `.dart_tool`, `build` and `node_modules`), and each project is
+/// initialized or skipped independently.
+///
+/// Prints progress to stdout, writes errors to stderr, and exits with code
+/// `1` when the target directory does not exist.
 void runInit(List<String> args) {
   final flags = args.where((a) => a.startsWith('--')).toList();
   final positional = args.where((a) => !a.startsWith('--')).skip(1).toList();
@@ -15,7 +34,7 @@ void runInit(List<String> args) {
     exit(1);
   }
 
-  final pubspecInTarget = File('${root.path}/pubspec.yaml').existsSync();
+  final pubspecInTarget = File('${root.path}/${Constant.PUBSPEC_YAML_FILE_NAME}').existsSync();
 
   if (!recursive && pubspecInTarget) {
     final configPath = '${root.path}/Jetleaf';
@@ -60,6 +79,12 @@ void runInit(List<String> args) {
   print('\nDone: $initialized initialized, $skipped skipped.');
 }
 
+/// Recursively finds Dart project roots under [root].
+///
+/// A project is any directory containing a `pubspec.yaml`. Directories whose
+/// relative path starts with, or contains, `.dart_tool`, `build` or
+/// `node_modules` are ignored so generated and vendored trees are never
+/// initialized. Results are sorted by path for deterministic output.
 List<Directory> _findProjects(Directory root) {
   final projects = <Directory>[];
 
@@ -82,9 +107,22 @@ List<Directory> _findProjects(Directory root) {
   return projects;
 }
 
+/// Writes the `Jetleaf` configuration file for [project].
+///
+/// The project's `pubspec.yaml` is parsed conservatively:
+/// - the first `name:` line provides the configuration name, falling back to
+///   [Constant.UNKNOWN_PACKAGE_NAME];
+/// - entries under `dependencies:` and `dev_dependencies:` whose value line
+///   mentions `jetleaf` are collected as framework packages, falling back to
+///   `['jetleaf']` when none are found.
+///
+/// The emitted configuration enables the builder (with auto-indexing and
+/// watches over `lib/`, `bin/` and `test/`) and the devtool, and records the
+/// framework packages. The file is named `Jetleaf` and written at the project
+/// root.
 void _writeConfig(Directory project) {
-  final pubspecFile = File('${project.path}/pubspec.yaml');
-  var packageName = 'unknown';
+  final pubspecFile = File('${project.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
+  var packageName = Constant.UNKNOWN_PACKAGE_NAME;
   final jetleafDeps = <String>[];
 
   if (pubspecFile.existsSync()) {
@@ -156,6 +194,12 @@ void _writeConfig(Directory project) {
   File('${project.path}/Jetleaf').writeAsStringSync(yamlContent);
 }
 
+/// Serializes [map] to a small YAML subset.
+///
+/// Nested maps become indented blocks, lists become `- item` lines, strings
+/// are double-quoted, and other scalars are written with `toString`. [indent]
+/// is the current nesting depth (two spaces per level) and is used
+/// recursively; callers normally omit it.
 String _toYaml(Map<String, dynamic> map, {int indent = 0}) {
   final buf = StringBuffer();
   final pad = '  ' * indent;
@@ -182,6 +226,10 @@ String _toYaml(Map<String, dynamic> map, {int indent = 0}) {
   return buf.toString();
 }
 
+/// Returns [target]'s path relative to [base] for display.
+///
+/// Strips the [base] prefix and any leading separator. When [target] is not
+/// inside [base], its absolute path is returned unchanged.
 String _relativePath(Directory base, Directory target) {
   final basePath = base.path;
   if (target.path.startsWith(basePath)) {

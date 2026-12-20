@@ -209,10 +209,10 @@ A thrown domain exception should become a defined response. Add advice to the sa
 class ApiExceptionHandler {
   @ExceptionHandler([ClassType<NotFoundException>()])
   ResponseBody<Map<String, Object?>> notFound(NotFoundException ex) =>
-      ResponseBody.of(HttpStatus.NOT_FOUND, {
-        'error': 'not_found',
-        'message': ex.message,
-      });
+    ResponseBody.of(HttpStatus.NOT_FOUND, {
+      'error': 'not_found',
+      'message': ex.message,
+    });
 }
 ```
 

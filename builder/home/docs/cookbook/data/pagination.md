@@ -30,12 +30,10 @@ class ArticleController {
     final safeSize = size.clamp(1, 100);
 
     final orders = sort != null && sortable.contains(sort)
-        ? [SortOrder.by(sort)]
-        : <SortOrder>[];
+      ? [SortOrder.by(sort)]
+      : <SortOrder>[];
 
-    final result = await _articles.findPage(
-      PageRequest(safePage, safeSize, Sort.by(orders)),
-    );
+    final result = await _articles.findPage(PageRequest(safePage, safeSize, Sort.by(orders)));
 
     return ArticlePage.from(result);
   }
@@ -64,12 +62,12 @@ class ArticlePage {
   });
 
   factory ArticlePage.from(Page<Article> source) => ArticlePage(
-        content: source.getContent(),
-        page: source.getNumber(),
-        size: source.getSize(),
-        totalElements: source.getTotalElements(),
-        totalPages: source.getTotalPages(),
-      );
+    content: source.getContent(),
+    page: source.getNumber(),
+    size: source.getSize(),
+    totalElements: source.getTotalElements(),
+    totalPages: source.getTotalPages(),
+  );
 }
 ```
 

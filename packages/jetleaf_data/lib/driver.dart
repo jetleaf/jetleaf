@@ -32,11 +32,15 @@
 /// ```
 library;
 
-export 'src/driver/connection_factory.dart';
-export 'src/driver/connection_pool.dart';
-export 'src/driver/database_client.dart';
-export 'src/driver/default_connection_pool.dart';
-export 'src/driver/entity_row_mapper.dart';
-export 'src/driver/pooled_connection.dart';
-export 'src/driver/query_result.dart';
-export 'src/driver/row_mapper.dart';
+export 'src/driver/pool/abstract_connection_pool.dart';
+export 'src/driver/pool/connection_factory.dart';
+export 'src/driver/pool/connection_pool.dart';
+export 'src/driver/pool/connection_pool_factory.dart';
+export 'src/driver/client/database_client.dart';
+export 'src/driver/template/database_exception_translator.dart';
+export 'src/driver/template/database_template.dart';
+export 'src/driver/pool/default_connection_pool.dart';
+export 'src/driver/mapping/entity_row_mapper.dart';
+export 'src/driver/client/pooled_connection.dart';
+export 'src/driver/client/query_result.dart';
+export 'src/driver/mapping/row_mapper.dart';

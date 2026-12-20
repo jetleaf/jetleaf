@@ -17,6 +17,7 @@ import 'dart:io';
 import '../cache/indexer/proxy_emitter.dart';
 import '../utils/workspace.dart';
 import 'jl_command.dart';
+import 'package:jetleaf_core/lang.dart';
 
 /// Generates `$$JLInterfaced$$` interceptable proxies for stereotype-annotated
 /// pods only — no cache, no AOT registry, no tree shaking.
@@ -63,7 +64,7 @@ Options:
       stderr.writeln('Error: root not found: $root');
       return 1;
     }
-    if (!File('${directory.path}/pubspec.yaml').existsSync()) {
+    if (!File('${directory.path}/${Constant.PUBSPEC_YAML_FILE_NAME}').existsSync()) {
       stderr.writeln('Error: not a package: ${directory.path} (expected pubspec.yaml)');
       return 1;
     }

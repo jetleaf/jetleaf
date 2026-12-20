@@ -3,22 +3,68 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../manager/cacheable_manager.dart';
-import '../jetleaf_paths.dart';
-import '../scanner/cache_scanners.dart';
+import '../writer/cacheable_writer.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../../builder/reachability.dart';
 import '../../builder/runtime_manifest.dart';
 import '../../aot/aot_registrar_writer.dart';
+import '../../aot/aot_data_proxy_writer.dart';
+import '../../repository/validator/analysis_context_repository_source_validator.dart';
 import 'declaration_builder.dart';
 import 'discovered_files.dart';
 import 'file_discovery.dart';
 import '../../aot/aot_proxy_writer.dart';
+import '../../extension/analyzer_service.dart';
+import '../../extension/artifact_sink.dart';
+import '../../extension/build_extension_exception.dart';
+import '../../extension/build_extension_host.dart';
+import '../../extension/build_extension_order_resolver.dart';
+import '../../extension/build_extension_registry.dart';
+import '../../extension/builtin/build_extension_catalog.dart';
+import '../../extension/context/build_context_builder.dart';
+import '../../extension/core/build_mode.dart';
+import '../../extension/diagnostic_sink.dart';
+import '../../extension/package_graph_service.dart';
+import '../../extension/project/project_extension_discoverer.dart';
+import '../../extension/project/project_extension_entrypoint_writer.dart';
+import 'package:jetleaf_core/logging.dart';
 
-/// One-shot build command — scans and writes cache, then exits.
+/// {@macro jetleaf_tools_build_command}
+///
+/// [args] are the raw CLI arguments; [root] overrides the project directory
+/// and defaults to the current working directory.
+///
+/// The package name is read from `pubspec.yaml` (falling back to
+/// [Constant.UNKNOWN_PACKAGE_NAME]) and is used to resolve `package:` URIs and
+/// to name generated registries.
+///
+/// ### Phases
+/// 1. **Discovery** — [FileDiscovery] lists project, test and dependency
+///    sources.
+/// 2. **Analysis** — [DeclarationBuilder] turns the files into declarations.
+/// 3. **Proxy emission** — [AotProxyWriter] writes interceptor proxies for
+///    stereotype components. When anything was written, discovery and
+///    analysis run again so the proxies are part of the declarations, cache,
+///    manifest and AOT registry; the reachability pass below must see them or
+///    every proxy is pruned as unreachable.
+/// 4. **Reachability** (unless `--skip-tree-shaking`) — [ReachabilityAnalyzer]
+///    computes reachable and pruned paths and [writeReachabilityReport]
+///    persists the report. Components are filtered only when the analysis
+///    produced no unresolved imports; otherwise everything is kept.
+/// 5. **Cache** — [CacheWriter] writes the declarations for the selected
+///    fingerprint.
+/// 6. **Manifest** — [RuntimeManifest] and [RuntimeManifestStore] record the
+///    build identity, counts and entries for the launcher.
+/// 7. **AOT registrar** — [AotRegistrarWriter] emits the compile-time pod
+///    registrations.
+///
+/// ### Returns
+/// `0` on success. Failures propagate as exceptions rather than returning a
+/// non-zero exit code.
 Future<int> runBuild(List<String> args, {Directory? root}) async {
   final projectRoot = root ?? Directory.current;
-  final pubspecFile = File('${projectRoot.path}/pubspec.yaml');
-  var packageName = 'unknown';
+  final pubspecFile = File('${projectRoot.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
+  var packageName = Constant.UNKNOWN_PACKAGE_NAME;
 
   if (pubspecFile.existsSync()) {
     final content = pubspecFile.readAsStringSync();
@@ -32,6 +78,11 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
 
   final forTests = args.contains('--test');
   final treeShaking = !args.contains('--skip-tree-shaking');
+  const extensionFlag = '--extension=';
+  final extensionIds = <String>[
+    for (final arg in args)
+      if (arg.startsWith(extensionFlag)) arg.substring(extensionFlag.length),
+  ];
 
   print('Scanning $packageName ...');
 
@@ -63,8 +114,15 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     log: print,
     components: components,
   );
-  if (proxyCount > 0) {
-    print('  Proxy emission: $proxyCount proxies written');
+  final dataProxyCount = await AotDataProxyWriter(
+    validator: const AnalysisContextRepositorySourceValidator(),
+  ).emitProjectDataProxies(
+    projectRoot: projectRoot,
+    packageName: packageName,
+    log: print,
+  );
+  if (proxyCount > 0 || dataProxyCount > 0) {
+    print('  Proxy emission: ${proxyCount + dataProxyCount} proxies written');
     declarationBuilder = DeclarationBuilder();
     final filesWithProxies = await discovery.discover(
       skipTests: false,
@@ -84,11 +142,11 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
   }
 
   final reachability = treeShaking
-      ? await ReachabilityAnalyzer(
-          projectRoot: projectRoot,
-          files: files,
-        ).analyze(includeTests: forTests)
-      : null;
+    ? await ReachabilityAnalyzer(
+        projectRoot: projectRoot,
+        files: files,
+      ).analyze(includeTests: forTests)
+    : null;
   if (reachability != null) {
     await writeReachabilityReport(projectRoot, reachability);
   }
@@ -98,23 +156,17 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
   final fingerprint = CacheManager.generateFingerprint(skipTests: !forTests);
 
   final componentsToWrite = forTests
-      ? components
-      : components
-            .where((c) => !c.getLibrary().getUri().contains('/test/'))
-            .toList();
-  final filteredComponents =
-      reachability == null || reachability.unresolvedImports.isNotEmpty
-      ? componentsToWrite
-      : componentsToWrite
-            .where(
-              (component) => _isReachableComponent(
-                component,
-                reachability,
-                files,
-                projectRoot,
-              ),
-            )
-            .toList();
+    ? components
+    : components.where((c) => !c.getLibrary().getUri().contains('/test/')).toList();
+  final filteredComponents = reachability == null || reachability.unresolvedImports.isNotEmpty
+    ? componentsToWrite
+    : componentsToWrite.where((component) => _isReachableComponent(
+        component,
+        reachability,
+        files,
+        projectRoot,
+      ),
+    ).toList();
 
   final cacheWriter = CacheWriter(projectRoot);
   final summary = await cacheWriter.writeWithComponents(
@@ -127,10 +179,7 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     fingerprint: fingerprint,
     forTests: forTests,
     treeShakingEnabled: treeShaking,
-    treeShakingApplied:
-        reachability != null &&
-        reachability.unresolvedImports.isEmpty &&
-        filteredComponents.length != componentsToWrite.length,
+    treeShakingApplied: reachability != null && reachability.unresolvedImports.isEmpty && filteredComponents.length != componentsToWrite.length,
     components: filteredComponents,
     packages: summary.packages,
     assets: summary.assets,
@@ -152,10 +201,70 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     forTests: forTests,
   );
 
-  final libraryCount = filteredComponents
-      .map((c) => c.getLibrary().getUri())
-      .toSet()
-      .length;
+  // 6. Run pluggable build extensions (opt-in through --extension=<id>).
+  if (extensionIds.isNotEmpty) {
+    final extensions = BuildExtensionCatalog.create(extensionIds);
+    final analyzerService = SharedAnalyzerService(projectRoot);
+
+    try {
+      final contextBuilder = BuildContextBuilder()
+          .setProjectRoot(projectRoot)
+          .setPackageName(packageName)
+          .setMode(forTests ? BuildMode.test : BuildMode.build)
+          .setArguments(args)
+          .setLogger(LogFactory.getLog('build'))
+          .setFiles(files)
+          .setComponents(filteredComponents)
+          .setAnalyzer(analyzerService)
+          .setPackages(DefaultPackageGraphService.fromDiscoveredFiles(files))
+          .setArtifacts(FileArtifactSink(projectRoot))
+          .setDiagnostics(CollectingDiagnosticSink());
+
+      if (reachability != null) {
+        contextBuilder.setReachability(reachability);
+      }
+
+      final host = DefaultBuildExtensionHost(
+        DefaultBuildExtensionRegistry(extensions),
+        const DefaultBuildExtensionOrderResolver(),
+      );
+      final outcome = await host.run(contextBuilder.build());
+
+      for (final diagnostic in outcome.diagnostics) {
+        print('  ${diagnostic.format()}');
+      }
+    } finally {
+      await analyzerService.dispose();
+    }
+  }
+
+  // 7. Run extensions declared by the project itself. They are compiled into
+  //    a generated entrypoint so project code can be loaded without mirrors.
+  final projectExtensions = const ProjectExtensionDiscoverer().discover(
+    components: components,
+  );
+  final entrypoint = await const ProjectExtensionEntrypointWriter().write(
+    projectRoot: projectRoot,
+    extensions: projectExtensions,
+  );
+
+  if (entrypoint != null) {
+    final result = await Process.run(
+      Platform.resolvedExecutable,
+      ['run', entrypoint.path, ...args],
+      workingDirectory: projectRoot.path,
+    );
+    stdout.write(result.stdout);
+    stderr.write(result.stderr);
+
+    if (result.exitCode != 0) {
+      throw BuildExtensionException(
+        'Project build extensions failed with exit code ${result.exitCode}',
+      );
+    }
+  }
+
+  final libraryCount = filteredComponents.map((c) => c.getLibrary().getUri()).toSet().length;
 
   print(
     'Done: ${summary.components.length} components, $libraryCount libraries, '
@@ -169,12 +278,21 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
   return 0;
 }
 
-bool _isReachableComponent(
-  dynamic component,
-  ReachabilityResult reachability,
-  DiscoveredFiles files,
-  Directory projectRoot,
-) {
+/// Whether [component]'s source survived reachability analysis.
+///
+/// [component] is a declaration whose library URI is a [String]; it is typed
+/// dynamically because the caller treats declarations opaquely.
+///
+/// Resolution rules:
+/// - `file:` URIs are compared as normalized absolute paths.
+/// - `package:` URIs are resolved through [DiscoveredFiles.packageUris] and
+///   checked first as package-root-relative, then as `lib/`-relative, because
+///   package roots may hold `test/`, `tool/` or `bin/` sources directly.
+/// - Anything unknown or unresolvable returns `true`, keeping the component.
+///
+/// Returns `false` only when the component's library is known and definitely
+/// unreachable.
+bool _isReachableComponent(dynamic component, ReachabilityResult reachability, DiscoveredFiles files, Directory projectRoot) {
   final uri = component.getLibrary().getUri() as String;
   if (uri.startsWith('file:')) {
     try {
@@ -185,14 +303,15 @@ bool _isReachableComponent(
       return true;
     }
   }
-  if (uri.startsWith('package:')) {
-    final parts = uri.substring('package:'.length).split('/');
+
+  if (uri.startsWith(Constant.PACKAGE_URI_PREFIX)) {
+    final parts = uri.substring(Constant.PACKAGE_URI_PREFIX.length).split('/');
     if (parts.isEmpty) return true;
     final root = files.packageUris[parts.first];
     if (root == null) return true;
     final rootPath = root.isAbsolute
-        ? root.toFilePath()
-        : p.join(projectRoot.path, root.path);
+      ? root.toFilePath()
+      : p.join(projectRoot.path, root.path);
     final rel = parts.skip(1).join(p.separator);
     // Package roots may hold test/tool/bin sources directly (e.g.
     // `package:pkg/test/x_test.dart`) — prefer package-root-relative

@@ -48,3 +48,4 @@ export 'src/mapping/naming_strategy.dart';
 export 'src/mapping/relationship_metadata.dart';
 export 'src/mapping/type_converter.dart';
 export 'src/mapping/type_converter_registry.dart';
+export 'src/mapping/entity_type_discoverer.dart';
