@@ -85,6 +85,8 @@ export 'query.dart';
 // Entity mapping & type conversion
 // =========================================================================
 export 'mapping.dart';
+export 'src/id_generation/identifier_generator.dart';
+export 'src/value_generation/value_generator.dart';
 
 // =========================================================================
 // Engine-agnostic dialect contracts (concrete engines live in sub-libraries:

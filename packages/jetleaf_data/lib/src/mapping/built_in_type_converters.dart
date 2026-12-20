@@ -19,14 +19,39 @@ import 'type_converter.dart';
 
 /// {@template jetleaf_bool_converter}
 /// [TypeConverter] mapping Dart [bool] attributes to `1`/`0` integer values
-/// and restoring them from `bool`, `int` (`0`/`1`), or `String`
-/// (`'true'`, `'1'`, `'t'`, `'yes'`).
+/// and restoring them from `bool`, `int` or `String`.
+///
+/// Writing is strict: `true` becomes `1`, every other non-null value becomes
+/// `0`. Reading accepts more shapes because drivers differ:
+/// - `bool` is returned as is,
+/// - `int` is `true` when it is non-zero,
+/// - `String` is `true` for `'true'`, `'1'`, `'t'` and `'yes'`
+///   (the words are matched case-insensitively),
+/// - any other non-null type raises [EntityMappingException].
+///
+/// The default registry registers it for fields declared as [bool].
+///
+/// ### See Also
+/// - [TypeConverter]
+/// - [BaseTypeConverter]
 /// {@endtemplate}
 final class BoolConverter extends BaseTypeConverter {
+  /// {@template jetleaf_bool_converter_class}
   /// Reflective [Class] handle for [BoolConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name.
+  ///
+  /// ### See Also
+  /// - [BoolConverter]
+  /// {@endtemplate}
   static final Class<BoolConverter> CLASS = Class<BoolConverter>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_bool_converter}
+  /// {@template jetleaf_bool_converter_constructor}
+  /// Creates a const, stateless boolean converter.
+  ///
+  /// It holds no configuration, so one instance can be shared everywhere.
+  /// {@endtemplate}
   const BoolConverter();
 
   @override
@@ -55,14 +80,42 @@ final class BoolConverter extends BaseTypeConverter {
 
 /// {@template jetleaf_date_time_converter}
 /// [TypeConverter] mapping Dart [DateTime] attributes to UTC ISO-8601 strings
-/// and restoring them from [DateTime], epoch milliseconds [int], or ISO-8601
+/// and restoring them from [DateTime], epoch milliseconds [int] or ISO-8601
 /// [String].
+///
+/// Writing normalizes to UTC before formatting, so the stored text is
+/// timezone-stable; a non-[DateTime] non-null value raises
+/// [EntityMappingException]. Reading converts back to local time:
+/// - a [DateTime] is converted with `toLocal()`,
+/// - an [int] is treated as epoch milliseconds in UTC and then localized,
+/// - an empty [String] becomes `null`,
+/// - a non-empty [String] is parsed by `_parse` (ISO-8601 first, then epoch
+///   milliseconds),
+/// - any other type raises [EntityMappingException].
+///
+/// The default registry registers it for fields declared as [DateTime].
+///
+/// ### See Also
+/// - [TypeConverter]
+/// - [BaseTypeConverter]
 /// {@endtemplate}
 final class DateTimeConverter extends BaseTypeConverter {
+  /// {@template jetleaf_date_time_converter_class}
   /// Reflective [Class] handle for [DateTimeConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name.
+  ///
+  /// ### See Also
+  /// - [DateTimeConverter]
+  /// {@endtemplate}
   static final Class<DateTimeConverter> CLASS = Class<DateTimeConverter>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_date_time_converter}
+  /// {@template jetleaf_date_time_converter_constructor}
+  /// Creates a const, stateless date-time converter.
+  ///
+  /// It holds no configuration, so one instance can be shared everywhere.
+  /// {@endtemplate}
   const DateTimeConverter();
 
   @override
@@ -90,6 +143,23 @@ final class DateTimeConverter extends BaseTypeConverter {
     };
   }
 
+  /// {@template jetleaf_date_time_converter_parse}
+  /// Parses [value] into a local [DateTime].
+  ///
+  /// Tries [DateTime.tryParse] first (ISO-8601 and the other formats Dart
+  /// accepts), then falls back to interpreting the text as epoch milliseconds
+  /// in UTC and converting to local time.
+  ///
+  /// ### Parameters
+  /// - [value]: the textual representation to parse.
+  ///
+  /// ### Returns
+  /// The parsed date in local time.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when the text is neither a valid date string nor
+  /// an integer number of milliseconds.
+  /// {@endtemplate}
   static DateTime _parse(String value) {
     final parsed = DateTime.tryParse(value);
     if (parsed != null) return parsed;
@@ -105,15 +175,50 @@ final class DateTimeConverter extends BaseTypeConverter {
 
 /// {@template jetleaf_enum_converter}
 /// [TypeConverter] mapping Dart [Enum] values to their constant name [String]
-/// and restoring them via JetLeaf's materialized reflection registry.
+/// and restoring them through Jetleaf's materialized reflection registry.
+///
+/// Writing rejects non-enum non-null values with [EntityMappingException].
+/// Reading is deliberately tolerant: a value already of the target type is
+/// returned unchanged; otherwise the value's `toString()` is treated as a
+/// constant name and resolved by [MaterializedLibrary.resolveEnumValue],
+/// [MaterializedLibrary.constructByName] or [Class.getEnumValues].
+///
+/// Enum support is discovered reflectively and cached per [Type] in
+/// `_enumCache`, so an enum must have been registered (for example by the build
+/// tooling) before it can be converted.
+///
+/// ### See Also
+/// - [TypeConverter]
+/// - [BaseTypeConverter]
 /// {@endtemplate}
 final class EnumConverter extends BaseTypeConverter {
+  /// {@template jetleaf_enum_converter_class}
   /// Reflective [Class] handle for [EnumConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name.
+  ///
+  /// ### See Also
+  /// - [EnumConverter]
+  /// {@endtemplate}
   static final Class<EnumConverter> CLASS = Class<EnumConverter>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_enum_converter_enum_cache}
+  /// Memoized answer to "is this [Type] an enum?".
+  ///
+  /// Reflection is comparatively expensive and the same field types are
+  /// checked repeatedly, so `_isEnumType` stores its result here. The cache is
+  /// process-wide and never invalidated; it assumes enum declarations do not
+  /// change at runtime.
+  /// {@endtemplate}
   static final Map<Type, bool> _enumCache = <Type, bool>{};
 
-  /// {@macro jetleaf_enum_converter}
+  /// {@template jetleaf_enum_converter_constructor}
+  /// Creates a const, stateless enum converter.
+  ///
+  /// The only mutable state it touches is the static `_enumCache`, which is
+  /// shared by every instance.
+  /// {@endtemplate}
   const EnumConverter();
 
   @override
@@ -154,11 +259,38 @@ final class EnumConverter extends BaseTypeConverter {
     throw EntityMappingException('Cannot map "$name" to enum $attributeType — ensure the enum is registered with `jl build`');
   }
 
+  /// {@template jetleaf_enum_converter_is_enum_type}
+  /// Reports whether [type] is an enum type, consulting [Class] once per type.
+  ///
+  /// [Enum] itself counts as an enum. Any other type is looked up in
+  /// `_enumCache`, which delegates to `_checkEnum` on a miss and stores the
+  /// answer for later calls.
+  ///
+  /// ### Parameters
+  /// - [type]: the declared attribute type.
+  ///
+  /// ### Returns
+  /// `true` when [type] is [Enum] or reflection reports an enum declaration;
+  /// otherwise `false`.
+  /// {@endtemplate}
   static bool _isEnumType(Type type) {
     if (type == Enum) return true;
     return _enumCache.putIfAbsent(type, () => _checkEnum(type));
   }
 
+  /// {@template jetleaf_enum_converter_check_enum}
+  /// Resolves [type] reflectively and asks whether it is an enum.
+  ///
+  /// Wraps [Class.forName] in a `try` so an unregistered or otherwise
+  /// unresolvable type is reported as `false` instead of throwing during a
+  /// capability check.
+  ///
+  /// ### Parameters
+  /// - [type]: the declared attribute type.
+  ///
+  /// ### Returns
+  /// `true` when reflection reports an enum declaration; otherwise `false`.
+  /// {@endtemplate}
   static bool _checkEnum(Type type) {
     try {
       return Class.forName<Enum>(type.toString()).isEnum();
@@ -169,14 +301,34 @@ final class EnumConverter extends BaseTypeConverter {
 }
 
 /// {@template jetleaf_identity_converter}
-/// Fallback [TypeConverter] that passes attribute and column values through
-/// unchanged when no specialized converter matches.
+/// Fallback [TypeConverter] that passes values through unchanged.
+///
+/// It claims every type (`canConvertToColumn` always returns `true`) and
+/// returns its input from both directions. Because the default registry
+/// appends it last, it only runs when no specialized converter matched, which
+/// keeps unconverted values intact instead of failing.
+///
+/// ### See Also
+/// - [TypeConverter]
+/// - [BaseTypeConverter]
 /// {@endtemplate}
 final class IdentityConverter extends BaseTypeConverter {
+  /// {@template jetleaf_identity_converter_class}
   /// Reflective [Class] handle for [IdentityConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name.
+  ///
+  /// ### See Also
+  /// - [IdentityConverter]
+  /// {@endtemplate}
   static final Class<IdentityConverter> CLASS = Class<IdentityConverter>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_identity_converter}
+  /// {@template jetleaf_identity_converter_constructor}
+  /// Creates a const, stateless identity converter.
+  ///
+  /// It holds no configuration, so one instance can be shared everywhere.
+  /// {@endtemplate}
   const IdentityConverter();
 
   @override
@@ -190,15 +342,40 @@ final class IdentityConverter extends BaseTypeConverter {
 }
 
 /// {@template jetleaf_number_converter}
-/// [TypeConverter] normalizing numeric representations ([int], [double], [num],
-/// or numeric [String]) returned by database drivers into the declared field
+/// [TypeConverter] normalizing numeric driver values into the declared field
 /// type.
+///
+/// It claims [int], [double] and [num] fields. Writing is a pass-through;
+/// reading coerces:
+/// - a [num] is converted to [int] (truncating a [double]) or to [double] when
+///   the declared type requires it, otherwise returned as is,
+/// - a [String] is parsed with the matching `tryParse`,
+/// - any other type raises [EntityMappingException].
+///
+/// Parsing returns `null` when the text is not a valid number for the declared
+/// type, so a malformed string is not an error here.
+///
+/// ### See Also
+/// - [TypeConverter]
+/// - [BaseTypeConverter]
 /// {@endtemplate}
 final class NumberConverter extends BaseTypeConverter {
+  /// {@template jetleaf_number_converter_class}
   /// Reflective [Class] handle for [NumberConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name.
+  ///
+  /// ### See Also
+  /// - [NumberConverter]
+  /// {@endtemplate}
   static final Class<NumberConverter> CLASS = Class<NumberConverter>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_number_converter}
+  /// {@template jetleaf_number_converter_constructor}
+  /// Creates a const, stateless number converter.
+  ///
+  /// It holds no configuration, so one instance can be shared everywhere.
+  /// {@endtemplate}
   const NumberConverter();
 
   @override

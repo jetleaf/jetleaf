@@ -1,6 +1,6 @@
 ---
 title: Entities and mapping
-description: Map Dart classes to database tables with @Entity, @Table, @Column, @Id, @GeneratedValue, auditing, indexes, and relationships.
+description: Map Dart classes to database tables with @Entity, @Table, @Column, @Id, @GeneratedValue, custom id generators, auditing, indexes, and relationships.
 ---
 
 # Entities and mapping
@@ -106,6 +106,89 @@ class Article {
   // ...
 }
 ```
+
+### Custom id generators
+
+When the built-in strategies are not enough, declare your own annotation meta-annotated with `@IdGeneratorType(...)`, then put it on the id field. This is the Jetleaf equivalent of Hibernate's `@IdGeneratorType`.
+
+```dart title="lib/order_id.dart"
+import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
+
+@IdGeneratorType(ClassType<OrderIdGenerator>())
+@Target({TargetKind.field})
+final class OrderId extends ReflectableAnnotation with EqualsAndHashCode {
+  const OrderId();
+
+  @override
+  Type get annotationType => OrderId;
+
+  @override
+  List<Object?> equalizedProperties() => const [];
+}
+
+final class OrderIdGenerator implements IdentifierGenerator {
+  @override
+  String generate(IdentifierGenerationContext context) {
+    return 'ORD-${DateTime.now().microsecondsSinceEpoch}';
+  }
+}
+```
+
+```dart title="lib/order.dart"
+@Entity()
+class Order {
+  @Id()
+  @OrderId()
+  String? id;
+
+  String? reference;
+}
+```
+
+The generator contract:
+
+- The class named in `@IdGeneratorType` must implement `IdentifierGenerator` and have a public no-argument constructor. It is created reflectively and cached per repository.
+- `generate` may return a value or a `Future` of one. A `null` result leaves the id unset.
+- The generator runs only when the id is `null`, before the insert, and takes precedence over `@GeneratedValue`.
+- `IdentifierGenerationContext` gives the generator the `EntityMetadata`, the id `ColumnMetadata`, the entity instance, the active `DatabaseClient`, and the `DatabaseDialect`.
+
+Because the annotation is reflected, rebuild AOT artifacts (`jl build`) after adding or changing it.
+
+### Generated values beyond ids
+
+`@ValueGenerationType` applies the same pattern to any column. The generator runs before an insert, an update, or both:
+
+```dart title="lib/tenant_stamp.dart"
+@ValueGenerationType(ClassType<TenantStampGenerator>(), event: GenerationEvent.always)
+@Target({TargetKind.field})
+final class TenantStamp extends ReflectableAnnotation with EqualsAndHashCode {
+  const TenantStamp();
+
+  @override
+  Type get annotationType => TenantStamp;
+
+  @override
+  List<Object?> equalizedProperties() => const [];
+}
+
+final class TenantStampGenerator implements ValueGenerator {
+  @override
+  String generate(ValueGenerationContext context) => currentTenant();
+}
+
+@Entity()
+class Invoice {
+  @TenantStamp()
+  String? tenant;
+}
+```
+
+- `GenerationEvent.insert` (default) runs only before inserts, `update` only before updates, and `always` before both.
+- The generator must implement `ValueGenerator` and have a public no-argument constructor. It is cached per repository, may return a `Future`, and a `null` result leaves the field unchanged.
+- `ValueGenerationContext` exposes the entity metadata, the target column, the entity, the active client and dialect, and the triggering `GenerationEvent`.
+
+Both the identifier and the value contexts are abstract interfaces; the repository supplies the implementation, so generators only depend on the contracts.
 
 ## Auditing fields
 

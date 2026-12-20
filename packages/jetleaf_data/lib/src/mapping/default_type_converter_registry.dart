@@ -19,34 +19,103 @@ import 'type_converter.dart';
 import 'type_converter_registry.dart';
 
 /// {@template jetleaf_default_type_converter_registry}
-/// Default synchronized implementation of [ConfigurableTypeConverterRegistry]
-/// backed by an ordered priority list of [TypeConverter] instances.
+/// Default [ConfigurableTypeConverterRegistry] backed by an ordered list of
+/// [TypeConverter] instances.
+///
+/// Every read and write of the backing list runs inside [synchronized] on that
+/// list, so the registry is safe for concurrent asynchronous use within one
+/// isolate. Converters are consulted in list order; the chain from
+/// [DefaultTypeConverterRegistry.defaults] places specialized converters before
+/// the catch-all [IdentityConverter].
 ///
 /// ### Usage Example
 /// ```dart
 /// final registry = DefaultTypeConverterRegistry.defaults();
 /// final isoString = registry.toColumn(DateTime.now(), DateTime);
 /// ```
+///
+/// ### See Also
+/// - [TypeConverterRegistry]
+/// - [ConfigurableTypeConverterRegistry]
 /// {@endtemplate}
 final class DefaultTypeConverterRegistry with EqualsAndHashCode implements ConfigurableTypeConverterRegistry {
+  /// {@template jetleaf_default_type_converter_registry_class}
   /// Reflective [Class] handle for [DefaultTypeConverterRegistry].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name. It lets the
+  /// reflection layer identify the registry without a hard-coded string.
+  ///
+  /// ### See Also
+  /// - [DefaultTypeConverterRegistry]
+  /// {@endtemplate}
   static final Class<DefaultTypeConverterRegistry> CLASS = Class<DefaultTypeConverterRegistry>(null, PackageNames.DATA);
 
-  /// Process-wide shared default registry instance.
+  /// {@template jetleaf_default_type_converter_registry_instance}
+  /// Process-wide shared default registry.
+  ///
+  /// Initialized once with [DefaultTypeConverterRegistry.defaults], so it
+  /// already contains the built-in converters. Because registrations are
+  /// mutable, code that must not observe another component's converters should
+  /// build its own instance instead of using this one.
+  ///
+  /// ### See Also
+  /// - [getSharedInstance]
+  /// {@endtemplate}
   static final DefaultTypeConverterRegistry instance = DefaultTypeConverterRegistry.defaults();
 
-  /// Returns the process-wide shared default registry instance.
+  /// {@template jetleaf_default_type_converter_registry_get_shared_instance}
+  /// Returns the process-wide shared registry.
+  ///
+  /// Equivalent to reading [instance]; provided as a method for callers that
+  /// prefer an accessor.
+  ///
+  /// ### Returns
+  /// The shared [DefaultTypeConverterRegistry].
+  /// {@endtemplate}
   static DefaultTypeConverterRegistry getSharedInstance() => instance;
 
+  /// {@template jetleaf_default_type_converter_registry_converters}
+  /// Mutable backing list of converters, highest priority first.
+  ///
+  /// It is copied from the constructor argument so the caller keeps ownership
+  /// of the original list. Access is guarded by [synchronized] on this list in
+  /// every operation that reads or changes it.
+  /// {@endtemplate}
   final List<TypeConverter> _converters;
 
-  /// {@macro jetleaf_default_type_converter_registry}
+  /// {@template jetleaf_default_type_converter_registry_constructor}
+  /// Creates a registry containing [converters].
+  ///
+  /// The list is copied, so mutating the argument afterwards does not affect
+  /// the registry.
+  ///
+  /// ### Parameters
+  /// - [converters]: the initial converter chain in priority order; defaults
+  ///   to an empty list.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final registry = DefaultTypeConverterRegistry();
+  /// ```
+  /// {@endtemplate}
   DefaultTypeConverterRegistry([List<TypeConverter> converters = const []])
       : _converters = List.of(converters);
 
-  /// Creates a registry pre-populated with the built-in converters
-  /// ([BoolConverter], [DateTimeConverter], [EnumConverter], [NumberConverter],
-  /// and [IdentityConverter]).
+  /// {@template jetleaf_default_type_converter_registry_defaults}
+  /// Creates a registry pre-populated with the built-in converters.
+  ///
+  /// Registers, in order, [BoolConverter], [DateTimeConverter],
+  /// [EnumConverter], [NumberConverter] and [IdentityConverter]. The identity
+  /// converter is last so it acts as the fallback for any type the others do
+  /// not claim.
+  ///
+  /// ### Returns
+  /// A new registry with the default chain.
+  ///
+  /// ### See Also
+  /// - [TypeConverterRegistry.defaults]
+  /// {@endtemplate}
   factory DefaultTypeConverterRegistry.defaults() => DefaultTypeConverterRegistry([
     const BoolConverter(),
     const DateTimeConverter(),

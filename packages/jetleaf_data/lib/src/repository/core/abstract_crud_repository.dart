@@ -19,6 +19,18 @@ part of 'simple_jetleaf_repository.dart';
 /// | `T` | The entity type. |
 /// | `ID` | The identifier type. |
 abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
+  /// Cached custom id generators, keyed by generator class name.
+  ///
+  /// A generator declared with `@IdGeneratorType` is instantiated once per
+  /// repository and reused for every insert of the same class.
+  final Map<String, IdentifierGenerator> _identifierGenerators = {};
+
+  /// Cached custom value generators, keyed by generator class name.
+  ///
+  /// A generator declared with `@ValueGenerationType` is instantiated once per
+  /// repository and reused for every save of the same class.
+  final Map<String, ValueGenerator> _valueGenerators = {};
+
   /// Creates a CRUD repository over the given infrastructure.
   ///
   /// All parameters are forwarded to [AbstractRepository]: [metadata], the
@@ -108,12 +120,99 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     return saved;
   }
 
+  /// Resolves and caches the [IdentifierGenerator] declared by [type].
+  ///
+  /// The class is instantiated reflectively on first use (it must have a public
+  /// no-argument constructor), checked against [IdentifierGenerator], and kept
+  /// in [_identifierGenerators] by qualified name.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when the class does not implement
+  /// [IdentifierGenerator].
+  IdentifierGenerator _identifierGenerator(Class<Object> type) {
+    return _identifierGenerators.putIfAbsent(type.getQualifiedName(), () {
+      final instance = type.newInstance();
+      if (instance is! IdentifierGenerator) {
+        throw EntityMappingException('${type.getQualifiedName()} is declared with @IdGeneratorType but does not implement IdentifierGenerator');
+      }
+      return instance;
+    });
+  }
+
+  /// Resolves and caches the [ValueGenerator] declared by [type].
+  ///
+  /// The class is instantiated reflectively on first use (public no-argument
+  /// constructor), checked against [ValueGenerator], and kept in
+  /// [_valueGenerators] by qualified name.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when the class does not implement
+  /// [ValueGenerator].
+  ValueGenerator _valueGenerator(Class<Object> type) {
+    return _valueGenerators.putIfAbsent(type.getQualifiedName(), () {
+      final instance = type.newInstance();
+      if (instance is! ValueGenerator) {
+        throw EntityMappingException('${type.getQualifiedName()} is declared with @ValueGenerationType but does not implement ValueGenerator');
+      }
+      return instance;
+    });
+  }
+
+  /// Runs custom value generators for [event] on [entity].
+  ///
+  /// For each column configured through `@ValueGenerationType`, it checks
+  /// whether the generator's event applies to [event], resolves (and caches)
+  /// the generator, calls `generate` with a value-generation context, and
+  /// writes a non-null result back into the entity as a column value. A `null`
+  /// result leaves the field unchanged.
+  Future<void> _applyValueGenerators(T entity, GenerationEvent event) async {
+    for (final column in _metadata.getColumns()) {
+      final generatorClass = column.getValueGeneratorClass();
+      final generationEvent = column.getValueGenerationEvent();
+      if (generatorClass == null || generationEvent == null) continue;
+
+      final applies = event == GenerationEvent.insert
+          ? generationEvent.appliesToInsert()
+          : generationEvent.appliesToUpdate();
+      if (!applies) continue;
+
+      final value = await Future<Object?>.value(
+        _valueGenerator(generatorClass).generate(
+          DefaultValueGenerationContext(
+            metadata: _metadata,
+            column: column,
+            entity: entity as Object,
+            client: getActiveClient(),
+            dialect: _dialect,
+            event: event,
+          ),
+        ),
+      );
+
+      if (value != null) {
+        _metadata.writeAttribute(
+          entity,
+          column.getProperty(),
+          _converters.fromColumn(value, column.getFieldType()),
+        );
+      }
+    }
+  }
+
   /// Inserts [entity] and returns it with any generated identifier hydrated.
   ///
-  /// For a generated id that the database does not generate (`uuid` or
-  /// `snowflake`), the value is assigned before the statement and coerced to
-  /// the id field's type.
+  /// ### Identifier generation
+  /// When the id column is generated, not database-generated and currently
+  /// null:
+  /// - a custom generator from `@IdGeneratorType` is used when one is
+  ///   declared, and its value is coerced to the id field type;
+  /// - otherwise a `uuid` or snowflake value is assigned.
   ///
+  /// ### Value generation
+  /// `@ValueGenerationType` generators for the insert event run next
+  /// ([_applyValueGenerators]).
+  ///
+  /// ### Writing
   /// Insert values come from `EntityMetadata.getInsertColumns()`, converted
   /// per column. Then:
   /// - document dialect: `insertDocument`, and the id is hydrated from the
@@ -128,16 +227,42 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   Future<T> _insert(T entity) async {
     final idColumn = _metadata.getIdColumn();
 
-    if (idColumn != null && idColumn.isGenerated() && !idColumn.isDatabaseGenerated()) {
-      final generated = idColumn.getGenerationStrategy() == GenerationStrategy.uuid
-        ? Uuid.randomUuid().toString()
-        : _snowflake();
-      _metadata.writeAttribute(
-        entity,
-        idColumn.getProperty(),
-        _convertIdValue(generated, idColumn.getFieldType()),
-      );
+    if (idColumn != null && idColumn.isGenerated() && !idColumn.isDatabaseGenerated() && _metadata.readAttribute(entity, idColumn.getProperty()) == null) {
+      final generatorClass = idColumn.getIdentifierGeneratorClass();
+
+      if (generatorClass != null) {
+        final value = await Future<Object?>.value(
+          _identifierGenerator(generatorClass).generate(
+            DefaultIdentifierGenerationContext(
+              metadata: _metadata,
+              column: idColumn,
+              entity: entity as Object,
+              client: getActiveClient(),
+              dialect: _dialect,
+            ),
+          ),
+        );
+
+        if (value != null) {
+          _metadata.writeAttribute(
+            entity,
+            idColumn.getProperty(),
+            _convertIdValue(value, idColumn.getFieldType()),
+          );
+        }
+      } else {
+        final generated = idColumn.getGenerationStrategy() == GenerationStrategy.uuid
+          ? Uuid.randomUuid().toString()
+          : _snowflake();
+        _metadata.writeAttribute(
+          entity,
+          idColumn.getProperty(),
+          _convertIdValue(generated, idColumn.getFieldType()),
+        );
+      }
     }
+
+    await _applyValueGenerators(entity, GenerationEvent.insert);
 
     final columns = _metadata.getInsertColumns();
     final values = columns.map((column) => _converters.toColumn(
@@ -181,6 +306,9 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
 
   /// Updates [entity] by [id] and returns it.
   ///
+  /// Custom value generators for the update event run first
+  /// ([_applyValueGenerators]).
+  ///
   /// It increments the version column (from `previousVersion ?? 0`) and stamps
   /// `@LastModifiedDate`. Update values come from
   /// `EntityMetadata.getUpdateColumns()`.
@@ -191,6 +319,8 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   ///   previous version; zero affected rows throw [OptimisticLockException]
   ///   only when a version column exists.
   Future<T> _update(T entity, ID id) async {
+    await _applyValueGenerators(entity, GenerationEvent.update);
+
     final version = _metadata.getVersionColumn();
     final previousVersion = version != null ? readVersion(entity) : null;
 

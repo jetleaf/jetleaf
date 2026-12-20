@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1
+
+### Generated values
+
+- **Custom id generators** - `@IdGeneratorType` meta-annotation, the `IdentifierGenerator` SPI with `IdentifierGenerationContext`, and `ColumnMetadata.identifierGeneratorClass`. A custom annotation on an `@Id` field takes precedence over `@GeneratedValue`, runs before insert when the id is null, and may be asynchronous.
+- **Custom value generators** - `@ValueGenerationType` meta-annotation with `GenerationEvent` (`insert`, `update`, `always`) and the `ValueGenerator`/`ValueGenerationContext` SPI. Generated values are applied before the matching insert or update.
+- The generation contexts are abstract interfaces with internal default implementations (`DefaultIdentifierGenerationContext`, `DefaultValueGenerationContext`), so generators depend only on the contracts.
+
 ## 2.2.0
 
 ### Migration subsystem

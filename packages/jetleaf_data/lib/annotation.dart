@@ -57,3 +57,4 @@ export 'src/annotation/query.dart';
 export 'src/annotation/relationships.dart';
 export 'src/annotation/schema_migration.dart';
 export 'src/annotation/transactional.dart';
+export 'src/annotation/value_generation.dart';

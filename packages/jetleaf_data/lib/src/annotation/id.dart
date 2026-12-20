@@ -114,3 +114,62 @@ final class GeneratedValue extends ReflectableAnnotation with EqualsAndHashCode 
   @override
   List<Object?> equalizedProperties() => [strategy];
 }
+/// {@template jetleaf_id_generator_type_annotation}
+/// Meta-annotation used to declare a **custom identifier generator**.
+///
+/// Annotate your own field annotation with [IdGeneratorType], then place that
+/// annotation on an `@Id` field:
+///
+/// ### Usage Example
+/// ```dart
+/// @IdGeneratorType(ClassType<OrderIdGenerator>())
+/// @Target({TargetKind.field})
+/// final class OrderId extends ReflectableAnnotation with EqualsAndHashCode {
+///   const OrderId();
+///
+///   @override
+///   Type get annotationType => OrderId;
+///
+///   @override
+///   List<Object?> equalizedProperties() => const [];
+/// }
+///
+/// @Entity()
+/// class Order {
+///   @Id()
+///   @OrderId()
+///   String? id;
+/// }
+/// ```
+///
+/// ### Generator contract
+/// The class named by [generator] must:
+/// - implement `IdentifierGenerator` from `package:jetleaf_data/jetleaf_data.dart`;
+/// - have a public no-argument constructor (it is created reflectively).
+///
+/// A custom generator takes precedence over `@GeneratedValue`.
+///
+/// ### See Also
+/// - [Id]
+/// - [GeneratedValue]
+/// {@endtemplate}
+@Target({TargetKind.classType})
+final class IdGeneratorType extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [IdGeneratorType].
+  static final Class<IdGeneratorType> CLASS = Class<IdGeneratorType>(null, PackageNames.DATA);
+
+  /// The generator class.
+  ///
+  /// Typed as `ClassType<Object>` so the annotation contract does not depend on
+  /// the mapping layer; the generator is validated when metadata is built.
+  final ClassType<Object> generator;
+
+  /// {@macro jetleaf_id_generator_type_annotation}
+  const IdGeneratorType(this.generator);
+
+  @override
+  Type get annotationType => IdGeneratorType;
+
+  @override
+  List<Object?> equalizedProperties() => [generator];
+}
