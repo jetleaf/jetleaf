@@ -29,7 +29,9 @@ import '../mapping/default_entity_metadata_registry.dart';
 import '../mapping/default_type_converter_registry.dart';
 import '../mapping/entity_metadata_registry.dart';
 import '../mapping/type_converter_registry.dart';
-import '../migration/schema_synchronizer.dart';
+import '../migration/configuration/migration_initializer.dart';
+import '../migration/schema/synchronizer/schema_synchronizer_factory.dart';
+import '../migration/schema/synchronizer/schema_synchronizer.dart';
 import '../repository/executor/default_repository_executor.dart';
 import '../repository/executor/repository_executor.dart';
 import '../repository/factory_support/repository_factory_support.dart';
@@ -50,7 +52,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   RepositoryExecutor? _executor;
 
   /// Active [AutoSchemaSynchronizer] retained for `createDrop` cleanup on shutdown.
-  AutoSchemaSynchronizer? _schemaSynchronizer;
+  SchemaSynchronizer? _schemaSynchronizer;
 
   /// Discovered `@Entity` types synchronized during [onReady].
   List<Type> _synchronizedEntities = const [];
@@ -87,6 +89,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   @override
   Future<void> onReady() async {
     await _applyDataConfigurers();
+    await _runMigrations();
 
     if (await _applicationContext.containsType(RepositoryExecutor.CLASS)) {
       _executor = await _applicationContext.get(RepositoryExecutor.CLASS);
@@ -130,8 +133,19 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
     }
 
     if (hasEntityChange || delta.isStructuralChange()) {
+      await _runMigrations(force: true);
       await _synchronizeEntitySchemas();
     }
+  }
+
+  /// Runs the migration subsystem, when it is registered, before any schema
+  /// synchronization so `ddl-auto=validate` sees the migrated schema.
+  Future<void> _runMigrations({bool force = false}) async {
+    if (!await _applicationContext.containsType(MigrationInitializer.CLASS)) {
+      return;
+    }
+    final initializer = await _applicationContext.get(MigrationInitializer.CLASS);
+    await initializer.runIfNeeded(force: force);
   }
 
   @override
@@ -151,7 +165,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   Future<void> _synchronizeEntitySchemas() async {
     final configuredMode = _applicationContext.getEnvironment().getProperty('jetleaf.data.ddl-auto');
     final mode = configuredMode != null ? DdlAutoMode.parse(configuredMode) : DdlAutoMode.update;
-    if (mode == DdlAutoMode.none) {
+    if (mode == DdlAutoMode.none || mode == DdlAutoMode.generate) {
       return;
     }
 
@@ -185,7 +199,10 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
       return;
     }
 
-    final synchronizer = AutoSchemaSynchronizer(
+    final factory = await _applicationContext.containsType(SchemaSynchronizerFactory.CLASS)
+        ? await _applicationContext.get(SchemaSynchronizerFactory.CLASS)
+        : const DefaultSchemaSynchronizerFactory();
+    final synchronizer = factory.create(
       client: client,
       connectionFactory: pool,
       dialect: dialect,

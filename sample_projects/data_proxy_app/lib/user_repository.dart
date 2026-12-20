@@ -7,6 +7,7 @@ import 'package:jetleaf_data/repository.dart' hide Repository;
 import 'user.dart';
 import 'user_search_fragment.dart';
 import 'user_summary.dart';
+import 'user_view.dart';
 
 @Repository('userRepository')
 abstract interface class UserRepository extends JetleafRepository<User, int>
@@ -22,6 +23,8 @@ abstract interface class UserRepository extends JetleafRepository<User, int>
   Future<UserSummary> getByAge(int age);
 
   Future<List<UserSummary>> findByAgeLessThan(int age);
+
+  Future<UserView> getById(int age);
 
   Future<Slice<User>> findByAgeGreaterThan(int age, Pageable pageable);
 

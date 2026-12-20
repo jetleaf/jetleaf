@@ -41,6 +41,11 @@ void main() {
         expect(summary.name, 'Ada');
         final summaries = await users.findByAgeLessThan(40);
         expect(summaries.single.email, 'ada@example.com');
+
+        // Interface projection: a generated wrapper forwards the getters.
+        final view = await users.getById(36);
+        expect(view.email, 'ada@example.com');
+        expect(view.name, 'Ada');
         final slice =
             await users.findByAgeGreaterThan(30, PageRequest(0, 10));
         expect(slice.getContent(), hasLength(1));

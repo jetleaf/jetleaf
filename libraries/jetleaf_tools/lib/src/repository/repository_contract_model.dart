@@ -191,6 +191,34 @@ final class RepositoryProjectionParameterModel with EqualsAndHashCode {
   List<Object?> equalizedProperties() => [name, isNamed];
 }
 
+/// {@template jetleaf_tools_repository_projection_member}
+/// One getter of an interface projection.
+///
+/// The getter name must match an entity property; the generated projection
+/// forwards it to the wrapped entity.
+/// {@endtemplate}
+final class RepositoryProjectionMemberModel with EqualsAndHashCode {
+  /// Getter name, which must match an entity property.
+  final String name;
+
+  /// Declared getter return type.
+  final String returnType;
+
+  /// Whether the member is a getter (`false` for methods or setters).
+  final bool isGetter;
+
+  /// {@macro jetleaf_tools_repository_projection_member}
+  const RepositoryProjectionMemberModel({
+    required this.name,
+    required this.returnType,
+    this.isGetter = true,
+  });
+
+  /// {@macro jetleaf_tools_repository_projection_member}
+  @override
+  List<Object?> equalizedProperties() => [name, returnType, isGetter];
+}
+
 /// {@template jetleaf_tools_repository_projection_model}
 /// A DTO projection returned by a repository method.
 ///
@@ -211,18 +239,22 @@ final class RepositoryProjectionModel with EqualsAndHashCode {
   /// Whether the projection is an interface or abstract class.
   final bool isInterface;
 
+  /// Getters of an interface projection, empty for class projections.
+  final List<RepositoryProjectionMemberModel> members;
+
   /// {@macro jetleaf_tools_repository_projection_model}
   const RepositoryProjectionModel({
     required this.type,
     required this.constructorName,
     required this.parameters,
     required this.isInterface,
+    this.members = const [],
   });
 
   /// {@macro jetleaf_tools_repository_projection_model}
   @override
   List<Object?> equalizedProperties() =>
-      [type, constructorName, parameters, isInterface];
+      [type, constructorName, parameters, isInterface, members];
 }
 
 /// {@template jetleaf_tools_repository_method_model}
@@ -307,7 +339,7 @@ final class RepositoryMethodModel with EqualsAndHashCode {
 /// {@template jetleaf_tools_repository_fragment_model}
 /// A non-repository interface composed into a repository contract.
 ///
-/// Spring Data-style fragments let a repository inherit behavior from an
+/// Jetleaf Data-style fragments let a repository inherit behavior from an
 /// interface implemented elsewhere. The generated repository receives the
 /// fragment implementation as a constructor dependency and delegates the
 /// fragment's methods to it.

@@ -31,4 +31,4 @@ library;
 export 'src/dialect/database_dialect.dart';
 export 'src/dialect/sql_dialect.dart';
 export 'src/dialect/sql_type_mapper.dart';
-export 'src/migration/migration.dart';
+export 'src/migration/core/migration.dart';

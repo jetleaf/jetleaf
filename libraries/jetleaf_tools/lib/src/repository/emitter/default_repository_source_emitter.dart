@@ -163,15 +163,13 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
 
     // Fragment methods are delegated to their fragment implementation and
     // take precedence over derived queries with the same name.
-    final fragmentBindings =
-        <({
-          RepositoryFragmentModel fragment,
-          String implementation,
-          String field,
-          String parameter,
-        })>[];
-    final fragmentMethods =
-        <String, ({RepositoryFragmentModel fragment, RepositoryMethodModel method})>{};
+    final fragmentBindings = <({
+      RepositoryFragmentModel fragment,
+      String implementation,
+      String field,
+      String parameter,
+    })>[];
+    final fragmentMethods = <String, ({RepositoryFragmentModel fragment, RepositoryMethodModel method})>{};
     final usedFragmentNames = <String>{};
 
     for (var i = 0; i < model.fragments.length; i++) {
@@ -219,6 +217,9 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     }
 
     final methods = <RepositoryMethodModel>[];
+    final interfaceProjections =
+        <String, ({RepositoryProjectionModel projection, String entityName})>{};
+    final projectionNames = <String, String>{};
     for (final method in model.methods) {
       // Static members and Object members are not part of the repository API.
       if (method.isStatic || OBJECT_MEMBERS.contains(method.name)) continue;
@@ -274,13 +275,37 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
 
       final projection = method.projection;
       if (projection != null && projection.isInterface) {
-        error(
-          RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
-          '${method.name} returns the interface projection '
-          '${projection.type.name}; interface projections are not supported. '
-          'Return a class with a constructor instead.',
+        RepositoryProjectionMemberModel? invalidMember;
+        for (final member in projection.members) {
+          if (!member.isGetter) {
+            invalidMember = member;
+            break;
+          }
+        }
+        if (invalidMember != null) {
+          error(
+            RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
+            '${method.name} returns the interface projection '
+            '${projection.type.name}, but ${invalidMember.name} is not a getter. '
+            'Interface projections may only declare getters.',
+          );
+          continue;
+        }
+
+        final existingName = projectionNames[projection.type.name];
+        if (existingName != null && existingName != projection.type.toString()) {
+          error(
+            RepositoryDiagnosticCodes.UNSUPPORTED_RETURN_TYPE,
+            'Two interface projections are named ${projection.type.name}: '
+            '$existingName and ${projection.type}.',
+          );
+          continue;
+        }
+        projectionNames[projection.type.name] = projection.type.toString();
+        interfaceProjections[projection.type.toString()] = (
+          projection: projection,
+          entityName: model.entityType.displayName,
         );
-        continue;
       }
 
       methods.add(method);
@@ -409,6 +434,14 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     }
 
     buffer.writeln('}');
+
+    for (final entry in interfaceProjections.values) {
+      _writeInterfaceProjection(
+        buffer,
+        entry.projection,
+        entry.entityName,
+      );
+    }
 
     return RepositorySourceEmission(
       implementationClassName: implName,
@@ -583,8 +616,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       buffer.writeln("  @Query('${_escape(method.query.query!)}'$native)");
     }
     if (method.query.isModifying) {
-      final clear =
-          method.query.clearAutomatically ? 'clearAutomatically: true' : '';
+      final clear = method.query.clearAutomatically ? 'clearAutomatically: true' : '';
       buffer.writeln('  @Modifying($clear)');
     }
 
@@ -695,8 +727,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       buffer.writeln("  @Query('${_escape(method.query.query!)}'$native)");
     }
     if (method.query.isModifying) {
-      final clear =
-          method.query.clearAutomatically ? 'clearAutomatically: true' : '';
+      final clear = method.query.clearAutomatically ? 'clearAutomatically: true' : '';
       buffer.writeln('  @Modifying($clear)');
     }
 
@@ -748,12 +779,11 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       final name = valueType.name;
       if (name == 'List' || name == 'Set' || name == 'Iterable') {
         final query = name == 'List'
-            ? 'queryList'
-            : name == 'Set'
-                ? 'querySet'
-                : 'queryIterable';
-        final collector =
-            name == 'List' ? '.toList()' : name == 'Set' ? '.toSet()' : '';
+          ? 'queryList'
+          : name == 'Set'
+              ? 'querySet'
+              : 'queryIterable';
+        final collector = name == 'List' ? '.toList()' : name == 'Set' ? '.toSet()' : '';
         return '() async {\n'
             '        final entities = await $query<$entityName>();\n'
             '        return entities.map((entity) => ${call('entity')})$collector;\n'
@@ -775,14 +805,53 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
         '      }';
   }
 
+  /// Name of the generated implementation of an interface projection.
+  ///
+  /// The `Projection_` suffix keeps it distinct from the repository
+  /// implementations without needing to escape a dollar sign.
+  String _interfaceProjectionName(RepositoryProjectionModel projection) =>
+      '${Constant.DATA_PROXY_IDENTIFIER}Projection_${projection.type.name}';
+
+  /// Writes the generated implementation of an interface projection.
+  ///
+  /// The class wraps the entity and forwards every getter by name. Getters
+  /// whose name does not exist on [entityName] are rejected later by the
+  /// resolved-source validator.
+  void _writeInterfaceProjection(
+    StringBuffer buffer,
+    RepositoryProjectionModel projection,
+    String entityName,
+  ) {
+    final name = _interfaceProjectionName(projection);
+    buffer
+      ..writeln('/// Generated implementation of the interface projection '
+          '[${projection.type.name}].')
+      ..writeln('final class $name implements ${projection.type.name} {')
+      ..writeln('  /// Wraps the projected entity.')
+      ..writeln('  const $name(this._entity);')
+      ..writeln()
+      ..writeln('  /// The projected entity.')
+      ..writeln('  final $entityName _entity;');
+
+    for (final member in projection.members) {
+      buffer
+        ..writeln()
+        ..writeln('  @override')
+        ..writeln('  ${member.returnType} get ${member.name} => '
+            '_entity.${member.name};');
+    }
+
+    buffer
+      ..writeln('}')
+      ..writeln();
+  }
+
   /// Whether [type] is the Jetleaf paging type [name] (`Page` or `Slice`).
   bool _isPagingType(TypeRef type, String name) =>
       type.kind == TypeRefKind.interfaceType &&
       type.name == name &&
       type.arguments.length == 1 &&
-      (type.libraryUri?.startsWith(
-            '${Constant.PACKAGE_URI_PREFIX}jetleaf_data/',
-          ) ??
+      (type.libraryUri?.startsWith('${Constant.PACKAGE_URI_PREFIX}jetleaf_data/') ??
           false);
 
   /// Renders the projection constructor call for [entity].
@@ -794,6 +863,10 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     RepositoryProjectionModel projection,
     String entity,
   ) {
+    if (projection.isInterface) {
+      return '${_interfaceProjectionName(projection)}($entity)';
+    }
+
     final arguments = projection.parameters
         .map(
           (parameter) => parameter.isNamed

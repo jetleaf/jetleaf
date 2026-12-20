@@ -15,14 +15,14 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
-import '../dialect/database_dialect.dart';
-import '../dialect/sql_dialect.dart';
-import '../driver/connection_factory.dart';
-import '../driver/database_client.dart';
-import '../exception/data_access_exception.dart';
-import '../mapping/default_entity_metadata_registry.dart';
-import '../mapping/entity_metadata.dart';
-import '../mapping/entity_metadata_registry.dart';
+import '../../../dialect/database_dialect.dart';
+import '../../../dialect/sql_dialect.dart';
+import '../../../driver/connection_factory.dart';
+import '../../../driver/database_client.dart';
+import '../../../exception/data_access_exception.dart';
+import '../../../mapping/default_entity_metadata_registry.dart';
+import '../../../mapping/entity_metadata.dart';
+import '../../../mapping/entity_metadata_registry.dart';
 
 /// {@template jetleaf_ddl_auto_mode}
 /// Controls how [AutoSchemaSynchronizer] synchronizes `@Entity` models with
@@ -36,6 +36,10 @@ import '../mapping/entity_metadata_registry.dart';
 ///   COLUMN` for new entity fields (default when a data source is configured)
 /// - [create] — drops and recreates all entity tables on startup
 /// - [createDrop] — creates tables on startup and drops them on shutdown
+/// - [generate] — emits versioned migrations from the entity/snapshot diff and
+///   applies them through the migration engine (requires
+///   `jetleaf.data.migration.generate-location` to be writable for the script
+///   and snapshot to persist)
 ///
 /// ### Usage Example
 /// ```dart
@@ -61,7 +65,12 @@ enum DdlAutoMode {
   create,
 
   /// Drops and recreates entity tables on startup, then drops them on shutdown.
-  createDrop;
+  createDrop,
+
+  /// Emits versioned migrations from the difference between entity metadata
+  /// and the last recorded schema snapshot, then applies them through the
+  /// migration engine.
+  generate;
 
   /// {@template jetleaf_ddl_auto_mode_parse}
   /// Parses a [DdlAutoMode] from a configuration string (e.g. `'update'`,
@@ -76,11 +85,32 @@ enum DdlAutoMode {
       'update' => DdlAutoMode.update,
       'create' => DdlAutoMode.create,
       'create-drop' || 'createdrop' => DdlAutoMode.createDrop,
+      'generate' => DdlAutoMode.generate,
       _ => throw MigrationException(
-          'Unsupported jetleaf.data.ddl-auto value "$value" — expected one of: none, validate, update, create, create-drop',
+          'Unsupported jetleaf.data.ddl-auto value "$value" — expected one of: none, validate, update, create, create-drop, generate',
         ),
     };
   }
+}
+
+/// {@template jetleaf_schema_synchronizer}
+/// Contract for synchronizing `@Entity` metadata with the physical schema.
+///
+/// The default implementation is [AutoSchemaSynchronizer], created through
+/// `SchemaSynchronizerFactory` so applications can replace it.
+/// {@endtemplate}
+abstract interface class SchemaSynchronizer {
+  /// Reflective [Class] handle for [SchemaSynchronizer].
+  static final Class<SchemaSynchronizer> CLASS = Class<SchemaSynchronizer>(null, PackageNames.DATA);
+
+  /// Returns the configured [DdlAutoMode].
+  DdlAutoMode getMode();
+
+  /// Synchronizes the schema for [entityTypes].
+  Future<SchemaSynchronizationResult> synchronize(Iterable<Type> entityTypes);
+
+  /// Drops the tables for [entityTypes] (used by `create-drop`).
+  Future<void> dropAll(Iterable<Type> entityTypes);
 }
 
 /// {@template jetleaf_schema_synchronization_result}
@@ -179,7 +209,7 @@ final class SchemaSynchronizationResult with EqualsAndHashCode {
 /// - [SchemaSynchronizationResult]
 /// - `SchemaGenerator`
 /// {@endtemplate}
-final class AutoSchemaSynchronizer with EqualsAndHashCode {
+final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynchronizer {
   /// Reflective [Class] handle for [AutoSchemaSynchronizer].
   static final Class<AutoSchemaSynchronizer> CLASS = Class<AutoSchemaSynchronizer>(null, PackageNames.DATA);
 
@@ -216,6 +246,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode {
         _mode = mode;
 
   /// Returns the configured [DdlAutoMode].
+  @override
   DdlAutoMode getMode() => _mode;
 
   /// {@template jetleaf_auto_schema_synchronizer_synchronize}
@@ -223,6 +254,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode {
   /// [getMode], creating missing tables/indexes, adding new entity columns, or
   /// validating existing schema structure.
   /// {@endtemplate}
+  @override
   Future<SchemaSynchronizationResult> synchronize(Iterable<Type> entityTypes) async {
     if (_mode == DdlAutoMode.none) {
       return SchemaSynchronizationResult();
@@ -251,6 +283,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode {
 
         switch (_mode) {
           case DdlAutoMode.none:
+          case DdlAutoMode.generate:
             break;
 
           case DdlAutoMode.create:
@@ -316,6 +349,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode {
   /// Drops all tables corresponding to [entityTypes] in reverse registration
   /// order when [DdlAutoMode.createDrop] is active during context shutdown.
   /// {@endtemplate}
+  @override
   Future<void> dropAll(Iterable<Type> entityTypes) async {
     final dialect = _dialect;
     if (dialect is! SqlDialect) {

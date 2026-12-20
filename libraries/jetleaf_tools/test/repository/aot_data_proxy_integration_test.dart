@@ -55,6 +55,7 @@ abstract interface class UserRepository extends JetleafRepository<User, String> 
   Future<List<User>> findByActiveTrueOrderByNameAsc();
   Future<int> countByActiveTrue();
   Future<Page<User>> findByActiveTrue(Pageable pageable);
+  Future<Slice<User>> findByEmailIsNotNull(Pageable pageable);
 
   @Query('SELECT * FROM users WHERE email_address = :email', nativeQuery: true)
   Future<User?> findByEmailNative(@Param('email') String email);

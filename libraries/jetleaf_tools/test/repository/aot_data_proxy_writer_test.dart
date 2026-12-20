@@ -54,6 +54,26 @@ class Modifying {
   final bool clearAutomatically;
   const Modifying({this.clearAutomatically = false});
 }
+
+class Primary {
+  const Primary();
+}
+
+class Lazy {
+  final bool value;
+  const Lazy([this.value = true]);
+}
+
+class Scope {
+  final String value;
+  const Scope(this.value);
+}
+
+class Profile {
+  final List<String> profiles;
+  final bool negate;
+  const Profile(this.profiles, {this.negate = false});
+}
 ''');
       _write(fixture, 'lib/user.dart', 'class User {}\n');
     });
@@ -214,6 +234,42 @@ abstract interface class UserRepository extends GenericRepository<User, String> 
       expect(written, 1, reason: logs.join('\n'));
     });
 
+    test('emits an interface projection implementation', () async {
+      _write(fixture, 'lib/user.dart', 'class User { String? email; }\n');
+      _write(fixture, 'lib/user_view.dart', '''
+abstract interface class UserView {
+  String? get email;
+}
+''');
+      _write(fixture, 'lib/projection_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+import 'user_view.dart';
+
+abstract interface class ProjectionRepository extends JetleafRepository<User, String> {
+  Future<UserView> getViewByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
+      final source = File(
+        p.join(
+          fixture.path,
+          'lib/_jetleaf/proxies/data/projection_repository_projection_repository.proxy.dart',
+        ),
+      ).readAsStringSync();
+      expect(
+        source,
+        contains(r'final class $$JLData$$Projection_UserView implements UserView'),
+      );
+      expect(source, contains('String? get email => _entity.email;'));
+      expect(source, contains(r'$$JLData$$Projection_UserView(entity)'));
+    });
+
     test('does not emit for concrete repository classes', () async {
       _write(fixture, 'lib/concrete_repository.dart', '''
 import 'repository.dart';
@@ -258,6 +314,141 @@ abstract class AccountRepository extends JetleafRepository<User, String> {
       expect(source, contains(r'$$JLData$$AccountRepository(super.settings);'));
       expect(source, contains('_createImplClass'));
       expect(source, contains('DESCRIPTOR_VERSION'));
+    });
+
+    test('propagates pod semantics to the generated implementation', () async {
+      _write(fixture, 'lib/scoped_repository.dart', '''
+import 'dart:async';
+
+import 'annotations.dart' as a;
+import 'repository.dart';
+import 'user.dart';
+
+@a.Repository('scopedRepository')
+@a.Primary()
+@a.Lazy()
+@a.Scope('prototype')
+@a.Profile(['dev'])
+abstract interface class ScopedRepository extends JetleafRepository<User, String> {
+  Future<User?> findByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
+      final source = File(
+        p.join(
+          fixture.path,
+          'lib/_jetleaf/proxies/data/scoped_repository_scoped_repository.proxy.dart',
+        ),
+      ).readAsStringSync();
+      expect(source, contains('@Primary()'));
+      expect(source, contains('@Lazy()'));
+      expect(source, contains("@Scope('prototype')"));
+      expect(source, contains("@Profile(['dev'])"));
+    });
+
+    test('delegates repository fragment methods', () async {
+      _write(fixture, 'lib/user_search_fragment.dart', '''
+import 'user.dart';
+
+abstract interface class UserSearchFragment {
+  Future<List<User>> search(String term);
+}
+
+class UserSearchFragmentImpl implements UserSearchFragment {
+  @override
+  Future<List<User>> search(String term) async => [];
+}
+''');
+      _write(fixture, 'lib/fragment_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+import 'user_search_fragment.dart';
+
+abstract interface class FragmentRepository extends JetleafRepository<User, String>
+    implements UserSearchFragment {
+  Future<User?> findByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
+      final source = File(
+        p.join(
+          fixture.path,
+          'lib/_jetleaf/proxies/data/fragment_repository_fragment_repository.proxy.dart',
+        ),
+      ).readAsStringSync();
+      expect(source, contains('final UserSearchFragmentImpl _userSearchFragment;'));
+      expect(
+        source,
+        contains(
+          'FragmentRepository(UserSearchFragmentImpl userSearchFragment)',
+        ),
+      );
+      expect(source, contains('_userSearchFragment.search(term)'));
+    });
+
+    test('rejects interface projections with non-getter members', () async {
+      _write(fixture, 'lib/user_view.dart', '''
+abstract interface class UserView {
+  String? get email;
+  String? name();
+}
+''');
+      _write(fixture, 'lib/bad_projection_repository.dart', '''
+import 'dart:async';
+
+import 'repository.dart';
+import 'user.dart';
+import 'user_view.dart';
+
+abstract interface class BadProjectionRepository extends JetleafRepository<User, String> {
+  Future<UserView> getViewByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 0);
+      expect(logs.join('\n'), contains('JDR301'));
+    });
+
+    test('maps named DTO projection parameters', () async {
+      _write(fixture, 'lib/named_summary.dart', '''
+class NamedSummary {
+  final String? email;
+  const NamedSummary({required this.email});
+}
+''');
+      _write(fixture, 'lib/named_projection_repository.dart', '''
+import 'dart:async';
+
+import 'named_summary.dart';
+import 'repository.dart';
+import 'user.dart';
+
+abstract interface class NamedProjectionRepository extends JetleafRepository<User, String> {
+  Future<NamedSummary> getSummaryByEmail(String email);
+}
+''');
+
+      final written = await emit();
+
+      expect(written, 1, reason: logs.join('\n'));
+      final source = File(
+        p.join(
+          fixture.path,
+          'lib/_jetleaf/proxies/data/'
+          'named_projection_repository_named_projection_repository.proxy.dart',
+        ),
+      ).readAsStringSync();
+      expect(source, contains('NamedSummary(email: entity.email)'));
     });
   });
 

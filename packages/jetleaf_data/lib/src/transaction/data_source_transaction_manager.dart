@@ -33,7 +33,7 @@ typedef AsyncPoolConnector = Future<void> Function(PooledConnection connection);
 /// [PlatformTransactionManager] implementation that manages transactions on
 /// [PooledConnection] leases obtained from a [ConnectionFactory].
 ///
-/// Supports all six Spring propagation behaviors (`required`, `requiresNew`,
+/// Supports all six propagation behaviors (`required`, `requiresNew`,
 /// `mandatory`, `supports`, `notSupported`, `never`) and rollback-only
 /// propagation across nested participants.
 ///

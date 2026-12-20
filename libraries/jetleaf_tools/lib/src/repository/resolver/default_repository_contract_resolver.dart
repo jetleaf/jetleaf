@@ -579,21 +579,56 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
     }
 
     final constructor = projectionType.element.unnamedConstructor;
+    final isInterface = projectionType.element is ClassElement
+        ? (projectionType.element as ClassElement).isAbstract
+        : true;
     return RepositoryProjectionModel(
       type: SymbolId.of(projectionType.element),
       constructorName: '',
       parameters: [
-        if (constructor != null)
+        if (!isInterface && constructor != null)
           for (final parameter in constructor.formalParameters)
             RepositoryProjectionParameterModel(
               name: parameter.name ?? '',
               isNamed: parameter.isNamed,
             ),
       ],
-      isInterface: projectionType.element is ClassElement
-          ? (projectionType.element as ClassElement).isAbstract
-          : true,
+      isInterface: isInterface,
+      members: isInterface
+          ? _projectionMembers(projectionType.element)
+          : const [],
     );
+  }
+
+  /// Collects the getters of an interface projection.
+  ///
+  /// Public getters become forwarding members. Methods and setters are recorded
+  /// with [RepositoryProjectionMemberModel.isGetter] `false` so the emitter can
+  /// reject them explicitly. `Object` members are skipped and the list is
+  /// sorted by name.
+  List<RepositoryProjectionMemberModel> _projectionMembers(
+    InterfaceElement element,
+  ) {
+    final members = <RepositoryProjectionMemberModel>[];
+
+    for (final entry in element.interfaceMembers.entries) {
+      if (!entry.key.isPublic) continue;
+      final member = entry.value;
+      final name = member.name;
+      if (name == null || name.isEmpty) continue;
+      if (_isObjectMember(name)) continue;
+
+      members.add(
+        RepositoryProjectionMemberModel(
+          name: name,
+          returnType: member.returnType.getDisplayString(),
+          isGetter: member is GetterElement,
+        ),
+      );
+    }
+
+    members.sort((a, b) => a.name.compareTo(b.name));
+    return members;
   }
 
   /// Unwraps the supported result containers to their element type.

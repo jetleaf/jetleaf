@@ -14,10 +14,10 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../dialect/database_dialect.dart';
-import '../mapping/default_entity_metadata_registry.dart';
-import '../mapping/entity_metadata.dart';
-import '../mapping/entity_metadata_registry.dart';
+import '../../../dialect/database_dialect.dart';
+import '../../../mapping/entity_metadata.dart';
+import '../../../mapping/entity_metadata_registry.dart';
+import 'default_schema_generator.dart';
 
 /// {@template jetleaf_schema_generation_result}
 /// Immutable container holding the DDL statements generated for a single
@@ -51,15 +51,18 @@ final class SchemaGenerationResult with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [
-    _entityType,
-    _tableName,
-    _statements,
-  ];
+        _entityType,
+        _tableName,
+        _statements,
+      ];
 }
 
 /// {@template jetleaf_schema_generator}
 /// Generates DDL statements (`CREATE TABLE`, `CREATE INDEX`) from
 /// [EntityMetadata] descriptors using a target [DatabaseDialect].
+///
+/// The contract is registered as a pod, so applications can replace it with
+/// their own implementation through `@ConditionalOnMissingPod`.
 ///
 /// ### Usage Example
 /// ```dart
@@ -70,48 +73,31 @@ final class SchemaGenerationResult with EqualsAndHashCode {
 /// }
 /// ```
 /// {@endtemplate}
-final class SchemaGenerator with EqualsAndHashCode {
+abstract interface class SchemaGenerator {
   /// Reflective [Class] handle for [SchemaGenerator].
   static final Class<SchemaGenerator> CLASS = Class<SchemaGenerator>(null, PackageNames.DATA);
 
-  final DatabaseDialect _dialect;
-  final EntityMetadataRegistry _metadataRegistry;
-
-  /// {@macro jetleaf_schema_generator}
-  SchemaGenerator(
-    this._dialect, {
+  /// Creates the default generator.
+  ///
+  /// Kept so existing `SchemaGenerator(dialect)` call sites keep working while
+  /// the contract stays replaceable.
+  factory SchemaGenerator(
+    DatabaseDialect dialect, {
     EntityMetadataRegistry? metadataRegistry,
-  }) : _metadataRegistry = metadataRegistry ?? DefaultEntityMetadataRegistry.instance;
+  }) = DefaultSchemaGenerator;
 
   /// Returns the [DatabaseDialect] used to render DDL statements.
-  DatabaseDialect getDialect() => _dialect;
+  DatabaseDialect getDialect();
 
   /// Returns the [EntityMetadataRegistry] used to resolve entity metadata.
-  EntityMetadataRegistry getMetadataRegistry() => _metadataRegistry;
+  EntityMetadataRegistry getMetadataRegistry();
 
   /// Generates DDL statements for [entityType].
-  SchemaGenerationResult generateForType(Type entityType) => generateFor(_metadataRegistry.getForType(entityType));
+  SchemaGenerationResult generateForType(Type entityType);
 
   /// Generates DDL statements for [metadata].
-  SchemaGenerationResult generateFor(EntityMetadata<dynamic> metadata) {
-    final statements = <String>[
-      _dialect.buildCreateTableQuery(metadata),
-      for (final index in metadata.getIndexes()) ...[
-        _dialect.buildCreateIndexQuery(metadata, index)
-      ],
-    ];
-
-    return SchemaGenerationResult(
-      entityType: metadata.getEntityType(),
-      tableName: metadata.getTableName(),
-      statements: statements,
-    );
-  }
+  SchemaGenerationResult generateFor(EntityMetadata<dynamic> metadata);
 
   /// Generates DDL statements for all [entityTypes].
-  List<SchemaGenerationResult> generateForTypes(Iterable<Type> entityTypes) =>
-      entityTypes.map(generateForType).toList(growable: false);
-
-  @override
-  List<Object?> equalizedProperties() => [_dialect, _metadataRegistry];
+  List<SchemaGenerationResult> generateForTypes(Iterable<Type> entityTypes);
 }

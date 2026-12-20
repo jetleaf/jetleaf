@@ -2,50 +2,105 @@
 
 Pending changes per package. Update the package's `CHANGELOG.md` and bump its version before publishing, in the order below.
 
-## jetleaf_core (2.1.0) — publish first
+## jetleaf_core (2.1.0) - publish first
 
 ### Added
 
-- `MaterializedLibrary.registerTypeHierarchy`, `superClassOfType`, `interfacesOfType`, `qualifiedNameOfType`.
-- `Constant.REGISTRY_SDK_TYPES_FILE_NAME` and `Constant.SYNTHETIC_PACKAGE`.
+- SDK type-hierarchy metadata on `MaterializedLibrary`: `registerTypeHierarchy`, `superClassOfType`, `interfacesOfType` and `qualifiedNameOfType`.
+- Synthesized Dart SDK declarations now report their real owning library (for example `dart:core.StateError`) and take part in `Class` assignability and subclass checks.
+- `Constant` entries for source and generated file extensions (`.dart`, `.g.dart`, `.freezed.dart`) and the `package:` URI prefix.
+- `JetleafPaths` helpers for the main and test cache directories under the workspace.
 
 ### Fixed
 
-- `@ExceptionHandler(StateError)` not matching synthesized Dart SDK error types in AOT reflection. Synthesized SDK declarations now get their superclass/interface links from generated metadata instead of hardcoded lists.
+- `@ExceptionHandler(StateError)` did not match synthesized Dart SDK error types in AOT reflection. Synthesized declarations now get their superclass and interface links from generated metadata instead of hardcoded lists.
 
 ### Changed
 
-- Replaced repeated `'package:synthetic'` literals with `Constant.SYNTHETIC_PACKAGE`.
+- Cache path and serializer helpers were updated for the workspace cache layout.
+- The runtime material library now synthesizes declarations from the registered hierarchy.
+- Repeated `'package:synthetic'` literals were replaced with `Constant.SYNTHETIC_PACKAGE`.
 
-## jetleaf_tools (1.1.3) — publish after jetleaf_core
+## jetleaf_tools (1.1.3) - publish after jetleaf_core
 
 ### Added
 
-- `AotSdkTypeRegistryWriter` generates `registry_sdk_types.g.dart` from the installed Dart SDK sources using analyzer (no `dart:mirrors`).
-- `AotRegistrarWriter` adds the generated part and SDK imports, and calls the hierarchy registration in `_initRuntime()`.
-- `collectSourceFileEntries` (shared source manifest used by the cache writer and validator).
-- Regression tests for cache invalidation and runtime declaration cleanup.
+- `AotSdkTypeRegistryWriter` generates `registry_sdk_types.g.dart` from the installed Dart SDK sources using the analyzer, without `dart:mirrors`.
+- `AotRegistrarWriter` adds the generated part and the SDK imports, and calls hierarchy registration during runtime initialization.
+- `AotDataProxyWriter` emits the data proxy sources.
+- A repository source pipeline: scan a repository contract, resolve its base kind, validate it with structured diagnostics, emit generated Dart, and write a JSON manifest. It introduces `RepositoryContractModel`, `RepositoryDiagnostic`, `SymbolId`, `TypeRef`, and scanner, resolver, validator, emitter and manifest writer contracts.
+- Cache contracts split into a reader, a scanner and a writer, plus a shared source manifest.
+- Regression tests for cache invalidation, runtime declaration cleanup, repository contract resolution, source validation and the AOT data proxy.
 
 ### Fixed
 
-- The binary cache was written with an empty file manifest, so `CacheManager.isValid` always returned `true`: modified, added and deleted sources were never detected.
-- Cache validation now compares the complete current file set with exact mtimes (no 1000ms tolerance, added files included).
+- The binary cache was written with an empty file manifest, so `CacheManager.isValid` always returned `true` and modified, added or deleted sources were never detected.
+- Cache validation now compares the complete current file set with exact mtimes, without the 1000ms tolerance and including added files.
 - `jl dev` retriggered its own warm forever because generated `lib/_jetleaf` writes were treated as source changes.
 - File changes were dropped while a warm was running; they are now queued and replayed.
-- Deleted files aborted the reload compile batch; they are filtered from compilation but kept in the delta.
+- Deleted files aborted the reload compile batch. They are filtered from compilation but kept in the delta.
 - `jl run` could hang for ten minutes when the entry VM died before its command server was ready.
-- Reload and restart reused stale runtime declarations; the isolate now clears and rescans them.
-- Entry isolates dispatched through a stale AOT registry; warm now regenerates both the main and test registries.
-- The watcher ignored asset edits (`.yaml`, `.properties`, `.jtl`, `.html`, `.env`, ...); it now watches them.
+- Reload and restart reused stale runtime declarations. The isolate now clears and rescans them.
+- Entry isolates dispatched through a stale AOT registry. Warm now regenerates both the main and test registries.
+- The watcher ignored asset edits (`.yaml`, `.properties`, `.jtl`, `.html`, `.env`, ...). It now watches them.
 
 ### Changed
 
 - Bump the `jetleaf_core` dependency once core is published.
-- Replaced repeated `'package:synthetic'` literals with `Constant.SYNTHETIC_PACKAGE`.
-- Structural changes (constructor, hierarchy, members) reboot the entry isolate from a freshly compiled dill; body-only edits keep the in-place hot reload. In-place structural reload was tested and produces mixed old/new code, so it is not enabled.
+- Repeated `'package:synthetic'` literals were replaced with `Constant.SYNTHETIC_PACKAGE`.
+- Structural changes (constructor, hierarchy, members) reboot the entry isolate from a freshly compiled dill. Body-only edits keep the in-place hot reload. In-place structural reload produced mixed old and new code, so it is not enabled.
 
-## jetleaf (2.1.2) — after jetleaf_core and jetleaf_tools
+## jetleaf_data (2.2.0) - after jetleaf_core
 
-- No source changes. Update dependency constraints and `CHANGELOG.md` if the root package should require the new releases.
+The repository entry points were moved and renamed. That is breaking for importers, so consider a major bump. The migration subsystem was also reshaped around an engine hierarchy and concept-named folders: `MigrationEngine` is now an interface, `MigrationEvent` was renamed, and `DdlAutoMode` gained a value. Treat the release as major if importers touch those symbols.
+
+### Added
+
+- Repository layers under `src/repository/core/`: `AbstractRepository`, `AbstractCrudRepository` and the concrete `SimpleJetleafRepository`.
+- `ProxyableRepository` with the `_DispatchingCrudRepository` and `_QueryingRepository` parts.
+- A `RepositoryExecutor` contract and the relocated `DefaultRepositoryExecutor`.
+- `RepositoryFactorySupport` under `factory_support/`, with a pool-leasing client.
+- `GeneratedRepositoryDescriptor` for generated repository metadata.
+- `MigrationModels` alongside `Migration`.
+- Paging refinements across `Page`, `Pageable`, `SimplePage`, `SlicedChunk`, `ScrollPosition`, `Limit` and a substantially expanded `Sort`.
+- Query refinements: `CompositeCriterion.and` and `.or`, `QueryCriteria` helpers, `PartSubject`, and argument normalization on `ParameterBinder`.
+- A complete migration subsystem under `src/migration/`: `MigrationAutoConfiguration`, `MigrationProperties` (`jetleaf.data.migration.*`) and `MigrationInitializer`, wired into `DefaultRepositoryContext` so migrations run before `ddl-auto`.
+- Migration SPI contracts with default implementations: `MigrationSource`, `MigrationResolver`, `MigrationHistoryRepository`, `MigrationLockManager`, `MigrationCallback`, `MigrationStrategy`, `MigrationNamingStrategy`, `MigrationChecksum`, `MigrationOperationsFactory`, `MigrationResourceLoader`, `SchemaSnapshotRepository`, `SchemaDiffer`, `MigrationScriptWriter`, `MigrationConfigurer` and `MigrationEngineFactory`.
+- Flyway-parity engine operations: migrate, validate, info, baseline, repair, clean, undo and generate, with repeatable and undo migrations, out-of-order, target, cherry-pick, placeholders, grouping, dry-run, table locking, failed-run history and lifecycle callbacks.
+- File-based SQL migrations: `FileMigrationSource`, `SqlStatementSplitter`, filesystem/asset/composite resource loaders, `SqlScriptMigrationCallback`, configurable encoding and migration-name validation.
+- Entity-driven migration generation: `SchemaSnapshot`, `SchemaDiffer`, `MigrationScriptWriter`, `EntityMigrationGenerator`, file and in-memory snapshot repositories, and `DdlAutoMode.generate`, with destructive-change guardrails.
+- SQL initialization through `SqlInitProperties`/`SqlInitRunner` (`jetleaf.data.sql.init.*`).
+- `@SchemaMigration` under `src/annotation/`, registering a `Migration` subclass as a pod.
+- `SchemaGenerator` and `SchemaSynchronizer` contracts with `DefaultSchemaGenerator`, `AutoSchemaSynchronizer` and `SchemaSynchronizerFactory`; the generator and factory are registered with `@ConditionalOnMissingPod`.
+- An engine hierarchy under `src/migration/engine/`: `MigrationEngine`, `MigrationExecutorEngine`, `MigrationMaintenanceEngine`, `MigrationGenerationEngine`, `ConfigurableMigrationEngine`, `AbstractMigrationEngine` and `DefaultMigrationEngine`.
+- `SqlDialect` DDL helpers: `buildColumnType`, `buildDropColumnQuery`, `buildRenameColumnQuery`, `buildAlterColumnTypeQuery`, `buildAlterColumnNullabilityQuery` and `buildDropIndexQuery`.
+- `Migration` gains `down`, `getType`, `getId`, `getDescription`, `checksumPayload`, `isRepeatable` and `isTransactional`; `SqlMigration` gains undo statements and a migration type.
+- Tests for the migration subsystem: engine operations, generation, file discovery, SQL initialization and legacy runner compatibility.
+
+### Changed
+
+- Migration files were reorganized into concept folders (`source/`, `history/`, `lock/`, `naming/`, `operations/`, `resource/`, `callback/`, `checksum/`, `resolver/`, `strategy/`, `helpers/`, `configuration/`, `engine/`, `schema/...`) instead of generic `api/` and `core/` buckets.
+- `MigrationEngine(...)` construction was replaced by `DefaultMigrationEngine(...)`; the engine is now an interface hierarchy.
+- `MigrationEvent` was renamed to `MigrationCallbackContext`.
+- `MigrationRunner` is now a facade over the engine with injectable collaborators.
+- `MigrationOperations.execute` accepts optional parameters, and the context gained `query` plus document-store operations.
+- `DdlAutoMode` gained `generate`; exhaustive switches must handle it.
+- Migration checksums are computed through `MigrationChecksum`/`FnV1aMigrationChecksum`, preserving existing values for versioned SQL migrations.
+- `repository_executor.dart` moved to `executor/repository_executor.dart`.
+- `repository_factory_support.dart` moved to `factory_support/repository_factory_support.dart`.
+- `internal/simple_jetleaf_repository.dart` became `core/abstract_crud_repository.dart`, with `core/abstract_repository.dart` and `core/simple_jetleaf_repository.dart` beside it.
+- `DynamicRepositoryProxy` was replaced by `ProxyableRepository`.
+- The public barrel was updated for the new paths.
+- Entity metadata registry, repository context and the data exceptions were aligned with the new repository model.
+
+### Fixed
+
+- Failed migrations are recorded in the schema history instead of only throwing.
+- Document-store history records complete rows (`type`, `installed_by`, `execution_time`, `success`), and SQL history tolerates legacy four-column tables.
+- Repeatable migrations rerun only when their checksum changes.
+
+## jetleaf (2.1.2) - after the packages above
+
+- No source changes. Update the dependency constraints and `CHANGELOG.md` if the root package should require the new releases.
 
 No other packages have pending changes.

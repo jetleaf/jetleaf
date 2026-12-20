@@ -14,6 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../mapping/column_metadata.dart';
+import '../../mapping/entity_metadata.dart';
 import '../sql_dialect.dart';
 import 'mysql_type_mapper.dart';
 
@@ -70,4 +72,23 @@ final class MySqlDialect extends SqlDialect {
 
   /// Alias for [buildUpsertSuffix].
   String upsertSuffix(List<String> updateColumns) => buildUpsertSuffix(updateColumns);
+
+  @override
+  String buildAlterColumnTypeQuery(
+    EntityMetadata<dynamic> metadata,
+    ColumnMetadata column,
+    String newType,
+  ) =>
+      'ALTER TABLE ${getQualifiedTable(metadata)} MODIFY COLUMN ${escapeIdentifier(column.getName())} $newType';
+
+  @override
+  String buildAlterColumnNullabilityQuery(
+    EntityMetadata<dynamic> metadata,
+    ColumnMetadata column,
+    bool nullable,
+  ) {
+    final type = buildColumnType(metadata, column);
+    final nullability = nullable ? 'NULL' : 'NOT NULL';
+    return 'ALTER TABLE ${getQualifiedTable(metadata)} MODIFY COLUMN ${escapeIdentifier(column.getName())} $type $nullability';
+  }
 }

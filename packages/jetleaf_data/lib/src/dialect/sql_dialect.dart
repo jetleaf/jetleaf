@@ -521,14 +521,7 @@ abstract class SqlDialect extends DatabaseDialect {
   String buildColumnDefinition(EntityMetadata<dynamic> metadata, ColumnMetadata column) {
     final constraints = <String>[];
 
-    String type;
-    if (column.getColumnDefinition() != null) {
-      type = column.getColumnDefinition()!;
-    } else if (column.isId() && column.isGenerated()) {
-      type = _generatedIdType(column);
-    } else {
-      type = getTypeMapper().getColumnType(column);
-    }
+    final type = buildColumnType(metadata, column);
 
     constraints.add(type);
 
@@ -542,6 +535,20 @@ abstract class SqlDialect extends DatabaseDialect {
     }
 
     return '${escapeIdentifier(column.getName())} ${constraints.join(' ')}';
+  }
+
+  /// Renders only the SQL type (and generated-id strategy) for [column] on
+  /// [metadata], without the column name or constraints.
+  ///
+  /// Used by ALTER COLUMN generation and by [buildColumnDefinition].
+  String buildColumnType(EntityMetadata<dynamic> metadata, ColumnMetadata column) {
+    if (column.getColumnDefinition() != null) {
+      return column.getColumnDefinition()!;
+    }
+    if (column.isId() && column.isGenerated()) {
+      return _generatedIdType(column);
+    }
+    return getTypeMapper().getColumnType(column);
   }
 
   /// Alias for [buildColumnDefinition].
@@ -562,6 +569,44 @@ abstract class SqlDialect extends DatabaseDialect {
   /// {@endtemplate}
   String buildAddColumnQuery(EntityMetadata<dynamic> metadata, ColumnMetadata column) =>
       'ALTER TABLE ${getQualifiedTable(metadata)} ADD COLUMN ${buildColumnDefinition(metadata, column)}';
+
+  /// Returns `true` if this engine supports `ALTER TABLE ... ALTER COLUMN`.
+  ///
+  /// SQLite returns `false` and schema generation emits a manual-review
+  /// statement instead.
+  bool supportsAlterColumn() => true;
+
+  /// Renders `ALTER TABLE ... DROP COLUMN ...` for [column].
+  String buildDropColumnQuery(EntityMetadata<dynamic> metadata, ColumnMetadata column) =>
+      'ALTER TABLE ${getQualifiedTable(metadata)} DROP COLUMN ${escapeIdentifier(column.getName())}';
+
+  /// Renders `ALTER TABLE ... RENAME COLUMN old TO new`.
+  String buildRenameColumnQuery(EntityMetadata<dynamic> metadata, String oldName, String newName) =>
+      'ALTER TABLE ${getQualifiedTable(metadata)} RENAME COLUMN ${escapeIdentifier(oldName)} TO ${escapeIdentifier(newName)}';
+
+  /// Renders `ALTER TABLE ... ALTER COLUMN ... TYPE ...` for [column].
+  ///
+  /// Engines with a different syntax (MySQL's `MODIFY COLUMN`) override this.
+  String buildAlterColumnTypeQuery(
+    EntityMetadata<dynamic> metadata,
+    ColumnMetadata column,
+    String newType,
+  ) =>
+      'ALTER TABLE ${getQualifiedTable(metadata)} ALTER COLUMN ${escapeIdentifier(column.getName())} TYPE $newType';
+
+  /// Renders `ALTER TABLE ... ALTER COLUMN ... SET/DROP NOT NULL`.
+  String buildAlterColumnNullabilityQuery(
+    EntityMetadata<dynamic> metadata,
+    ColumnMetadata column,
+    bool nullable,
+  ) {
+    final action = nullable ? 'DROP NOT NULL' : 'SET NOT NULL';
+    return 'ALTER TABLE ${getQualifiedTable(metadata)} ALTER COLUMN ${escapeIdentifier(column.getName())} $action';
+  }
+
+  /// Renders `DROP INDEX ...` for [index].
+  String buildDropIndexQuery(EntityMetadata<dynamic> metadata, EntityIndex index) =>
+      'DROP INDEX ${escapeIdentifier(index.getName())}';
 
   /// {@template jetleaf_sql_dialect_build_inspect_columns_query}
   /// Renders a metadata introspection query that returns existing column names

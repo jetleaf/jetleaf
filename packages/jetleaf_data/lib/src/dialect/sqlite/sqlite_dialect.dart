@@ -56,6 +56,9 @@ final class SqliteDialect extends SqlDialect {
   bool supportsCreateIndexIfNotExists() => true;
 
   @override
+  bool supportsAlterColumn() => false;
+
+  @override
   bool hasInlineAutoIncrementPrimaryKey() => true;
 
   @override

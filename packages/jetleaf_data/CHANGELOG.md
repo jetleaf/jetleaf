@@ -1,5 +1,50 @@
 # Changelog
 
+## Unreleased
+
+### Migration subsystem
+
+- **Configurable, discoverable migrations** — `MigrationAutoConfiguration`,
+  `MigrationProperties` (`jetleaf.data.migration.*`, mirroring `spring.flyway.*`
+  and `spring.jpa.hibernate.ddl-auto`), and `MigrationInitializer`, wired into
+  `DefaultRepositoryContext` so migrations run before `ddl-auto`.
+- **Pluggable SPI** — `MigrationSource`, `MigrationResolver`,
+  `MigrationHistoryRepository`, `MigrationLockManager`, `MigrationCallback`,
+  `MigrationStrategy`, `MigrationNamingStrategy`, `MigrationChecksum`,
+  `MigrationResourceLoader`, each with a default implementation registered via
+  `@ConditionalOnMissingPod`.
+- **Flyway-parity engine** — `MigrationEngine` with migrate, validate, info,
+  baseline, repair, clean, undo, and generate; repeatable and undo migrations;
+  out-of-order, target, cherry-pick, placeholders, grouping, dry-run, table
+  locking, failed-run history, and per-migration callbacks.
+- **File-based migrations** — `FileMigrationSource`, a quote/comment-aware
+  `SqlStatementSplitter`, filesystem and asset resource loaders, and SQL
+  callback scripts (`SqlScriptMigrationCallback`).
+- **Entity-driven generation** — `SchemaSnapshot`, `SchemaDiffer`,
+  `MigrationScriptWriter`, and `EntityMigrationGenerator` turn `@Entity` changes
+  into versioned SQL migrations (`ddl-auto: generate`), with destructive-change
+  guardrails.
+- **Dialect DDL** — `SqlDialect.buildColumnType`, `buildDropColumnQuery`,
+  `buildRenameColumnQuery`, `buildAlterColumnTypeQuery`,
+  `buildAlterColumnNullabilityQuery`, and `buildDropIndexQuery`.
+- **Customization hooks** — `MigrationConfigurer`, `MigrationEngineFactory`,
+  `MigrationOperationsFactory`, and `MigrationCustomization`, so every engine
+  collaborator can be replaced from the pod system.
+- **Migration discovery stereotype** — `@SchemaMigration` registers a
+  `Migration` subclass as a pod.
+- **Additional configuration** — `schema`, placeholder
+  prefix/suffix/replacement, `ignore-migration-patterns`,
+  `skip-executing-migrations`, `validate-migration-naming`, `init-sqls`,
+  `encoding`, `clean-on-validation-error`, `mixed`, `dry-run-output`, and
+  `skip-default-callbacks`.
+- **SQL initialization** — `SqlInitProperties`/`SqlInitRunner`
+  (`jetleaf.data.sql.init.*`) for `schema.sql`/`data.sql`, run after
+  migrations.
+- **Legacy runner** — `MigrationRunner` is now a facade over
+  `MigrationEngine` with fully injectable collaborators.
+- **Extension bases** — `AbstractMigrationCallback` and
+  `AbstractMigrationResourceLoader`.
+
 ## 2.1.0 — 2026-11-18
 
 **Full implementation of `roadmap/jetleaf_data.md`** — the persistence layer is

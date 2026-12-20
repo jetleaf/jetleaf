@@ -150,7 +150,7 @@ class CannotGetDatabaseConnectionException extends DataAccessException {
   CannotGetDatabaseConnectionException(super.message, [super.cause]);
 }
 
-/// Type alias preserving Spring JDBC naming compatibility for
+/// Type alias preserving JDBC naming compatibility for
 /// [CannotGetDatabaseConnectionException].
 typedef CannotGetJdbcConnectionException = CannotGetDatabaseConnectionException;
 

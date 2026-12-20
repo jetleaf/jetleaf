@@ -46,7 +46,7 @@ void main() {
     users = EntityMetadataRegistry.instance.get<TestUser>();
   });
 
-  DynamicRepositoryProxy proxy(FakeDatabaseClient client) => DynamicRepositoryProxy(
+  ProxyableRepository proxy(FakeDatabaseClient client) => ProxyableRepository(
         repositoryClass: Class<TestUserRepository>(),
         metadata: users,
         client: client,
@@ -198,7 +198,7 @@ void main() {
     final client = FakeDatabaseClient();
     final repo = proxy(client);
 
-    expect(repo.toString(), contains('DynamicRepositoryProxy'));
+    expect(repo.toString(), contains('ProxyableRepository'));
   });
 
   test('unsupported method throws UnsupportedOperationException', () async {
