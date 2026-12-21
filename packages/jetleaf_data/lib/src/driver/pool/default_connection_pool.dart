@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'abstract_connection_pool.dart';
+import './abstract_connection_pool.dart';
 
 /// {@template jetleaf_default_connection_pool}
 /// Default [AbstractConnectionPool] implementation registered by the

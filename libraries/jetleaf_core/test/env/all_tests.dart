@@ -1,13 +1,13 @@
 import 'package:test/test.dart';
 
-import 'env_test.dart' as env_test;
-import 'advanced_env_test.dart' as advanced_env_test;
-import 'command_line_args_test.dart' as command_line_args_test;
-import 'property_source_test.dart' as property_source_test;
-import 'profiles_test.dart' as profiles_test;
-import 'application_arguments_test.dart' as application_arguments_test;
-import 'property_source_ordering_test.dart' as property_source_ordering_test;
-import 'jetleaf_property_test.dart' as jetleaf_property_test;
+import './env_test.dart' as env_test;
+import './advanced_env_test.dart' as advanced_env_test;
+import './command_line_args_test.dart' as command_line_args_test;
+import './property_source_test.dart' as property_source_test;
+import './profiles_test.dart' as profiles_test;
+import './application_arguments_test.dart' as application_arguments_test;
+import './property_source_ordering_test.dart' as property_source_ordering_test;
+import './jetleaf_property_test.dart' as jetleaf_property_test;
 
 void main() {
   group('env', () {

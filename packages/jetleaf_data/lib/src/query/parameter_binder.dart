@@ -19,8 +19,8 @@ import '../exception/mapping_exception.dart';
 import '../mapping/type_converter_registry.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
-import 'part.dart';
-import 'part_tree.dart';
+import './part.dart';
+import './part_tree.dart';
 
 /// {@template jetleaf_bound_parameters}
 /// The bound arguments for one repository query execution.
@@ -37,45 +37,61 @@ import 'part_tree.dart';
 /// afterwards.
 /// {@endtemplate}
 final class BoundParameters with EqualsAndHashCode {
+  /// {@template jetleaf_query_bound_parameters_class}
   /// Reflective [Class] handle for [BoundParameters].
+  ///
+  /// It identifies the type in Jetleaf's materialized runtime registry, so
+  /// `Class<BoundParameters>()` comparisons and type lookups work without
+  /// mirrors.
+  ///
+  /// ### See Also
+  /// - [BoundParameters]
+  /// {@endtemplate}
   static final Class<BoundParameters> CLASS = Class<BoundParameters>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_bound_parameters_empty}
   /// Empty parameter bindings constant.
   ///
   /// No positional values, no named values, and no page or sort. Useful as a
   /// neutral default when a query has no parameters.
+  /// {@endtemplate}
   static const BoundParameters empty = BoundParameters(
     positional: [],
     named: {},
   );
 
-  /// Ordered positional bind values.
+  /// {@template jetleaf_query_bound_parameters_positional}
   /// Positional bind values, in statement order.
   ///
   /// Produced by [ParameterBinder.bindDerived] or taken from the tail of a
   /// named binding's arguments. Exposed by [getPositional].
+  /// {@endtemplate}
   final List<Object?> _positional;
 
-  /// Named bindings, keyed by placeholder name without the `:`.
+  /// {@template jetleaf_query_bound_parameters_named}
   /// Named bind values for `:placeholder`s, keyed without the colon.
   ///
   /// Produced by [ParameterBinder.bindNamed]. Exposed by [getNamed].
+  /// {@endtemplate}
   final Map<String, Object?> _named;
 
-  /// The page request extracted from the method arguments, if any.
+  /// {@template jetleaf_query_bound_parameters_pageable}
   /// The [Pageable] extracted from the method arguments, if any.
   ///
   /// It is kept apart from the bind values so the caller can apply the page to
   /// the statement. Exposed by [getPageable].
+  /// {@endtemplate}
   final Pageable? _pageable;
 
-  /// The sort extracted from the method arguments, if any.
+  /// {@template jetleaf_query_bound_parameters_sort}
   /// The [Sort] extracted from the method arguments, if any.
   ///
   /// It is kept apart from the bind values so the caller can apply the ordering
   /// to the statement. Exposed by [getSort].
+  /// {@endtemplate}
   final Sort? _sort;
 
+  /// {@template jetleaf_query_bound_parameters_constructor}
   /// Creates a binding result.
   ///
   /// ### Parameters
@@ -86,6 +102,7 @@ final class BoundParameters with EqualsAndHashCode {
   ///
   /// The collections are stored by reference; pass unmodifiable ones if the
   /// result must be immutable.
+  /// {@endtemplate}
   const BoundParameters({
     required List<Object?> positional,
     required Map<String, Object?> named,
@@ -96,28 +113,36 @@ final class BoundParameters with EqualsAndHashCode {
         _pageable = pageable,
         _sort = sort;
 
+  /// {@template jetleaf_query_bound_parameters_get_positional}
   /// Returns the ordered positional bind values.
   ///
   /// ### Returns
   /// The list supplied at construction, in statement order. It may be empty.
+  /// {@endtemplate}
   List<Object?> getPositional() => _positional;
 
+  /// {@template jetleaf_query_bound_parameters_get_named}
   /// Returns the named parameter bindings (`:name`).
   ///
   /// ### Returns
   /// A map from placeholder name (without `:`) to value. It may be empty.
+  /// {@endtemplate}
   Map<String, Object?> getNamed() => _named;
 
+  /// {@template jetleaf_query_bound_parameters_get_pageable}
   /// Returns the extracted [Pageable] argument, if provided.
   ///
   /// ### Returns
   /// The page request found among the method arguments, or `null`.
+  /// {@endtemplate}
   Pageable? getPageable() => _pageable;
 
+  /// {@template jetleaf_query_bound_parameters_get_sort}
   /// Returns the extracted [Sort] argument, if provided.
   ///
   /// ### Returns
   /// The sort found among the method arguments, or `null`.
+  /// {@endtemplate}
   Sort? getSort() => _sort;
 
   @override
@@ -171,16 +196,28 @@ final class BoundParameters with EqualsAndHashCode {
 /// ```
 /// {@endtemplate}
 final class ParameterBinder with EqualsAndHashCode {
+  /// {@template jetleaf_query_parameter_binder_class}
   /// Reflective [Class] handle for [ParameterBinder].
+  ///
+  /// It identifies the type in Jetleaf's materialized runtime registry, so
+  /// `Class<ParameterBinder>()` comparisons and type lookups work without
+  /// mirrors.
+  ///
+  /// ### See Also
+  /// - [ParameterBinder]
+  /// {@endtemplate}
   static final Class<ParameterBinder> CLASS = Class<ParameterBinder>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_parameter_binder_converters}
   /// The registry that converts Dart values to column values.
   ///
   /// Converters turn a Dart attribute value into the representation a column
   /// expects (and back), so the binder hands the dialect values it can bind
   /// directly.
+  /// {@endtemplate}
   final TypeConverterRegistry _converters;
 
+  /// {@template jetleaf_query_parameter_binder_constructor}
   /// Creates a binder.
   ///
   /// ### Parameters
@@ -188,15 +225,19 @@ final class ParameterBinder with EqualsAndHashCode {
   ///   [TypeConverterRegistry.instance].
   ///
   /// {@macro jetleaf_parameter_binder}
+  /// {@endtemplate}
   ParameterBinder([TypeConverterRegistry? converters])
       : _converters = converters ?? TypeConverterRegistry.instance;
 
+  /// {@template jetleaf_query_parameter_binder_get_converters}
   /// Returns the [TypeConverterRegistry] used by this binder.
   ///
   /// ### Returns
   /// The registry passed to the constructor, or the shared default.
+  /// {@endtemplate}
   TypeConverterRegistry getConverters() => _converters;
 
+  /// {@template jetleaf_query_parameter_binder_normalize_arguments}
   /// Normalizes positional and named call arguments into the declaration order
   /// of [method]'s parameters.
   ///
@@ -230,6 +271,7 @@ final class ParameterBinder with EqualsAndHashCode {
   /// );
   /// // ['ada@example.com', false]
   /// ```
+  /// {@endtemplate}
   static List<Object?> normalizeArguments(
     List<Object?> positionalArguments,
     Map<Symbol, Object?> namedArguments,
@@ -278,6 +320,7 @@ final class ParameterBinder with EqualsAndHashCode {
     return result;
   }
 
+  /// {@template jetleaf_query_parameter_binder_normalize_executable_argument}
   /// Normalizes an [ExecutableArgument] from Jetleaf's interception pipeline
   /// into declaration order for [method].
   ///
@@ -290,6 +333,7 @@ final class ParameterBinder with EqualsAndHashCode {
   /// ### Returns
   /// The same result as [normalizeArguments], after converting the named keys
   /// to [Symbol]s.
+  /// {@endtemplate}
   static List<Object?> normalizeExecutableArgument(
     ExecutableArgument argument,
     Method method, {
@@ -308,6 +352,7 @@ final class ParameterBinder with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_parameter_binder_bind_derived}
   /// Binds [orderedArguments] against a derived [tree].
   ///
   /// ### Parameters
@@ -328,11 +373,16 @@ final class ParameterBinder with EqualsAndHashCode {
   ///   column value.
   /// - `StartingWith`, `EndingWith`, `Containing` and `NotContaining` wrap
   ///   string values with `%`.
+  /// - `Matches` keeps the regular expression verbatim (no wildcards) and
+  ///   requires a [String] argument.
+  /// - Argument-free operators (`IsNull`, `IsNotNull`, `True`, `False`,
+  ///   `IsEmpty`, `IsNotEmpty`, `Exists`, `NotExists`) consume nothing.
   ///
   /// ### Throws
   /// [QueryDerivationException] when there are too few arguments for a part,
-  /// when an `In`/`NotIn` argument is not iterable, or when arguments remain
-  /// after all parts are consumed.
+  /// when an `In`/`NotIn` argument is not iterable, when a `Matches` argument
+  /// is not a [String], or when arguments remain after all parts are consumed.
+  /// {@endtemplate}
   BoundParameters bindDerived(
     List<Object?> orderedArguments,
     PartTree tree, {
@@ -369,6 +419,13 @@ final class ParameterBinder with EqualsAndHashCode {
 
         final raw = valueArgs[cursor++];
 
+        if (op == PartOperator.matches && raw is! String) {
+          throw QueryDerivationException(
+            'Operator ${op.getKeyword()} on "${part.getProperty()}" requires a String regular expression argument, got ${raw.runtimeType}',
+            methodName: methodName,
+          );
+        }
+
         if (op == PartOperator.in_ || op == PartOperator.notIn) {
           if (raw is! Iterable) {
             throw QueryDerivationException(
@@ -400,6 +457,7 @@ final class ParameterBinder with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_parameter_binder_bind_named}
   /// Binds [orderedArguments] for a `@Query`-declared [method].
   ///
   /// ### Parameters
@@ -420,6 +478,7 @@ final class ParameterBinder with EqualsAndHashCode {
   /// - Duplicate names overwrite earlier entries.
   /// - Named bindings the query does not use are simply ignored later.
   /// - Placeholder existence is not checked here; the query expander checks it.
+  /// {@endtemplate}
   BoundParameters bindNamed(
     List<Object?> orderedArguments,
     Method method, {
@@ -462,11 +521,19 @@ final class ParameterBinder with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_parameter_binder_to_column}
   /// Converts one Dart value to its column representation.
   ///
   /// `null` stays `null`, an [Iterable] is converted element by element into a
   /// list, and anything else goes through [TypeConverterRegistry.toColumn]
   /// with its runtime type.
+  ///
+  /// ### Parameters
+  /// - [value]: the Dart value to convert.
+  ///
+  /// ### Returns
+  /// `null`, a converted list, or the registry's column form of the value.
+  /// {@endtemplate}
   Object? _toColumn(Object? value) {
     if (value == null) return null;
     if (value is Iterable) {
@@ -475,6 +542,7 @@ final class ParameterBinder with EqualsAndHashCode {
     return _converters.toColumn(value, value.runtimeType);
   }
 
+  /// {@template jetleaf_query_parameter_binder_wrap_like_value}
   /// Adds `LIKE` wildcards around a string value when the part needs them.
   ///
   /// Only [String] values are wrapped:
@@ -483,6 +551,14 @@ final class ParameterBinder with EqualsAndHashCode {
   /// - `Containing` and `NotContaining`: `%value%`
   ///
   /// Any other operator or value is returned unchanged.
+  ///
+  /// ### Parameters
+  /// - [part]: the part whose operator decides the wildcard placement.
+  /// - [value]: the raw bound value.
+  ///
+  /// ### Returns
+  /// The wildcard-wrapped string, or [value] unchanged.
+  /// {@endtemplate}
   Object? _wrapLikeValue(Part part, Object? value) {
     if (value is! String) return value;
 
@@ -503,18 +579,32 @@ final class ParameterBinder with EqualsAndHashCode {
   List<Object?> equalizedProperties() => [_converters];
 }
 
+/// {@template jetleaf_query_unset}
 /// Sentinel that distinguishes "argument not supplied" from an explicit
 /// `null` while normalizing arguments.
 ///
 /// [ParameterBinder.normalizeArguments] fills slots with it, then replaces
 /// remaining sentinels with `null` for optional parameters or reports a missing
 /// argument for required ones.
+///
+/// It exists because a `null` argument is a legitimate value: the slot for an
+/// omitted argument must be distinguishable from one that was passed `null`
+/// explicitly.
+/// {@endtemplate}
 final class _Unset {
+  /// {@template jetleaf_query_unset_instance}
   /// The single sentinel instance.
   ///
   /// It marks a parameter slot that has received no argument yet, so an
   /// explicit `null` can be told apart from "not supplied".
+  /// {@endtemplate}
   static final _Unset instance = _Unset._();
 
+  /// {@template jetleaf_query_unset_constructor}
+  /// Creates the private sentinel.
+  ///
+  /// The constructor is private so [instance] stays the only value; identity
+  /// checks against it are what detect an unfilled slot.
+  /// {@endtemplate}
   const _Unset._();
 }

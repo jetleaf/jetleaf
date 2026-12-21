@@ -3,13 +3,13 @@ import '../core/authentication.dart';
 import '../core/exceptions.dart';
 import '../core/granted_authority.dart';
 import '../core/simple_granted_authority.dart';
-import 'jwt_authentication_token.dart';
-import 'jwt_claims_set.dart';
-import 'jws_algorithms.dart';
-import 'jwt_decoder.dart';
-import 'jwt_encoder.dart';
-import 'jwt_key.dart';
-import 'jwt_validator.dart';
+import './jwt_authentication_token.dart';
+import './jwt_claims_set.dart';
+import './jws_algorithms.dart';
+import './jwt_decoder.dart';
+import './jwt_encoder.dart';
+import './jwt_key.dart';
+import './jwt_validator.dart';
 
 /// {@template jwt_token_provider}
 /// High-level JWT service and [AuthenticationProvider] for issuing and

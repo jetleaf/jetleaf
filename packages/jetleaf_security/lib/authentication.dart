@@ -76,13 +76,13 @@
 /// ```
 library;
 
-export 'src/authentication/anonymous_authentication_token.dart';
-export 'src/authentication/authentication_event_publisher.dart';
-export 'src/authentication/authentication_manager.dart';
-export 'src/authentication/authentication_provider.dart';
-export 'src/authentication/dao_authentication_provider.dart';
-export 'src/authentication/provider_manager.dart';
-export 'src/authentication/session_authentication_strategy.dart';
-export 'src/authentication/session_fixation_protection_strategy.dart';
-export 'src/authentication/session_registry.dart';
-export 'src/authentication/username_password_authentication_token.dart';
+export './src/authentication/anonymous_authentication_token.dart';
+export './src/authentication/authentication_event_publisher.dart';
+export './src/authentication/authentication_manager.dart';
+export './src/authentication/authentication_provider.dart';
+export './src/authentication/dao_authentication_provider.dart';
+export './src/authentication/provider_manager.dart';
+export './src/authentication/session_authentication_strategy.dart';
+export './src/authentication/session_fixation_protection_strategy.dart';
+export './src/authentication/session_registry.dart';
+export './src/authentication/username_password_authentication_token.dart';

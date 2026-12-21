@@ -16,8 +16,8 @@ import '../base/default_monitoring_report.dart';
 import '../base/default_process_information.dart';
 import '../base/memory_analytics.dart';
 import '../base/memory_reading.dart';
-import 'instance_performance_tracker.dart';
-import 'monitoring_service.dart';
+import './instance_performance_tracker.dart';
+import './monitoring_service.dart';
 
 /// Provides a full-featured, periodic memory-monitoring service with support for:
 /// * real-time memory sampling,

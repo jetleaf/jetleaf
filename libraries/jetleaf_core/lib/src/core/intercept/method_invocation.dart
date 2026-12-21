@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'interceptable.dart';
+import './interceptable.dart';
 
 /// {@template method_invocation}
 /// Represents a reflective method invocation within the interception pipeline.

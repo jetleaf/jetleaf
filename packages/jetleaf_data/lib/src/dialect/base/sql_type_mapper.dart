@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/column_metadata.dart';
 import '../../mapping/type_converter_registry.dart';
-import 'type_mapper.dart';
+import './type_mapper.dart';
 
 /// {@template jetleaf_sql_type_mapper}
 /// Abstract base class mapping Dart entity attributes and [ColumnMetadata]
@@ -140,22 +140,31 @@ abstract class SqlTypeMapper with EqualsAndHashCode implements TypeMapper {
     }
 
     final type = column.getFieldType();
+    if (column.isLob()) {
+      return type == String ? getClobType() : getBlobType();
+    }
+
     if (type == String) {
       return getStringType(column.getLength());
     }
+
     if (type == int) {
       return getIntegerType();
     }
+
     if (type == double || type == num) {
       final precision = column.getPrecision();
       return precision != null ? getDecimalType(precision, column.getScale()) : getFloatingPointType();
     }
+
     if (type == bool) {
       return getBooleanType();
     }
+
     if (type == DateTime) {
       return getDateTimeType();
     }
+    
     if (_isCollection(type)) {
       return getJsonType();
     }
@@ -246,6 +255,31 @@ abstract class SqlTypeMapper with EqualsAndHashCode implements TypeMapper {
   /// - [getLargeTextType]
   /// {@endtemplate}
   String getJsonType() => getLargeTextType();
+
+  /// {@template jetleaf_sql_type_mapper_get_clob_type}
+  /// Returns the type used for a `@Lob` text column.
+  ///
+  /// ### Returns
+  /// [getLargeTextType] by default. Override for engines with a dedicated
+  /// character large-object type.
+  ///
+  /// ### See Also
+  /// - [getColumnType]
+  /// - [getBlobType]
+  /// {@endtemplate}
+  String getClobType() => getLargeTextType();
+
+  /// {@template jetleaf_sql_type_mapper_get_blob_type}
+  /// Returns the type used for a `@Lob` non-text column.
+  ///
+  /// ### Returns
+  /// `'BLOB'` by default. PostgreSQL overrides it with `BYTEA`.
+  ///
+  /// ### See Also
+  /// - [getColumnType]
+  /// - [getClobType]
+  /// {@endtemplate}
+  String getBlobType() => 'BLOB';
 
   /// {@template jetleaf_sql_type_mapper_get_default_type}
   /// Returns the fallback type for unmapped Dart types.

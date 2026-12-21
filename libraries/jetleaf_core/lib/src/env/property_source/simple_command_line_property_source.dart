@@ -1,6 +1,6 @@
 import '../core/command_line_args.dart';
-import 'command_line_property_source.dart';
-import 'property_source.dart';
+import './command_line_property_source.dart';
+import './property_source.dart';
 
 /// {@template simple_command_line_property_source}
 /// A [CommandLinePropertySource] that adapts [CommandLineArgs] into a resolvable

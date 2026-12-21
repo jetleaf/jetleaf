@@ -1,0 +1,19 @@
+name: data_app
+description: End-to-end verification app for jetleaf_data.
+publish_to: "none"
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  jetleaf: any
+  jetleaf_core: any
+  jetleaf_data: any
+  sqlite3: ^2.4.0
+
+dev_dependencies:
+  test: ^1.31.1
+  lints: ^6.1.0
+  jetleaf_tools: any

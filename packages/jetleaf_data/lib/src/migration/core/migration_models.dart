@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import 'migration.dart';
+import './migration.dart';
 
 /// {@template jetleaf_migration_type}
 /// Classifies a migration by the role it plays in the schema history.
@@ -247,11 +247,9 @@ final class AppliedMigration with EqualsAndHashCode {
   final DateTime? _installedOn;
 
   /// Execution time in milliseconds.
-  /// Execution time in milliseconds.
   /// Recorded by the engine; it is not used for decisions.
   final int _executionTime;
 
-  /// Whether the execution completed successfully.
   /// Whether the execution completed successfully.
   /// A failed row blocks the migration until it is repaired.
   final bool _success;

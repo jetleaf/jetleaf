@@ -1,4 +1,4 @@
-import 'rate_limit_resolver.dart';
+import './rate_limit_resolver.dart';
 
 /// {@template rate_limit_resolver_registry}
 /// Registry for managing [RateLimitResolver] instances.

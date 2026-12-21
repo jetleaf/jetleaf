@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../web/web.dart';
-import 'server_context.dart';
+import './server_context.dart';
 
 /// {@template server_context_aware}
 /// A contract for components that need access to the [ServerContext].

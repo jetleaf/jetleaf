@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../http/media_type.dart';
 import '../server_http_request.dart';
-import 'content_negotiation_strategy.dart';
+import './content_negotiation_strategy.dart';
 
 /// {@template accept_header_negotiation_strategy}
 /// Default [ContentNegotiationStrategy] implementation that negotiates

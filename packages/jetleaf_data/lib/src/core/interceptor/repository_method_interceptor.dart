@@ -20,7 +20,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../../annotation.dart';
 import '../../event/repository_event.dart';
-import '../definition/repository_definition.dart';
+import '../definition/repository_method_definition.dart';
 import '../zone/zone_repository_invocation_holder.dart';
 
 /// {@template jetleaf_repository_method_interceptor}
@@ -43,7 +43,7 @@ import '../zone/zone_repository_invocation_holder.dart';
 /// ### See Also
 /// - [InterceptedRepositoryMethodEvent]
 /// - [ZoneRepositoryInvocationHolder]
-/// - [RepositoryDefinition]
+/// - [RepositoryMethodDefinition]
 /// {@endtemplate}
 abstract class RepositoryMethodInterceptor implements MethodInterceptor, MethodBeforeInterceptor, AroundMethodInterceptor {
   /// {@template jetleaf_repository_method_interceptor_class}
@@ -81,7 +81,7 @@ abstract class RepositoryMethodInterceptor implements MethodInterceptor, MethodB
   }
 
   /// {@template jetleaf_repository_method_interceptor_get_definition}
-  /// Resolves the [RepositoryDefinition] that describes [method].
+  /// Resolves the [RepositoryMethodDefinition] that describes [method].
   ///
   /// A definition is the metadata of an intercepted repository method: the
   /// reflected [Method], its [RepositoryType] classification and whether it is
@@ -102,11 +102,11 @@ abstract class RepositoryMethodInterceptor implements MethodInterceptor, MethodB
   /// registered.
   ///
   /// ### See Also
-  /// - [RepositoryDefinition]
-  /// - [DataRepositoryDefinition]
+  /// - [RepositoryMethodDefinition]
+  /// - [DataRepositoryMethodDefinition]
   /// - [RepositoryType]
   /// {@endtemplate}
-  RepositoryDefinition? getDefinition(Method method);
+  RepositoryMethodDefinition? getDefinition(Method method);
 
   /// {@template jetleaf_repository_method_interceptor_get_event_bus}
   /// Returns the [ApplicationEventBus] used to publish repository events.

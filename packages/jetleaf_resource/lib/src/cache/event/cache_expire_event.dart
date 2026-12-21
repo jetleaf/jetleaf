@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_expire_event}
 /// Event published when a cache entry expires due to reaching its TTL (time-to-live).

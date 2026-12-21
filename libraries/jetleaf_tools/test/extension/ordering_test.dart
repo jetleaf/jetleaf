@@ -1,7 +1,6 @@
-import 'package:jetleaf_tools/jetleaf_tools.dart';
 import 'package:test/test.dart';
 
-import 'support/extension_test_support.dart';
+import './support/extension_test_support.dart';
 
 void main() {
   group('DefaultBuildExtensionOrderResolver', () {
@@ -14,7 +13,7 @@ void main() {
         RecordingExtension(id: 'b', executions: [], dependencies: const ['a']),
       ];
 
-      final ordered = resolver.resolve(extensions)[BuildPhase.generation]!;
+      final ordered = resolver.resolve(extensions)[PluginPhase.generation]!;
 
       expect(ordered.map((extension) => extension.obtainId()), ['a', 'b', 'c']);
     });
@@ -26,7 +25,7 @@ void main() {
         RecordingExtension(id: 'a', executions: [], priority: 5),
       ];
 
-      final ordered = resolver.resolve(extensions)[BuildPhase.generation]!;
+      final ordered = resolver.resolve(extensions)[PluginPhase.generation]!;
 
       expect(ordered.map((extension) => extension.obtainId()), ['a', 'z', 'm']);
     });
@@ -36,16 +35,16 @@ void main() {
         RecordingExtension(
           id: 'analyze',
           executions: [],
-          phases: const {BuildPhase.analysis},
+          phases: const {PluginPhase.analysis},
         ),
         RecordingExtension(id: 'generate', executions: []),
       ];
 
       final ordered = resolver.resolve(extensions);
 
-      expect(ordered[BuildPhase.analysis]!.single.obtainId(), 'analyze');
-      expect(ordered[BuildPhase.generation]!.single.obtainId(), 'generate');
-      expect(ordered[BuildPhase.discovery], isEmpty);
+      expect(ordered[PluginPhase.analysis]!.single.obtainId(), 'analyze');
+      expect(ordered[PluginPhase.generation]!.single.obtainId(), 'generate');
+      expect(ordered[PluginPhase.discovery], isEmpty);
     });
 
     test('rejects cycles with the full path', () {
@@ -58,7 +57,7 @@ void main() {
       expect(
         () => resolver.resolve(extensions),
         throwsA(
-          isA<BuildExtensionCycleException>().having(
+          isA<PluginCycleException>().having(
             (error) => error.message,
             'message',
             contains('a -> b -> c -> a'),
@@ -79,7 +78,7 @@ void main() {
       expect(
         () => resolver.resolve(extensions),
         throwsA(
-          isA<BuildExtensionUnknownDependencyException>().having(
+          isA<PluginUnknownDependencyException>().having(
             (error) => error.message,
             'message',
             allOf(contains('missing'), contains('a')),
@@ -96,7 +95,7 @@ void main() {
 
       expect(
         () => resolver.resolve(extensions),
-        throwsA(isA<BuildExtensionDuplicateIdException>()),
+        throwsA(isA<PluginDuplicateIdException>()),
       );
     });
   });

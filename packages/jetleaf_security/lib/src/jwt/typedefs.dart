@@ -1,4 +1,4 @@
-import 'jwt_claims_set.dart';
+import './jwt_claims_set.dart';
 
 /// {@template claims_validator}
 /// Evaluates an application-specific rule over decoded token claims.

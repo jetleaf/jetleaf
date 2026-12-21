@@ -17,9 +17,9 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:meta/meta.dart';
 
-import 'annotations.dart';
-import 'base.dart';
-import 'base_impl.dart';
+import './annotations.dart';
+import './base.dart';
+import './base_impl.dart';
 
 /// Represents a mapping between an annotation and its resolved constraint data.
 ///

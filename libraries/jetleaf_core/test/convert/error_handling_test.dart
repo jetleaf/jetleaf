@@ -2,7 +2,7 @@ import 'package:jetleaf_core/convert.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:test/test.dart';
 
-import '_test_models.dart';
+import './_test_models.dart';
 import '../lang/meta/test_data.dart' show ensureTestAotRegisteredSync;
 
 

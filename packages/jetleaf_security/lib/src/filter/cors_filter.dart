@@ -1,7 +1,7 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../config/cors_configuration.dart' as sec;
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template jetleaf_security_cors_filter}
 /// Applies Cross-Origin Resource Sharing (CORS) rules from a

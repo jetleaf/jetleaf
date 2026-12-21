@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'memory_analytics.dart';
-import 'memory_reading.dart';
-import 'process_information.dart';
+import './memory_analytics.dart';
+import './memory_reading.dart';
+import './process_information.dart';
 
 /// {@template monitoring_report}
 /// Represents a full, structured snapshot of the application's runtime health,

@@ -1,4 +1,4 @@
-import 'reader.dart';
+import './reader.dart';
 import '../../exceptions.dart';
 
 /// {@template buffered_reader}

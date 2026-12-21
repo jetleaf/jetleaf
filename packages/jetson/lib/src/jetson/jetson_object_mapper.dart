@@ -20,7 +20,7 @@ import '../base/object_mapper_type.dart';
 import '../naming_strategy/naming_strategies.dart';
 import '../naming_strategy/naming_strategy.dart';
 import '../serialization/serialization_feature.dart';
-import 'abstract_aware_object_mapper.dart';
+import './abstract_aware_object_mapper.dart';
 
 /// {@template jetleaf_jetson_object_mapper}
 /// A high-level, multi-format Jetson object mapper with integrated support for

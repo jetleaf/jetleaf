@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'memory_reading.dart';
+import './memory_reading.dart';
 
 /// {@template default_memory_reading}
 /// A concrete implementation of [AbstractMemoryReading] representing

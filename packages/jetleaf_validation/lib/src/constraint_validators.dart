@@ -16,8 +16,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/env.dart';
 
-import 'annotations.dart';
-import 'base.dart';
+import './annotations.dart';
+import './base.dart';
 
 /// {@template jetleaf_email_constraint_validator}
 /// A concrete [ConstraintValidator] implementation in **Jetleaf Validation**

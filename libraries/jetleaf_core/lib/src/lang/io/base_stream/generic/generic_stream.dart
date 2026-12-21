@@ -6,7 +6,7 @@ import '../int/int_stream.dart';
 import '../double/double_stream.dart';
 import '../../../commons/optional.dart';
 import '../../../collectors/collector.dart';
-import '_generic_stream.dart';
+import './_generic_stream.dart';
 
 /// {@template generic_stream}
 /// A sequence of elements supporting sequential and parallel aggregate operations.

@@ -16,6 +16,8 @@ dev_dependencies:
   test: ^1.29.0
 
 dependency_overrides:
+  jetleaf_plugin:
+    path: ../../../libraries/jetleaf_plugin
   jetleaf:
     path: ../../../
   jetleaf_core:

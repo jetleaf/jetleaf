@@ -92,6 +92,13 @@ void main() {
     expect(id.getIdentifierGeneratorClass()!.getSimpleName(), 'TestOrderIdGenerator');
   });
 
+  test('DDL renders a type for a generated id without a GenerationStrategy', () {
+    final metadata = EntityMetadataRegistry.instance.get<CustomIdUser>();
+    final sql = const SqliteDialect().buildCreateTableQuery(metadata);
+
+    expect(sql, contains('"id" TEXT'));
+  });
+
   test('repository runs the custom generator before insert', () async {
     final metadata = EntityMetadataRegistry.instance.get<CustomIdUser>();
     final client = FakeDatabaseClient();

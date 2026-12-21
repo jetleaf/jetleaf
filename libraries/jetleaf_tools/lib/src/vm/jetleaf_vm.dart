@@ -20,9 +20,9 @@ import '../aot/aot_registrar_writer.dart';
 import '../utils/jetleaf_json.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../utils/utils.dart';
-import 'jetleaf_decorator.dart';
-import 'project_watcher.dart';
-import 'reload_hooks.dart';
+import './jetleaf_decorator.dart';
+import './project_watcher.dart';
+import './reload_hooks.dart';
 
 part 'discoverable.dart';
 part 'entry_state.dart';

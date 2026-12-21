@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'connection_factory.dart';
+import './connection_factory.dart';
 
 /// {@template jetleaf_pool_configuration}
 /// Immutable configuration settings for a [ConnectionPool].

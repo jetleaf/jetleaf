@@ -1,6 +1,6 @@
 import '../../commons/typedefs.dart';
 
-import 'iterable.dart';
+import './iterable.dart';
 import '../others/t.dart';
 
 extension ListExtensions<T> on List<T> {

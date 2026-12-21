@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:jetleaf_core/lang.dart';
 
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/base/document_dialect.dart';
 import '../../dialect/base/sql_dialect.dart';
+import '../../annotation/query.dart';
+import '../../annotation/query_advanced.dart';
 import '../../driver/client/database_client.dart';
 import '../../driver/mapping/entity_row_mapper.dart';
 import '../../exception/result_exception.dart';
@@ -77,34 +81,43 @@ typedef PageFactory = Page<dynamic> Function(List<dynamic> rows, Pageable pageab
 /// - [EntityRowMapper]
 /// {@endtemplate}
 final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCode {
+  /// {@template jetleaf_proxyable_repository_class}
   /// Reflective class descriptor for [ProxyableRepository].
   ///
   /// It identifies the type in Jetleaf's materialized runtime registry, so
   /// `Class<ProxyableRepository>()` comparisons and type lookups work without
   /// mirrors.
+  /// {@endtemplate}
   static final Class<ProxyableRepository> CLASS = Class<ProxyableRepository>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_proxyable_repository_repository_class}
   /// The repository contract this proxy stands in for.
   ///
   /// It is used to look up a reflected [Method] by name and to describe the
   /// proxy in diagnostics.
+  /// {@endtemplate}
   final Class<dynamic> _repositoryClass;
 
+  /// {@template jetleaf_proxyable_repository_client}
   /// The client used when no transaction-bound connection is active.
   ///
   /// A [DatabaseClient] is the execution boundary: it runs queries and
   /// statements, exposes transaction control and document operations, and is
   /// normally backed by a pooled connection. Inside a transaction the proxy
   /// uses the zone-bound connection instead of this one.
+  /// {@endtemplate}
   final DatabaseClient _client;
 
+  /// {@template jetleaf_proxyable_repository_binder}
   /// Binds method arguments to query parameters.
   ///
   /// It is created with the default [TypeConverterRegistry], which converts
   /// Dart values to their column representations and is shared with the rest
   /// of the data layer. The binder is stateless between calls.
+  /// {@endtemplate}
   final ParameterBinder _binder = ParameterBinder();
 
+  /// {@template jetleaf_proxyable_repository_page_factory}
   /// Optional factory that builds a page typed for the repository entity.
   ///
   /// The executor supplies it from the repository instance, whose generic
@@ -112,14 +125,18 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// produced object is a real `Page<Account>` rather than
   /// `SimplePage<dynamic>`. Without it the proxy falls back to the dynamic
   /// page.
+  /// {@endtemplate}
   final PageFactory? _pageFactory;
 
+  /// {@template jetleaf_proxyable_repository_lookup_strategy}
   /// Optional strategy deciding between declared and derived execution.
   ///
   /// `null` keeps the framework default. The strategy cannot affect CRUD
   /// dispatch, which runs before [QueryMethod] is built.
+  /// {@endtemplate}
   final RepositoryQueryLookupStrategy? _lookupStrategy;
 
+  /// {@template jetleaf_proxyable_repository_constructor}
   /// Creates a proxy for [repositoryClass].
   ///
   /// ### Parameters
@@ -131,9 +148,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///   [SimpleJetleafRepository] is created from the metadata, client and
   ///   dialect.
   /// - [pageFactory]: optional strongly typed page factory; see
-  ///   `_pageFactory`.
-  ///
-  /// {@macro jetleaf_dynamic_repository_proxy}
+  ///   [_pageFactory].
+  /// - [lookupStrategy]: optional strategy deciding between declared and
+  ///   derived query execution; see [_lookupStrategy].
+  /// {@endtemplate}
   ProxyableRepository({
     required Class<dynamic> repositoryClass,
     required super.metadata,
@@ -148,6 +166,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
         _lookupStrategy = lookupStrategy,
         super(simple: simple ?? SimpleJetleafRepository<dynamic, Object?>(metadata, client, dialect));
 
+  /// {@template jetleaf_proxyable_repository_get_repository_class}
   /// Returns the reflective [Class] of the proxied repository contract.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the type's
@@ -162,8 +181,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///
   /// ### See Also
   /// - [invokeMethod], which receives a method reflected from this type.
+  /// {@endtemplate}
   Class<dynamic> getRepositoryClass() => _repositoryClass;
 
+  /// {@template jetleaf_proxyable_repository_get_metadata}
   /// Returns the [EntityMetadata] for the proxied entity.
   ///
   /// Entity metadata is the mapped description of one `@Entity`: its table
@@ -178,8 +199,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// ### See Also
   /// - [EntityRowMapper]
   /// - [DatabaseDialect]
+  /// {@endtemplate}
   EntityMetadata<dynamic> getMetadata() => metadata;
 
+  /// {@template jetleaf_proxyable_repository_get_client}
   /// Returns the fallback [DatabaseClient].
   ///
   /// A [DatabaseClient] is the execution boundary below the dialect: it runs
@@ -194,8 +217,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// ### See Also
   /// - [_getAmbientClient], which chooses between this client and the
   ///   transaction-bound connection.
+  /// {@endtemplate}
   DatabaseClient getClient() => _client;
 
+  /// {@template jetleaf_proxyable_repository_get_dialect}
   /// Returns the [DatabaseDialect] producing SQL or document queries.
   ///
   /// A dialect is the engine-specific half of the data layer: it escapes
@@ -206,8 +231,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///
   /// ### Returns
   /// The dialect supplied at construction.
+  /// {@endtemplate}
   DatabaseDialect getDialect() => dialect;
 
+  /// {@template jetleaf_proxyable_repository_get_simple_repository}
   /// Returns the underlying [SimpleJetleafRepository].
   ///
   /// [SimpleJetleafRepository] is the concrete entity repository that
@@ -222,6 +249,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///
   /// ### See Also
   /// - [JetleafRepository] for the contract it implements.
+  /// {@endtemplate}
   SimpleJetleafRepository<dynamic, Object?> getSimpleRepository() => simple;
 
   @override
@@ -258,6 +286,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     );
   }
 
+  /// {@template jetleaf_proxyable_repository_invoke_method}
   /// Invokes a reflected repository [method] with [positional] and [named]
   /// arguments.
   ///
@@ -279,6 +308,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// [QueryDerivationException] for an unparsable method name, and
   /// [IncorrectResultSizeDataAccessException] when a single-result query
   /// matches more than one row.
+  /// {@endtemplate}
   Future<dynamic> invokeMethod(
     Method method,
     List<Object?> positional, [
@@ -290,13 +320,19 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       return crud;
     }
 
-    final queryMethod = QueryMethod.of(method, metadata);
     final ordered = ParameterBinder.normalizeArguments(
       positional,
       named,
       method,
       methodName: memberName,
     );
+
+    final procedure = method.getDirectAnnotation<Procedure>();
+    if (procedure != null) {
+      return _executeProcedure(procedure, method, ordered);
+    }
+
+    final queryMethod = QueryMethod.of(method, metadata);
 
     final defaultExecution = queryMethod.getExecution();
     final execution = _lookupStrategy?.resolve(queryMethod, defaultExecution) ?? defaultExecution;
@@ -315,6 +351,74 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     return _executeDerived(queryMethod, ordered);
   }
 
+  /// {@template jetleaf_proxyable_repository_execute_procedure}
+  /// Executes a `@Procedure` method.
+  ///
+  /// Builds `CALL <name>(<placeholders>)` with the dialect's parameter style
+  /// and the normalized positional arguments, then shapes the result by the
+  /// method's return kind: a single row for `single`, every row for
+  /// `collection`/`stream`, the first column for `count`/`scalar`, presence for
+  /// `exists`, and `null` for `void`.
+  ///
+  /// ### Parameters
+  /// - [procedure]: the `@Procedure` annotation.
+  /// - [method]: the repository method, for its name and return kind.
+  /// - [ordered]: the normalized positional arguments.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] for document dialects and for
+  /// `Page`/`Slice` return kinds.
+  /// {@endtemplate}
+  Future<dynamic> _executeProcedure(
+    Procedure procedure,
+    Method method,
+    List<Object?> ordered,
+  ) async {
+    if (dialect is DocumentDialect) {
+      throw UnsupportedOperationException(
+        'Stored procedures are not supported by document dialect ${dialect.getName()}',
+      );
+    }
+    if (dialect is! SqlDialect) {
+      throw UnsupportedOperationException(
+        'Stored procedures require a SQL dialect, got ${dialect.getName()}',
+      );
+    }
+    final sqlDialect = dialect as SqlDialect;
+
+    final name = procedure.getProcedureName() ?? method.getName();
+    final placeholders = [
+      for (var i = 1; i <= ordered.length; i++)
+        sqlDialect.getParameterStyle() == SqlParameterStyle.dollarNumbered ? '\$$i' : '?',
+    ].join(', ');
+    final result = await _getAmbientClient().query(
+      'CALL $name($placeholders)',
+      parameters: ordered,
+    );
+    final rows = result.getRows();
+
+    switch (QueryMethod.resolveReturnKind(method)) {
+      case ReturnKind.single:
+        return rows.firstOrNull;
+      case ReturnKind.collection:
+      case ReturnKind.stream:
+        return rows;
+      case ReturnKind.count:
+      case ReturnKind.scalar:
+        return rows.firstOrNull?.values.first;
+      case ReturnKind.exists:
+        return rows.isNotEmpty;
+      case ReturnKind.void$:
+        return null;
+      case ReturnKind.page:
+      case ReturnKind.slice:
+        throw UnsupportedOperationException(
+          '@Procedure methods cannot return Page/Slice',
+        );
+    }
+  }
+
+  /// {@template jetleaf_proxyable_repository_dispatch_async}
   /// Dispatches an intercepted call by member name.
   ///
   /// Tries the CRUD operations first, then looks the method up on the
@@ -323,6 +427,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// ### Throws
   /// [UnsupportedOperationException] when the contract declares no method with
   /// that name.
+  /// {@endtemplate}
   Future<dynamic> _dispatchAsync(String memberName, List<Object?> positional, Map<Symbol, Object?> named) async {
     final crud = await dispatchCrud(memberName, positional);
     if (crud != _NotHandled.instance) {
@@ -341,6 +446,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   // Derived queries
   // =========================================================================
 
+  /// {@template jetleaf_proxyable_repository_execute_derived}
   /// Executes a derived query.
   ///
   /// Binds [orderedArguments] against the method's [PartTree], then chooses
@@ -358,6 +464,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///
   /// A [Pageable] or [Sort] among the arguments is extracted rather than bound
   /// as a value.
+  /// {@endtemplate}
   Future<dynamic> _executeDerived(QueryMethod queryMethod, List<Object?> orderedArguments) async {
     // A lookup strategy may force the derived path for a method that also has
     // @Query; in that case the tree was not parsed up front.
@@ -391,6 +498,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
           explicitSort,
           pageable,
           cap: 2,
+          queryMethod: queryMethod,
         );
         final rows = await _fetchMapped(criteria);
         if (rows.length > 1) {
@@ -410,33 +518,48 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
           explicitSort,
           pageable,
           cap: tree.getLimit(),
+          queryMethod: queryMethod,
         );
         return _fetchMapped(criteria);
       case ReturnKind.page:
-      case ReturnKind.slice:
         final effectivePageable = pageable ?? PageRequest(0, 20);
         final criteria = _selectCriteria(
           tree,
           bound.getPositional(),
           null,
           effectivePageable,
-          cap: effectivePageable.getPageSize(),
+          cap: effectivePageable.isPaged() ? effectivePageable.getPageSize() : null,
+          queryMethod: queryMethod,
         );
         final rows = await _fetchMapped(criteria);
-        final total = queryMethod.getReturnKind() == ReturnKind.page
-          ? await simple.countByCriteria(
-              QueryCriteria.count(
-                metadata: metadata,
-                predicate: tree.getPredicate(),
-                values: bound.getPositional(),
-              ),
-            )
-          : rows.length;
+        final total = await simple.countByCriteria(
+          QueryCriteria.count(
+            metadata: metadata,
+            predicate: tree.getPredicate(),
+            values: bound.getPositional(),
+          ),
+        );
         final pageFactory = _pageFactory;
         if (pageFactory != null) {
           return pageFactory(rows, effectivePageable, total);
         }
-        return SimplePage<dynamic>(rows, effectivePageable, total);
+        return metadata.createPage(rows, effectivePageable, total);
+      case ReturnKind.slice:
+        final effectivePageable = pageable ?? PageRequest(0, 20);
+        final pageSize = effectivePageable.isPaged() ? effectivePageable.getPageSize() : null;
+        // Fetch one extra row so hasNext is known without a count query.
+        final criteria = _selectCriteria(
+          tree,
+          bound.getPositional(),
+          null,
+          effectivePageable,
+          limit: pageSize == null ? null : pageSize + 1,
+          queryMethod: queryMethod,
+        );
+        final rows = await _fetchMapped(criteria);
+        final hasNext = pageSize != null && rows.length > pageSize;
+        final content = hasNext ? rows.sublist(0, pageSize) : rows;
+        return metadata.createSlice(content, effectivePageable, hasNext: hasNext);
       case ReturnKind.count:
         return simple.executeQueryCount(tree, bound.getPositional());
       case ReturnKind.exists:
@@ -449,6 +572,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     }
   }
 
+  /// {@template jetleaf_proxyable_repository_select_criteria}
   /// Builds the select criteria for a derived query.
   ///
   /// Sort precedence is the [Pageable]'s sort (when sorted), then an explicit
@@ -457,12 +581,15 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// The limit is the page size when [pageable] is paged, otherwise the tree
   /// limit and then [cap]. The offset is applied only for a paged request.
   /// `distinct` comes from the tree.
+  /// {@endtemplate}
   QueryCriteria _selectCriteria(
     PartTree tree,
     List<Object?> values,
     Sort? sort,
     Pageable? pageable, {
     int? cap,
+    int? limit,
+    QueryMethod? queryMethod,
   }) {
     final selectSort = pageable != null && pageable.getSort().isSorted()
       ? pageable.getSort()
@@ -473,14 +600,17 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       predicate: tree.getPredicate(),
       values: values,
       sort: selectSort,
-      limit: pageable?.isPaged() ?? false
-          ? pageable!.getPageSize()
-          : tree.getLimit() ?? cap,
+      limit: limit ?? (pageable?.isPaged() ?? false
+        ? pageable!.getPageSize()
+        : tree.getLimit() ?? cap),
       offset: pageable?.isPaged() ?? false ? pageable!.getOffset() : null,
       distinct: tree.isDistinct(),
+      fetchPaths: queryMethod?.getEntityGraph()?.attributePaths ?? const [],
+      lockMode: queryMethod?.getLock()?.getValue(),
     );
   }
 
+  /// {@template jetleaf_proxyable_repository_fetch_mapped}
   /// Runs [criteria] and maps the result rows to entity instances.
   ///
   /// For a document dialect it calls `findDocuments` with the built filter,
@@ -491,6 +621,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   ///
   /// ### Returns
   /// The mapped entities, in result order.
+  /// {@endtemplate}
   Future<List<dynamic>> _fetchMapped(QueryCriteria criteria) async {
     if (dialect is DocumentDialect) {
       final documentDialect = dialect as DocumentDialect;
@@ -498,14 +629,16 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
         metadata.getTableName(),
         documentDialect.buildFilterDocument(criteria),
         sort: criteria.getSort().isSorted()
-            ? documentDialect.buildSortDocument(criteria.getSort(), metadata)
-            : null,
+          ? documentDialect.buildSortDocument(criteria.getSort(), metadata)
+          : null,
         limit: criteria.getLimit(),
         skip: criteria.getOffset(),
       );
 
       final mapper = EntityRowMapper<dynamic>(metadata);
-      return [for (final document in documents) mapper.mapRow(document)];
+      final entities = [for (final document in documents) mapper.mapRow(document)];
+      await simple.fetchCollections(criteria, entities);
+      return entities;
     }
 
     final rendered = (dialect as SqlDialect).renderQuery(criteria);
@@ -514,20 +647,25 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       parameters: rendered.getParameters(),
     );
     final mapper = EntityRowMapper<dynamic>(metadata);
-    return [for (final row in result.getRows()) mapper.mapRow(row)];
+    final entities = [for (final row in result.getRows()) mapper.mapRow(row)];
+    await simple.fetchCollections(criteria, entities);
+    return entities;
   }
 
+  /// {@template jetleaf_proxyable_repository_get_ambient_client}
   /// Returns the client operations should use.
   ///
   /// Inside a transaction it is the zone-bound [PooledConnection], so every
   /// statement joins the same transaction. Outside one it is the fallback
   /// [_client].
+  /// {@endtemplate}
   DatabaseClient _getAmbientClient() => ZoneTransactionHolder.getCurrent()?.getResourceOrNull()?.getClient() ?? _client;
 
   // =========================================================================
   // Declared queries (@Query)
   // =========================================================================
 
+  /// {@template jetleaf_proxyable_repository_execute_declared}
   /// Executes a declared `@Query` method.
   ///
   /// Binds the named arguments, uses the statement as written for a native
@@ -547,6 +685,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// - void: `null`.
   /// - page/slice: throws [UnsupportedOperationException]; derive a page from
   ///   a list instead.
+  /// {@endtemplate}
   Future<dynamic> _executeDeclared(QueryMethod queryMethod, List<Object?> orderedArguments) async {
     final declared = queryMethod.getDeclaredQuery()!;
     final bound = _binder.bindNamed(
@@ -560,6 +699,10 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
         ? declared.value
         : translateJql(declared.value);
     final expanded = expandNamedParameters(sql, bound.getNamed());
+
+    if (dialect is DocumentDialect) {
+      return _executeDeclaredDocument(queryMethod, declared, bound);
+    }
 
     if (queryMethod.isModifying()) {
       final affected = await _getAmbientClient().execute(
@@ -614,10 +757,126 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     }
   }
 
+  /// {@template jetleaf_proxyable_repository_symbol_name}
   /// Returns the plain name of [symbol].
   ///
   /// `Symbol.toString()` yields `Symbol("name")` on the VM; the name is
   /// extracted from that form, with a fallback that strips a leading `#`.
+  /// {@endtemplate}
+  /// {@template jetleaf_proxyable_repository_execute_declared_document}
+  /// Executes a native `@Query` against a document store.
+  ///
+  /// The statement must be JSON. `:name` placeholders are substituted with the
+  /// JSON encoding of their bound values before decoding. A select accepts
+  /// either a plain filter object or an object with `filter`, `sort`, `limit`
+  /// and `skip` keys. A modifying query must provide `filter` and `update`.
+  ///
+  /// ### Parameters
+  /// - [queryMethod]: the analyzed method, for its return kind and modifying flag.
+  /// - [declared]: the `@Query` annotation.
+  /// - [bound]: the bound method arguments.
+  ///
+  /// ### Returns
+  /// The shaped result: mapped entities, a count, a boolean, the affected count,
+  /// or `null`.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] for non-native JQL and page/slice results,
+  /// and [IllegalArgumentException] for invalid JSON or a missing update block.
+  /// {@endtemplate}
+  Future<dynamic> _executeDeclaredDocument(
+    QueryMethod queryMethod,
+    Query declared,
+    BoundParameters bound,
+  ) async {
+    if (!declared.nativeQuery) {
+      throw UnsupportedOperationException(
+        'JQL @Query is not supported on document dialects; use '
+        'nativeQuery: true with a JSON document statement',
+      );
+    }
+
+    var raw = declared.value;
+    for (final entry in bound.getNamed().entries) {
+      raw = raw.replaceAll(':${entry.key}', jsonEncode(entry.value));
+    }
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw IllegalArgumentException(
+        'A document @Query must decode to a JSON object, got ${decoded.runtimeType}',
+      );
+    }
+    final document = decoded.cast<String, Object?>();
+    final client = _getAmbientClient();
+    final table = metadata.getTableName();
+
+    if (queryMethod.isModifying()) {
+      final filter = (document['filter'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{};
+      final update = (document['update'] as Map?)?.cast<String, Object?>();
+      if (update == null) {
+        throw IllegalArgumentException(
+          'A modifying document @Query needs {"filter": {...}, "update": {...}}',
+        );
+      }
+
+      final affected = await client.updateDocuments(table, filter, update);
+      return switch (queryMethod.getReturnKind()) {
+        ReturnKind.count || ReturnKind.scalar => affected,
+        _ => null,
+      };
+    }
+
+    final hasEnvelope = document.containsKey('filter') ||
+        document.containsKey('sort') ||
+        document.containsKey('limit') ||
+        document.containsKey('skip');
+    final filter = hasEnvelope
+        ? (document['filter'] as Map?)?.cast<String, Object?>() ?? const <String, Object?>{}
+        : document;
+    final sort = (document['sort'] as Map?)?.cast<String, Object?>();
+    final limit = document['limit'] as int?;
+    final skip = document['skip'] as int?;
+
+    final documents = await client.findDocuments(
+      table,
+      filter,
+      sort: sort,
+      limit: limit,
+      skip: skip,
+    );
+    final mapper = EntityRowMapper<dynamic>(metadata);
+    final entities = [for (final row in documents) mapper.mapRow(row)];
+
+    switch (queryMethod.getReturnKind()) {
+      case ReturnKind.single:
+        if (entities.length > 1) {
+          throw IncorrectResultSizeDataAccessException(
+            'Expected at most one document for ${queryMethod.getName()}, got ${entities.length}',
+            1,
+            entities.length,
+          );
+        }
+        return entities.firstOrNull;
+      case ReturnKind.collection:
+      case ReturnKind.stream:
+        return entities;
+      case ReturnKind.count:
+        return await client.countDocuments(table, filter);
+      case ReturnKind.exists:
+        return entities.isNotEmpty;
+      case ReturnKind.scalar:
+        return entities.firstOrNull;
+      case ReturnKind.void$:
+        return null;
+      case ReturnKind.page:
+      case ReturnKind.slice:
+        throw UnsupportedOperationException(
+          '@Query document methods returning Page/Slice are not supported',
+        );
+    }
+  }
+
   static String _symbolName(Symbol symbol) {
     final raw = symbol.toString();
     final match = RegExp(r'Symbol\("([A-Za-z_][A-Za-z0-9_]*)"\)').firstMatch(raw);

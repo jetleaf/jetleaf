@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../storage/cache.dart';
-import 'cache_eviction_policy.dart';
+import './cache_eviction_policy.dart';
 
 /// {@template fifo_eviction_policy}
 /// A **First-In-First-Out (FIFO) cache eviction policy** that removes

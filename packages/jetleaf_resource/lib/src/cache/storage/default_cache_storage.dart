@@ -19,11 +19,11 @@ import '../eviction_policy/lfu_eviction_policy.dart';
 import '../eviction_policy/lru_eviction_policy.dart';
 import '../metrics/cache_metrics.dart';
 import '../metrics/simple_cache_metrics.dart';
-import 'cache.dart';
-import 'cache_resource.dart';
-import 'cache_storage.dart';
-import 'configurable_cache_storage.dart';
-import 'default_cache.dart';
+import './cache.dart';
+import './cache_resource.dart';
+import './cache_storage.dart';
+import './configurable_cache_storage.dart';
+import './default_cache.dart';
 
 /// {@template jetleaf_concurrent_map_cache}
 /// A thread-safe, in-memory cache implementation backed by a concurrent [CacheResource].

@@ -20,7 +20,7 @@ import '../http/http_message.dart';
 import '../http/http_method.dart';
 import '../http/http_session.dart';
 import '../path/path_pattern.dart';
-import 'handler_method.dart';
+import './handler_method.dart';
 
 /// {@template jetleaf_server_http_request}
 /// An abstract interface representing an **HTTP request on the server side**. 

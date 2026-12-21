@@ -2,8 +2,8 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../alias/simple_alias_registry.dart';
 import '../exceptions.dart';
-import 'pod_definition.dart';
-import 'pod_definition_registry.dart';
+import './pod_definition.dart';
+import './pod_definition_registry.dart';
 
 /// {@template simple_pod_definition_registry}
 /// A **basic registry for managing pod definitions**.

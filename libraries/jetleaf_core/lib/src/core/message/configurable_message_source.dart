@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../exceptions.dart';
-import 'abstract_message_source.dart';
-import 'message_source_loader.dart';
+import './abstract_message_source.dart';
+import './message_source_loader.dart';
 
 /// {@template configurable_message_source}
 /// Main implementation of MessageSource that supports loading messages

@@ -13,8 +13,8 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'schema_diff.dart';
-import 'schema_differ.dart';
+import './schema_diff.dart';
+import './schema_differ.dart';
 import '../snapshot/schema_snapshot.dart';
 
 /// {@template jetleaf_default_schema_differ}

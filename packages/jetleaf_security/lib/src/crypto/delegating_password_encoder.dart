@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/utils.dart' show ParserException;
 import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
-import 'password_encoder.dart';
+import './password_encoder.dart';
 
 /// {@template delegating_password_encoder}
 /// Encodes with a default [PasswordEncoder] and prefixes stored hashes with an

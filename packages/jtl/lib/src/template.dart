@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'source_code.dart';
+import './source_code.dart';
 
 /// {@template template_variable_resolver}
 /// Resolves **template variable names** into their string representations

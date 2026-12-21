@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'memory_analytics.dart';
+import './memory_analytics.dart';
 
 /// {@template performance}
 /// Represents a single tracked execution event—such as a **method call**

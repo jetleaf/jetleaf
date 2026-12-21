@@ -1,3 +1,23 @@
+## 1.3.0
+
+### Added
+
+- `jetleaf_plugin` dependency: the build extension SPI now lives in the new `jetleaf_plugin` package (`PluginExtension`, `PluginContext`, `PluginPhase`, `PluginMode`, `PluginApiVersion`, the artifact and diagnostic sinks, the analyzer and package graph contracts, and the plugin exceptions).
+- Phase-aware extension pipeline: extensions declaring `discovery`/`analysis`/`generation` run before reachability and AOT registration, the project/dependency extension subprocess runs in the same early slot, the project is re-indexed after anything runs, and `pruning`/`persistence`/`registration`/`finalization` extensions run after registration with reachability available.
+- Reachability discovery policy (`PackageDiscovery`, `PackageDiscoveryPolicy`, `ReachablePackageResolver`) so a package can opt into `on-import` discovery.
+
+### Changed
+
+- `AotSubRegistrarWriter` moved to `jetleaf_plugin`.
+- Extension contracts were renamed to the `Plugin*` family, and `src/extension/` became `src/plugin/`.
+- The host, loader, registry, order resolver and catalog are internal: they are no longer exported. Consumers depend on `jetleaf_plugin` instead.
+- `ProjectExtensionEntrypointWriter` now emits imports of `jetleaf_plugin` and the internal project extension runner.
+
+### Removed
+
+- The declarative data repository AOT generation (contract resolver, emitter, scanner, validators, manifest writer and data proxy writer) moved to `jetleaf_data` as `DataRepositoryExtension` under `lib/_plugin/`.
+- The `jetleaf_data` dependency.
+
 ## 1.2.0
 
 ### Added
@@ -24,6 +44,8 @@
 - `jetleaf_data` is now a dependency for the shared query parser and metadata model.
 
 - **Build extension architecture**: a `BuildExtension` SPI with `AbstractBuildExtension`, `BuildPhase`, `BuildMode`, `BuildApiVersion`/`BuildApiVersionRange`; `BuildContext`/`DefaultBuildContext`; `ArtifactSink` (`InMemoryArtifactSink`, `FileArtifactSink`); `DiagnosticSink`; `AnalyzerService`/`SharedAnalyzerService`; `PackageGraphService`; `BuildExtensionHost`; `BuildExtensionOrderResolver`; `BuildExtensionRegistry`/`BuildExtensionLoader`; `BuildExtensionCatalog`; and project-defined extensions discovered and run through `ProjectExtensionDiscoverer`/`runProjectExtensions`.
+- **Plugin SPI extraction**: the build extension contracts now live in the new `jetleaf_plugin` package (`PluginExtension`, `PluginContext`, `PluginPhase`, `PluginMode`, `PluginApiVersion`, the sinks, the analyzer/package graph contracts and the plugin exceptions). `jetleaf_tools` keeps the host, loader, registry, ordering, catalog and project-extension machinery, which are no longer exported: consumers depend on the SPI instead.
+
 - **Reachability discovery policy**: `PackageDiscovery` (`auto`, `onImport`), `PackageDiscoveryPolicy` (reads the top-level `jetleaf.discovery` pubspec key with a line-based parser, no YAML dependency), and `ReachablePackageResolver` (the abstract policy layer extended by `ReachabilityAnalyzer`). `auto` keeps seeding `jetleaf`, `jetleaf_*`, `jetson` and `jtl` as roots; `on-import` seeds a package only when the import graph reaches it. `jetson` and `jtl` opt into `on-import`.
 
 ### Fixed

@@ -1,6 +1,6 @@
 import 'package:jetleaf/jetleaf.dart';
 
-import 'user.dart';
+import './user.dart';
 
 /// Fragment interface composed into `UserRepository`.
 ///

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'parser.dart';
+import './parser.dart';
 import '../exceptions.dart';
 
 /// {@template json_parser}

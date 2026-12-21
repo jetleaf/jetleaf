@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/env.dart';
 
-import 'annotations.dart';
+import './annotations.dart';
 
 /// {@template constraint_validator}
 /// A foundational **Jetleaf Validation API** contract that defines how

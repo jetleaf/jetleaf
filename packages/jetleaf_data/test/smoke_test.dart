@@ -8,8 +8,8 @@ import 'package:test/test.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
 
-import 'support/ensure_registry.dart';
-import 'support/test_entities.dart';
+import './support/ensure_registry.dart';
+import './support/test_entities.dart';
 
 void main() {
   setUpAll(ensureAotRegistered);
@@ -69,6 +69,28 @@ void main() {
     expect(user.active, isTrue);
     expect(user.createdAt, isA<DateTime>());
     expect(user.version, 3);
+  });
+
+  test('EntityRowMapper prefers an exact id over a document _id', () {
+    final metadata = EntityMetadataRegistry.instance.get<TestUser>();
+    final mapper = EntityRowMapper<TestUser>(metadata);
+
+    expect(mapper.mapRow({'_id': 'mongo-key', 'id': 7}).id, 7);
+    expect(mapper.mapRow({'_id': 9}).id, 9);
+  });
+
+  test('EntityMetadata builds paging results with the entity type argument', () {
+    final metadata = EntityMetadataRegistry.instance.get<TestUser>();
+    final user = TestUser();
+
+    expect(
+      metadata.createSlice([user], PageRequest(0, 10), hasNext: false),
+      isA<Slice<TestUser>>(),
+    );
+    expect(
+      metadata.createPage([user], PageRequest(0, 10), 1),
+      isA<Page<TestUser>>(),
+    );
   });
 
   test('EnumConverter round-trips TestStatus via the registry', () {

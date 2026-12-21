@@ -5,7 +5,7 @@ import '../authorization/method/enablement_aware_method_security_metadata_source
 import '../authorization/method/method_security_interceptors.dart';
 import '../authorization/method/method_security_metadata_source.dart';
 import '../authorization/role_hierarchy.dart';
-import 'method_security_enablement_post_processor.dart';
+import './method_security_enablement_post_processor.dart';
 
 /// {@template method_security_auto_configuration}
 /// Registers the method interceptors that enforce `@PreAuthorize`,

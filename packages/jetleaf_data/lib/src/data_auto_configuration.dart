@@ -16,21 +16,23 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'core/configuration/transaction_manager_binder.dart';
-import 'core/context/default_repository_context.dart';
-import 'core/context/repository_context.dart';
-import 'dialect/registry/default_dialect_registry.dart';
-import 'dialect/registry/dialect_registry.dart';
-import 'mapping/default_entity_metadata_registry.dart';
-import 'mapping/default_type_converter_registry.dart';
-import 'mapping/entity_metadata_registry.dart';
-import 'mapping/type_converter_registry.dart';
-import 'transaction/interceptor/transaction_interceptor.dart';
-import 'transaction/interceptor/transactional_method_interceptor.dart';
-import 'transaction/manager/platform_transaction_manager.dart';
-import 'transaction/manager/data_source_transaction_manager.dart';
-import 'driver/pool/connection_factory.dart';
-import 'driver/pool/connection_pool_factory.dart';
+import './core/configuration/transaction_manager_binder.dart';
+import './core/context/default_repository_context.dart';
+import './core/context/repository_context.dart';
+import './dialect/registry/default_dialect_registry.dart';
+import './dialect/registry/dialect_registry.dart';
+import './mapping/default_entity_metadata_registry.dart';
+import './mapping/default_type_converter_registry.dart';
+import './mapping/entity_metadata_registry.dart';
+import './mapping/type_converter_registry.dart';
+import './transaction/interceptor/transaction_interceptor.dart';
+import './transaction/interceptor/transactional_method_interceptor.dart';
+import './transaction/manager/platform_transaction_manager.dart';
+import './transaction/manager/data_source_transaction_manager.dart';
+import './driver/pool/connection_factory.dart';
+import './driver/pool/connection_pool_factory.dart';
+import 'driver/client/database_client.dart';
+import 'repository/factory_support/repository_factory_support.dart';
 
 /// {@template jetleaf_data_auto_configuration}
 /// Auto-configuration pod for the **JetLeaf Data module**.
@@ -75,6 +77,9 @@ final class DataAutoConfiguration {
   /// The pod name for the platform transaction manager.
   static const String PLATFORM_TRANSACTION_MANAGER_POD_NAME = "jetleaf.data.platformTransactionManager";
 
+  /// The pod name for the pool-backed database client.
+  static const String DATABASE_CLIENT_POD_NAME = "jetleaf.data.databaseClient";
+
   /// The pod name for the connection pool factory.
   static const String CONNECTION_POOL_FACTORY_POD_NAME = "jetleaf.data.connectionPoolFactory";
 
@@ -117,6 +122,15 @@ final class DataAutoConfiguration {
   @ConditionalOnPod([ConnectionFactory])
   PlatformTransactionManager platformTransactionManager(ConnectionFactory connectionFactory) =>
       DataSourceTransactionManager(connectionFactory);
+
+  /// Registers a [DatabaseClient] that leases connections from the
+  /// [ConnectionFactory], so consumers that require a client (instead of a
+  /// pool) still resolve when an application only provides a pool.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: DATABASE_CLIENT_POD_NAME)
+  @ConditionalOnMissingPod(values: [DatabaseClient])
+  @ConditionalOnPod([ConnectionFactory])
+  DatabaseClient databaseClient(ConnectionFactory connections) => PoolLeasingDatabaseClient(connections);
 
   /// Registers the default [ConnectionPoolFactory].
   @Role(DesignRole.INFRASTRUCTURE)

@@ -152,7 +152,7 @@ final class MigrationCallbackContext with EqualsAndHashCode {
 /// Hooks are not invoked when `dry-run` or `skip-executing-migrations` is
 /// enabled, because the engine returns before the migration loop.
 /// {@endtemplate}
-abstract interface class MigrationCallback {
+abstract interface class MigrationCallback implements Ordered {
   /// Reflective [Class] handle for [MigrationCallback].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
@@ -160,12 +160,7 @@ abstract interface class MigrationCallback {
   /// comparisons and lookups work without mirrors.
   static final Class<MigrationCallback> CLASS = Class<MigrationCallback>(null, PackageNames.DATA);
 
-  /// Returns the execution order (lower runs first).
-  ///
-  /// ### Returns
-  /// The sort key. The default is `0`; the engine sorts callbacks ascending
-  /// with it. Callbacks with equal keys have no guaranteed relative order,
-  /// because the sort is not stable.
+  @override
   int getOrder() => 0;
 
   /// Returns `true` if this callback is provided by the framework rather than

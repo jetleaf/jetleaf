@@ -40,7 +40,7 @@ import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
 import '../schema/migration/entity_migration_generator.dart';
-import 'configurable_migration_engine.dart';
+import './configurable_migration_engine.dart';
 import '../history/historical_migration.dart';
 import '../helpers/migration_ignore_pattern.dart';
 import '../helpers/migration_version_support.dart';
@@ -977,7 +977,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   /// The sort is not stable: equal orders have no guaranteed relative order.
   List<MigrationCallback> _sortedCallbacks() {
     final callbacks = [..._callbacks];
-    callbacks.sort((left, right) => left.getOrder().compareTo(right.getOrder()));
+    OrderComparator.sortList(callbacks);
     return callbacks;
   }
 

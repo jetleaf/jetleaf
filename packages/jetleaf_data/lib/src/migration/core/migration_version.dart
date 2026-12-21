@@ -56,6 +56,8 @@ final class MigrationVersion with EqualsAndHashCode implements Comparable<Migrat
   /// - [_segments]: one or more integer segments. Only the count is asserted,
   ///   so a directly constructed version may contain negative values.
   /// - [_description]: an optional description.
+  ///
+  /// {@macro jetleaf_migration_version}
   const MigrationVersion(this._segments, [this._description])
       : assert(_segments.length > 0);
 

@@ -15,7 +15,7 @@
 import 'dart:async';
 
 import '../xml_token.dart';
-import 'xml_parser.dart';
+import './xml_parser.dart';
 
 /// Simple XML parser implementation for parsing XML strings.
 final class StringXmlParser implements XmlParser {

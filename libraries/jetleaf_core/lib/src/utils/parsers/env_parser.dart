@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../exceptions.dart';
-import 'parser.dart';
+import './parser.dart';
 
 /// {@template env_parser}
 /// Parses dotenv (`.env`) style files into a `Map<String, dynamic>`.

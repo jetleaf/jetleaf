@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'property_source.dart';
+import './property_source.dart';
 
 /// {@template property_sources}
 /// A collection of [PropertySource]s that provides lookup and stream support.

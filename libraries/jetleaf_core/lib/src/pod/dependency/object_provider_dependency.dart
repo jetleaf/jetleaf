@@ -3,7 +3,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../exceptions.dart';
 import '../helpers/object.dart';
 import '../helpers/utils.dart';
-import 'object_factory_dependency.dart';
+import './object_factory_dependency.dart';
 
 /// {@template dependency_object_provider}
 /// **Dependency Object Provider**

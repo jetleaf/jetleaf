@@ -5,7 +5,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../metrics/rate_limit_metrics.dart';
 import '../rate_limit_result.dart';
-import 'rate_limit_entry.dart';
+import './rate_limit_entry.dart';
 
 /// {@template rate_limit_storage}
 /// The [RateLimitStorage] interface defines the abstraction for Jetleaf’s

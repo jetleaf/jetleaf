@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'input_stream.dart';
+import './input_stream.dart';
 import '../../exceptions.dart';
 
 /// {@template file_input_stream}

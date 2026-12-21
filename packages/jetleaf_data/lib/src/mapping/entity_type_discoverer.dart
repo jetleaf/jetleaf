@@ -12,11 +12,12 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/entity.dart';
-import 'entity_metadata.dart';
-import 'entity_metadata_registry.dart';
+import './entity_metadata.dart';
+import './entity_metadata_registry.dart';
 
 /// {@template jetleaf_entity_type_discoverer}
 /// Discovers concrete `@Entity` classes registered in the runtime.
@@ -71,7 +72,11 @@ final class EntityTypeDiscoverer with EqualsAndHashCode {
     final types = <Type>[];
     for (final cls in Runtime.getAllClasses()) {
       if (cls.getIsAbstract()) continue;
-      if (cls.getAnnotations().any((annotation) => annotation.getType() == Entity)) {
+
+      // Declaration-level annotations can be empty in AOT builds; resolve the
+      // runtime Class instead, exactly as the pod factory does.
+      final clazz = Class.fromQualifiedName(cls.getQualifiedName());
+      if (clazz.hasDirectAnnotation<Entity>()) {
         types.add(cls.getType());
       }
     }
@@ -100,6 +105,41 @@ final class EntityTypeDiscoverer with EqualsAndHashCode {
   /// {@endtemplate}
   List<EntityMetadata<dynamic>> discoverMetadata(EntityMetadataRegistry registry) =>
       [for (final type in discover()) registry.getForType(type)];
+
+  /// {@template jetleaf_entity_type_discoverer_discover_from}
+  /// Discovers `@Entity` types from the pod definitions of [context].
+  ///
+  /// This mirrors repository discovery (`Class.hasDirectAnnotation`), which
+  /// works in AOT builds where declaration-level annotations may be empty.
+  /// Falls back to [discover] when the context has no entity definitions.
+  ///
+  /// ### Parameters
+  /// - [context]: the application context whose registered definitions are
+  ///   inspected.
+  ///
+  /// ### Returns
+  /// The distinct entity [Type]s found among the definitions, or the result of
+  /// [discover] when the context contributes none.
+  ///
+  /// ### Behavior
+  /// Definitions are visited in the context's own order and collected into a
+  /// set, so duplicates collapse. The fallback keeps AOT and JIT behaviour
+  /// aligned when the pod registry is empty.
+  ///
+  /// ### See Also
+  /// - [discover]
+  /// - [discoverMetadata]
+  /// {@endtemplate}
+  Iterable<Type> discoverFrom(ApplicationContext context) {
+    final types = <Type>{};
+    for (final name in context.getDefinitionNames()) {
+      final type = context.getDefinition(name).type;
+      if (type.hasDirectAnnotation<Entity>()) {
+        types.add(type.getType());
+      }
+    }
+    return types.isEmpty ? discover() : types;
+  }
 
   @override
   List<Object?> equalizedProperties() => [runtimeType];

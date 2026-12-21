@@ -13,9 +13,9 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../base/sql_dialect.dart';
-import 'sql_ddl_support.dart';
-import 'sql_dml_support.dart';
-import 'sql_query_rendering.dart';
+import './sql_ddl_support.dart';
+import './sql_dml_support.dart';
+import './sql_query_rendering.dart';
 
 /// {@template jetleaf_abstract_sql_dialect}
 /// Base implementation of a relational [SqlDialect] assembled from the three

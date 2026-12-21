@@ -1,4 +1,4 @@
-import 'rate_limit_manager.dart';
+import './rate_limit_manager.dart';
 
 /// {@template rate_limit_manager_registry}
 /// Registry for managing and exposing [RateLimitManager] instances.

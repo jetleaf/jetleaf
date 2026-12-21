@@ -3,7 +3,7 @@ import 'dart:io' show HttpClient, HandshakeException, HttpException, SocketExcep
 import '../exceptions.dart';
 import '../io/input_stream/input_stream.dart';
 import '../io/input_stream/network_input_stream.dart';
-import 'url.dart';
+import './url.dart';
 
 part '_url_connection.dart';
 

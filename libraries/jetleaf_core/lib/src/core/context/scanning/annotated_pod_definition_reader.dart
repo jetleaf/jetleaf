@@ -7,7 +7,7 @@ import '../../annotations/others.dart';
 import '../../aware.dart';
 import '../condition/condition_evaluator.dart';
 import '../../scope/annotated_scope_metadata_resolver.dart';
-import 'annotated_pod_name_generator.dart';
+import './annotated_pod_name_generator.dart';
 
 /// {@template jetleaf_class_AnnotatedPodDefinitionReader}
 /// A utility class in Jetleaf that reads class annotations and converts them

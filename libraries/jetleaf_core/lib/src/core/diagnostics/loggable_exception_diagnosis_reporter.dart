@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/logging.dart';
 
-import 'exception_diagnoser.dart';
+import './exception_diagnoser.dart';
 
 /// {@template loggable_exception_diagnosis_reporter}
 /// An implementation of [ExceptionDiagnosisReporter] that outputs

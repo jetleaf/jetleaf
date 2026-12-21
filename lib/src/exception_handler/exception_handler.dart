@@ -5,7 +5,7 @@ import 'package:jetleaf_core/logging.dart';
 import '../listener/run_listeners.dart';
 import '../shutdown/application_shutdown_handler_hook.dart';
 import '../jetleaf_exception.dart';
-import 'application_exception_handler.dart';
+import './application_exception_handler.dart';
 
 /// {@template exception_handler}
 /// Responsible for handling exceptions thrown during the application lifecycle

@@ -75,30 +75,30 @@
 library;
 
 // Core scheduling infrastructure and configuration
-export 'src/scheduling_configuration.dart';
-export 'src/scheduling_configurer.dart';
-export 'src/runnable_scheduled_method.dart';
-export 'src/scheduling_annotation_pod_procesor.dart';
+export './src/scheduling_configuration.dart';
+export './src/scheduling_configurer.dart';
+export './src/runnable_scheduled_method.dart';
+export './src/scheduling_annotation_pod_procesor.dart';
 
 // Task execution and management components
-export 'src/task/concurrent_task_scheduler.dart';
-export 'src/task/default_scheduling_task_name_generator.dart';
-export 'src/task/default_task_execution_context.dart';
-export 'src/task/scheduled_task.dart';
-export 'src/task/scheduled_task_holder.dart';
-export 'src/task/scheduling_task_name_generator.dart';
-export 'src/task/simple_scheduled_task.dart';
-export 'src/task/task_execution_context.dart';
-export 'src/task/task_scheduler.dart';
+export './src/task/concurrent_task_scheduler.dart';
+export './src/task/default_scheduling_task_name_generator.dart';
+export './src/task/default_task_execution_context.dart';
+export './src/task/scheduled_task.dart';
+export './src/task/scheduled_task_holder.dart';
+export './src/task/scheduling_task_name_generator.dart';
+export './src/task/simple_scheduled_task.dart';
+export './src/task/task_execution_context.dart';
+export './src/task/task_scheduler.dart';
 
 // Trigger implementations for various scheduling patterns
-export 'src/trigger/cron_trigger.dart';
-export 'src/trigger/fixed_delay_trigger.dart';
-export 'src/trigger/fixed_rate_trigger.dart';
-export 'src/trigger/periodic_trigger.dart';
-export 'src/trigger/trigger.dart';
-export 'src/trigger/trigger_builder.dart';
+export './src/trigger/cron_trigger.dart';
+export './src/trigger/fixed_delay_trigger.dart';
+export './src/trigger/fixed_rate_trigger.dart';
+export './src/trigger/periodic_trigger.dart';
+export './src/trigger/trigger.dart';
+export './src/trigger/trigger_builder.dart';
 
 // Annotations and exception types
-export 'src/annotations.dart';
-export 'src/exceptions.dart';
+export './src/annotations.dart';
+export './src/exceptions.dart';

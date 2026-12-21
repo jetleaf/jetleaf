@@ -1,6 +1,6 @@
 import '../../../commons/optional.dart';
 import '../base_stream.dart';
-import '_double_stream.dart';
+import './_double_stream.dart';
 import '../int/int_stream.dart';
 
 /// {@template double_stream}

@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/result_exception.dart';
 import '../client/database_client.dart';
-import 'database_exception_translator.dart';
+import './database_exception_translator.dart';
 import '../mapping/row_mapper.dart';
 
 /// {@template jetleaf_database_template}

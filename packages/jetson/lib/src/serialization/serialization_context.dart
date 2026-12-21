@@ -16,8 +16,8 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/generator.dart';
 import '../base/object_mapper.dart';
-import 'base_serializer.dart';
-import 'object_serializer.dart';
+import './base_serializer.dart';
+import './object_serializer.dart';
 
 /// {@template jetleaf_serialization_context}
 /// A stateful, format-agnostic **serialization context** responsible for

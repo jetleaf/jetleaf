@@ -2,8 +2,8 @@ import 'dart:async';
 
 import '../annotation/reflectable_annotations.dart';
 import '../exceptions.dart';
-import 'obs_event.dart';
-import 'obs_types.dart';
+import './obs_event.dart';
+import './obs_types.dart';
 
 part '_obs.dart';
 

@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pageable.dart';
-import 'simple_page.dart';
-import 'sliced_chunk.dart';
+import './pageable.dart';
+import './simple_page.dart';
+import './sliced_chunk.dart';
 
 /// {@template page}
 /// A full page of a paginated result set.
@@ -52,13 +52,20 @@ import 'sliced_chunk.dart';
 /// {@endtemplate}
 @Generic(Page)
 abstract class Page<T> extends SlicedChunk<T> {
+  /// {@template paging_page_class}
   /// Reflective class descriptor for [Page].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### Notes
+  /// It is the generic handle: the element type is not part of it, so
+  /// `Page<int>` and `Page<String>` share `Page.CLASS`.
+  /// {@endtemplate}
   static final Class<Page> CLASS = Class<Page>(null, PackageNames.DATA);
 
+  /// {@template paging_page_constructor}
   /// Creates a page from [source] elements and [pageable] metadata.
   ///
   /// ### Parameters
@@ -69,9 +76,14 @@ abstract class Page<T> extends SlicedChunk<T> {
   /// the position and navigation values are derived.
   ///
   /// {@macro page}
+  /// {@endtemplate}
   Page(super.source, super.pageable);
 
+  /// {@template paging_page_empty}
   /// Returns an empty page.
+  ///
+  /// Useful as a null-object result when a query matches nothing, so callers
+  /// can keep using the page API without a null check.
   ///
   /// ### Parameters
   /// - [pageable]: optional metadata; defaults to [Pageable.unpaged].
@@ -79,21 +91,31 @@ abstract class Page<T> extends SlicedChunk<T> {
   /// ### Returns
   /// A [SimplePage] with no content and zero total elements. Note that the
   /// concrete implementation reports **one** total page for an empty page,
-  /// because it special-cases emptiness.
+  /// because it special-cases emptiness, so `hasNext()` is false.
+  /// {@endtemplate}
   static Page<T> empty<T>([Pageable? pageable]) => SimplePage([], pageable ?? Pageable.unpaged());
 
+  /// {@template paging_page_get_total_pages}
   /// Returns the total number of pages in the dataset.
   ///
   /// ### Returns
   /// A page count covering every matching element, derived from
   /// [getTotalElements] and the page size. It is `1` for an empty result in the
-  /// default implementation.
+  /// default implementation, because an empty page is treated as one page.
+  ///
+  /// ### Notes
+  /// The count describes the whole dataset, not the pages already visited; it
+  /// is what navigation uses to decide whether a next page exists.
+  /// {@endtemplate}
   int getTotalPages();
 
+  /// {@template paging_page_get_total_elements}
   /// Returns the total number of elements across all pages.
   ///
   /// ### Returns
-  /// The size of the whole result set, not just this page.
+  /// The size of the whole result set, not just this page. It differs from
+  /// [getNumberOfElements] whenever more than one page exists.
+  /// {@endtemplate}
   int getTotalElements();
 
   @override

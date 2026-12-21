@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'jws_algorithms.dart';
-import 'jwt_base64_url.dart';
+import './jws_algorithms.dart';
+import './jwt_base64_url.dart';
 
 /// {@template jwk}
 /// A parsed JSON Web Key with strict algorithm, use, and key-type filtering.

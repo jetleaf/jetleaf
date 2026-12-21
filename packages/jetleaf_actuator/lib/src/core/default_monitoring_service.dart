@@ -11,9 +11,9 @@ import 'package:meta/meta.dart';
 import '../annotations.dart';
 import '../base/configurable_performance.dart';
 import '../base/performance.dart';
-import 'abstract_monitoring_service.dart';
-import 'instance_performance_tracker.dart';
-import 'monitoring_service.dart';
+import './abstract_monitoring_service.dart';
+import './instance_performance_tracker.dart';
+import './monitoring_service.dart';
 
 /// {@template default_monitoring_service}
 /// A concrete implementation of [MonitoringService] that provides:

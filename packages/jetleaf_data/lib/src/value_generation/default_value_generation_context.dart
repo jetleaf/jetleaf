@@ -19,7 +19,7 @@ import '../dialect/base/database_dialect.dart';
 import '../driver/client/database_client.dart';
 import '../mapping/column_metadata.dart';
 import '../mapping/entity_metadata.dart';
-import 'value_generator.dart';
+import './value_generator.dart';
 
 /// {@template jetleaf_default_value_generation_context}
 /// Concrete [ValueGenerationContext] handed to a [ValueGenerator] by the

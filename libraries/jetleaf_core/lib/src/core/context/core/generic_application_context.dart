@@ -8,8 +8,8 @@ import '../../annotation_aware_order_comparator.dart';
 import '../base/application_context.dart';
 import '../base/pod_registrar.dart';
 import '../scanning/annotated_pod_name_generator.dart';
-import 'abstract_application_context.dart';
-import 'pod_spec.dart';
+import './abstract_application_context.dart';
+import './pod_spec.dart';
 
 /// {@template generic_application_context}
 /// Generic ApplicationContext implementation that holds a single internal

@@ -1,5 +1,5 @@
 import '../../annotation/reflectable_annotations.dart';
-import 'class.dart';
+import './class.dart';
 
 /// {@template class_gettable}
 /// Provides a contract for types capable of exposing their associated

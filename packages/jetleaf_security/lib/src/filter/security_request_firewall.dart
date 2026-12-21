@@ -1,6 +1,6 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template security_request_firewall}
 /// Rejects ambiguous request targets before any matcher or router sees them.

@@ -1,8 +1,8 @@
-import 'typedefs.dart';
+import './typedefs.dart';
 // ignore_for_file: use_super_parameters
 
 import '../core/exceptions.dart';
-import 'jwt_claims_set.dart';
+import './jwt_claims_set.dart';
 
 /// {@template jwt_validation_exception}
 /// Thrown when a decoded JWT fails claim validation.

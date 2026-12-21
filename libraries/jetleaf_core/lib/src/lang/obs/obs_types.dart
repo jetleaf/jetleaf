@@ -1,6 +1,6 @@
 import '../annotation/reflectable_annotations.dart';
-import 'obs_enums.dart';
-import 'obs_event.dart';
+import './obs_enums.dart';
+import './obs_event.dart';
 
 /// {@template value_changed}
 /// Represents a change in a single observable value.

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:test/test.dart';
-import 'test_data.dart';
+import './test_data.dart';
 
 class TestClass {
   void method({

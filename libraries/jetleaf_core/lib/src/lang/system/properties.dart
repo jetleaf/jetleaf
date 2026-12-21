@@ -1,4 +1,4 @@
-import 'compilation_mode.dart';
+import './compilation_mode.dart';
 
 /// {@template system_environment}
 /// The [SystemProperties] interface provides a clean, method-based API

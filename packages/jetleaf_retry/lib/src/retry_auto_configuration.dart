@@ -14,17 +14,17 @@
 
 import 'package:jetleaf_core/annotation.dart';
 
-import 'base/backoff_policy.dart';
-import 'base/retry_executor.dart';
-import 'base/retry_policy.dart';
-import 'base/retry_statistics.dart';
-import 'core/annotation_aware_retry_factory.dart';
-import 'core/retry_factory.dart';
-import 'impl/default_retry_executor.dart';
-import 'impl/exponential_backoff_policy.dart';
-import 'impl/fixed_backoff_policy.dart';
-import 'impl/in_memory_statistics.dart';
-import 'impl/simple_retry_policy.dart';
+import './base/backoff_policy.dart';
+import './base/retry_executor.dart';
+import './base/retry_policy.dart';
+import './base/retry_statistics.dart';
+import './core/annotation_aware_retry_factory.dart';
+import './core/retry_factory.dart';
+import './impl/default_retry_executor.dart';
+import './impl/exponential_backoff_policy.dart';
+import './impl/fixed_backoff_policy.dart';
+import './impl/in_memory_statistics.dart';
+import './impl/simple_retry_policy.dart';
 
 /// {@template retry_auto_configuration}
 /// Jetleaf **auto-configuration entry point** for the retry subsystem.

@@ -32,15 +32,22 @@
 /// ```
 library;
 
-export 'src/driver/pool/abstract_connection_pool.dart';
-export 'src/driver/pool/connection_factory.dart';
-export 'src/driver/pool/connection_pool.dart';
-export 'src/driver/pool/connection_pool_factory.dart';
-export 'src/driver/client/database_client.dart';
-export 'src/driver/template/database_exception_translator.dart';
-export 'src/driver/template/database_template.dart';
-export 'src/driver/pool/default_connection_pool.dart';
-export 'src/driver/mapping/entity_row_mapper.dart';
-export 'src/driver/client/pooled_connection.dart';
-export 'src/driver/client/query_result.dart';
-export 'src/driver/mapping/row_mapper.dart';
+export './src/driver/routing/read_write_routing_database_client.dart';
+export './src/driver/routing/statement_classifier.dart';
+export './src/driver/pool/abstract_connection_pool.dart';
+export './src/driver/pool/connection_factory.dart';
+export './src/driver/pool/connection_pool.dart';
+export './src/driver/pool/connection_pool_factory.dart';
+export './src/driver/client/database_client.dart';
+export './src/driver/template/database_exception_translator.dart';
+export './src/driver/template/database_template.dart';
+export './src/driver/pool/default_connection_pool.dart';
+export './src/driver/mapping/entity_row_mapper.dart';
+export './src/driver/client/pooled_connection.dart';
+export './src/driver/client/query_result.dart';
+export './src/driver/mapping/row_mapper.dart';
+export './src/driver/execution/batch_executor.dart';
+export './src/driver/execution/driver_exception_translator.dart';
+export './src/driver/execution/row_cursor.dart';
+export './src/driver/execution/statement_options.dart';
+export './src/driver/execution/stored_procedure_call.dart';

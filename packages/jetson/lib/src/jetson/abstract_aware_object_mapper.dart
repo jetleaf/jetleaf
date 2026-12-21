@@ -27,7 +27,7 @@ import '../serialization/object_serializer.dart';
 import '../serialization/serialization_context.dart';
 import '../xml/generator/xml_generator.dart';
 import '../yaml/generator/yaml_generator.dart';
-import 'abstract_yaml_object_mapper.dart';
+import './abstract_yaml_object_mapper.dart';
 
 /// {@template abstract_aware_object_mapper}
 /// An enhanced, application-aware Jetson object mapper that integrates

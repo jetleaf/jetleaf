@@ -46,10 +46,10 @@
 /// ```
 library;
 
-export 'src/oauth2/oauth2_authentication_token.dart';
-export 'src/oauth2/oauth2_resource_server.dart';
-export 'src/oauth2/oauth2_user.dart';
-export 'src/oauth2/oidc_id_token.dart';
-export 'src/oauth2/providers/apple_oauth2_provider.dart';
-export 'src/oauth2/providers/github_oauth2_provider.dart';
-export 'src/oauth2/providers/google_oauth2_provider.dart';
+export './src/oauth2/oauth2_authentication_token.dart';
+export './src/oauth2/oauth2_resource_server.dart';
+export './src/oauth2/oauth2_user.dart';
+export './src/oauth2/oidc_id_token.dart';
+export './src/oauth2/providers/apple_oauth2_provider.dart';
+export './src/oauth2/providers/github_oauth2_provider.dart';
+export './src/oauth2/providers/google_oauth2_provider.dart';

@@ -3,8 +3,8 @@ import '../core/exceptions.dart';
 import '../core/user_details.dart';
 import '../core/user_details_service.dart';
 import '../crypto/password_encoder.dart';
-import 'authentication_provider.dart';
-import 'username_password_authentication_token.dart';
+import './authentication_provider.dart';
+import './username_password_authentication_token.dart';
 
 /// {@template dao_authentication_provider}
 /// An [AuthenticationProvider] that verifies username/password tokens against a

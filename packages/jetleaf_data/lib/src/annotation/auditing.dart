@@ -15,6 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
+
 /// {@template jetleaf_created_by_annotation}
 /// Marks a field as the **creator principal identifier** of a persistent entity.
 ///

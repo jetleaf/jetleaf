@@ -2,8 +2,8 @@ import 'package:jetleaf_core/utils.dart' show ParserException;
 import '../authentication/anonymous_authentication_token.dart';
 import '../core/authentication.dart';
 import '../core/granted_authority.dart';
-import 'role_hierarchy.dart';
-import 'expression/property_resolver.dart';
+import './role_hierarchy.dart';
+import './expression/property_resolver.dart';
 
 /// {@template security_expression_context}
 /// Runtime evaluation context passed to [SecurityExpressionParser].

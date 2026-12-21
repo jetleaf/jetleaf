@@ -3,10 +3,10 @@ import 'dart:convert' show json;
 import '../../commons/regex_utils.dart';
 import '../../declaration/declaration.dart';
 import '../../meta/resource/asset_path/asset_resource.dart';
-import 'iterable.dart';
-import 'map.dart';
-import 'int.dart';
-import 'list.dart';
+import './iterable.dart';
+import './map.dart';
+import './int.dart';
+import './list.dart';
 
 /// credits to "ReCase" package.
 final RegExp _upperAlphaRegex = RegExp(r'[A-Z]');

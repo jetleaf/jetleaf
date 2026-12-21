@@ -148,12 +148,12 @@ library;
 // barrels keeps this aggregate file to a single source of truth.
 // ============================================================================
 
-export 'core.dart';
-export 'authentication.dart';
-export 'authorization.dart';
-export 'annotation.dart';
-export 'crypto.dart';
-export 'filter.dart';
-export 'config.dart';
-export 'jwt.dart';
-export 'oauth2.dart';
+export './core.dart';
+export './authentication.dart';
+export './authorization.dart';
+export './annotation.dart';
+export './crypto.dart';
+export './filter.dart';
+export './config.dart';
+export './jwt.dart';
+export './oauth2.dart';

@@ -55,12 +55,12 @@
 /// ```
 library;
 
-export 'src/config/cors_configuration.dart';
-export 'src/config/csrf_configuration.dart';
-export 'src/config/http_security.dart';
-export 'src/config/method_security_auto_configuration.dart';
-export 'src/config/method_security_enablement_post_processor.dart';
-export 'src/config/security_auto_configuration.dart';
-export 'src/config/security_filter_chain_builder.dart';
-export 'src/config/session_creation_policy.dart';
-export 'src/config/typedefs.dart';
+export './src/config/cors_configuration.dart';
+export './src/config/csrf_configuration.dart';
+export './src/config/http_security.dart';
+export './src/config/method_security_auto_configuration.dart';
+export './src/config/method_security_enablement_post_processor.dart';
+export './src/config/security_auto_configuration.dart';
+export './src/config/security_filter_chain_builder.dart';
+export './src/config/session_creation_policy.dart';
+export './src/config/typedefs.dart';

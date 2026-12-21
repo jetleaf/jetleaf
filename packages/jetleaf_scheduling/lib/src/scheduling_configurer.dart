@@ -18,14 +18,14 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'task/concurrent_task_scheduler.dart';
-import 'task/scheduled_task.dart';
-import 'task/scheduled_task_holder.dart';
-import 'task/simple_scheduled_task.dart';
-import 'task/task_scheduler.dart';
-import 'trigger/trigger.dart';
-import 'trigger/trigger_builder.dart';
-import 'scheduling_annotation_pod_procesor.dart';
+import './task/concurrent_task_scheduler.dart';
+import './task/scheduled_task.dart';
+import './task/scheduled_task_holder.dart';
+import './task/simple_scheduled_task.dart';
+import './task/task_scheduler.dart';
+import './trigger/trigger.dart';
+import './trigger/trigger_builder.dart';
+import './scheduling_annotation_pod_procesor.dart';
 
 /// {@template SchedulingConfigurer}
 /// Interface for programmatically configuring scheduled tasks in the Jetleaf framework.

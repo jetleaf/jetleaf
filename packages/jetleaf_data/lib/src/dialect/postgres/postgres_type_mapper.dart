@@ -89,6 +89,9 @@ final class PostgresTypeMapper extends SqlTypeMapper {
   String getJsonType() => 'JSONB';
 
   @override
+  String getBlobType() => 'BYTEA';
+
+  @override
   String getAutoIncrementColumnType() => 'BIGSERIAL';
 
   @override

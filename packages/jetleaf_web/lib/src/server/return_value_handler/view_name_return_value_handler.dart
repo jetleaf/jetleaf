@@ -26,7 +26,7 @@ import '../server_http_response.dart';
 import '../../web/view.dart';
 import '../../web/view_context.dart';
 import '../handler_method.dart';
-import 'return_value_handler.dart';
+import './return_value_handler.dart';
 
 /// {@template jetleaf_view_name_return_value_handler}
 /// Resolves controller method return values that are strings representing view names

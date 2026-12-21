@@ -29,19 +29,19 @@
 /// the public API stable and focused.
 library;
 
-export 'src/io/io_encoding_decoder.dart';
-export 'src/io/io_multipart_request.dart';
-export 'src/io/io_multipart_resolver.dart';
-export 'src/io/io_form_request.dart';
-export 'src/io/io_part.dart';
-export 'src/io/io_request.dart' hide IoRequestInputStream;
-export 'src/io/io_response.dart' hide IoResponseOutputStream;
-export 'src/io/io_web_server.dart';
-export 'src/io/io_web_server_security_context_factory.dart';
-export 'src/io/multipart_parser.dart';
+export './src/io/io_encoding_decoder.dart';
+export './src/io/io_multipart_request.dart';
+export './src/io/io_multipart_resolver.dart';
+export './src/io/io_form_request.dart';
+export './src/io/io_part.dart';
+export './src/io/io_request.dart' hide IoRequestInputStream;
+export './src/io/io_response.dart' hide IoResponseOutputStream;
+export './src/io/io_web_server.dart';
+export './src/io/io_web_server_security_context_factory.dart';
+export './src/io/multipart_parser.dart';
 
-export 'src/io_rest/client.dart';
-export 'src/io_rest/config.dart';
-export 'src/io_rest/executor.dart';
-export 'src/io_rest/request.dart';
-export 'src/io_rest/response.dart';
+export './src/io_rest/client.dart';
+export './src/io_rest/config.dart';
+export './src/io_rest/executor.dart';
+export './src/io_rest/request.dart';
+export './src/io_rest/response.dart';

@@ -1,4 +1,4 @@
-import 'runtime_hint.dart';
+import './runtime_hint.dart';
 
 /// {@template runtime_hint_descriptor}
 /// An abstract descriptor that represents a collection of [RuntimeHint] instances.

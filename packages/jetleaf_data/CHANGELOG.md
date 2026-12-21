@@ -1,12 +1,93 @@
 # Changelog
 
-## 2.2.1
+## 2.3.0
+
+### Fetch joins
+
+- **Eager to-one fetch joins** - to-one relationships declared with `FetchType.eager` are `LEFT JOIN`ed by every select and projected as `<alias>_<column>`, and `EntityRowMapper` hydrates the related entity from those aliased columns. The `FetchPlan` value type defines the alias convention shared by the SQL renderer and the mapper.
+- **Explicit and nested fetch plans** - `QueryCriteria.fetchPaths` (with `getFetchPaths()` and `copyWith`), merged with eager paths by `JoinPlan`; nested to-one paths such as `profile.address` chain `LEFT JOIN`s and hydrate recursively.
+- **To-many batching** - collection fetch paths are never joined; the repository runs one follow-up query per collection with deduplicated owner ids and groups children by foreign key (one-to-many and join-table shapes). Root limit/offset apply only to the root query.
 
 ### Generated values
 
 - **Custom id generators** - `@IdGeneratorType` meta-annotation, the `IdentifierGenerator` SPI with `IdentifierGenerationContext`, and `ColumnMetadata.identifierGeneratorClass`. A custom annotation on an `@Id` field takes precedence over `@GeneratedValue`, runs before insert when the id is null, and may be asynchronous.
 - **Custom value generators** - `@ValueGenerationType` meta-annotation with `GenerationEvent` (`insert`, `update`, `always`) and the `ValueGenerator`/`ValueGenerationContext` SPI. Generated values are applied before the matching insert or update.
 - The generation contexts are abstract interfaces with internal default implementations (`DefaultIdentifierGenerationContext`, `DefaultValueGenerationContext`), so generators depend only on the contracts.
+
+### Lazy relationships
+
+- **`@Lazy()`** field marker plus `LazyReference<T>` (interface -> abstract -> default) with cached, deduplicated async loads, `peek`, `isLoaded`, `clear` and value semantics.
+- **`LazyLoader`/`DefaultLazyLoader`** loads to-one relationships through the persistence context or repository, and to-many relationships with one batched read.
+- **Generated accessors** - `LazyRelationshipExtension` in the `jetleaf_data` build plugin emits `load<Property>()` and `<property>Reference` extensions under `_jetleaf/proxies/data/lazy/`, recorded in `lazy_manifest.json`. This is explicit async loading, not a transparent proxy: Dart getters cannot await database I/O.
+
+### Persistence context
+
+- **`PersistenceContext`** - a zone-scoped first-level cache with an identity map, entity states (`pending`, `managed`, `detached`, `removed`), snapshot-based dirty checking over columns and collection fields, cascade registration for `persist`/`remove`, foreign-key linking for cascaded children, and ordered pending insert/update/delete queues.
+- **`PersistenceContextHolder`** and **`UnitOfWork`** bind a context to a block of work; `UnitOfWork.runInTransaction` binds it to a transaction, flushes before commit, and rolls back on failure.
+- The context follows the Jetleaf hierarchy: `PersistenceContext` → `ConfigurablePersistenceContext` → `AbstractPersistenceContext` → `DefaultPersistenceContext`, with `EntitySnapshot` extracted as the dirty-checking value object and `UnitOfWork`/`DefaultUnitOfWork` for zone binding.
+- **Repository integration** - inside a context, `save`, `delete` and `deleteById` register work, `findById` returns the identity-mapped instance, `flush` writes pending inserts, dirty updates and removals, and `getReferenceById` returns an id-only reference.
+- Relationship fields are now reflectively readable and writable through `EntityMetadata`, so cascade and snapshot code can access them.
+- **Managed collections** - `orphanRemoval` on to-many relationships, `CollectionChange`, `getCollectionChanges`/`processCollectionChanges`, element-identity snapshots, and flush-time FK linking/unlinking. Added children are persisted and linked to the owner; removed children are unlinked or removed as orphans.
+
+### Repository extensibility
+
+- **Markers** - `Persistable<T>` (`isNew`/`getId`), `Streamable<T>` and `Window<T>`, plus the `@NoRepositoryPod()` and `@RepositoryDefinition(domainType, idType)` annotations.
+
+### Entity callbacks and domain events
+
+- **Lifecycle callbacks** - `EntityCallback<T>` with `BeforeSaveCallback`, `AfterSaveCallback`, `BeforeConvertCallback`, `AfterConvertCallback` and `AfterLoadCallback`, dispatched by `EntityCallbacks`/`DefaultEntityCallbacks` in stable order.
+- **Domain events** - `@DomainEvents()` and `@AfterDomainEventPublication()`, with `DomainEventsPublisher`/`DefaultDomainEventsPublisher` publishing aggregate events through the application event bus.
+
+### Document store (MongoDB)
+
+- **Mongo annotations** - `@Document`, `@DBField`, `@DBRef`, `@Indexed`, `@CompoundIndex`, `@TextIndexed`, `@GeoSpatialIndexed` and `@Tailable`.
+- **Builders** - `MongoCriteria`, `MongoUpdate` and `MongoAggregation` (rendering pipeline stages), plus `MongoIndexSpecification`.
+- **`MongoTemplate`** - insert/find/update/delete/count/distinct/aggregate through the document client, with an injectable `MongoAggregationExecutor` for drivers that support aggregation.
+
+### Execution and driver depth
+
+- **Row cursors** - `RowCursor`/`QueryCursor` with `AbstractRowCursor` and `MaterializedRowCursor`, and `DatabaseClient.openCursor` (defaults to materializing through `query`).
+- **Statement options** - `StatementOptions` (`fetchSize`, `queryTimeout`, `maxRows`) with `queryWithOptions`/`executeWithOptions`.
+- **Batch execution** - `BatchExecutor`/`DefaultBatchExecutor` over `BatchStatement`, retaining per-statement result counts.
+- **Stored procedures** - `StoredProcedureCall`/`SimpleStoredProcedureCall` and the `ProcedureExecutor` SPI.
+- **Driver exception translation** - `DriverExceptionTranslator` and an immutable `TranslatorRegistry` with a default fallback.
+
+### Cross-cutting infrastructure
+
+- **Repository cache** - `RepositoryCache`/`DefaultRepositoryCache` (optional LRU bound), `RepositoryCacheManager` with per-entity regions, eviction policies and hit/miss statistics, and a `CachingDatabaseClient` decorator.
+- **Multi-tenancy** - zone-scoped `TenantContext`, `TenantResolver` with fixed and header implementations, and `TenantAwareDatabaseClient` (document filters are always scoped; SQL requires a `SqlTenantPredicateRenderer`).
+- **Read/write routing** - `ReadWriteRoutingDatabaseClient` with a lexical `StatementClassifier` and replica selection.
+- **XA contracts** - `XaResource`, `XaTransactionManager`/`DefaultXaTransactionManager` two-phase coordination and an in-memory test participant. This is not JTA parity: no durable log, recovery or heuristics.
+
+### Dynamic queries
+
+- **Specification** - `Specification<T>` with `and`/`or`/`not`/`allOf`/`anyOf`/`where`, `SpecificationPredicate`, `AbstractSpecification` and `DefaultSpecification` leaf factories (equality, like, comparisons, between, in, null and boolean checks).
+- **Query by Example** - `Example<T>`, `ExampleMatcher` (string matchers, ignored paths, ignore-case and null handling, matching-all/any), `ExamplePredicate` and `ExamplePredicateBuilder`.
+
+### Query features
+
+- **New operators** - `IsEmpty`, `IsNotEmpty`, `Matches`, `Exists`, `NotExists`, `Near`, `Within`, plus predicate-wide `AllIgnoreCase`. Operators that cannot be rendered portably fail loudly (`QueryDerivationException` or `UnsupportedOperationException`) instead of silently degrading.
+- **Annotations** - `Query.countQuery`, `Modifying.flushAutomatically`, `@Lock` with `LockModeType`, `@EntityGraph`, `@QueryHint`/`@QueryHints` and `@Procedure`.
+- **Procedure support** - `ProcedureMethodExecutor`/`DefaultProcedureMethodExecutor` and the `ProcedureInvoker` callback (named to avoid the driver-level `ProcedureExecutor`).
+
+### Entity mapping depth
+
+- **Embeddables** - `@Embeddable`, `@Embedded`, `@AttributeOverride(s)`, nested attribute paths (`address.city`) in metadata and row mapping, and `@EmbeddedId` composite identifiers.
+- **Converters and value types** - `@Convert`, `@Enumerated`/`EnumType`, `@Temporal`/`TemporalType` and `@Lob`, with field-level converters taking precedence over the global chain.
+- **Inheritance and collections** - `@MappedSuperclass`, `@Inheritance`/`InheritanceType`, `@ElementCollection`, `@CollectionTable` and `@MappedCollection` recorded in metadata.
+- **Lifecycle callbacks** - `@PrePersist`, `@PostPersist`, `@PreUpdate`, `@PostUpdate`, `@PreRemove`, `@PostRemove`, `@PostLoad` and `@EntityListeners`, invoked around repository writes and after row hydration.
+- **Named queries and soft delete** - `@NamedQuery(ies)` lookup on `EntityMetadata`, and opt-in `@SoftDelete` turning deletes into flag updates and filtering reads.
+
+### Packaging
+
+- **Barrels** - `tenancy.dart` and `persistence.dart` at the package root, re-exported by `jetleaf_data.dart`.
+- No `src/` file contains an `export` directive: annotation files no longer re-export siblings, and consumers import the specific annotation library they use.
+
+### Conventions
+
+- `@Field` (MongoDB) was renamed `@DBField` to avoid colliding with `Field` in `jetleaf_core`.
+- Ordering contracts (`MigrationCallback`, `MigrationConfigurer`, `RepositoryTypeResolver`, `RepositoryContextParticipant`, `EntityCallback`) implement `Ordered`, and sorting uses `OrderComparator`.
+- Framework code throws Jetleaf exception classes (`IllegalArgumentException`, `IllegalStateException`, `UnsupportedOperationException`, ...) instead of Dart core errors.
 
 ## 2.2.0
 

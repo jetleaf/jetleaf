@@ -2,8 +2,8 @@ import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
 import 'package:jetleaf_data/sqlite.dart';
 
-import 'recording_database_client.dart';
-import 'repository_settings.dart';
+import './recording_database_client.dart';
+import './repository_settings.dart';
 
 @Configuration()
 class DataConfig {

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../core/exceptions.dart';
-import 'jwk.dart';
+import './jwk.dart';
 
 /// {@template jwk_set_source}
 /// Supplies verification [Jwk] keys to a JWT decoder, identified by `kid`.

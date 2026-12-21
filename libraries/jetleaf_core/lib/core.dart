@@ -80,33 +80,33 @@
 /// ```
 library;
 
-export 'src/core/availability/application_availability.dart';
-export 'src/core/availability/application_availability_auto_configuration.dart';
-export 'src/core/availability/availability_event.dart';
-export 'src/core/availability/availability_state.dart';
+export './src/core/availability/application_availability.dart';
+export './src/core/availability/application_availability_auto_configuration.dart';
+export './src/core/availability/availability_event.dart';
+export './src/core/availability/availability_state.dart';
 
-export 'src/core/context/condition/condition.dart';
-export 'src/core/context/condition/conditions.dart';
-export 'src/core/context/condition/condition_evaluator.dart';
+export './src/core/context/condition/condition.dart';
+export './src/core/context/condition/conditions.dart';
+export './src/core/context/condition/condition_evaluator.dart';
 
-export 'src/core/diagnostics/application_diagnostics.dart' hide ExceptionDiagnosticsManager;
-export 'src/core/diagnostics/abstract_exception_diagnoser.dart';
-export 'src/core/diagnostics/exception_diagnoser.dart';
-export 'src/core/diagnostics/exception_reporter.dart';
-export 'src/core/diagnostics/loggable_exception_diagnosis_reporter.dart';
+export './src/core/diagnostics/application_diagnostics.dart' hide ExceptionDiagnosticsManager;
+export './src/core/diagnostics/abstract_exception_diagnoser.dart';
+export './src/core/diagnostics/exception_diagnoser.dart';
+export './src/core/diagnostics/exception_reporter.dart';
+export './src/core/diagnostics/loggable_exception_diagnosis_reporter.dart';
 
-export 'src/core/scope/annotated_scope_metadata_resolver.dart';
-export 'src/core/scope/scope_metadata_resolver.dart';
+export './src/core/scope/annotated_scope_metadata_resolver.dart';
+export './src/core/scope/scope_metadata_resolver.dart';
 
-export 'src/core/startup/startup_event.dart';
+export './src/core/startup/startup_event.dart';
 
-export 'src/core/aware.dart';
-export 'src/core/exceptions.dart';
-export 'src/core/resource.dart';
-export 'src/core/annotation_aware_order_comparator.dart';
+export './src/core/aware.dart';
+export './src/core/exceptions.dart';
+export './src/core/resource.dart';
+export './src/core/annotation_aware_order_comparator.dart';
 
-export 'annotation.dart';
-export 'context.dart';
-export 'format.dart';
-export 'intercept.dart';
-export 'message.dart';
+export './annotation.dart';
+export './context.dart';
+export './format.dart';
+export './intercept.dart';
+export './message.dart';

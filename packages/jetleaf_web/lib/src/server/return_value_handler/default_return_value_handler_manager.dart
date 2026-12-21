@@ -28,7 +28,7 @@ import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../../utils/web_utils.dart';
 import '../handler_method.dart';
-import 'return_value_handler.dart';
+import './return_value_handler.dart';
 
 /// {@template composite_handler_method_return_value_handler}
 /// Central orchestrator that coordinates multiple

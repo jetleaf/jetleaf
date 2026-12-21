@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 import 'package:jetleaf_core/annotation.dart';
 
-import 'scheduling_configuration.dart';
+import './scheduling_configuration.dart';
 
 /// {@template EnableScheduling}
 /// Enables scheduled task execution for the application.

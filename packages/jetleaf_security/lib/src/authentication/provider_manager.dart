@@ -1,9 +1,9 @@
 import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
 import '../core/authentication.dart';
 import '../core/exceptions.dart';
-import 'authentication_event_publisher.dart';
-import 'authentication_manager.dart';
-import 'authentication_provider.dart';
+import './authentication_event_publisher.dart';
+import './authentication_manager.dart';
+import './authentication_provider.dart';
 
 /// {@template provider_manager}
 /// An [AuthenticationManager] that consults an ordered list of

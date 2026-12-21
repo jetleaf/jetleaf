@@ -1,4 +1,4 @@
-import 'uri_validator.dart';
+import './uri_validator.dart';
 
 /// {@template scheme_validator}
 /// Validates that a URI contains a scheme component (e.g., "https://").

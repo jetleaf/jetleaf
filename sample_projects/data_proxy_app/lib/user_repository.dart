@@ -4,10 +4,10 @@ import 'package:jetleaf_data/annotation.dart';
 import 'package:jetleaf_data/paging.dart';
 import 'package:jetleaf_data/repository.dart' hide Repository;
 
-import 'user.dart';
-import 'user_search_fragment.dart';
-import 'user_summary.dart';
-import 'user_view.dart';
+import './user.dart';
+import './user_search_fragment.dart';
+import './user_summary.dart';
+import './user_view.dart';
 
 @Repository('userRepository')
 abstract interface class UserRepository extends JetleafRepository<User, int>

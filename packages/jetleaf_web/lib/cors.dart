@@ -24,6 +24,6 @@
 /// request policies securely and consistently.
 library;
 
-export 'src/cors/cors_configuration.dart';
-export 'src/cors/cors_filter.dart';
-export 'src/cors/default_cors_configuration_manager.dart';
+export './src/cors/cors_configuration.dart';
+export './src/cors/cors_filter.dart';
+export './src/cors/default_cors_configuration_manager.dart';

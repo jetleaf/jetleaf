@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'retry_context.dart';
+import './retry_context.dart';
 
 /// Represents a unit of work that should be executed within a **retry operation**.
 ///

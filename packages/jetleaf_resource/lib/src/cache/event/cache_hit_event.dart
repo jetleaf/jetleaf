@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_hit_event}
 /// Event published when a cached value is successfully retrieved.

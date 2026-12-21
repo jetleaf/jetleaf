@@ -1,8 +1,8 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'authentication_trust_resolver.dart';
-import 'security_context.dart';
-import 'security_context_repository.dart';
+import './authentication_trust_resolver.dart';
+import './security_context.dart';
+import './security_context_repository.dart';
 
 /// {@template http_session_security_context_repository}
 /// Stores the [SecurityContext] as an attribute of the HTTP session.

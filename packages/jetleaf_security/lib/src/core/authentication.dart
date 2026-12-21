@@ -1,5 +1,5 @@
 import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
-import 'granted_authority.dart';
+import './granted_authority.dart';
 
 /// {@template authentication}
 /// Represents an authentication request, or the authenticated principal that

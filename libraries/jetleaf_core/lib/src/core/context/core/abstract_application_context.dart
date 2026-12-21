@@ -22,7 +22,7 @@ import '../lifecycle/application_annotated_lifecycle_processor.dart';
 import '../lifecycle/lifecycle_processor.dart';
 import '../base/pod_factory_customizer.dart';
 import '../processors/default_aware_processor.dart';
-import 'pod_post_processor_manager.dart';
+import './pod_post_processor_manager.dart';
 
 /// {@template abstract_application_context}
 /// The base implementation of a configurable **Jetleaf Application Context**.

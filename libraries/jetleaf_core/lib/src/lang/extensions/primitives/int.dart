@@ -2,7 +2,7 @@ import 'dart:math';
 
 import '../../exceptions.dart';
 
-import 'iterable.dart';
+import './iterable.dart';
 
 extension IntExtensions on int {
   /// Case equality check.

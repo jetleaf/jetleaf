@@ -16,14 +16,14 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import '../core/definition/repository_definition.dart';
+import '../core/definition/repository_method_definition.dart';
 
 /// {@template jetleaf_repository_event}
 /// The base of repository-related application events.
 ///
 /// It extends [ApplicationEvent], so instances flow through Jetleaf's event
 /// bus like any other application event, and it fixes the source type to
-/// [RepositoryDefinition]: the event always describes which repository it came
+/// [RepositoryMethodDefinition]: the event always describes which repository it came
 /// from.
 ///
 /// ### Contract and invariants
@@ -45,7 +45,7 @@ import '../core/definition/repository_definition.dart';
 ///
 /// ### See Also
 /// - [InterceptedRepositoryMethodEvent]
-/// - [RepositoryDefinition]
+/// - [RepositoryMethodDefinition]
 /// {@endtemplate}
 abstract class RepositoryEvent extends ApplicationEvent {
   /// {@template jetleaf_repository_event_class_handle}
@@ -66,7 +66,7 @@ abstract class RepositoryEvent extends ApplicationEvent {
   /// - [timestamp]: when it occurred; optional, and generated on read when
   ///   omitted.
   /// {@endtemplate}
-  const RepositoryEvent(RepositoryDefinition super.source, super.timestamp);
+  const RepositoryEvent(RepositoryMethodDefinition super.source, super.timestamp);
 
   @override
   String getPackageName() => PackageNames.DATA;
@@ -100,12 +100,21 @@ final class InterceptedRepositoryMethodEvent<T> extends RepositoryEvent {
   /// arguments, and is typed to the invocation's result type [T].
   final MethodInvocation<T> _invocation;
 
+  /// {@template jetleaf_intercepted_repository_method_event_constructor}
   /// Creates an intercepted-method event.
   ///
+  /// The event is published by the repository method interceptor before the
+  /// intercepted method runs, so listeners see the call even when it later
+  /// throws.
+  ///
   /// ### Parameters
-  /// - [source]: the repository definition.
-  /// - [invocation]: the intercepted call.
-  /// - [timestamp]: optional; generated on read when omitted.
+  /// - [source]: the repository definition that declares the method; it is
+  ///   the event source.
+  /// - [invocation]: the intercepted call, exposed later through
+  ///   [getInvocation].
+  /// - [timestamp]: when the event occurred; optional, and generated on read
+  ///   when omitted.
+  /// {@endtemplate}
   const InterceptedRepositoryMethodEvent(super.source, this._invocation, super.timestamp);
 
   /// Returns the [MethodInvocation] associated with this intercepted event.

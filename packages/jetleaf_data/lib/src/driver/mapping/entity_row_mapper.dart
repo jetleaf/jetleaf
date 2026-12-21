@@ -14,9 +14,13 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../mapping/column_metadata.dart';
+import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
+import '../../mapping/entity_metadata_registry.dart';
+import '../../mapping/fetch_plan.dart';
 import '../../mapping/type_converter_registry.dart';
-import 'row_mapper.dart';
+import './row_mapper.dart';
 
 /// {@template jetleaf_entity_row_mapper}
 /// Reflective [RowMapper] that hydrates `@Entity` instances of type [T] using
@@ -68,6 +72,19 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   /// {@endtemplate}
   final TypeConverterRegistry _converters;
 
+  /// {@template jetleaf_entity_row_mapper_metadata_registry}
+  /// The registry used to resolve metadata of fetched relationships.
+  ///
+  /// It defaults to [DefaultEntityMetadataRegistry.getSharedInstance] when the
+  /// constructor receives no registry. [_hydrateToOne] asks it for the target
+  /// entity of each to-one relationship, and a target it does not know is
+  /// skipped instead of failing the row mapping.
+  ///
+  /// ### See Also
+  /// - [EntityMetadataRegistry]
+  /// {@endtemplate}
+  final EntityMetadataRegistry _metadataRegistry;
+
   /// {@template jetleaf_entity_row_mapper_constructor}
   /// Creates a row mapper for the given metadata.
   ///
@@ -89,7 +106,9 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   EntityRowMapper(
     this._metadata, [
     TypeConverterRegistry? converters,
-  ]) : _converters = converters ?? TypeConverterRegistry.instance;
+    EntityMetadataRegistry? metadataRegistry,
+  ])  : _converters = converters ?? TypeConverterRegistry.instance,
+        _metadataRegistry = metadataRegistry ?? DefaultEntityMetadataRegistry.getSharedInstance();
 
   /// {@template jetleaf_entity_row_mapper_get_metadata}
   /// Returns the [EntityMetadata] that drives row hydration.
@@ -137,24 +156,143 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
       normalized[_normalize(entry.key)] = entry.value;
     }
 
+    // Exact names win over normalized ones. Document stores always return an
+    // `_id` key, which normalizes to the same key as an entity `id` column;
+    // without this preference `_id` would shadow the mapped `id`.
+    final exact = <String, Object?>{};
+    for (final entry in row.entries) {
+      exact[entry.key.toLowerCase()] = entry.value;
+    }
+
     final entity = _metadata.newInstance();
     for (final column in _metadata.getColumns()) {
-      final normalizedName = _normalize(column.getName());
-      if (!normalized.containsKey(normalizedName)) {
-        continue;
+      final name = column.getName();
+      final Object? raw;
+      if (exact.containsKey(name.toLowerCase())) {
+        raw = exact[name.toLowerCase()];
+      } else {
+        final normalizedName = _normalize(name);
+        if (!normalized.containsKey(normalizedName)) {
+          continue;
+        }
+        raw = normalized[normalizedName];
       }
 
-      final raw = normalized[normalizedName];
       _metadata.writeAttribute(
         entity,
         column.getProperty(),
-        _converters.fromColumn(raw, column.getFieldType()),
+        _converters.fromColumnValue(column, raw),
       );
     }
 
+    _hydrateFetches(entity, normalized);
+    EntityLifecycle.invoke(_metadata, LifecycleEvent.postLoad, entity as Object);
     return entity;
   }
 
+  /// {@template jetleaf_entity_row_mapper_hydrate_fetches}
+  /// Hydrates fetched to-one relationships from `<alias>_<column>` keys.
+  ///
+  /// The walk is recursive: a relationship is created and its own columns are
+  /// hydrated first, then its fetched relationships are attached, so a path
+  /// such as `profile.address` fills both `f_profile_*` and
+  /// `f_profile_address_*`. Only relationships whose alias columns are present
+  /// are considered, and a relationship is attached only when at least one of
+  /// its columns has a non-null value. Absent aliases, null values and unknown
+  /// target metadata are skipped, never thrown.
+  ///
+  /// ### Parameters
+  /// - [entity]: the root entity already populated from its own columns.
+  /// - [normalized]: the row keyed by [_normalize]d column names.
+  ///
+  /// ### Behavior
+  /// Delegates to [_hydrateToOne] with an empty prefix and an empty ancestor
+  /// set, then leaves the entity's relationships written in place.
+  /// {@endtemplate}
+  void _hydrateFetches(T entity, Map<String, Object?> normalized) {
+    _hydrateToOne(
+      entity as Object,
+      _metadata as EntityMetadata<dynamic>,
+      '',
+      normalized,
+      <Type>{},
+    );
+  }
+
+  /// {@template jetleaf_entity_row_mapper_hydrate_to_one}
+  /// Recursively hydrates the to-one relationships of [metadata] on [entity].
+  ///
+  /// For each to-one relationship it resolves the target metadata through
+  /// [_metadataRegistry], checks whether any `<alias>_<column>` key is present
+  /// in [normalized], creates the child, writes its columns and recurses.
+  /// [prefix] is the dotted path of [entity] from the root, [ancestors] holds
+  /// the entity types already visited on this branch so a cyclic mapping
+  /// cannot recurse forever.
+  ///
+  /// ### Parameters
+  /// - [entity]: the instance whose relationships are written.
+  /// - [metadata]: the descriptor of [entity]'s type.
+  /// - [prefix]: the dotted path from the root entity, used to build aliases.
+  /// - [normalized]: the row keyed by normalized column names.
+  /// - [ancestors]: target types already visited on this branch.
+  ///
+  /// ### Behavior
+  /// Relationships with no present alias column, all-null values or an
+  /// unregistered target are skipped silently. A child with at least one
+  /// non-null value is attached even when its own relationships are not
+  /// walked again because of a cycle.
+  /// {@endtemplate}
+  void _hydrateToOne(
+    Object entity,
+    EntityMetadata<dynamic> metadata,
+    String prefix,
+    Map<String, Object?> normalized,
+    Set<Type> ancestors,
+  ) {
+    for (final relationship in metadata.getRelationships()) {
+      if (!relationship.getType().isToOne()) continue;
+
+      final property = relationship.getProperty();
+      final path = prefix.isEmpty ? property : '$prefix.$property';
+      final alias = FetchPlan.aliasFor(path);
+
+      final EntityMetadata<dynamic> target;
+      try {
+        target = _metadataRegistry.getForType(relationship.getTargetEntity());
+      } on Object {
+        // An unregistered target cannot be hydrated; leave the field untouched.
+        continue;
+      }
+
+      final hasAlias = target.getColumns().any(
+        (column) => normalized.containsKey(_normalize('${alias}_${column.getName()}')),
+      );
+      if (!hasAlias) continue;
+
+      final child = target.newInstance();
+      var hasValue = false;
+      for (final column in target.getColumns()) {
+        final key = _normalize('${alias}_${column.getName()}');
+        if (!normalized.containsKey(key)) continue;
+
+        final raw = normalized[key];
+        if (raw != null) hasValue = true;
+        target.writeAttribute(child, column.getProperty(), _converters.fromColumnValue(column, raw));
+      }
+
+      if (!hasValue) continue;
+
+      // Guard against cycles (for example a self-referencing parent link): the
+      // child is still attached, but its own relationships are not walked again.
+      if (ancestors.add(relationship.getTargetEntity())) {
+        _hydrateToOne(child, target, path, normalized, ancestors);
+        ancestors.remove(relationship.getTargetEntity());
+      }
+
+      metadata.writeAttribute(entity, property, child);
+    }
+  }
+
   @override
-  List<Object?> equalizedProperties() => [_metadata, _converters];
+  List<Object?> equalizedProperties() => [_metadata, _converters, _metadataRegistry];
 }

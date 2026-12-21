@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'annotations.dart';
+import './annotations.dart';
 
 /// Utility class providing object construction helpers for Dart types.
 abstract interface class JetsonUtils {

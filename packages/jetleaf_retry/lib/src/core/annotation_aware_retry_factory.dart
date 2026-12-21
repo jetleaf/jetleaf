@@ -21,7 +21,7 @@ import '../base/backoff_policy.dart';
 import '../base/retry_executor.dart';
 import '../base/retry_policy.dart';
 import '../base/retry_statistics.dart';
-import 'executable_retry_factory.dart';
+import './executable_retry_factory.dart';
 
 /// {@template annotation_aware_retry_factory}
 /// `AnnotationAwareRetryFactory` is an implementation of [ExecutableRetryFactory]

@@ -30,7 +30,7 @@ import '../../exception/migration_exception.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../callback/migration_callback.dart';
 import '../checksum/migration_checksum.dart';
-import 'migration_configurer.dart';
+import './migration_configurer.dart';
 import '../engine/migration_engine_factory.dart';
 import '../history/migration_history_repository.dart';
 import '../lock/migration_lock_manager.dart';
@@ -57,9 +57,9 @@ import '../source/pod_migration_source.dart';
 import '../history/sql_migration_history_repository.dart';
 import '../lock/table_migration_lock_manager.dart';
 import '../../event/migration_event.dart';
-import 'migration_customization.dart';
+import './migration_customization.dart';
 import '../core/migration_models.dart';
-import 'migration_properties.dart';
+import './migration_properties.dart';
 import '../schema/script/default_migration_script_writer.dart';
 import '../schema/diff/default_schema_differ.dart';
 import '../schema/migration/entity_migration_generator.dart';
@@ -328,11 +328,11 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
         ),
         strategy: await _resolve<MigrationStrategy>(MigrationStrategy.CLASS, DefaultMigrationStrategy.new),
         generator: generator,
-        entityTypeProvider: const EntityTypeDiscoverer().discover,
+        entityTypeProvider: () => const EntityTypeDiscoverer().discoverFrom(_applicationContext),
       );
 
-      final configurers = (await _podsOf<MigrationConfigurer>(MigrationConfigurer.CLASS)).values.toList()
-        ..sort((left, right) => left.getOrder().compareTo(right.getOrder()));
+      final configurers = (await _podsOf<MigrationConfigurer>(MigrationConfigurer.CLASS)).values.toList();
+      OrderComparator.sortList(configurers);
       for (final configurer in configurers) {
         configurer.configure(properties, customization);
       }

@@ -14,8 +14,257 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'column_metadata.dart';
-import 'relationship_metadata.dart';
+import '../annotation/inheritance.dart';
+import '../annotation/lifecycle.dart';
+import '../paging/page.dart';
+import '../paging/pageable.dart';
+import '../paging/simple_page.dart';
+import '../paging/slice.dart';
+import '../paging/sliced_chunk.dart';
+import './column_metadata.dart';
+import './relationship_metadata.dart';
+
+/// {@template jetleaf_lifecycle_event}
+/// The lifecycle moments for which an entity or listener callback can run.
+///
+/// The repository fires the persistence events around its writes and the row
+/// mapper fires [postLoad] after hydration. Each value corresponds to one
+/// annotation in `lifecycle.dart`.
+///
+/// ### See Also
+/// - [EntityLifecycle]
+/// {@endtemplate}
+enum LifecycleEvent {
+  /// {@template jetleaf_lifecycle_event_pre_persist}
+  /// Before an insert.
+  ///
+  /// Fired by the repository before a new row is written, so a callback can
+  /// populate or validate the entity first. It corresponds to the
+  /// `@PrePersist` annotation.
+  ///
+  /// ### See Also
+  /// - [postPersist]
+  /// {@endtemplate}
+  prePersist,
+
+  /// {@template jetleaf_lifecycle_event_post_persist}
+  /// After an insert.
+  ///
+  /// Fired once the new row has been written, useful for side effects that
+  /// need the generated identity. It corresponds to `@PostPersist`.
+  ///
+  /// ### See Also
+  /// - [prePersist]
+  /// {@endtemplate}
+  postPersist,
+
+  /// {@template jetleaf_lifecycle_event_pre_update}
+  /// Before an update.
+  ///
+  /// Fired before an existing row is rewritten, so a callback can adjust the
+  /// entity while the change is still pending. It corresponds to
+  /// `@PreUpdate`.
+  ///
+  /// ### See Also
+  /// - [postUpdate]
+  /// {@endtemplate}
+  preUpdate,
+
+  /// {@template jetleaf_lifecycle_event_post_update}
+  /// After an update.
+  ///
+  /// Fired once the row has been rewritten. It corresponds to `@PostUpdate`.
+  ///
+  /// ### See Also
+  /// - [preUpdate]
+  /// {@endtemplate}
+  postUpdate,
+
+  /// {@template jetleaf_lifecycle_event_pre_remove}
+  /// Before a delete or soft delete.
+  ///
+  /// Fired before the row is deleted or flagged as deleted, so a callback can
+  /// clean up dependent state. It corresponds to `@PreRemove`.
+  ///
+  /// ### See Also
+  /// - [postRemove]
+  /// {@endtemplate}
+  preRemove,
+
+  /// {@template jetleaf_lifecycle_event_post_remove}
+  /// After a delete or soft delete.
+  ///
+  /// Fired once the delete has been applied. It corresponds to
+  /// `@PostRemove`.
+  ///
+  /// ### See Also
+  /// - [preRemove]
+  /// {@endtemplate}
+  postRemove,
+
+  /// {@template jetleaf_lifecycle_event_post_load}
+  /// After a row or document was mapped to an entity.
+  ///
+  /// Fired by the row mapper once hydration is complete, so a callback can
+  /// derive fields or warm caches. It corresponds to `@PostLoad` and is the
+  /// only event fired on reads.
+  ///
+  /// ### See Also
+  /// - [EntityLifecycle]
+  /// {@endtemplate}
+  postLoad,
+}
+
+/// {@template jetleaf_entity_lifecycle}
+/// Invokes the lifecycle callbacks recorded on [EntityMetadata] for one event.
+///
+/// Two sources are consulted in order: the entity's own annotated methods
+/// (pre-computed by the metadata builder) and the methods of each registered
+/// `@EntityListeners` class. Listener instances are cached when a cache is
+/// supplied, so repeated saves reuse the same listener object; without a cache
+/// a listener is instantiated per invocation.
+///
+/// A callback may take no parameter or one parameter, which receives the
+/// entity being processed.
+///
+/// ### See Also
+/// - [LifecycleEvent]
+/// - [EntityMetadata.getLifecycleMethods]
+/// - [EntityMetadata.getEntityListeners]
+/// {@endtemplate}
+final class EntityLifecycle {
+  /// {@template jetleaf_entity_lifecycle_listener_methods}
+  /// Per-listener-class map of event to callback methods.
+  ///
+  /// Keyed by the listener's qualified class name. The methods of a listener
+  /// class are scanned once and reused, so later invocations skip reflection
+  /// over the same class. The map lives for the isolate's lifetime.
+  /// {@endtemplate}
+  static final Map<String, Map<LifecycleEvent, List<Method>>> _listenerMethods = {};
+
+  /// {@macro jetleaf_entity_lifecycle}
+  const EntityLifecycle();
+
+  /// {@template jetleaf_entity_lifecycle_invoke}
+  /// Runs every callback for [event] against [entity].
+  ///
+  /// Entity methods run before listener methods. Each callback is invoked
+  /// with no argument when it declares no parameter, or with [entity] when it
+  /// declares one.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity descriptor holding callbacks and listeners.
+  /// - [event]: the lifecycle moment.
+  /// - [entity]: the entity instance passed to one-parameter callbacks.
+  /// - [listenerCache]: optional instance cache keyed by listener qualified
+  ///   name; when omitted listeners are created for this call only.
+  ///
+  /// ### Behavior
+  /// Listener instances are created lazily and reused when [listenerCache] is
+  /// supplied. Listener callback methods are cached in [_listenerMethods]
+  /// regardless of the instance cache.
+  ///
+  /// ### See Also
+  /// - [LifecycleEvent]
+  /// - [EntityMetadata.getLifecycleMethods]
+  /// - [EntityMetadata.getEntityListeners]
+  /// {@endtemplate}
+  static void invoke(
+    EntityMetadata<dynamic> metadata,
+    LifecycleEvent event,
+    Object entity, [
+    Map<String, Object>? listenerCache,
+  ]) {
+    for (final method in metadata.getLifecycleMethods(event)) {
+      _invoke(method, entity, entity);
+    }
+
+    for (final listenerClass in metadata.getEntityListeners()) {
+      final name = listenerClass.getQualifiedName();
+      final instance = listenerCache != null
+          ? listenerCache.putIfAbsent(name, () => listenerClass.newInstance())
+          : listenerClass.newInstance();
+
+      final methods = _listenerMethods.putIfAbsent(name, () => _scan(listenerClass));
+      for (final method in methods[event] ?? const <Method>[]) {
+        _invoke(method, instance, entity);
+      }
+    }
+  }
+
+  /// {@template jetleaf_entity_lifecycle_scan}
+  /// Scans a listener class for lifecycle callback methods.
+  ///
+  /// Each method is classified with [_eventOf] and grouped by event. The
+  /// result is cached by the caller in [_listenerMethods].
+  ///
+  /// ### Parameters
+  /// - [listenerClass]: the `@EntityListeners` class to inspect.
+  ///
+  /// ### Returns
+  /// A map from event to callback methods in discovery order; events with no
+  /// callback are absent.
+  /// {@endtemplate}
+  static Map<LifecycleEvent, List<Method>> _scan(Class<Object> listenerClass) {
+    final result = <LifecycleEvent, List<Method>>{};
+    for (final method in listenerClass.getMethods()) {
+      final event = _eventOf(method);
+      if (event != null) {
+        result.putIfAbsent(event, () => []).add(method);
+      }
+    }
+    return result;
+  }
+
+  /// {@template jetleaf_entity_lifecycle_event_of}
+  /// Returns the lifecycle event annotated on [method], or `null`.
+  ///
+  /// Annotations are checked in a fixed order - `@PrePersist`, `@PostPersist`,
+  /// `@PreUpdate`, `@PostUpdate`, `@PreRemove`, `@PostRemove`, `@PostLoad` -
+  /// and the first match wins.
+  ///
+  /// ### Parameters
+  /// - [method]: the listener method to classify.
+  ///
+  /// ### Returns
+  /// The matching [LifecycleEvent], or `null` when the method is not a
+  /// callback.
+  /// {@endtemplate}
+  static LifecycleEvent? _eventOf(Method method) {
+    if (method.hasDirectAnnotation<PrePersist>()) return LifecycleEvent.prePersist;
+    if (method.hasDirectAnnotation<PostPersist>()) return LifecycleEvent.postPersist;
+    if (method.hasDirectAnnotation<PreUpdate>()) return LifecycleEvent.preUpdate;
+    if (method.hasDirectAnnotation<PostUpdate>()) return LifecycleEvent.postUpdate;
+    if (method.hasDirectAnnotation<PreRemove>()) return LifecycleEvent.preRemove;
+    if (method.hasDirectAnnotation<PostRemove>()) return LifecycleEvent.postRemove;
+    if (method.hasDirectAnnotation<PostLoad>()) return LifecycleEvent.postLoad;
+    return null;
+  }
+
+  /// {@template jetleaf_entity_lifecycle_invoke_method}
+  /// Invokes one callback [method] on [target], passing [entity] when the
+  /// method declares a parameter.
+  ///
+  /// ### Parameters
+  /// - [method]: the callback to run.
+  /// - [target]: the instance the method belongs to, either the entity or a
+  ///   listener.
+  /// - [entity]: the entity passed to one-parameter callbacks.
+  ///
+  /// ### Behavior
+  /// A method with no parameters is called with none; otherwise it receives
+  /// [entity] as its only positional argument.
+  /// {@endtemplate}
+  static void _invoke(Method method, Object target, Object entity) {
+    final parameters = method.getParameters().toList(growable: false);
+    if (parameters.isEmpty) {
+      method.invoke(target);
+      return;
+    }
+
+    method.invoke(target, null, [entity]);
+  }
+}
 
 /// {@template jetleaf_entity_index}
 /// Immutable metadata descriptor representing a **physical database index**
@@ -87,6 +336,15 @@ final class EntityIndex with EqualsAndHashCode {
   /// {@endtemplate}
   final bool _unique;
 
+  /// {@template jetleaf_entity_index_options_field}
+  /// Extra dialect-specific index options, such as MongoDB's `sparse`,
+  /// `expireAfterSeconds` or text weights.
+  ///
+  /// SQL dialects ignore them. The map is unmodifiable and read through
+  /// [getOptions].
+  /// {@endtemplate}
+  final Map<String, Object?> _options;
+
   /// {@template jetleaf_entity_index_constructor}
   /// Creates an immutable index descriptor.
   ///
@@ -98,6 +356,7 @@ final class EntityIndex with EqualsAndHashCode {
   /// - [name]: the physical index name. Required and non-null.
   /// - [columnList]: the comma-separated column specification. Required.
   /// - [unique]: whether the index enforces uniqueness. Defaults to `false`.
+  /// - [options]: dialect-specific options; copied to an unmodifiable map.
   ///
   /// ### Example
   /// ```dart
@@ -115,9 +374,11 @@ final class EntityIndex with EqualsAndHashCode {
     required String name,
     required String columnList,
     bool unique = false,
+    Map<String, Object?> options = const {},
   })  : _name = name,
         _columnList = columnList,
-        _unique = unique;
+        _unique = unique,
+        _options = options;
 
   /// {@template jetleaf_entity_index_get_name}
   /// Returns the resolved physical index name.
@@ -159,8 +420,16 @@ final class EntityIndex with EqualsAndHashCode {
   /// {@endtemplate}
   bool isUnique() => _unique;
 
+  /// {@template jetleaf_entity_index_get_options}
+  /// Returns the dialect-specific index options.
+  ///
+  /// ### Returns
+  /// An unmodifiable map; empty when no options were supplied.
+  /// {@endtemplate}
+  Map<String, Object?> getOptions() => Map.unmodifiable(_options);
+
   @override
-  List<Object?> equalizedProperties() => [_name, _columnList, _unique];
+  List<Object?> equalizedProperties() => [_name, _columnList, _unique, _options];
 }
 
 /// {@template jetleaf_entity_metadata}
@@ -298,6 +567,16 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   final List<RelationshipMetadata> _relationships;
 
+  /// {@template jetleaf_entity_metadata_relationship_columns_field}
+  /// Foreign-key columns backing owning to-one associations.
+  ///
+  /// They are kept separate from [_columns] because they are not entity
+  /// properties: their values come from the association target's identifier,
+  /// not from a scalar field. Schema generation and the write path append them
+  /// after the mapped columns in declaration order.
+  /// {@endtemplate}
+  final List<RelationshipColumnMetadata> _relationshipColumns;
+
   /// {@template jetleaf_entity_metadata_indexes_field}
   /// The immutable list of declared index descriptors.
   ///
@@ -324,6 +603,59 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   final Map<String, Field> _fields;
 
+  /// {@template jetleaf_entity_metadata_embedded_id_property_field}
+  /// The Dart property that holds an `@EmbeddedId` composite key, or `null`.
+  ///
+  /// When set, [getIdColumn] returns `null` and [getEmbeddedIdColumns] exposes
+  /// the key columns instead.
+  /// {@endtemplate}
+  final String? _embeddedIdProperty;
+
+  /// {@template jetleaf_entity_metadata_inheritance_strategy_field}
+  /// The `@Inheritance` strategy declared on the entity hierarchy, or `null`.
+  ///
+  /// Recorded for tooling and dialect inspection; no discriminator query engine
+  /// is built from it.
+  /// {@endtemplate}
+  final InheritanceType? _inheritanceStrategy;
+
+  /// {@template jetleaf_entity_metadata_mapped_superclasses_field}
+  /// Simple names of `@MappedSuperclass` types contributing fields, most
+  /// derived first.
+  /// {@endtemplate}
+  final List<String> _mappedSuperclasses;
+
+  /// {@template jetleaf_entity_metadata_named_queries_field}
+  /// Named queries declared on the entity, keyed by name.
+  /// {@endtemplate}
+  final Map<String, String> _namedQueries;
+
+  /// {@template jetleaf_entity_metadata_soft_delete_column_field}
+  /// The column carrying the soft-delete flag, or `null` when soft delete is
+  /// disabled.
+  /// {@endtemplate}
+  final ColumnMetadata? _softDeleteColumn;
+
+  /// {@template jetleaf_entity_metadata_soft_delete_active_value_field}
+  /// The value meaning "not deleted".
+  /// {@endtemplate}
+  final Object? _softDeleteActiveValue;
+
+  /// {@template jetleaf_entity_metadata_soft_delete_deleted_value_field}
+  /// The value written on soft deletion.
+  /// {@endtemplate}
+  final Object? _softDeleteDeletedValue;
+
+  /// {@template jetleaf_entity_metadata_lifecycle_methods_field}
+  /// Lifecycle callback methods declared on the entity, grouped by event.
+  /// {@endtemplate}
+  final Map<LifecycleEvent, List<Method>> _lifecycleMethods;
+
+  /// {@template jetleaf_entity_metadata_entity_listeners_field}
+  /// `@EntityListeners` classes registered on the entity.
+  /// {@endtemplate}
+  final List<Class<Object>> _entityListeners;
+
   /// {@template jetleaf_entity_metadata_constructor}
   /// Creates immutable metadata for one entity type.
   ///
@@ -341,9 +673,25 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// - [columns]: the mapped columns; copied to an unmodifiable list.
   /// - [relationships]: the mapped associations; copied to an unmodifiable
   ///   list.
+  /// - [relationshipColumns]: foreign-key columns backing owning to-one
+  ///   associations; copied to an unmodifiable list.
   /// - [indexes]: the declared indexes; copied to an unmodifiable list.
   /// - [fields]: the reflective field handles by property name; copied to an
   ///   unmodifiable map.
+  /// - [embeddedIdProperty]: the Dart property holding an `@EmbeddedId`
+  ///   composite key, or `null`.
+  /// - [inheritanceStrategy]: the `@Inheritance` strategy, or `null`.
+  /// - [mappedSuperclasses]: simple names of contributing mapped superclasses;
+  ///   copied to an unmodifiable list.
+  /// - [namedQueries]: named query strings keyed by name; copied to an
+  ///   unmodifiable map.
+  /// - [softDeleteColumn]: the soft-delete flag column, or `null`.
+  /// - [softDeleteActiveValue]: the value meaning "not deleted".
+  /// - [softDeleteDeletedValue]: the value written on soft deletion.
+  /// - [lifecycleMethods]: lifecycle callbacks grouped by event; each event's
+  ///   list is copied to an unmodifiable list.
+  /// - [entityListeners]: `@EntityListeners` classes; copied to an unmodifiable
+  ///   list.
   ///
   /// ### See Also
   /// - [EntityMetadata]
@@ -357,8 +705,18 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     String? schema,
     required List<ColumnMetadata> columns,
     required List<RelationshipMetadata> relationships,
+    List<RelationshipColumnMetadata> relationshipColumns = const [],
     required List<EntityIndex> indexes,
     required Map<String, Field> fields,
+    String? embeddedIdProperty,
+    InheritanceType? inheritanceStrategy,
+    List<String> mappedSuperclasses = const [],
+    Map<String, String> namedQueries = const {},
+    ColumnMetadata? softDeleteColumn,
+    Object? softDeleteActiveValue,
+    Object? softDeleteDeletedValue,
+    Map<LifecycleEvent, List<Method>> lifecycleMethods = const {},
+    List<Class<Object>> entityListeners = const [],
   })  : _entityClass = entityClass,
         _entityType = entityType,
         _simpleName = simpleName,
@@ -367,8 +725,21 @@ final class EntityMetadata<T> with EqualsAndHashCode {
         _schema = schema,
         _columns = List.unmodifiable(columns),
         _relationships = List.unmodifiable(relationships),
+        _relationshipColumns = List.unmodifiable(relationshipColumns),
         _indexes = List.unmodifiable(indexes),
-        _fields = Map.unmodifiable(fields);
+        _fields = Map.unmodifiable(fields),
+        _embeddedIdProperty = embeddedIdProperty,
+        _inheritanceStrategy = inheritanceStrategy,
+        _mappedSuperclasses = List.unmodifiable(mappedSuperclasses),
+        _namedQueries = Map.unmodifiable(namedQueries),
+        _softDeleteColumn = softDeleteColumn,
+        _softDeleteActiveValue = softDeleteActiveValue,
+        _softDeleteDeletedValue = softDeleteDeletedValue,
+        _lifecycleMethods = Map<LifecycleEvent, List<Method>>.unmodifiable({
+          for (final entry in lifecycleMethods.entries)
+            entry.key: List<Method>.unmodifiable(entry.value),
+        }),
+        _entityListeners = List.unmodifiable(entityListeners);
 
   /// {@template jetleaf_entity_metadata_get_entity_class}
   /// Returns the reflective [Class] handle for the entity type [T].
@@ -480,6 +851,23 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   List<RelationshipMetadata> getRelationships() => _relationships;
 
+  /// {@template jetleaf_entity_metadata_get_relationship_columns}
+  /// Returns the foreign-key columns backing owning to-one associations.
+  ///
+  /// The list follows relationship declaration order. Each entry names the
+  /// association property and target type; the physical column name and type
+  /// are resolved by consumers through
+  /// [RelationshipColumnMetadata.resolveName] and the target entity's id
+  /// column.
+  ///
+  /// ### Returns
+  /// An unmodifiable, possibly empty list; never null.
+  ///
+  /// ### See Also
+  /// - [RelationshipColumnMetadata]
+  /// {@endtemplate}
+  List<RelationshipColumnMetadata> getRelationshipColumns() => _relationshipColumns;
+
   /// {@template jetleaf_entity_metadata_get_indexes}
   /// Returns the immutable list of all declared [EntityIndex] entries.
   ///
@@ -523,12 +911,107 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   ColumnMetadata? getIdColumn() {
     for (final column in _columns) {
-      if (column.isId()) {
+      if (column.isId() && !column.isEmbeddedId()) {
         return column;
       }
     }
     return null;
   }
+
+  /// {@template jetleaf_entity_metadata_has_embedded_id}
+  /// Whether the entity declares an `@EmbeddedId` composite key.
+  ///
+  /// ### Returns
+  /// `true` when [getEmbeddedIdProperty] is set, in which case [getIdColumn]
+  /// is `null`.
+  ///
+  /// ### See Also
+  /// - [getEmbeddedId]
+  /// - [getEmbeddedIdColumns]
+  /// {@endtemplate}
+  bool hasEmbeddedId() => _embeddedIdProperty != null;
+
+  /// {@template jetleaf_entity_metadata_get_embedded_id_property}
+  /// Returns the Dart property holding the embedded identifier, or `null`.
+  /// {@endtemplate}
+  String? getEmbeddedIdProperty() => _embeddedIdProperty;
+
+  /// {@template jetleaf_entity_metadata_get_embedded_id_columns}
+  /// Returns the columns that compose the `@EmbeddedId` key, in mapping order.
+  ///
+  /// ### Returns
+  /// An unmodifiable, possibly empty list; empty when the entity has no
+  /// embedded identifier.
+  /// {@endtemplate}
+  List<ColumnMetadata> getEmbeddedIdColumns() =>
+      List.unmodifiable(_columns.where((column) => column.isEmbeddedId()));
+
+  /// {@template jetleaf_entity_metadata_get_embedded_id}
+  /// Returns the composite identifier descriptor, or `null`.
+  ///
+  /// This is the composite counterpart of [getIdColumn]: because an embedded id
+  /// spans several columns there is no single id column, so the whole key is
+  /// returned as the list from [getEmbeddedIdColumns].
+  /// {@endtemplate}
+  List<ColumnMetadata>? getEmbeddedId() => hasEmbeddedId() ? getEmbeddedIdColumns() : null;
+
+  /// {@template jetleaf_entity_metadata_get_inheritance_strategy}
+  /// Returns the `@Inheritance` strategy recorded for the entity, or `null`.
+  /// {@endtemplate}
+  InheritanceType? getInheritanceStrategy() => _inheritanceStrategy;
+
+  /// {@template jetleaf_entity_metadata_get_mapped_superclasses}
+  /// Returns the simple names of `@MappedSuperclass` types that contributed
+  /// mapped fields.
+  /// {@endtemplate}
+  List<String> getMappedSuperclasses() => _mappedSuperclasses;
+
+  /// {@template jetleaf_entity_metadata_get_named_queries}
+  /// Returns every named query declared on the entity, keyed by name.
+  /// {@endtemplate}
+  Map<String, String> getNamedQueries() => _namedQueries;
+
+  /// {@template jetleaf_entity_metadata_get_named_query}
+  /// Returns the named query registered under [name], or `null`.
+  /// {@endtemplate}
+  String? getNamedQuery(String name) => _namedQueries[name];
+
+  /// {@template jetleaf_entity_metadata_is_soft_delete_enabled}
+  /// Whether soft deletion is enabled for the entity.
+  ///
+  /// ### Returns
+  /// `true` when a `@SoftDelete` column was resolved, otherwise `false`.
+  /// {@endtemplate}
+  bool isSoftDeleteEnabled() => _softDeleteColumn != null;
+
+  /// {@template jetleaf_entity_metadata_get_soft_delete_column}
+  /// Returns the soft-delete flag column, or `null`.
+  /// {@endtemplate}
+  ColumnMetadata? getSoftDeleteColumn() => _softDeleteColumn;
+
+  /// {@template jetleaf_entity_metadata_get_soft_delete_active_value}
+  /// Returns the value that marks a row as active, or `null`.
+  /// {@endtemplate}
+  Object? getSoftDeleteActiveValue() => _softDeleteActiveValue;
+
+  /// {@template jetleaf_entity_metadata_get_soft_delete_deleted_value}
+  /// Returns the value written when a row is soft deleted, or `null`.
+  /// {@endtemplate}
+  Object? getSoftDeleteDeletedValue() => _softDeleteDeletedValue;
+
+  /// {@template jetleaf_entity_metadata_get_lifecycle_methods}
+  /// Returns the entity's own callback methods for [event].
+  ///
+  /// ### Returns
+  /// An unmodifiable, possibly empty list.
+  /// {@endtemplate}
+  List<Method> getLifecycleMethods(LifecycleEvent event) =>
+      _lifecycleMethods[event] ?? const <Method>[];
+
+  /// {@template jetleaf_entity_metadata_get_entity_listeners}
+  /// Returns the `@EntityListeners` classes registered on the entity.
+  /// {@endtemplate}
+  List<Class<Object>> getEntityListeners() => _entityListeners;
 
   /// {@template jetleaf_entity_metadata_get_version_column}
   /// Returns the optimistic lock version (`@DataVersion`) [ColumnMetadata],
@@ -727,6 +1210,14 @@ final class EntityMetadata<T> with EqualsAndHashCode {
         return column;
       }
     }
+
+    // Embedded identifiers and other generated predicates may address a
+    // column by its physical name; fall back to it so those paths resolve.
+    for (final column in _columns) {
+      if (column.getName() == property) {
+        return column;
+      }
+    }
     return null;
   }
 
@@ -882,6 +1373,42 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// - [writeAttribute]
   /// - [getEntityClass]
   /// {@endtemplate}
+  /// {@template jetleaf_entity_metadata_create_slice}
+  /// Builds a [Slice] whose element type is this metadata's entity type.
+  ///
+  /// Repository proxies resolve entities through `dynamic`, so they cannot
+  /// name [T] when constructing a paging result. Running the construction here,
+  /// where [T] is reified on the receiver, produces a genuinely typed
+  /// `Slice<T>` instead of `Slice<dynamic>`.
+  ///
+  /// ### Parameters
+  /// - [content]: the mapped elements of the slice.
+  /// - [pageable]: the request that produced them.
+  /// - [hasNext]: whether a following slice exists.
+  ///
+  /// ### Returns
+  /// A [SimpleSlice] of [T].
+  /// {@endtemplate}
+  Slice<T> createSlice(List<Object?> content, Pageable pageable, {required bool hasNext}) =>
+      SimpleSlice<T>(content.cast<T>().toList(growable: false), pageable, hasNext: hasNext);
+
+  /// {@template jetleaf_entity_metadata_create_page}
+  /// Builds a [Page] whose element type is this metadata's entity type.
+  ///
+  /// The typed counterpart of [createSlice], used when the proxy has a
+  /// dataset-wide total but only a `dynamic` handle on the metadata.
+  ///
+  /// ### Parameters
+  /// - [content]: the mapped elements of the page.
+  /// - [pageable]: the request that produced them.
+  /// - [total]: the total number of matching elements.
+  ///
+  /// ### Returns
+  /// A [SimplePage] of [T].
+  /// {@endtemplate}
+  Page<T> createPage(List<Object?> content, Pageable pageable, int total) =>
+      SimplePage<T>(content.cast<T>().toList(growable: false), pageable, total);
+
   T newInstance() => _entityClass.newInstance();
 
   /// {@template jetleaf_entity_metadata_read_attribute}
@@ -903,7 +1430,18 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// - [writeAttribute]
   /// - [getFields]
   /// {@endtemplate}
-  Object? readAttribute(T instance, String property) => _fields[property]?.getValue(instance);
+  Object? readAttribute(T instance, String property) {
+    Object? current = instance;
+    final segments = property.split('.');
+    for (var i = 0; i < segments.length; i++) {
+      if (current == null) return null;
+      final path = segments.take(i + 1).join('.');
+      final field = _fields[path];
+      if (field == null) return null;
+      current = field.getValue(current);
+    }
+    return current;
+  }
 
   /// {@template jetleaf_entity_metadata_write_attribute}
   /// Writes [value] to [property] on [instance].
@@ -926,11 +1464,54 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// - [getFields]
   /// {@endtemplate}
   void writeAttribute(T instance, String property, Object? value) {
+    Object? current = instance;
+    final segments = property.split('.');
+    for (var i = 0; i < segments.length - 1; i++) {
+      final path = segments.take(i + 1).join('.');
+      final field = _fields[path];
+      if (field == null) {
+        throw IllegalArgumentException('Property "$path" is not mapped on $_simpleName');
+      }
+
+      var child = field.getValue(current);
+      if (child == null) {
+        child = _instantiate(field.getType());
+        field.setValue(current, child);
+      }
+      current = child;
+    }
+
     final field = _fields[property];
     if (field == null) {
       throw IllegalArgumentException('Property "$property" is not mapped on $_simpleName');
     }
-    field.setValue(instance, value);
+    field.setValue(current, value);
+  }
+
+  /// {@template jetleaf_entity_metadata_instantiate}
+  /// Creates an instance of [type] for an intermediate embedded object.
+  ///
+  /// It first asks the runtime registry for the declared type and falls back to
+  /// a by-name lookup with nullable markers stripped, so `Address?` still
+  /// resolves to `Address`.
+  ///
+  /// ### Parameters
+  /// - [type]: the declared type of the embedded object.
+  ///
+  /// ### Returns
+  /// A fresh instance, or `null` when construction returns none.
+  ///
+  /// ### Throws
+  /// Propagates the error raised by the by-name fallback when the type is not
+  /// a known class.
+  /// {@endtemplate}
+  Object? _instantiate(Type type) {
+    try {
+      return Class.forType<dynamic>(type).newInstance();
+    } on Object {
+      final name = type.toString().replaceAll('?', '').trim();
+      return Class.forName<dynamic>(name).newInstance();
+    }
   }
 
   @override
@@ -939,6 +1520,14 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     _tableName,
     _columns,
     _relationships,
+    _relationshipColumns,
     _indexes,
+    _embeddedIdProperty,
+    _inheritanceStrategy,
+    _mappedSuperclasses,
+    _namedQueries,
+    _softDeleteColumn,
+    _softDeleteActiveValue,
+    _softDeleteDeletedValue,
   ];
 }

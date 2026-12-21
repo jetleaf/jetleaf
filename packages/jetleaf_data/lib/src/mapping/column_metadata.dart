@@ -14,8 +14,12 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../annotation/conversion.dart';
 import '../annotation/id.dart';
 import '../annotation/value_generation.dart';
+import '../exception/mapping_exception.dart';
+import './type_converter.dart';
+import './type_converter_registry.dart';
 
 /// {@template jetleaf_data_column_metadata}
 /// Immutable reflective descriptor for one mapped **relational column** or
@@ -184,7 +188,22 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// with [hasIdentifierGenerator].
   /// {@endtemplate}
   final Class<Object>? _identifierGeneratorClass;
+  /// {@template jetleaf_data_column_metadata_field_value_generator_class}
+  /// Custom value generator declared through `@ValueGenerationType`.
+  ///
+  /// Holds the [Class] of the generator implementation; `null` when no custom
+  /// generator is declared. Read through [getValueGeneratorClass] or test it
+  /// with [hasValueGenerator], and pair it with [_valueGenerationEvent] to
+  /// know when it runs.
+  /// {@endtemplate}
   final Class<Object>? _valueGeneratorClass;
+  /// {@template jetleaf_data_column_metadata_field_value_generation_event}
+  /// Event at which the custom value generator runs.
+  ///
+  /// Non-null only when [_valueGeneratorClass] is set; `null` otherwise. Read
+  /// through [getValueGenerationEvent] to decide whether the generator applies
+  /// before an insert or before an update.
+  /// {@endtemplate}
   final GenerationEvent? _valueGenerationEvent;
   /// {@template jetleaf_data_column_metadata_field_is_version}
   /// Whether the field is the optimistic-lock version (`@DataVersion`).
@@ -218,6 +237,44 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// Read through [isLastModifiedBy].
   /// {@endtemplate}
   final bool _isLastModifiedBy;
+  
+  /// {@template jetleaf_data_column_metadata_field_converter_class}
+  /// Field-level converter declared by `@Convert(converter: ...)`.
+  ///
+  /// When set it takes precedence over the global `TypeConverterRegistry` for
+  /// this column. Read through [getConverterClass].
+  /// {@endtemplate}
+  final Class<Object>? _converterClass;
+
+  /// {@template jetleaf_data_column_metadata_field_enumerated_type}
+  /// Storage representation declared by `@Enumerated(...)`.
+  ///
+  /// `null` when the field is not annotated, in which case the registry's enum
+  /// converter decides. Read through [getEnumeratedType].
+  /// {@endtemplate}
+  final EnumType? _enumeratedType;
+
+  /// {@template jetleaf_data_column_metadata_field_temporal_type}
+  /// Significant portion declared by `@Temporal(...)`.
+  ///
+  /// `null` when the field is not annotated. Read through [getTemporalType].
+  /// {@endtemplate}
+  final TemporalType? _temporalType;
+
+  /// {@template jetleaf_data_column_metadata_field_is_lob}
+  /// Whether the column was declared as a large object with `@Lob`.
+  ///
+  /// Read through [isLob].
+  /// {@endtemplate}
+  final bool _isLob;
+
+  /// {@template jetleaf_data_column_metadata_field_is_embedded_id}
+  /// Whether this column belongs to an `@EmbeddedId` composite key.
+  ///
+  /// Such a column is an id column, but `EntityMetadata.getIdColumn()` skips it
+  /// because there is no single id column. Read through [isEmbeddedId].
+  /// {@endtemplate}
+  final bool _isEmbeddedId;
 
   /// {@template jetleaf_data_column_metadata_constructor}
   /// Creates an immutable column descriptor.
@@ -245,11 +302,18 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// | `isGenerated` | `false` | Whether the value is generated. |
   /// | `generationStrategy` | `null` | Strategy declared by `@GeneratedValue`. |
   /// | `identifierGeneratorClass` | `null` | Custom generator class. |
+  /// | `valueGeneratorClass` | `null` | Custom value generator class. |
+  /// | `valueGenerationEvent` | `null` | Event at which the value generator runs. |
   /// | `isVersion` | `false` | Optimistic-lock version field. |
   /// | `isCreatedDate` | `false` | Creation timestamp field. |
   /// | `isLastModifiedDate` | `false` | Last-modification timestamp field. |
   /// | `isCreatedBy` | `false` | Creator principal field. |
   /// | `isLastModifiedBy` | `false` | Last-modifier principal field. |
+  /// | `converterClass` | `null` | Field-level attribute converter class. |
+  /// | `enumeratedType` | `null` | Enum storage representation from `@Enumerated`. |
+  /// | `temporalType` | `null` | Significant portion from `@Temporal`. |
+  /// | `isLob` | `false` | Large-object column. |
+  /// | `isEmbeddedId` | `false` | Column of an `@EmbeddedId` key. |
   ///
   /// ### Example
   /// ```dart
@@ -284,6 +348,11 @@ final class ColumnMetadata with EqualsAndHashCode {
     bool isLastModifiedDate = false,
     bool isCreatedBy = false,
     bool isLastModifiedBy = false,
+    Class<Object>? converterClass,
+    EnumType? enumeratedType,
+    TemporalType? temporalType,
+    bool isLob = false,
+    bool isEmbeddedId = false,
   })  : _name = name,
         _property = property,
         _fieldType = fieldType,
@@ -305,7 +374,12 @@ final class ColumnMetadata with EqualsAndHashCode {
         _isCreatedDate = isCreatedDate,
         _isLastModifiedDate = isLastModifiedDate,
         _isCreatedBy = isCreatedBy,
-        _isLastModifiedBy = isLastModifiedBy;
+        _isLastModifiedBy = isLastModifiedBy,
+        _converterClass = converterClass,
+        _enumeratedType = enumeratedType,
+        _temporalType = temporalType,
+        _isLob = isLob,
+        _isEmbeddedId = isEmbeddedId;
 
   /// {@template jetleaf_data_column_metadata_get_name}
   /// Returns the physical column name or document key.
@@ -459,14 +533,38 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   bool hasIdentifierGenerator() => _identifierGeneratorClass != null;
 
+  /// {@template jetleaf_data_column_metadata_get_value_generator_class}
   /// Returns the custom value generator class declared through
   /// `@ValueGenerationType`, or `null`.
+  ///
+  /// ### Returns
+  /// The generator [Class], or `null` when the field has no custom value
+  /// generator. Test presence with [hasValueGenerator] before instantiating it.
+  ///
+  /// ### See Also
+  /// - [getValueGenerationEvent]
+  /// - [hasValueGenerator]
+  /// {@endtemplate}
   Class<Object>? getValueGeneratorClass() => _valueGeneratorClass;
 
+  /// {@template jetleaf_data_column_metadata_get_value_generation_event}
   /// Returns when the custom value generator runs, or `null`.
+  ///
+  /// ### Returns
+  /// The [GenerationEvent] recorded with `@ValueGenerationType`, or `null`
+  /// when no custom generator is declared.
+  ///
+  /// ### See Also
+  /// - [getValueGeneratorClass]
+  /// {@endtemplate}
   GenerationEvent? getValueGenerationEvent() => _valueGenerationEvent;
 
+  /// {@template jetleaf_data_column_metadata_has_value_generator}
   /// Returns `true` if a custom value generator is declared.
+  ///
+  /// ### Returns
+  /// `true` when [getValueGeneratorClass] is non-null.
+  /// {@endtemplate}
   bool hasValueGenerator() => _valueGeneratorClass != null;
 
   /// {@template jetleaf_data_column_metadata_is_version}
@@ -508,6 +606,56 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// `true` when the field carries `@LastModifiedBy`.
   /// {@endtemplate}
   bool isLastModifiedBy() => _isLastModifiedBy;
+
+  /// {@template jetleaf_data_column_metadata_get_converter_class}
+  /// Returns the field-level converter class declared with `@Convert`, or
+  /// `null`.
+  ///
+  /// ### Returns
+  /// The [Class] of the converter, resolved from the annotation's
+  /// `ClassType`, or `null` when the field relies on the global registry.
+  ///
+  /// ### See Also
+  /// - [hasConverter]
+  /// - [toColumnValue]
+  /// {@endtemplate}
+  Class<Object>? getConverterClass() => _converterClass;
+
+  /// {@template jetleaf_data_column_metadata_has_converter}
+  /// Whether a field-level `@Convert` converter is declared.
+  ///
+  /// ### Returns
+  /// `true` when [getConverterClass] is non-null.
+  ///
+  /// ### See Also
+  /// - [getConverterClass]
+  /// - [toColumnValue]
+  /// {@endtemplate}
+  bool hasConverter() => _converterClass != null;
+
+  /// {@template jetleaf_data_column_metadata_get_enumerated_type}
+  /// Returns the `@Enumerated` storage representation, or `null`.
+  /// {@endtemplate}
+  EnumType? getEnumeratedType() => _enumeratedType;
+
+  /// {@template jetleaf_data_column_metadata_get_temporal_type}
+  /// Returns the `@Temporal` significant portion, or `null`.
+  /// {@endtemplate}
+  TemporalType? getTemporalType() => _temporalType;
+
+  /// {@template jetleaf_data_column_metadata_is_lob}
+  /// Whether the column was declared as a large object with `@Lob`.
+  /// {@endtemplate}
+  bool isLob() => _isLob;
+
+  /// {@template jetleaf_data_column_metadata_is_embedded_id}
+  /// Whether this column belongs to an `@EmbeddedId` composite key.
+  ///
+  /// It is `true` only for columns expanded from an embedded identifier. Such
+  /// columns report [isId] `true` but are skipped by
+  /// `EntityMetadata.getIdColumn()`.
+  /// {@endtemplate}
+  bool isEmbeddedId() => _isEmbeddedId;
 
   /// {@template jetleaf_data_column_metadata_is_database_generated}
   /// Whether the database engine produces the identifier.
@@ -551,5 +699,259 @@ final class ColumnMetadata with EqualsAndHashCode {
     _isLastModifiedDate,
     _isCreatedBy,
     _isLastModifiedBy,
+    _converterClass,
+    _enumeratedType,
+    _temporalType,
+    _isLob,
+    _isEmbeddedId,
   ];
+}
+/// {@template jetleaf_data_field_converters_cache}
+/// Cache of instantiated field-level `@Convert` converters, keyed by qualified
+/// class name.
+///
+/// A converter class named on a column is instantiated once and reused for
+/// every row, so conversion stays cheap and stateless converters are shared.
+/// The map lives for the isolate's lifetime and is never cleared; entries are
+/// added lazily by the [FieldTypeConversion] helpers.
+/// {@endtemplate}
+final Map<String, TypeConverter> _fieldConverters = <String, TypeConverter>{};
+
+/// {@template jetleaf_field_type_conversion}
+/// Field-aware conversion helpers layered over [TypeConverterRegistry].
+///
+/// A plain registry converts by declared Dart type only. Entity columns carry
+/// more precise instructions - a field-level `@Convert` converter, an
+/// `@Enumerated` representation, a `@Temporal` significant portion - and these
+/// helpers apply them before falling back to the registry.
+///
+/// Precedence, highest first:
+/// 1. the `@Convert` converter named on the column,
+/// 2. the `@Enumerated` representation for enum values,
+/// 3. the `@Temporal` significant portion for [DateTime] values,
+/// 4. the registry's converter chain.
+///
+/// ### See Also
+/// - [ColumnMetadata]
+/// - [TypeConverterRegistry]
+/// {@endtemplate}
+extension FieldTypeConversion on TypeConverterRegistry {
+  /// {@template jetleaf_field_type_conversion_to_column}
+  /// Converts an entity [value] to its column representation honoring the
+  /// field-level annotations recorded on [column].
+  ///
+  /// ### Parameters
+  /// - [column]: the mapped column that may carry converter instructions.
+  /// - [value]: the attribute value; `null` is returned unchanged.
+  ///
+  /// ### Returns
+  /// The converted value, or the original when nothing applies.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when `@Convert` names a class that is not a
+  /// [TypeConverter].
+  /// {@endtemplate}
+  Object? toColumnValue(ColumnMetadata column, Object? value) {
+    if (value == null) return null;
+
+    final converter = _resolveFieldConverter(column);
+    if (converter != null) {
+      return converter.toColumn(value);
+    }
+
+    final enumerated = column.getEnumeratedType();
+    if (enumerated != null && value is Enum) {
+      return enumerated == EnumType.name ? value.name : value.index;
+    }
+
+    final temporal = column.getTemporalType();
+    if (temporal != null && value is DateTime) {
+      return _temporalToColumn(value, temporal);
+    }
+
+    return toColumn(value, column.getFieldType());
+  }
+
+  /// {@template jetleaf_field_type_conversion_from_column}
+  /// Converts a stored [value] back into the attribute type honoring the
+  /// field-level annotations recorded on [column].
+  ///
+  /// ### Parameters
+  /// - [column]: the mapped column that may carry converter instructions.
+  /// - [value]: the stored value; `null` is returned unchanged.
+  ///
+  /// ### Returns
+  /// The reconstructed attribute value.
+  /// {@endtemplate}
+  Object? fromColumnValue(ColumnMetadata column, Object? value) {
+    if (value == null) return null;
+
+    final converter = _resolveFieldConverter(column);
+    if (converter != null) {
+      return converter.fromColumn(value, column.getFieldType());
+    }
+
+    final enumerated = column.getEnumeratedType();
+    if (enumerated != null) {
+      return _enumFromColumn(column.getFieldType(), value, enumerated, this);
+    }
+
+    final temporal = column.getTemporalType();
+    if (temporal != null) {
+      final parsed = _temporalFromColumn(value, temporal);
+      if (parsed != null) return parsed;
+    }
+
+    return fromColumn(value, column.getFieldType());
+  }
+
+  /// {@template jetleaf_field_type_conversion_resolve_field_converter}
+  /// Resolves the field-level `@Convert` converter for [column].
+  ///
+  /// The converter class is looked up in [_fieldConverters] by qualified name
+  /// and instantiated once through its no-arg constructor.
+  ///
+  /// ### Parameters
+  /// - [column]: the mapped column that may declare a converter.
+  ///
+  /// ### Returns
+  /// The cached or newly created [TypeConverter], or `null` when the column
+  /// declares none.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when the declared class does not implement
+  /// [TypeConverter]. The failed instantiation is not cached, because the
+  /// exception escapes before [Map.putIfAbsent] stores a value.
+  /// {@endtemplate}
+  TypeConverter? _resolveFieldConverter(ColumnMetadata column) {
+    final classHandle = column.getConverterClass();
+    if (classHandle == null) return null;
+
+    return _fieldConverters.putIfAbsent(classHandle.getQualifiedName(), () {
+      final instance = classHandle.newInstance();
+      if (instance is! TypeConverter) {
+        throw EntityMappingException(
+          '${classHandle.getQualifiedName()} is declared with @Convert but does not implement TypeConverter',
+        );
+      }
+      return instance;
+    });
+  }
+
+  /// {@template jetleaf_field_type_conversion_enum_from_column}
+  /// Converts a stored enum [value] back to [attributeType].
+  ///
+  /// When the stored value already has the attribute type it is returned
+  /// unchanged. For [EnumType.ordinal] an integer is mapped through the enum's
+  /// declared values, but only when it is within range. Anything else is left
+  /// to the [registry].
+  ///
+  /// ### Parameters
+  /// - [attributeType]: the declared enum type of the field.
+  /// - [value]: the stored column value.
+  /// - [enumerated]: how the enum was stored.
+  /// - [registry]: the fallback converter chain.
+  ///
+  /// ### Returns
+  /// The enum value, or the registry's conversion result when no ordinal match
+  /// applies.
+  /// {@endtemplate}
+  Object? _enumFromColumn(Type attributeType, Object value, EnumType enumerated, TypeConverterRegistry registry) {
+    if (value.runtimeType == attributeType) return value;
+
+    if (enumerated == EnumType.ordinal && value is int) {
+      try {
+        final values = _resolveEnumClass(attributeType).getEnumValues().toList(growable: false);
+        if (value >= 0 && value < values.length) {
+          return values[value].getValue();
+        }
+      } on Object {
+        // Fall through to the registry converter.
+      }
+    }
+
+    return registry.fromColumn(value, attributeType);
+  }
+
+  /// {@template jetleaf_field_type_conversion_resolve_enum_class}
+  /// Resolves the reflective class for an enum [attributeType].
+  ///
+  /// [Class.forType] is tried first; when it fails, the type's string spelling
+  /// is resolved with [Class.forName].
+  ///
+  /// ### Parameters
+  /// - [attributeType]: the enum type to describe.
+  ///
+  /// ### Returns
+  /// The reflective [Class] whose enum values can be read.
+  /// {@endtemplate}
+  Class<dynamic> _resolveEnumClass(Type attributeType) {
+    try {
+      return Class.forType<dynamic>(attributeType);
+    } on Object {
+      return Class.forName<dynamic>(attributeType.toString());
+    }
+  }
+
+  /// {@template jetleaf_field_type_conversion_temporal_to_column}
+  /// Converts a [DateTime] to its stored form for [temporal].
+  ///
+  /// - [TemporalType.date] keeps only the date and writes it as ISO-8601.
+  /// - [TemporalType.time] normalizes to 1970-01-01 so only the time part is
+  ///   stored.
+  /// - [TemporalType.timestamp] converts to UTC first, so the stored instant
+  ///   is unambiguous.
+  ///
+  /// ### Parameters
+  /// - [value]: the attribute value.
+  /// - [temporal]: the significant portion declared with `@Temporal`.
+  ///
+  /// ### Returns
+  /// The ISO-8601 string for the selected portion.
+  /// {@endtemplate}
+  Object? _temporalToColumn(DateTime value, TemporalType temporal) {
+    switch (temporal) {
+      case TemporalType.date:
+        return DateTime(value.year, value.month, value.day).toIso8601String();
+      case TemporalType.time:
+        final normalized = DateTime(1970, 1, 1, value.hour, value.minute, value.second, value.millisecond, value.microsecond);
+        return normalized.toIso8601String();
+      case TemporalType.timestamp:
+        return value.toUtc().toIso8601String();
+    }
+  }
+
+  /// {@template jetleaf_field_type_conversion_temporal_from_column}
+  /// Parses a stored temporal [value] for [temporal].
+  ///
+  /// Accepts a [DateTime], epoch milliseconds as an [int], or an ISO-8601
+  /// [String]. Unparseable input yields `null`. A timestamp is returned as
+  /// local time, while date and time keep only their significant portion.
+  ///
+  /// ### Parameters
+  /// - [value]: the stored column value.
+  /// - [temporal]: the significant portion declared with `@Temporal`.
+  ///
+  /// ### Returns
+  /// The reconstructed [DateTime], or `null` when the value cannot be parsed.
+  /// {@endtemplate}
+  Object? _temporalFromColumn(Object value, TemporalType temporal) {
+    final parsed = switch (value) {
+      DateTime dateTime => dateTime,
+      int millis => DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true).toLocal(),
+      String text => DateTime.tryParse(text),
+      _ => null,
+    };
+
+    if (parsed == null) return null;
+
+    switch (temporal) {
+      case TemporalType.date:
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      case TemporalType.time:
+        return DateTime(1970, 1, 1, parsed.hour, parsed.minute, parsed.second, parsed.millisecond, parsed.microsecond);
+      case TemporalType.timestamp:
+        return parsed;
+    }
+  }
 }

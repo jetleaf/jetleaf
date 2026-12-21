@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import 'migration_resource_loader.dart';
+import './migration_resource_loader.dart';
 
 /// {@template jetleaf_composite_migration_resource_loader}
 /// [MigrationResourceLoader] that composes several loaders.
@@ -26,16 +26,43 @@ import 'migration_resource_loader.dart';
 /// asset loader serve the same plain path.
 /// {@endtemplate}
 final class CompositeMigrationResourceLoader implements MigrationResourceLoader {
+  /// {@template jetleaf_composite_migration_resource_loader_class}
   /// Reflective [Class] handle for [CompositeMigrationResourceLoader].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
+  /// type with the package that owns it, so the pod registry and
+  /// `Class<T>()` comparisons can identify this loader without
+  /// `dart:mirrors`.
+  ///
+  /// ### See Also
+  /// - [MigrationResourceLoader]
+  /// {@endtemplate}
   static final Class<CompositeMigrationResourceLoader> CLASS =
       Class<CompositeMigrationResourceLoader>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_composite_migration_resource_loader_loaders}
+  /// The delegate loaders, kept in the order given to the constructor.
+  ///
+  /// Each operation consults them in order: [supports] and [exists] succeed
+  /// when any delegate does, [list] merges every supporting delegate, reads
+  /// fall through on failure, and [write] uses the first supporting delegate.
+  /// The list is held by reference, not copied, so mutating it changes the
+  /// composite.
+  /// {@endtemplate}
   final List<MigrationResourceLoader> _loaders;
 
   /// {@macro jetleaf_composite_migration_resource_loader}
   const CompositeMigrationResourceLoader(this._loaders);
 
-  /// Returns the delegates.
+  /// {@template jetleaf_composite_migration_resource_loader_get_loaders}
+  /// Returns the delegate loaders backing this composite.
+  ///
+  /// The returned list is the same instance passed to the constructor, not a
+  /// copy, so callers can inspect the composition and see later mutations.
+  ///
+  /// ### Returns
+  /// The delegate loaders in their configured order.
+  /// {@endtemplate}
   List<MigrationResourceLoader> getLoaders() => _loaders;
 
   @override

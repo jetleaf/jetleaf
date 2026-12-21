@@ -1,7 +1,7 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../core/authentication.dart';
-import 'session_authentication_strategy.dart';
+import './session_authentication_strategy.dart';
 
 /// {@template change_session_id_authentication_strategy}
 /// A [SessionAuthenticationStrategy] that protects against session fixation by

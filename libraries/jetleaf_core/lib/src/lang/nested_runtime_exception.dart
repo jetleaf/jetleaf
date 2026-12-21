@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'exceptions.dart';
+import './exceptions.dart';
 
-import 'meta/class/class.dart';
-import 'utils/nested_exception_utils.dart';
+import './meta/class/class.dart';
+import './utils/nested_exception_utils.dart';
 
 /// {@template nested_runtime_exception}
 /// Abstract base class for runtime exceptions that can wrap other exceptions.

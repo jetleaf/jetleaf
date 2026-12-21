@@ -1,7 +1,7 @@
 import 'dart:io' as io;
 
 import '../../exceptions.dart';
-import 'output_stream.dart';
+import './output_stream.dart';
 
 /// {@template network_output_stream}
 /// An [OutputStream] implementation that writes bytes to a Dart `HttpClientRequest`.

@@ -67,11 +67,11 @@
 /// © 2025 Hapnium & Jetleaf Contributors
 library;
 
-export 'src/annotations.dart';
-export 'src/abstract_executable_validator.dart';
-export 'src/base.dart';
-export 'src/base_impl.dart';
-export 'src/constraint_validators.dart';
-export 'src/exceptions.dart';
-export 'src/validation_auto_configuration.dart';
-export 'src/validation_factory.dart';
+export './src/annotations.dart';
+export './src/abstract_executable_validator.dart';
+export './src/base.dart';
+export './src/base_impl.dart';
+export './src/constraint_validators.dart';
+export './src/exceptions.dart';
+export './src/validation_auto_configuration.dart';
+export './src/validation_factory.dart';

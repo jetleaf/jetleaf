@@ -33,9 +33,9 @@ import '../../mapping/type_converter_registry.dart';
 import '../../repository/executor/default_repository_executor.dart';
 import '../../repository/executor/repository_executor.dart';
 import '../../repository/factory_support/repository_factory_support.dart';
-import 'repository_context.dart';
-import 'repository_context_dependencies.dart';
-import 'repository_context_participant.dart';
+import './repository_context.dart';
+import './repository_context_dependencies.dart';
+import './repository_context_participant.dart';
 import '../definition/repository_type_resolver.dart';
 
 /// {@template jetleaf_default_repository_context}
@@ -240,6 +240,10 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// delays later participants. The method serves the ready, hot-reload and
   /// destroy phases, receiving a different callback each time.
   ///
+  /// Participants are resolved with `allowEagerInit: true`: their pod
+  /// definitions are registered after the repository context, so they are not
+  /// instantiated yet when this lifecycle callback runs.
+  ///
   /// ### Parameters
   /// - [invoke]: the phase-specific callback to run for each participant.
   ///
@@ -248,9 +252,12 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// participant propagate and stop the remaining ones.
   /// {@endtemplate}
   Future<void> _runParticipants(Future<void> Function(RepositoryContextParticipant participant) invoke) async {
-    final participants = await _dependencies.podsOf<RepositoryContextParticipant>(RepositoryContextParticipant.CLASS);
-    final ordered = participants.values.toList()
-      ..sort((left, right) => left.getOrder().compareTo(right.getOrder()));
+    final participants = await _dependencies.podsOf<RepositoryContextParticipant>(
+      RepositoryContextParticipant.CLASS,
+      allowEagerInit: true,
+    );
+    final ordered = participants.values.toList();
+    OrderComparator.sortList(ordered);
 
     for (final participant in ordered) {
       await invoke(participant);
@@ -346,7 +353,10 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
       DefaultEntityMetadataRegistry.getSharedInstance,
     );
 
-    final configurers = await dependencies.podsOf<DataConfigurer>(DataConfigurer.CLASS);
+    final configurers = await dependencies.podsOf<DataConfigurer>(
+      DataConfigurer.CLASS,
+      allowEagerInit: true,
+    );
     for (final configurer in configurers.values) {
       configurer.configureDialects(configurableDialectRegistry);
       configurer.configureTypeConverters(converterRegistry);
@@ -390,12 +400,15 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
 
     final dialect = await dependencies.resolveNullable<DatabaseDialect>(DatabaseDialect.CLASS);
     final auditorAware = await dependencies.resolveNullable<AuditorAware>(AuditorAware.CLASS);
+    final context = _applicationContext;
+    final eventBus = context is ConfigurableApplicationContext ? context.getApplicationEventBus() : null;
 
     return RepositoryFactorySupport(
       client: client,
       pool: pool,
       dialect: dialect,
       auditorAware: auditorAware,
+      eventBus: eventBus,
     );
   }
 
@@ -448,7 +461,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
         addDefinition(buildDefinition(method, target));
 
         if (_logger.getIsTraceEnabled()) {
-          _logger.trace("Added RepositoryDefinition for ${method.getName()} in ${cls.getQualifiedName()}");
+          _logger.trace("Added RepositoryMethodDefinition for ${method.getName()} in ${cls.getQualifiedName()}");
         }
       }
     }

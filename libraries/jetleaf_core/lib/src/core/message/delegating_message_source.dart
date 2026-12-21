@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../exceptions.dart';
-import 'configurable_message_source.dart';
-import 'message_source.dart';
+import './configurable_message_source.dart';
+import './message_source.dart';
 
 /// A [MessageSource] implementation that delegates message resolution
 /// to one or more underlying [MessageSource]s.

@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
-import 'configuration_property_source.dart';
+import './configuration_property_source.dart';
 
 /// {@template value_class}
 /// A generic configuration property accessor for environment variables.

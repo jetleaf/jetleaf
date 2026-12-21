@@ -21,8 +21,11 @@ import '../../../driver/pool/connection_factory.dart';
 import '../../../driver/client/database_client.dart';
 import '../../../exception/migration_exception.dart';
 import '../../../mapping/default_entity_metadata_registry.dart';
+import '../../../mapping/column_metadata.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
+import '../../../mapping/naming_strategies.dart';
+import '../../../mapping/relationship_metadata.dart';
 
 /// {@template jetleaf_ddl_auto_mode}
 /// Controls how the schema layer synchronizes `@Entity` models with the
@@ -620,6 +623,226 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   @override
   DdlAutoMode getMode() => _mode;
 
+  /// {@template jetleaf_auto_schema_synchronizer_collection_table}
+  /// Resolves the physical table and columns of an element collection.
+  ///
+  /// Defaults mirror the mapping conventions: the table is
+  /// `<owner table>_<property>`, the join column is
+  /// `<owner table>_<owner id>`, and the value column is the property name.
+  ///
+  /// ### Parameters
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the element-collection relationship.
+  ///
+  /// ### Returns
+  /// A record with the table name, join column and value column.
+  /// {@endtemplate}
+  ({String table, String joinColumn, String valueColumn}) _collectionTableFor(
+    EntityMetadata<dynamic> owner,
+    RelationshipMetadata relationship,
+  ) {
+    final ownerTable = owner.getTableName();
+    final ownerId = owner.getIdColumn()?.getName() ?? 'id';
+    return (
+      table: relationship.resolveCollectionTable(ownerTable),
+      joinColumn: relationship.resolveJoinColumn(ownerTable, ownerId),
+      valueColumn: relationship.resolveValueColumn(),
+    );
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_create_collection_table}
+  /// Renders the `CREATE TABLE` statement for an element-collection table.
+  ///
+  /// The join column takes the owner id column type and the value column the
+  /// element type. Both are `NOT NULL`. No primary key is declared because an
+  /// ordered `List` element collection may legitimately contain duplicates.
+  ///
+  /// ### Parameters
+  /// - [dialect]: the SQL dialect rendering names and types.
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the element-collection relationship.
+  ///
+  /// ### Returns
+  /// The DDL statement, or `null` when the owner has no id column.
+  /// {@endtemplate}
+  String? _createCollectionTableSql(
+    SqlDialect dialect,
+    EntityMetadata<dynamic> owner,
+    RelationshipMetadata relationship,
+  ) {
+    final ownerId = owner.getIdColumn();
+    if (ownerId == null) return null;
+
+    final names = _collectionTableFor(owner, relationship);
+    final ownerType = dialect.getTypeMapper().getColumnType(ownerId);
+    final valueType = dialect.getTypeMapper().getColumnType(
+      ColumnMetadata(
+        name: names.valueColumn,
+        property: relationship.getProperty(),
+        fieldType: relationship.getTargetEntity(),
+      ),
+    );
+
+    final keyType = relationship.isMapCollection()
+        ? dialect.getTypeMapper().getColumnType(
+            ColumnMetadata(
+              name: relationship.resolveMapKeyColumn(),
+              property: relationship.getProperty(),
+              fieldType: relationship.getMapKeyType()!,
+            ),
+          )
+        : null;
+
+    final keyColumn = keyType == null
+        ? ''
+        : '${dialect.escapeIdentifier(relationship.resolveMapKeyColumn())} $keyType NOT NULL, ';
+
+    return 'CREATE TABLE IF NOT EXISTS ${dialect.escapeIdentifier(names.table)} ('
+      '${dialect.escapeIdentifier(names.joinColumn)} $ownerType NOT NULL, '
+      '$keyColumn'
+      '${dialect.escapeIdentifier(names.valueColumn)} $valueType NOT NULL)';
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_drop_collection_table}
+  /// Renders `DROP TABLE IF EXISTS` for an element-collection table.
+  ///
+  /// ### Parameters
+  /// - [dialect]: the SQL dialect rendering identifiers.
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the element-collection relationship.
+  ///
+  /// ### Returns
+  /// The DDL statement.
+  /// {@endtemplate}
+  String _dropCollectionTableSql(
+    SqlDialect dialect,
+    EntityMetadata<dynamic> owner,
+    RelationshipMetadata relationship,
+  ) {
+    final names = _collectionTableFor(owner, relationship);
+    return 'DROP TABLE IF EXISTS ${dialect.escapeIdentifier(names.table)}';
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_join_table}
+  /// Resolves the join table and columns of an owning many-to-many.
+  ///
+  /// Defaults mirror the fetching conventions:
+  /// `<owner table>_<target table>` for the table,
+  /// `<owner table>_<owner id>` for the owner column and
+  /// `<target table>_<target id>` for the target column.
+  ///
+  /// ### Parameters
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the many-to-many relationship.
+  ///
+  /// ### Returns
+  /// The resolved names and id columns, or `null` when either side has no id.
+  /// {@endtemplate}
+  ({String table, String ownerColumn, String targetColumn, ColumnMetadata ownerId, ColumnMetadata targetId})?
+      _joinTableFor(EntityMetadata<dynamic> owner, RelationshipMetadata relationship) {
+    final ownerId = owner.getIdColumn();
+    final target = _metadataRegistry.getForType(relationship.getTargetEntity());
+    final targetId = target.getIdColumn();
+    if (ownerId == null || targetId == null) return null;
+
+    return (
+      table: relationship.getJoinTable() ?? '${SnakeCaseNamingStrategy.toSnakeCase(owner.getTableName())}_${SnakeCaseNamingStrategy.toSnakeCase(target.getTableName())}',
+      ownerColumn: relationship.getJoinColumn() ?? '${owner.getTableName()}_${ownerId.getName()}',
+      targetColumn: relationship.getInverseJoinColumn() ?? '${target.getTableName()}_${targetId.getName()}',
+      ownerId: ownerId,
+      targetId: targetId,
+    );
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_create_join_table}
+  /// Renders the `CREATE TABLE` statement for a many-to-many join table.
+  ///
+  /// Both columns are `NOT NULL` and typed from their entity id columns. No
+  /// primary key is declared so a duplicated link is tolerated rather than
+  /// failing the whole write.
+  ///
+  /// ### Parameters
+  /// - [dialect]: the SQL dialect rendering names and types.
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the many-to-many relationship.
+  ///
+  /// ### Returns
+  /// The DDL statement, or `null` when the join table cannot be resolved.
+  /// {@endtemplate}
+  String? _createJoinTableSql(
+    SqlDialect dialect,
+    EntityMetadata<dynamic> owner,
+    RelationshipMetadata relationship,
+  ) {
+    final join = _joinTableFor(owner, relationship);
+    if (join == null) return null;
+
+    final ownerType = dialect.getTypeMapper().getColumnType(join.ownerId);
+    final targetType = dialect.getTypeMapper().getColumnType(join.targetId);
+
+    return 'CREATE TABLE IF NOT EXISTS ${dialect.escapeIdentifier(join.table)} ('
+      '${dialect.escapeIdentifier(join.ownerColumn)} $ownerType NOT NULL, '
+      '${dialect.escapeIdentifier(join.targetColumn)} $targetType NOT NULL)';
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_drop_join_table}
+  /// Renders `DROP TABLE IF EXISTS` for a many-to-many join table.
+  ///
+  /// ### Parameters
+  /// - [dialect]: the SQL dialect rendering identifiers.
+  /// - [owner]: metadata of the owning entity.
+  /// - [relationship]: the many-to-many relationship.
+  ///
+  /// ### Returns
+  /// The DDL statement.
+  /// {@endtemplate}
+  String _dropJoinTableSql(
+    SqlDialect dialect,
+    EntityMetadata<dynamic> owner,
+    RelationshipMetadata relationship,
+  ) {
+    final join = _joinTableFor(owner, relationship);
+    final target = _metadataRegistry.getForType(relationship.getTargetEntity());
+    final table = join?.table ??
+      relationship.getJoinTable() ??
+      '${SnakeCaseNamingStrategy.toSnakeCase(owner.getTableName())}_${SnakeCaseNamingStrategy.toSnakeCase(target.getTableName())}';
+    return 'DROP TABLE IF EXISTS ${dialect.escapeIdentifier(table)}';
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_relationship_columns}
+  /// Materializes the foreign-key columns of owning to-one associations as
+  /// ordinary [ColumnMetadata].
+  ///
+  /// Update and validate modes work column by column, so they need the same
+  /// name and type the DDL create path renders. Each entry uses the target
+  /// entity's id column type and the relationship's optional flag for
+  /// nullability. Entries whose name duplicates an explicitly mapped column,
+  /// or whose target has no id column, are skipped.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity whose associations are resolved.
+  ///
+  /// ### Returns
+  /// A lazy sequence of synthetic column descriptors, possibly empty.
+  /// {@endtemplate}
+  Iterable<ColumnMetadata> _relationshipColumns(EntityMetadata<dynamic> metadata) sync* {
+    for (final relationshipColumn in metadata.getRelationshipColumns()) {
+      final target = _metadataRegistry.getForType(relationshipColumn.getTargetEntity());
+      final targetId = target.getIdColumn();
+      if (targetId == null) continue;
+
+      final name = relationshipColumn.resolveName(targetId.getName());
+      if (metadata.getColumnByName(name) != null) continue;
+
+      yield ColumnMetadata(
+        name: name,
+        property: relationshipColumn.getProperty(),
+        fieldType: targetId.getFieldType(),
+        nullable: relationshipColumn.isNullable(),
+      );
+    }
+  }
+
   @override
   Future<SchemaSynchronizationResult> synchronize(Iterable<Type> entityTypes) async {
     if (_mode == DdlAutoMode.none) {
@@ -666,7 +889,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
             if (existingColumns.isEmpty) {
               await _createTableAndIndexes(client, dialect, metadata, tablesCreated, indexesCreated, statements);
             } else {
-              for (final column in metadata.getColumns()) {
+              for (final column in [...metadata.getColumns(), ..._relationshipColumns(metadata)]) {
                 if (!existingColumns.contains(column.getName().toLowerCase())) {
                   final alterSql = dialect.buildAddColumnQuery(metadata, column);
                   await client.execute(alterSql);
@@ -703,7 +926,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
             if (existingColumns.isEmpty) {
               throw MigrationException('Schema validation failed: table "$tableName" does not exist');
             }
-            for (final column in metadata.getColumns()) {
+            for (final column in [...metadata.getColumns(), ..._relationshipColumns(metadata)]) {
               if (!existingColumns.contains(column.getName().toLowerCase())) {
                 throw MigrationException(
                   'Schema validation failed: column "${column.getName()}" missing on table "$tableName"',
@@ -719,6 +942,45 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
                 );
               }
             }
+        }
+
+        if (_mode == DdlAutoMode.update || _mode == DdlAutoMode.create || _mode == DdlAutoMode.createDrop) {
+          for (final relationship in metadata.getRelationships()) {
+            if (!relationship.isElementCollection()) continue;
+
+            if (_mode == DdlAutoMode.create || _mode == DdlAutoMode.createDrop) {
+              final dropSql = _dropCollectionTableSql(dialect, metadata, relationship);
+              await client.execute(dropSql);
+              statements.add(dropSql);
+            }
+
+            final createSql = _createCollectionTableSql(dialect, metadata, relationship);
+            if (createSql == null) continue;
+
+            await client.execute(createSql);
+            statements.add(createSql);
+            tablesCreated.add(_collectionTableFor(metadata, relationship).table);
+          }
+
+          for (final relationship in metadata.getRelationships()) {
+            if (relationship.isElementCollection() || relationship.getType() != RelationshipType.manyToMany || relationship.getMappedBy() != null) {
+              continue;
+            }
+
+            if (_mode == DdlAutoMode.create || _mode == DdlAutoMode.createDrop) {
+              final dropSql = _dropJoinTableSql(dialect, metadata, relationship);
+              await client.execute(dropSql);
+              statements.add(dropSql);
+            }
+
+            final createSql = _createJoinTableSql(dialect, metadata, relationship);
+            if (createSql == null) continue;
+
+            await client.execute(createSql);
+            statements.add(createSql);
+            final join = _joinTableFor(metadata, relationship);
+            if (join != null) tablesCreated.add(join.table);
+          }
         }
       }
 
@@ -747,6 +1009,13 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     await _withClient((client) async {
       for (final entityType in types.reversed) {
         final metadata = _metadataRegistry.getForType(entityType);
+        for (final relationship in metadata.getRelationships()) {
+          if (relationship.isElementCollection()) {
+            await client.execute(_dropCollectionTableSql(dialect, metadata, relationship));
+          } else if (relationship.getType() == RelationshipType.manyToMany && relationship.getMappedBy() == null) {
+            await client.execute(_dropJoinTableSql(dialect, metadata, relationship));
+          }
+        }
         await client.execute(dialect.buildDropTableQuery(metadata));
       }
     });
@@ -837,6 +1106,22 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     }
   }
 
+  /// {@template jetleaf_auto_schema_synchronizer_inspect_existing_indexes}
+  /// Returns the lowercase names of the indexes that already exist for
+  /// [metadata]'s table.
+  ///
+  /// Runs [SqlDialect.buildInspectIndexesQuery] through [client] and reads
+  /// `index_name`, `INDEX_NAME` or `name` from every returned row, lowercasing
+  /// each name so comparisons with metadata index names are case-insensitive.
+  /// [DdlAutoMode.update] uses it to create only the indexes an entity
+  /// declares but the table lacks.
+  ///
+  /// ### Returns
+  /// The existing index names in lowercase, or an empty set when the table does
+  /// not exist or the query fails. Failures are swallowed, so an empty set does
+  /// not distinguish the two; a create attempt follows either way and relies on
+  /// the dialect's error handling.
+  /// {@endtemplate}
   Future<Set<String>> _inspectExistingIndexes(
     DatabaseClient client,
     SqlDialect dialect,

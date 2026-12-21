@@ -1,3 +1,9 @@
+## [2.1.4]
+
+### Changed
+
+- **Dependency alignment**: released alongside `jetleaf_core 2.2.0`, `jetleaf_tools 1.3.0` and the new `jetleaf_plugin` SPI library. No framework API changes.
+
 ## [2.1.3]
 
 ### Changed

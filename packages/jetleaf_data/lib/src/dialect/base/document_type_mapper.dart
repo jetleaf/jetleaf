@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/column_metadata.dart';
 import '../../mapping/type_converter_registry.dart';
-import 'type_mapper.dart';
+import './type_mapper.dart';
 
 /// {@template jetleaf_document_type_mapper}
 /// Abstract base class mapping Dart entity attribute values to and from

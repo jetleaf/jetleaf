@@ -12,7 +12,7 @@ import '../manager/cache_manager.dart';
 import '../resolver/cache_resolver.dart';
 import '../storage/cache.dart';
 import '../storage/cache_storage.dart';
-import 'cache_operation_context.dart';
+import './cache_operation_context.dart';
 
 /// {@template cache_default_cache_operation_context}
 /// The default implementation of [CacheOperationContext], providing a

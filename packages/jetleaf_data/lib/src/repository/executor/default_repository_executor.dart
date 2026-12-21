@@ -74,13 +74,16 @@ import '../../paging/sort.dart';
 ///   engine.
 /// {@endtemplate}
 class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
+  /// {@template jetleaf_default_repository_executor_class}
   /// Reflective class descriptor for [DefaultRepositoryExecutor].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultRepositoryExecutor> CLASS = Class<DefaultRepositoryExecutor>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_default_repository_executor_factory}
   /// The factory that supplies entity metadata, simple repositories, the
   /// database client and the dialect for every operation.
   ///
@@ -95,23 +98,29 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   ///
   /// It is also part of the executor's equality: two executors are equal when
   /// they wrap the same factory.
+  /// {@endtemplate}
   final RepositoryFactorySupport _factory;
 
+  /// {@template jetleaf_default_repository_executor_constructor}
   /// Creates an executor backed by [factory].
   ///
   /// ### Parameters
   /// - [factory]: supplies entity metadata, simple repositories, the client and
   ///   the dialect for every operation.
+  /// {@endtemplate}
   const DefaultRepositoryExecutor(this._factory);
 
+  /// {@template jetleaf_default_repository_executor_get_factory}
   /// Returns the backing [RepositoryFactorySupport].
   ///
   /// Use it to reach the configured [DatabaseClient], [DatabaseDialect],
   /// [EntityMetadataRegistry] or [TypeConverterRegistry] from code that already
   /// holds the executor, for example a custom [RepositoryExecutor] subclass or
   /// a test.
+  /// {@endtemplate}
   RepositoryFactorySupport getFactory() => _factory;
 
+  /// {@template jetleaf_default_repository_executor_repo_for}
   /// Returns the [SimpleJetleafRepository] that performs operations for
   /// [repository].
   ///
@@ -123,6 +132,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// - Otherwise it reads the entity type from the repository and calls
   ///   `createForType`, casting the result. Use this when only the runtime
   ///   repository knows its entity type.
+  /// {@endtemplate}
   SimpleJetleafRepository<T, ID> _repoFor<T, ID>(Repository<T, ID> repository) {
     if (T != dynamic && T != Object) {
       return _factory.createSimple<T, ID>();
@@ -131,18 +141,6 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return _factory.createForType(entityType) as SimpleJetleafRepository<T, ID>;
   }
 
-  /// Executes a single-value query and enforces the result cardinality.
-  ///
-  /// The active invocation is read from [ZoneRepositoryInvocationHolder] and
-  /// dispatched to the derived/declared query engine. When the engine yields
-  /// an `Iterable`, the first element is the single result.
-  ///
-  /// A `null` result is returned for nullable types, `dynamic`, `void`,
-  /// `Never` and `Null`. For every other type it throws
-  /// [EmptyResultDataAccessException]: the declared return type requires a
-  /// value, and silently returning `null` would surface later as a cast error
-  /// in generated or hand-written code. Returning more than one row is already
-  /// rejected by the query engine.
   @override
   Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async {
     final invocation = ZoneRepositoryInvocationHolder.getCurrent();
@@ -161,10 +159,12 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return value as T?;
   }
 
+  /// {@template jetleaf_default_repository_executor_requires_value}
   /// Whether a `null` result for [T] is an error rather than a valid value.
   ///
   /// Nullable types, `dynamic`, `void`, `Never` and `Null` can legitimately
   /// receive `null`; every other type represents a required value.
+  /// {@endtemplate}
   bool _requiresValue<T>() {
     final name = T.toString();
     if (name == 'dynamic' || name == 'void' || name == 'Never' || name == 'Null') {
@@ -190,6 +190,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return <T>[result as T];
   }
 
+  /// {@template jetleaf_default_repository_executor_dispatch_invocation}
   /// Builds a proxy for [invocation] and runs the derived or declared query.
   ///
   /// ### Parameters
@@ -217,6 +218,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// Whatever the proxy returns: an entity, a list, a count, `null`, and so
   /// on. Exceptions from query derivation, conversion or the database
   /// propagate to the caller.
+  /// {@endtemplate}
   Future<dynamic> _dispatchInvocation(MethodInvocation<dynamic> invocation, Repository<dynamic, dynamic>? repository) async {
     final target = repository ?? invocation.getTarget();
     final method = invocation.getMethod();

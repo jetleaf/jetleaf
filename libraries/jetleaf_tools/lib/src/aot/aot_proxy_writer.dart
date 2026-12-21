@@ -20,12 +20,12 @@ import 'package:path/path.dart' as p;
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'aot_sub_registrar_writer.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// Stereotype annotation names (simple identifiers) that qualify a class for
 /// proxy generation. Matching is by the simple identifier of the annotation —
 /// class-level Jetleaf stereotypes and common alternatives.
-const Set<String> proxyStereotypeNames = {
+const Set<String> _proxyStereotypeNames = {
   'Service',
   'Repository',
   'Component',
@@ -222,7 +222,7 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
     for (final annotation in declaration.metadata) {
       final name = annotation.name;
       final simple = name is ast.PrefixedIdentifier ? name.identifier.name : name.toSource();
-      if (proxyStereotypeNames.contains(simple)) {
+      if (_proxyStereotypeNames.contains(simple)) {
         return true;
       }
     }
@@ -434,20 +434,20 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
     buffer.writeln('  /// {@macro ${proxyName.toLowerCase()}_delegate}');
     buffer.writeln('  final $aliasedClass delegate;');
     buffer.writeln();
-    buffer.writeln('  /// Runtime [Class] handle for the proxied type.');
-    buffer.writeln('  ///');
-    buffer.writeln('  /// Stored eagerly because [toClass] and [getRealClass] are both');
-    buffer.writeln('  /// expected to be called by the interception pipeline at dispatch time.');
-    buffer.writeln('  late final Class<$aliasedClass> _class = Class.fromQualifiedName(\'$classUri.$className\');');
-    buffer.writeln();
-    buffer.writeln('  /// Creates a new proxy wrapping the provided [delegate].');
-    buffer.writeln('  $proxyName(this.delegate);');
-    buffer.writeln();
     buffer.writeln('  /// Returns the Jetleaf runtime [Class] for the underlying type.');
     buffer.writeln('  ///');
     buffer.writeln('  /// Useful for diagnostics and for frameworks that inspect the proxied');
     buffer.writeln('  /// Pod, e.g. to print the fully-qualified type in error messages.');
     buffer.writeln('  static Class<$aliasedClass> ${CONST_GetRealClass()}() => Class.fromQualifiedName(\'$classUri.$className\');');
+    buffer.writeln();
+    buffer.writeln('  /// Runtime [Class] handle for the proxied type.');
+    buffer.writeln('  ///');
+    buffer.writeln('  /// Stored eagerly because [toClass] and [getRealClass] are both');
+    buffer.writeln('  /// expected to be called by the interception pipeline at dispatch time.');
+    buffer.writeln('  late final Class<$aliasedClass> _class = ${CONST_GetRealClass()}();');
+    buffer.writeln();
+    buffer.writeln('  /// Creates a new proxy wrapping the provided [delegate].');
+    buffer.writeln('  $proxyName(this.delegate);');
     buffer.writeln();
 
     final body = declaration.body;

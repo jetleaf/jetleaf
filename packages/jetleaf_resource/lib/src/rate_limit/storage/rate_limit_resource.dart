@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'rate_limit_entry.dart';
+import './rate_limit_entry.dart';
 
 /// {@template rate_limit_resource}
 /// A thread-safe in-memory resource for storing rate limit entries.

@@ -15,6 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/relationships.dart';
+import './naming_strategies.dart';
 
 /// {@template jetleaf_data_relationship_type}
 /// Classifies the **cardinality** of an association between two persistent
@@ -201,6 +202,55 @@ final class RelationshipMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   final bool _optional;
 
+  /// {@template jetleaf_data_relationship_metadata_field_is_element_collection}
+  /// Whether the association was declared with `@ElementCollection`.
+  ///
+  /// Element collections have no target entity identity: their values live in
+  /// a child table (or document key) keyed by the owning id. Read through
+  /// [isElementCollection].
+  /// {@endtemplate}
+  final bool _isElementCollection;
+
+  /// {@template jetleaf_data_relationship_metadata_field_collection_table}
+  /// Child table or collection name declared by `@CollectionTable`.
+  ///
+  /// `null` when the field is not an element collection or the annotation left
+  /// the name to be derived. Read through [getCollectionTable].
+  /// {@endtemplate}
+  final String? _collectionTable;
+
+  /// {@template jetleaf_data_relationship_metadata_field_value_column}
+  /// Value column of an element-collection table.
+  ///
+  /// Set from `@CollectionTable.valueColumn`; `null` lets the write path derive
+  /// a default. Read through [getValueColumn].
+  /// {@endtemplate}
+  final String? _valueColumn;
+
+  /// {@template jetleaf_data_relationship_metadata_field_mapped_collection}
+  /// Storage key declared by `@MappedCollection`, or `null`.
+  ///
+  /// Read through [getMappedCollection].
+  /// {@endtemplate}
+  final String? _mappedCollection;
+  /// {@template jetleaf_data_relationship_metadata_field_map_key_type}
+  /// Key type of a `Map` element collection, or `null` for non-map fields.
+  ///
+  /// [RelationshipMetadata.getTargetEntity] holds the map's value type in that
+  /// case. Read through [getMapKeyType].
+  /// {@endtemplate}
+  final Type? _mapKeyType;
+  
+  /// {@template jetleaf_data_relationship_metadata_field_orphan_removal}
+  /// Whether elements removed from a to-many collection are deleted.
+  ///
+  /// Set from the annotation's `orphanRemoval`; `false` on associations that
+  /// do not declare it. When `true`, the persistence context schedules a
+  /// removed element for deletion instead of only unlinking its foreign key.
+  /// Read through [isOrphanRemoval].
+  /// {@endtemplate}
+  final bool _orphanRemoval;
+
   /// {@template jetleaf_data_relationship_metadata_constructor}
   /// Creates an immutable relationship descriptor.
   ///
@@ -224,6 +274,12 @@ final class RelationshipMetadata with EqualsAndHashCode {
   /// | `cascade` | `const []` | Cascade operations. |
   /// | `fetch` | `FetchType.lazy` | Fetch strategy. |
   /// | `optional` | `true` | Whether the association may be absent. |
+  /// | `isElementCollection` | `false` | Whether the association is an element collection. |
+  /// | `collectionTable` | `null` | Child table or collection name for element collections. |
+  /// | `valueColumn` | `null` | Value column of an element-collection table. |
+  /// | `mappedCollection` | `null` | Storage key declared by `@MappedCollection`. |
+  /// | `mapKeyType` | `null` | Key type when the element collection is a `Map`. |
+  /// | `orphanRemoval` | `false` | Whether removed collection elements are deleted. |
   ///
   /// ### Example
   /// ```dart
@@ -249,6 +305,12 @@ final class RelationshipMetadata with EqualsAndHashCode {
     List<CascadeType> cascade = const [],
     FetchType fetch = FetchType.lazy,
     bool optional = true,
+    bool isElementCollection = false,
+    String? collectionTable,
+    String? valueColumn,
+    String? mappedCollection,
+    Type? mapKeyType,
+    bool orphanRemoval = false,
   })  : _property = property,
         _fieldType = fieldType,
         _type = type,
@@ -260,7 +322,13 @@ final class RelationshipMetadata with EqualsAndHashCode {
         _inverseJoinColumn = inverseJoinColumn,
         _cascade = cascade,
         _fetch = fetch,
-        _optional = optional;
+        _optional = optional,
+        _isElementCollection = isElementCollection,
+        _collectionTable = collectionTable,
+        _valueColumn = valueColumn,
+        _mappedCollection = mappedCollection,
+        _mapKeyType = mapKeyType,
+        _orphanRemoval = orphanRemoval;
 
   /// {@template jetleaf_data_relationship_metadata_get_property}
   /// Returns the Dart field name of the association.
@@ -373,6 +441,101 @@ final class RelationshipMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   bool isOptional() => _optional;
 
+  /// {@template jetleaf_data_relationship_metadata_is_element_collection}
+  /// Whether the association is an `@ElementCollection`.
+  ///
+  /// ### Returns
+  /// `true` when the field was mapped from `@ElementCollection`; otherwise
+  /// `false`.
+  /// {@endtemplate}
+  bool isElementCollection() => _isElementCollection;
+
+  /// {@template jetleaf_data_relationship_metadata_get_collection_table}
+  /// Returns the child table or collection name for an element collection.
+  ///
+  /// ### Returns
+  /// The `@CollectionTable(name: ...)` value, or `null`.
+  /// {@endtemplate}
+  String? getCollectionTable() => _collectionTable;
+
+  /// {@template jetleaf_data_relationship_metadata_get_value_column}
+  /// Returns the value column of an element-collection table.
+  ///
+  /// ### Returns
+  /// The `@CollectionTable(valueColumn: ...)` value, or `null` when it was not
+  /// declared and the write path should derive one.
+  /// {@endtemplate}
+  String? getValueColumn() => _valueColumn;
+
+  /// {@template jetleaf_data_relationship_metadata_resolve_collection_table}
+  /// Resolves the element-collection table name.
+  ///
+  /// Uses the declared `@CollectionTable.name`, otherwise
+  /// `<owner table>_<snake property>`.
+  ///
+  /// ### Parameters
+  /// - [ownerTable]: physical table of the owning entity.
+  /// {@endtemplate}
+  String resolveCollectionTable(String ownerTable) =>
+      _collectionTable ?? '${ownerTable}_${SnakeCaseNamingStrategy.toSnakeCase(_property)}';
+
+  /// {@template jetleaf_data_relationship_metadata_resolve_join_column}
+  /// Resolves the owner foreign-key column of an element-collection table.
+  ///
+  /// Uses the declared `@CollectionTable.joinColumn`, otherwise
+  /// `<owner table>_<owner id column>`.
+  ///
+  /// ### Parameters
+  /// - [ownerTable]: physical table of the owning entity.
+  /// - [ownerIdColumn]: physical id column of the owning entity.
+  /// {@endtemplate}
+  String resolveJoinColumn(String ownerTable, String ownerIdColumn) =>
+      _joinColumn ?? '${ownerTable}_$ownerIdColumn';
+
+  /// {@template jetleaf_data_relationship_metadata_resolve_value_column}
+  /// Resolves the value column of an element-collection table.
+  ///
+  /// Uses the declared `@CollectionTable.valueColumn`, otherwise the snake-cased
+  /// property name.
+  /// {@endtemplate}
+  String resolveValueColumn() => _valueColumn ?? SnakeCaseNamingStrategy.toSnakeCase(_property);
+
+  /// {@template jetleaf_data_relationship_metadata_resolve_map_key_column}
+  /// Resolves the key column of a `Map` element-collection table.
+  ///
+  /// Uses the declared `@MappedCollection(name: ...)`, otherwise `key`.
+  /// {@endtemplate}
+  String resolveMapKeyColumn() => _mappedCollection ?? 'key';
+
+  /// {@template jetleaf_data_relationship_metadata_get_mapped_collection}
+  /// Returns the storage key declared by `@MappedCollection`, or `null`.
+  /// {@endtemplate}
+  String? getMappedCollection() => _mappedCollection;
+
+  /// {@template jetleaf_data_relationship_metadata_get_map_key_type}
+  /// Returns the key type of a `Map` element collection, or `null`.
+  ///
+  /// ### Returns
+  /// The first generic argument of a `Map<K, V>` field; [getTargetEntity]
+  /// returns the value type for such a field.
+  /// {@endtemplate}
+  Type? getMapKeyType() => _mapKeyType;
+
+  /// {@template jetleaf_data_relationship_metadata_is_map_collection}
+  /// Returns `true` when this element collection maps a `Map` field.
+  /// {@endtemplate}
+  bool isMapCollection() => _mapKeyType != null;
+
+  /// {@template jetleaf_data_relationship_metadata_is_orphan_removal}
+  /// Whether elements removed from a to-many collection are deleted.
+  ///
+  /// ### Returns
+  /// `true` when the association declared `orphanRemoval`, otherwise `false`
+  /// (the default). Only meaningful for to-many associations; the persistence
+  /// context reads it while detecting managed collection changes.
+  /// {@endtemplate}
+  bool isOrphanRemoval() => _orphanRemoval;
+
   /// {@template jetleaf_data_relationship_metadata_has_cascade}
   /// Whether a cascade operation applies to the association.
   ///
@@ -419,5 +582,108 @@ final class RelationshipMetadata with EqualsAndHashCode {
     _cascade,
     _fetch,
     _optional,
+    _isElementCollection,
+    _collectionTable,
+    _valueColumn,
+    _mappedCollection,
+    _mapKeyType,
+    _orphanRemoval,
   ];
+}
+
+/// {@template jetleaf_data_relationship_column_metadata}
+/// Describes the foreign-key column that backs an owning to-one association.
+///
+/// A [RelationshipMetadata] is not a column, but an owning `@OneToOne` or
+/// `@ManyToOne` still stores its target's identifier in the owner's table (or
+/// document). This descriptor names that storage slot so DDL, DML and the
+/// repository write path agree on it:
+/// - the name is the relationship's declared `joinColumn`, or
+///   `<snake_case property>_<target id column>` ([resolveName]);
+/// - the type is the target's id column type, resolved by the consumer through
+///   the entity metadata registry;
+/// - nullability comes from the association's `optional` flag.
+///
+/// Inverse associations (`mappedBy` set), to-many collections and element
+/// collections have no owning foreign-key column and are not represented.
+///
+/// ### See Also
+/// - [RelationshipMetadata]
+/// {@endtemplate}
+final class RelationshipColumnMetadata with EqualsAndHashCode {
+  /// {@template jetleaf_data_relationship_column_metadata_property}
+  /// Dart property of the association field on the owning entity.
+  /// {@endtemplate}
+  final String _property;
+
+  /// {@template jetleaf_data_relationship_column_metadata_target_entity}
+  /// Runtime type of the association target, used to resolve its id column.
+  /// {@endtemplate}
+  final Type _targetEntity;
+
+  /// {@template jetleaf_data_relationship_column_metadata_join_column}
+  /// Explicit `joinColumn` from the relationship annotation, or `null`.
+  /// {@endtemplate}
+  final String? _joinColumn;
+
+  /// {@template jetleaf_data_relationship_column_metadata_nullable}
+  /// Whether the association is optional, and therefore the column nullable.
+  /// {@endtemplate}
+  final bool _nullable;
+
+  /// {@template jetleaf_data_relationship_column_metadata_constructor}
+  /// Creates a foreign-key column descriptor for an owning to-one
+  /// association.
+  ///
+  /// ### Parameters
+  /// - [property]: the association property name.
+  /// - [targetEntity]: the association target type.
+  /// - [joinColumn]: the explicitly declared column name, if any.
+  /// - [nullable]: whether the association is optional.
+  /// {@endtemplate}
+  const RelationshipColumnMetadata({
+    required String property,
+    required Type targetEntity,
+    String? joinColumn,
+    bool nullable = true,
+  })  : _property = property,
+        _targetEntity = targetEntity,
+        _joinColumn = joinColumn,
+        _nullable = nullable;
+
+  /// {@template jetleaf_data_relationship_column_metadata_get_property}
+  /// Returns the association property this column belongs to.
+  /// {@endtemplate}
+  String getProperty() => _property;
+
+  /// {@template jetleaf_data_relationship_column_metadata_get_target_entity}
+  /// Returns the association target type.
+  /// {@endtemplate}
+  Type getTargetEntity() => _targetEntity;
+
+  /// {@template jetleaf_data_relationship_column_metadata_get_join_column}
+  /// Returns the explicitly declared join column, if any.
+  /// {@endtemplate}
+  String? getJoinColumn() => _joinColumn;
+
+  /// {@template jetleaf_data_relationship_column_metadata_is_nullable}
+  /// Returns whether the association, and therefore the column, is optional.
+  /// {@endtemplate}
+  bool isNullable() => _nullable;
+
+  /// {@template jetleaf_data_relationship_column_metadata_resolve_name}
+  /// Resolves the physical column name.
+  ///
+  /// Uses the declared `joinColumn` when present, otherwise
+  /// `<snake_case property>_<targetIdColumn>`, matching the implicit join
+  /// naming used by the SQL join planner.
+  ///
+  /// ### Parameters
+  /// - [targetIdColumn]: physical name of the target's id column.
+  /// {@endtemplate}
+  String resolveName(String targetIdColumn) =>
+      _joinColumn ?? '${SnakeCaseNamingStrategy.toSnakeCase(_property)}_${targetIdColumn.replaceFirst(RegExp(r'^_+'), '')}';
+
+  @override
+  List<Object?> equalizedProperties() => [_property, _targetEntity, _joinColumn, _nullable];
 }

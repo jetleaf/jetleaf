@@ -40,7 +40,7 @@ import '../xml/parser/string_xml_parser.dart';
 import '../serialization/serialization_context.dart';
 import '../serialization/deserialization_context.dart';
 import '../serialization/serialization_feature.dart';
-import 'abstract_json_object_mapper.dart';
+import './abstract_json_object_mapper.dart';
 
 /// {@template abstract_xml_object_mapper}
 /// Abstract base implementation of [XmlObjectMapper] providing core XML

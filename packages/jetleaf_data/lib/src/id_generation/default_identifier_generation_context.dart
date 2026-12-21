@@ -18,7 +18,7 @@ import '../dialect/base/database_dialect.dart';
 import '../driver/client/database_client.dart';
 import '../mapping/column_metadata.dart';
 import '../mapping/entity_metadata.dart';
-import 'identifier_generator.dart';
+import './identifier_generator.dart';
 
 /// {@template jetleaf_default_identifier_generation_context}
 /// Default [IdentifierGenerationContext] created by the repository runtime.

@@ -13,6 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_core/context.dart';
 
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/registry/default_dialect_registry.dart';
@@ -31,9 +32,11 @@ import '../../mapping/type_converter_registry.dart';
 import '../proxyable/proxyable_repository.dart';
 import '../core/simple_jetleaf_repository.dart';
 import '../query_lookup_strategy.dart';
+import '../../driver/pool/connection_factory.dart';
 
-part '_pool_leasing_client.dart';
+part 'pool_leasing_client.dart';
 
+/// {@template jetleaf_repository_creator}
 /// Creates the base [SimpleJetleafRepository] used by the factory.
 ///
 /// Supply one through `RepositoryFactorySupport.baseImplementation` to swap
@@ -41,6 +44,7 @@ part '_pool_leasing_client.dart';
 /// receives the resolved entity metadata, the effective [DatabaseClient], the
 /// [DatabaseDialect] and the [TypeConverterRegistry], and must return a
 /// repository for the requested entity and identifier types.
+/// {@endtemplate}
 typedef RepositoryCreator = SimpleJetleafRepository<dynamic, Object?> Function(
   EntityMetadata<dynamic> metadata,
   DatabaseClient client,
@@ -97,81 +101,110 @@ typedef RepositoryCreator = SimpleJetleafRepository<dynamic, Object?> Function(
 /// ### See Also
 /// - [SimpleJetleafRepository], the default repository implementation.
 /// - [ProxyableRepository], used for derived queries.
-/// - [_PoolLeasingClient], the pool-backed client.
+/// - [PoolLeasingDatabaseClient], the pool-backed client.
 /// {@endtemplate}
 final class RepositoryFactorySupport with EqualsAndHashCode {
+  /// {@template jetleaf_repository_factory_support_class}
   /// Reflective class descriptor for [RepositoryFactorySupport].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<RepositoryFactorySupport> CLASS = Class<RepositoryFactorySupport>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_repository_factory_support_client}
   /// The fixed client, or `null` when the factory leases from [_pool].
   ///
   /// Exactly one of this field and [_pool] is non-null. When set, every
   /// repository operation uses this client directly.
+  /// {@endtemplate}
   final DatabaseClient? _client;
 
+  /// {@template jetleaf_repository_factory_support_pool}
   /// The connection pool, or `null` when the factory uses [_client].
   ///
   /// Exactly one of this field and [_client] is non-null. When set,
   /// [getEffectiveClient] wraps it in a leasing facade that takes one
   /// connection per operation.
+  /// {@endtemplate}
   final ConnectionPool? _pool;
 
+  /// {@template jetleaf_repository_factory_support_dialect}
   /// The dialect used to render SQL or document queries.
   ///
   /// Never null: it is the configured dialect or [getDefaultDialect]. It is
   /// passed to every repository this factory creates.
+  /// {@endtemplate}
   final DatabaseDialect _dialect;
 
+  /// {@template jetleaf_repository_factory_support_base_implementation}
   /// Optional replacement for the default repository constructor.
   ///
   /// When set, [_createBase] calls it instead of constructing a
   /// [SimpleJetleafRepository], then attaches [_auditorAware] if the produced
   /// repository has none.
+  /// {@endtemplate}
   final RepositoryCreator? _baseImplementation;
 
+  /// {@template jetleaf_repository_factory_support_metadata_registry}
   /// Registry consulted for entity mapping.
   ///
   /// Resolves the [EntityMetadata] for an entity type when repositories are
   /// created. Defaults to the shared [DefaultEntityMetadataRegistry].
+  /// {@endtemplate}
   final EntityMetadataRegistry _metadataRegistry;
 
+  /// {@template jetleaf_repository_factory_support_dialect_registry}
   /// Registry consulted for dialect lookups by name or URL.
   ///
   /// It is exposed for callers that need to resolve a dialect explicitly. It
   /// does not select the dialect used by repositories; [_dialect] does.
+  /// {@endtemplate}
   final DialectRegistry _dialectRegistry;
 
+  /// {@template jetleaf_repository_factory_support_converter_registry}
   /// Registry used for attribute-to-column conversion.
   ///
   /// Shared by every repository created here. Defaults to the shared
   /// [DefaultTypeConverterRegistry].
+  /// {@endtemplate}
   final TypeConverterRegistry _converterRegistry;
 
+  /// {@template jetleaf_repository_factory_support_auditor_aware}
   /// Optional source of the current user for auditing annotations.
   ///
   /// When set, it populates `@CreatedBy` and `@LastModifiedBy` fields. It is
   /// also attached to repositories produced by a custom [_baseImplementation]
   /// when they have no provider of their own.
+  /// {@endtemplate}
   final AuditorAware<dynamic>? _auditorAware;
 
+  /// {@template jetleaf_repository_factory_support_event_bus}
+  /// Optional event bus passed to repositories so `@DomainEvents` methods can
+  /// publish after a write.
+  /// {@endtemplate}
+  final ApplicationEventBus? _eventBus;
+
+  /// {@template jetleaf_repository_factory_support_query_lookup_strategy}
   /// Optional strategy deciding between declared and derived query execution.
   ///
   /// `null` keeps the framework default: `@Query` wins, otherwise the method
   /// name is derived.
+  /// {@endtemplate}
   final RepositoryQueryLookupStrategy? _queryLookupStrategy;
 
+  /// {@template jetleaf_repository_factory_support_repository_cache}
   /// Simple repositories by entity type.
   ///
   /// The key is the entity type only, so an entry created for
   /// `SimpleJetleafRepository<User, String>` is also returned for a request
   /// with a different identifier type. [clear] empties it; repositories
   /// already handed out are not affected.
+  /// {@endtemplate}
   final Map<Type, SimpleJetleafRepository<dynamic, Object?>> _repositoryCache = {};
 
+  /// {@template jetleaf_repository_factory_support_get_default_dialect}
   /// Returns the default dialect when none is configured.
   ///
   /// It is SQLite from the shared [DialectRegistry]: the embedded,
@@ -190,8 +223,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final dialect = RepositoryFactorySupport.getDefaultDialect();
   /// print(dialect.getName()); // sqlite
   /// ```
+  /// {@endtemplate}
   static DatabaseDialect getDefaultDialect() => DefaultDialectRegistry.getSharedInstance().getDialect('sqlite');
 
+  /// {@template jetleaf_repository_factory_support_constructor}
   /// Creates a factory.
   ///
   /// ### Parameters
@@ -206,6 +241,9 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// - [metadataRegistry], [dialectRegistry], [converterRegistry]: default to
   ///   their shared instances.
   /// - [auditorAware]: populates `@CreatedBy` / `@LastModifiedBy`.
+  /// - [queryLookupStrategy]: decides between declared and derived query
+  ///   execution; when omitted, a `@Query` method runs as declared and every
+  ///   other method runs as derived.
   ///
   /// ### Throws
   /// [IllegalArgumentException] when both [client] and [pool] are given, or
@@ -220,6 +258,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ```
   ///
   /// {@macro jetleaf_repository_factory_support}
+  /// {@endtemplate}
   RepositoryFactorySupport({
     DatabaseClient? client,
     ConnectionPool? pool,
@@ -230,6 +269,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     TypeConverterRegistry? converterRegistry,
     AuditorAware<dynamic>? auditorAware,
     RepositoryQueryLookupStrategy? queryLookupStrategy,
+    ApplicationEventBus? eventBus,
   })  : _client = client,
         _pool = pool,
         _dialect = dialect ?? getDefaultDialect(),
@@ -238,6 +278,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
         _dialectRegistry = dialectRegistry ?? DefaultDialectRegistry.getSharedInstance(),
         _converterRegistry = converterRegistry ?? DefaultTypeConverterRegistry.getSharedInstance(),
         _auditorAware = auditorAware,
+        _eventBus = eventBus,
         _queryLookupStrategy = queryLookupStrategy
   {
     if ((_client == null) == (_pool == null)) {
@@ -245,6 +286,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     }
   }
 
+  /// {@template jetleaf_repository_factory_support_get_client}
   /// Returns the fixed [DatabaseClient], or `null` when configured with a pool.
   ///
   /// ### Returns
@@ -268,8 +310,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ### See Also
   /// - [getPool]
   /// - [getEffectiveClient]
+  /// {@endtemplate}
   DatabaseClient? getClient() => _client;
 
+  /// {@template jetleaf_repository_factory_support_get_pool}
   /// Returns the [ConnectionPool], or `null` when configured with a fixed client.
   ///
   /// ### Returns
@@ -292,8 +336,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ### See Also
   /// - [getClient]
   /// - [getEffectiveClient]
+  /// {@endtemplate}
   ConnectionPool? getPool() => _pool;
 
+  /// {@template jetleaf_repository_factory_support_get_dialect}
   /// Returns the [DatabaseDialect] used to render SQL or document queries.
   ///
   /// ### Returns
@@ -310,8 +356,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final dialect = factory.getDialect();
   /// print(dialect.getName()); // e.g. postgresql
   /// ```
+  /// {@endtemplate}
   DatabaseDialect getDialect() => _dialect;
 
+  /// {@template jetleaf_repository_factory_support_get_base_implementation}
   /// Returns the optional custom base repository constructor.
   ///
   /// ### Returns
@@ -330,8 +378,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   ///   // a custom repository implementation is configured
   /// }
   /// ```
+  /// {@endtemplate}
   RepositoryCreator? getBaseImplementation() => _baseImplementation;
 
+  /// {@template jetleaf_repository_factory_support_get_metadata_registry}
   /// Returns the [EntityMetadataRegistry] consulted for entity mapping.
   ///
   /// ### Returns
@@ -348,8 +398,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final metadata = factory.getMetadataRegistry().get<User>();
   /// print(metadata.getTableName());
   /// ```
+  /// {@endtemplate}
   EntityMetadataRegistry getMetadataRegistry() => _metadataRegistry;
 
+  /// {@template jetleaf_repository_factory_support_get_dialect_registry}
   /// Returns the [DialectRegistry] consulted when resolving dialects by name.
   ///
   /// ### Returns
@@ -364,8 +416,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ```dart
   /// final postgres = factory.getDialectRegistry().getDialect('postgres');
   /// ```
+  /// {@endtemplate}
   DialectRegistry getDialectRegistry() => _dialectRegistry;
 
+  /// {@template jetleaf_repository_factory_support_get_type_converter_registry}
   /// Returns the [TypeConverterRegistry] used for attribute/column conversion.
   ///
   /// ### Returns
@@ -380,8 +434,10 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ```dart
   /// factory.getTypeConverterRegistry().register(const MoneyConverter());
   /// ```
+  /// {@endtemplate}
   TypeConverterRegistry getTypeConverterRegistry() => _converterRegistry;
 
+  /// {@template jetleaf_repository_factory_support_get_auditor_aware}
   /// Returns the optional [AuditorAware] provider for `@CreatedBy` /
   /// `@LastModifiedBy`.
   ///
@@ -399,18 +455,22 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final auditor = factory.getAuditorAware();
   /// final current = auditor == null ? null : await auditor.getCurrentAuditor();
   /// ```
+  /// {@endtemplate}
   AuditorAware<dynamic>? getAuditorAware() => _auditorAware;
 
+  /// {@template jetleaf_repository_factory_support_get_query_lookup_strategy}
   /// Returns the optional custom query lookup strategy.
   ///
   /// `null` means the repository proxy keeps the framework default
   /// (declared `@Query` first, derived otherwise).
+  /// {@endtemplate}
   RepositoryQueryLookupStrategy? getQueryLookupStrategy() => _queryLookupStrategy;
 
+  /// {@template jetleaf_repository_factory_support_get_effective_client}
   /// Returns the [DatabaseClient] repositories actually use.
   ///
   /// ### Returns
-  /// The fixed client, or a [_PoolLeasingClient] over the pool. Never `null`.
+  /// The fixed client, or a [PoolLeasingDatabaseClient] over the pool. Never `null`.
   ///
   /// ### Behavior
   /// With a pool, the leasing client takes one connection per operation and
@@ -422,14 +482,16 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final client = factory.getEffectiveClient();
   /// final rows = await client.query('SELECT * FROM users');
   /// ```
+  /// {@endtemplate}
   DatabaseClient getEffectiveClient() {
     if (_client != null) {
       return _client;
     }
 
-    return _PoolLeasingClient(_pool!);
+    return PoolLeasingDatabaseClient(_pool!);
   }
 
+  /// {@template jetleaf_repository_factory_support_create_simple}
   /// Creates (or returns the cached) simple repository for entity [E] with
   /// identifier [I].
   ///
@@ -450,6 +512,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ```dart
   /// final users = factory.createSimple<User, String>();
   /// ```
+  /// {@endtemplate}
   SimpleJetleafRepository<E, I> createSimple<E, I>() {
     final cached = _repositoryCache[E];
     if (cached is SimpleJetleafRepository<E, I>) {
@@ -467,6 +530,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     return repository;
   }
 
+  /// {@template jetleaf_repository_factory_support_create_dynamic}
   /// Creates a dynamic proxy for a `dynamic` repository call site of
   /// [repositoryContractType].
   ///
@@ -490,6 +554,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   ///
   /// final users = factory.createDynamic<UserQuery>(UserQuery);
   /// ```
+  /// {@endtemplate}
   R createDynamic<R>(Type repositoryContractType) {
     final entityType = _entityTypeOf(repositoryContractType);
     final metadata = _metadataRegistry.getForType(entityType);
@@ -510,6 +575,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     return proxy as R;
   }
 
+  /// {@template jetleaf_repository_factory_support_create_for_type}
   /// Creates (or returns the cached) repository for a raw [entityType].
   ///
   /// ### Parameters
@@ -529,6 +595,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// final repository = factory.createForType(User);
   /// final users = await repository.findAll();
   /// ```
+  /// {@endtemplate}
   SimpleJetleafRepository<dynamic, Object?> createForType(Type entityType) {
     final cached = _repositoryCache[entityType];
     if (cached != null) {
@@ -546,6 +613,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     return repo;
   }
 
+  /// {@template jetleaf_repository_factory_support_create_base}
   /// Builds one repository from already-resolved infrastructure.
   ///
   /// ### Parameters
@@ -561,6 +629,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// When a [RepositoryCreator] was configured, it is used and the auditor
   /// provider is attached if the created repository has none. Otherwise a
   /// [SimpleJetleafRepository] is constructed directly.
+  /// {@endtemplate}
   SimpleJetleafRepository<E, I> _createBase<E, I>(
     EntityMetadata<E> metadata,
     DatabaseClient client,
@@ -582,9 +651,11 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
       dialect,
       converters: converters,
       auditorAware: _auditorAware,
+      eventBus: _eventBus,
     );
   }
 
+  /// {@template jetleaf_repository_factory_support_entity_type_of}
   /// Infers the entity type from a repository contract type.
   ///
   /// ### Parameters
@@ -598,6 +669,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// ### Throws
   /// [EntityMappingException] when the type is not materialized or has no
   /// generic repository supertype.
+  /// {@endtemplate}
   Type _entityTypeOf(Type repositoryContractType) {
     try {
       final contract = Class.forName<dynamic>(repositoryContractType.toString());
@@ -624,6 +696,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_repository_factory_support_clear}
   /// Drops all cached repositories.
   ///
   /// ### Behavior
@@ -642,6 +715,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// factory.getMetadataRegistry().setNamingStrategy(CamelCaseNamingStrategy());
   /// factory.clear(); // next createSimple() rebuilds with the new strategy
   /// ```
+  /// {@endtemplate}
   void clear() => _repositoryCache.clear();
 
   @override

@@ -3,9 +3,9 @@ import 'dart:collection' as collection;
 import '../exceptions.dart';
 import '../meta/class/class.dart';
 import '../utils/constant.dart';
-import 'array_list.dart';
-import 'hash_map.dart';
-import 'hash_set.dart';
+import './array_list.dart';
+import './hash_map.dart';
+import './hash_set.dart';
 
 /// {@template jetleaf_adaptable_list}
 /// A specialized **list collection** that can **adapt itself or another source**

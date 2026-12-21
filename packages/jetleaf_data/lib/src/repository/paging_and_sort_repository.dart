@@ -65,13 +65,19 @@ import '../../repository.dart';
 /// {@endtemplate}
 @Generic(PagingAndSortRepository)
 abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
+  /// {@template jetleaf_paging_and_sorting_repository_class}
   /// The reflective [Class] handle representing the `PagingAndSortRepository` interface.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [PagingAndSortRepository]
+  /// {@endtemplate}
   static final Class<PagingAndSortRepository> CLASS = Class<PagingAndSortRepository>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_paging_and_sorting_repository_find_all_sorted}
   /// Returns every entity in the repository ordered by [sort].
   ///
   /// ### Parameters
@@ -100,8 +106,10 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
   /// ### See Also
   /// - [findPage] for bounded reads.
   /// - [Sort] for composing the ordering.
+  /// {@endtemplate}
   Future<Iterable<T>> findAllSorted(Sort sort) async => await getExecutor()?.findAllSorted(sort, this) ?? const [];
 
+  /// {@template jetleaf_paging_and_sorting_repository_find_page}
   /// Returns one page of entities described by [pageable].
   ///
   /// The executor runs the content query for the requested page and the
@@ -128,6 +136,7 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
   /// ### See Also
   /// - [findAllSorted] for unbounded sorted reads.
   /// - [Pageable] and [Page] for the request and result types.
+  /// {@endtemplate}
   Future<Page<T>> findPage(Pageable pageable) async => await getExecutor()?.findPage(pageable, this) ?? Page.empty();
 }
 
@@ -163,11 +172,16 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
 /// {@endtemplate}
 @Generic(ListPagingAndSortRepository)
 abstract class ListPagingAndSortRepository<T, ID> extends PagingAndSortRepository<T, ID> {
+  /// {@template jetleaf_list_paging_and_sorting_repository_class}
   /// The reflective [Class] handle representing the `ListPagingAndSortRepository` interface.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [ListPagingAndSortRepository]
+  /// {@endtemplate}
   static final Class<ListPagingAndSortRepository> CLASS = Class<ListPagingAndSortRepository>(null, PackageNames.DATA);
 
   @override

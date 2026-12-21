@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/logging.dart';
 
 import '../storage/cache_storage.dart';
-import 'cache_error_handler.dart';
+import './cache_error_handler.dart';
 
 /// {@template jetleaf_cache_error_handler_loggable}
 /// A [CacheErrorHandler] implementation that logs all cache operation failures.

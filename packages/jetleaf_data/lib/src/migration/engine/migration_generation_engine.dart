@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../core/migration_models.dart';
-import 'migration_engine.dart';
+import './migration_engine.dart';
 
 /// {@template jetleaf_migration_generation_engine}
 /// Engine capability that generates migrations from entity changes.

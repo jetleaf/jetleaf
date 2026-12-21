@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'data_access_exception.dart';
+import './data_access_exception.dart';
 
 /// {@template jetleaf_transaction_exception}
 /// The base class for transaction management failures.
@@ -101,11 +101,17 @@ class TransactionSystemException extends TransactionException {
 /// did not happen.
 /// {@endtemplate}
 class UnexpectedRollbackException extends TransactionException {
+  /// {@template jetleaf_unexpected_rollback_exception_constructor}
   /// Creates an unexpected-rollback exception.
+  ///
+  /// Pass the message the participant used to mark the transaction
+  /// rollback-only as [message], and the swallowed inner error as [cause] so
+  /// the original failure is not lost.
   ///
   /// ### Parameters
   /// - [message]: what went wrong.
   /// - [cause]: the underlying error, if any.
+  /// {@endtemplate}
   UnexpectedRollbackException(super.message, [super.cause]);
 }
 
@@ -116,10 +122,13 @@ class UnexpectedRollbackException extends TransactionException {
 /// `@Transactional(timeoutSeconds:)`). A value of `0` means no timeout.
 /// {@endtemplate}
 class TransactionTimedOutException extends TransactionException {
+  /// {@template jetleaf_transaction_timed_out_exception_constructor}
   /// Creates a transaction-timeout exception.
   ///
   /// ### Parameters
-  /// - [message]: the timeout description.
+  /// - [message]: the timeout description, usually including the configured
+  ///   limit in seconds.
   /// - [cause]: the underlying error, if any.
+  /// {@endtemplate}
   TransactionTimedOutException(super.message, [super.cause]);
 }

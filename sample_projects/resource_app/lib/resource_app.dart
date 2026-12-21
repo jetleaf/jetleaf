@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:jetleaf/jetleaf.dart';
-import 'src/services/resource_service.dart';
-import 'src/runners/resource_verification_runner.dart';
-import '_jetleaf/main.dart';
+import './src/services/resource_service.dart';
+import './src/runners/resource_verification_runner.dart';
+import './_jetleaf/main.dart';
 
 @JetleafApplicationStarter()
 class ResourceApp {

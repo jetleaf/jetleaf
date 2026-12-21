@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'property_source.dart';
+import './property_source.dart';
 
 /// {@template enumerable_property_source}
 /// A specialized [PropertySource] capable of enumerating all available property keys,

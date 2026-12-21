@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'alias_registry.dart';
+import './alias_registry.dart';
 
 /// {@template simple_alias_registry}
 /// A thread-safe implementation of [AliasRegistry] using [LocalThread] storage.

@@ -1,7 +1,7 @@
 import 'package:jetleaf_security/authentication.dart';
 import 'package:jetleaf_security/core.dart';
 
-import 'api_key_authentication_token.dart';
+import './api_key_authentication_token.dart';
 
 /// Verifies API keys for service-to-service calls.
 final class ApiKeyAuthenticationProvider implements AuthenticationProvider {

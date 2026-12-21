@@ -13,6 +13,8 @@ dependencies:
     path: ../../../libraries/jetleaf_core
 
 dependency_overrides:
+  jetleaf_plugin:
+    path: ../../../libraries/jetleaf_plugin
   jetleaf_scheduling:
     path: ../
   jetleaf_core:

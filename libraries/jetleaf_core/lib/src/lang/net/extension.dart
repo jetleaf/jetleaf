@@ -1,4 +1,4 @@
-import 'url.dart';
+import './url.dart';
 
 /// {@template uri_extension}
 /// Extension on Dart's [Uri] class to convert it into a [Url] instance.

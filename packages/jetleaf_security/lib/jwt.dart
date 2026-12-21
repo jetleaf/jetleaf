@@ -62,16 +62,16 @@
 /// ```
 library;
 
-export 'src/jwt/jwk.dart';
-export 'src/jwt/jwk_set_source.dart';
-export 'src/jwt/jws_algorithms.dart';
-export 'src/jwt/jwt_authentication_token.dart';
-export 'src/jwt/jwt_base64_url.dart';
-export 'src/jwt/jwt_claims_set.dart';
-export 'src/jwt/jwt_crypto.dart';
-export 'src/jwt/jwt_decoder.dart';
-export 'src/jwt/jwt_encoder.dart';
-export 'src/jwt/jwt_key.dart';
-export 'src/jwt/jwt_token_provider.dart';
-export 'src/jwt/jwt_validator.dart';
-export 'src/jwt/typedefs.dart';
+export './src/jwt/jwk.dart';
+export './src/jwt/jwk_set_source.dart';
+export './src/jwt/jws_algorithms.dart';
+export './src/jwt/jwt_authentication_token.dart';
+export './src/jwt/jwt_base64_url.dart';
+export './src/jwt/jwt_claims_set.dart';
+export './src/jwt/jwt_crypto.dart';
+export './src/jwt/jwt_decoder.dart';
+export './src/jwt/jwt_encoder.dart';
+export './src/jwt/jwt_key.dart';
+export './src/jwt/jwt_token_provider.dart';
+export './src/jwt/jwt_validator.dart';
+export './src/jwt/typedefs.dart';

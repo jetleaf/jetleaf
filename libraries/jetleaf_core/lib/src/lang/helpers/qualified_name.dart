@@ -1,4 +1,4 @@
-import 'equals_and_hash_code.dart';
+import './equals_and_hash_code.dart';
 
 /// {@template qualified_name}
 /// Defines a contract for objects that expose a **fully-qualified, stable name**

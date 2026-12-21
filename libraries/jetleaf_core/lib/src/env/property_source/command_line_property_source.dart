@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/utils.dart';
 import 'package:meta/meta.dart';
 
-import 'listable_property_source.dart';
+import './listable_property_source.dart';
 
 /// {@template command_line_property_source}
 /// A base class for property sources that are backed by command line arguments.

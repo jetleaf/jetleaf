@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:pointycastle/key_derivators/api.dart';
 import 'package:pointycastle/key_derivators/argon2.dart';
 
-import 'password_encoder.dart';
+import './password_encoder.dart';
 
 /// {@template argon2id_password_encoder}
 /// [PasswordEncoder] implementation that derives hashes with Argon2id.

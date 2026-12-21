@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'schema_snapshot.dart';
+import './schema_snapshot.dart';
 
 /// {@template jetleaf_schema_snapshot_repository}
 /// Persists the last known [SchemaSnapshot] used for entity-driven migration

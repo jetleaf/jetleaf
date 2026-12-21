@@ -6,8 +6,8 @@ import '../../core/security_context_holder.dart';
 import '../../annotation/security_annotations.dart';
 import '../authorization_manager.dart';
 import '../role_hierarchy.dart';
-import 'method_authorization.dart';
-import 'method_security_metadata_source.dart';
+import './method_authorization.dart';
+import './method_security_metadata_source.dart';
 
 /// {@template bind_method_arguments}
 /// Binds `#param` names from reflective parameter metadata.

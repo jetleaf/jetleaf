@@ -1,7 +1,7 @@
-import 'argon2id_password_encoder.dart';
-import 'bcrypt_password_encoder.dart';
-import 'delegating_password_encoder.dart';
-import 'pbkdf2_password_encoder.dart';
+import './argon2id_password_encoder.dart';
+import './bcrypt_password_encoder.dart';
+import './delegating_password_encoder.dart';
+import './pbkdf2_password_encoder.dart';
 
 /// {@template password_encoder_factories}
 /// Factory utility that assembles the standard [DelegatingPasswordEncoder].

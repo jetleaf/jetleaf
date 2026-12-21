@@ -3,7 +3,7 @@ import 'package:jetleaf_web/jetleaf_web.dart';
 import '../core/null_security_context_repository.dart';
 import '../core/security_context_holder.dart';
 import '../core/security_context_repository.dart';
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template security_context_holder_filter}
 /// Loads the `SecurityContext` through the configured repository, binds it to a

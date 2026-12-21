@@ -1,5 +1,5 @@
 import '../authentication/anonymous_authentication_token.dart';
-import 'authentication.dart';
+import './authentication.dart';
 
 /// {@template authentication_trust_resolver}
 /// Distinguishes anonymous, remembered, and fully authenticated principals.

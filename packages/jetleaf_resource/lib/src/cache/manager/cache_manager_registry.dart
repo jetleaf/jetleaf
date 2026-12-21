@@ -1,4 +1,4 @@
-import 'cache_manager.dart';
+import './cache_manager.dart';
 
 /// {@template jetleaf_cache_manager_registry}
 /// A registry contract for managing multiple [CacheManager] pods within Jetleaf.

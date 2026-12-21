@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
-import 'exceptions.dart';
-import 'user_details.dart';
-import 'user_details_service.dart';
+import './exceptions.dart';
+import './user_details.dart';
+import './user_details_service.dart';
 
 /// {@template in_memory_user_details_manager}
 /// Non-persistent [UserDetailsService] backed by an in-memory map, suitable for

@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'csrf_token_repository.dart';
+import './csrf_token_repository.dart';
 
 /// {@template csrf_token_repository_manager}
 /// Central manager responsible for discovering and providing access to

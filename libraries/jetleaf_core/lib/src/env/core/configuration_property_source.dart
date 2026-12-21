@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'environment.dart';
+import './environment.dart';
 
 /// A mixin that provides access to a globally attached [Environment].
 ///

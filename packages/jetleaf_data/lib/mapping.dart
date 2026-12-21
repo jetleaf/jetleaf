@@ -35,17 +35,17 @@
 /// ```
 library;
 
-export 'src/mapping/auditor_aware.dart';
-export 'src/mapping/built_in_type_converters.dart';
-export 'src/mapping/column_metadata.dart';
-export 'src/mapping/default_entity_metadata_registry.dart';
-export 'src/mapping/default_type_converter_registry.dart';
-export 'src/mapping/entity_metadata.dart';
-export 'src/mapping/entity_metadata_builder.dart';
-export 'src/mapping/entity_metadata_registry.dart';
-export 'src/mapping/naming_strategies.dart';
-export 'src/mapping/naming_strategy.dart';
-export 'src/mapping/relationship_metadata.dart';
-export 'src/mapping/type_converter.dart';
-export 'src/mapping/type_converter_registry.dart';
-export 'src/mapping/entity_type_discoverer.dart';
+export './src/mapping/auditor_aware.dart';
+export './src/mapping/built_in_type_converters.dart';
+export './src/mapping/column_metadata.dart';
+export './src/mapping/default_entity_metadata_registry.dart';
+export './src/mapping/default_type_converter_registry.dart';
+export './src/mapping/entity_metadata.dart';
+export './src/mapping/entity_metadata_builder.dart';
+export './src/mapping/entity_metadata_registry.dart';
+export './src/mapping/naming_strategies.dart';
+export './src/mapping/naming_strategy.dart';
+export './src/mapping/relationship_metadata.dart';
+export './src/mapping/type_converter.dart';
+export './src/mapping/type_converter_registry.dart';
+export './src/mapping/entity_type_discoverer.dart';

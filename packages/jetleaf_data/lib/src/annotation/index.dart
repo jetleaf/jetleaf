@@ -55,8 +55,32 @@ final class Index extends ReflectableAnnotation with EqualsAndHashCode {
   const Index({this.name, required this.columnList, this.unique = false})
     : assert(columnList.length > 0, 'columnList must not be empty');
 
-  /// Computes the effective index name for [tableName], deriving
-  /// `idx_{table}_{columns}` when [name] is omitted.
+  /// {@template jetleaf_index_get_effective_name}
+  /// Computes the effective index name for [tableName].
+  ///
+  /// An explicit, non-empty [name] wins unchanged. Otherwise the name is
+  /// derived from [columnList]: each comma-separated entry is trimmed, cut at
+  /// its first space (so an `ASC` or `DESC` suffix is dropped), joined with
+  /// `_`, stripped of characters outside `[A-Za-z0-9_]`, lowercased and
+  /// prefixed with `idx_` and the table name.
+  ///
+  /// ### Parameters
+  /// - [tableName]: the physical table the index belongs to; it is embedded in
+  ///   the derived name.
+  ///
+  /// ### Returns
+  /// [name] when it is set and non-empty, otherwise
+  /// `idx_{tableName}_{columns}`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// const index = Index(columnList: 'last_name, first_name DESC');
+  /// print(index.getEffectiveName('users')); // idx_users_last_name_first_name
+  /// ```
+  ///
+  /// ### See Also
+  /// - [effectiveName]
+  /// {@endtemplate}
   String getEffectiveName(String tableName) {
     final explicit = name;
     if (explicit != null && explicit.isNotEmpty) {
@@ -75,6 +99,8 @@ final class Index extends ReflectableAnnotation with EqualsAndHashCode {
   }
 
   /// Alias for [getEffectiveName].
+  ///
+  /// {@macro jetleaf_index_get_effective_name}
   String effectiveName(String tableName) => getEffectiveName(tableName);
 
   @override

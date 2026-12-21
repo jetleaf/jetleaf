@@ -3,7 +3,7 @@ import 'package:jetleaf_core/lang.dart' show Class, Method;
 
 import '../../annotation/enable_web_security.dart';
 import '../../annotation/security_annotations.dart';
-import 'method_security_metadata_source.dart';
+import './method_security_metadata_source.dart';
 
 /// {@template enablement_aware_method_security_metadata_source}
 /// A metadata source that honours the family switches on

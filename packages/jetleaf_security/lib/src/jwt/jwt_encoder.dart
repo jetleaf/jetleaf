@@ -3,11 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 
-import 'jws_algorithms.dart';
-import 'jwt_base64_url.dart';
-import 'jwt_claims_set.dart';
-import 'jwt_crypto.dart';
-import 'jwt_key.dart';
+import './jws_algorithms.dart';
+import './jwt_base64_url.dart';
+import './jwt_claims_set.dart';
+import './jwt_crypto.dart';
+import './jwt_key.dart';
 
 /// {@template jwt_encoder}
 /// Encodes and signs [JwtClaimsSet] instances into compact JWS strings.

@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import '../exceptions.dart';
 import '../io/base.dart';
 import '../math/big_integer.dart';
-import 'uuid_range_builder.dart';
+import './uuid_range_builder.dart';
 
 /// {@template uuid}
 /// A powerful, secure implementation of Universally Unique Identifiers (UUIDs)

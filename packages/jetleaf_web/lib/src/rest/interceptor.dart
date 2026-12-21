@@ -12,8 +12,8 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'request.dart';
-import 'response.dart';
+import './request.dart';
+import './response.dart';
 
 /// {@template rest_interceptor}
 /// Defines the **interceptor interface** used to customize and extend

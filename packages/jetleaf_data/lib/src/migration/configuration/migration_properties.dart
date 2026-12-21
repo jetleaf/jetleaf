@@ -284,6 +284,12 @@ final class MigrationProperties {
   bool dryRun = false;
 
   /// Creates a properties object with the field defaults.
+  ///
+  /// Every option starts at the value documented on its field, so a fresh
+  /// instance is ready to be bound from configuration and handed to the
+  /// initializer without further setup.
+  ///
+  /// {@macro jetleaf_migration_properties}
   MigrationProperties();
 
   /// Returns `true` if migrations should be executed at startup.

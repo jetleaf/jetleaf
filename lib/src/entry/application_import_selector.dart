@@ -2,7 +2,7 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 
 import '../jetleaf_application_starter.dart';
-import 'jetleaf_config_parser.dart';
+import './jetleaf_config_parser.dart';
 
 /// {@template jetleaf_import_selector}
 /// 🫘 Default [ImportSelector] implementation for Jetleaf.

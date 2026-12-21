@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'repository_context.dart';
+import './repository_context.dart';
 
 /// {@template jetleaf_repository_context_participant}
 /// Extension point invoked by [RepositoryContext] during startup, hot reload

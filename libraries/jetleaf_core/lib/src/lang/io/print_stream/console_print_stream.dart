@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'print_stream.dart';
+import './print_stream.dart';
 
 /// {@template console_print_stream}
 /// A concrete implementation of [PrintStream] that writes to the console using [stdout].

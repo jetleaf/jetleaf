@@ -18,7 +18,7 @@ import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../../query/query_criteria.dart';
-import 'type_mapper.dart';
+import './type_mapper.dart';
 
 /// {@template jetleaf_rendered_query}
 /// Immutable container holding the rendered output of a [DatabaseDialect] for

@@ -18,10 +18,10 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'abstract_executable_validator.dart';
-import 'base.dart';
-import 'base_impl.dart';
-import 'exceptions.dart';
+import './abstract_executable_validator.dart';
+import './base.dart';
+import './base_impl.dart';
+import './exceptions.dart';
 
 /// {@template jetleaf_validation_factory}
 /// A **centralized, interceptor-aware validation engine** responsible for

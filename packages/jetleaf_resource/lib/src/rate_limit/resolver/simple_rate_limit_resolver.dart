@@ -9,8 +9,8 @@ import '../annotations.dart';
 import '../manager/rate_limit_manager.dart';
 import '../rate_limit_configurer.dart';
 import '../storage/rate_limit_storage.dart';
-import 'rate_limit_resolver.dart';
-import 'rate_limit_resolver_registry.dart';
+import './rate_limit_resolver.dart';
+import './rate_limit_resolver_registry.dart';
 
 /// {@template simple_rate_limit_resolver}
 /// A simple, composite [RateLimitResolver] implementation that delegates

@@ -1,7 +1,7 @@
 import '../class/class.dart';
 import '../constructor/constructor.dart';
-import 'executable_argument_resolver.dart';
-import 'executable_selector.dart';
+import './executable_argument_resolver.dart';
+import './executable_selector.dart';
 
 part '_executable_instantiator.dart';
 

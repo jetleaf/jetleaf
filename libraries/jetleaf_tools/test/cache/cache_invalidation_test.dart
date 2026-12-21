@@ -66,5 +66,21 @@ void main() {
       File('${tempDir.path}/lib/a.dart').deleteSync();
       expect(isValid(), isFalse);
     });
+
+    test('ignores generated files under lib/_jetleaf', () async {
+      final generatedDir = Directory('${tempDir.path}/lib/_jetleaf/main');
+      generatedDir.createSync(recursive: true);
+      final registry = File('${generatedDir.path}/registry.g.dart')
+        ..writeAsStringSync('// generated\n');
+
+      await writeCache();
+      expect(isValid(), isTrue);
+
+      // The build rewrites generated artifacts after the cache snapshot; that
+      // must not invalidate an otherwise fresh cache.
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      registry.writeAsStringSync('// regenerated\n');
+      expect(isValid(), isTrue);
+    });
   });
 }

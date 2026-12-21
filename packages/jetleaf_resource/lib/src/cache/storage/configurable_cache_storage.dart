@@ -1,5 +1,5 @@
 import '../eviction_policy/cache_eviction_policy.dart';
-import 'cache_storage.dart';
+import './cache_storage.dart';
 
 /// {@template configurable_cache_storage}
 /// Defines configuration capabilities for a cache storage implementation.

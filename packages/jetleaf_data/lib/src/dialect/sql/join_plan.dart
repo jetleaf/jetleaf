@@ -14,10 +14,11 @@
 
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/entity_metadata_registry.dart';
+import '../../mapping/fetch_plan.dart';
 import '../../mapping/naming_strategies.dart';
 import '../../query/query_criteria.dart';
 import '../base/sql_dialect.dart';
-import 'join.dart';
+import './join.dart';
 import '../../exception/mapping_exception.dart';
 
 /// {@template jetleaf_join_plan}
@@ -56,6 +57,16 @@ final class JoinPlan {
   /// {@endtemplate}
   final Map<String, Join> _joins = {};
 
+  /// {@template jetleaf_join_plan_fetch_joins}
+  /// Fetch joins keyed by relationship path (for example `profile.address`).
+  ///
+  /// Populated by [_registerFetch] from the explicit fetch hints and eager
+  /// to-one relationships of the query. Unlike [_joins], these entries render
+  /// as `LEFT JOIN`s so an absent relationship does not drop the root row.
+  /// [hasJoins] counts them, and [getFetchJoins] exposes them read-only.
+  /// {@endtemplate}
+  final Map<String, Join> _fetchJoins = {};
+
   /// {@template jetleaf_join_plan_constructor}
   /// Creates an empty plan.
   ///
@@ -74,7 +85,20 @@ final class JoinPlan {
   /// ### Returns
   /// `true` when [_joins] is non-empty.
   /// {@endtemplate}
-  bool get hasJoins => _joins.isNotEmpty;
+  bool get hasJoins => _joins.isNotEmpty || _fetchJoins.isNotEmpty;
+
+  /// {@template jetleaf_join_plan_get_fetch_joins}
+  /// Returns the fetch joins keyed by relationship path.
+  ///
+  /// These are the joins registered for explicit fetch hints and eager to-one
+  /// relationships, as opposed to the implicit predicate joins in [_joins].
+  /// The returned map is an unmodifiable view of [_fetchJoins].
+  ///
+  /// ### Returns
+  /// A read-only map from dotted relationship path to [Join]; empty when no
+  /// fetch join was registered.
+  /// {@endtemplate}
+  Map<String, Join> getFetchJoins() => Map.unmodifiable(_fetchJoins);
 
   /// {@template jetleaf_join_plan_build}
   /// Builds a join plan for [criteria] against [metadata].
@@ -110,7 +134,62 @@ final class JoinPlan {
       plan._register(metadata, path.split('.'), registry);
     }
 
+    // Explicit fetch hints come first, then eager to-one relationships. Invalid
+    // and to-many paths are skipped by [_registerFetch] instead of failing the
+    // query: collections are batched by the repository, never joined.
+    for (final path in FetchPlan.toOnePaths(metadata, criteria.getFetchPaths())) {
+      plan._registerFetch(metadata, path, registry);
+    }
+
     return plan;
+  }
+
+  /// {@template jetleaf_join_plan_register_fetch}
+  /// Registers a fetch join for [path] and every to-one prefix of it.
+  ///
+  /// The walk stops silently at the first segment that is not a to-one
+  /// relationship (an unknown property, a collection, or a path through one),
+  /// leaving any already-registered prefix in place. Malformed paths therefore
+  /// never fail a query.
+  ///
+  /// ### Parameters
+  /// - [metadata]: metadata of the entity the path starts from.
+  /// - [path]: dotted relationship path, for example `profile.address`.
+  /// - [registry]: resolves the target entity metadata.
+  ///
+  /// ### Behavior
+  /// Each new prefix is stored in [_fetchJoins] under [FetchPlan.aliasFor]'s
+  /// alias, with the relationship's join column or
+  /// `<snake_case property>_<target id column>`. Existing prefixes are reused,
+  /// so shared segments are registered once.
+  /// {@endtemplate}
+  void _registerFetch(EntityMetadata<dynamic> metadata, String path, EntityMetadataRegistry registry) {
+    final segments = path.split('.');
+    var current = metadata;
+    var prefix = '';
+
+    for (final segment in segments) {
+      final relationship = current.getRelationshipByProperty(segment);
+      if (relationship == null || !relationship.getType().isToOne()) return;
+
+      prefix = prefix.isEmpty ? segment : '$prefix.$segment';
+      final existing = _fetchJoins[prefix];
+      if (existing != null) {
+        current = existing.target;
+        continue;
+      }
+
+      final target = registry.getForType(relationship.getTargetEntity());
+      _fetchJoins[prefix] = Join(
+        property: segment,
+        alias: FetchPlan.aliasFor(prefix),
+        target: target,
+        joinColumn: relationship.getJoinColumn() ??
+            '${SnakeCaseNamingStrategy.toSnakeCase(segment)}_'
+                '${(target.getIdColumn()?.getName() ?? 'id').replaceFirst(RegExp(r'^_+'), '')}',
+      );
+      current = target;
+    }
   }
 
   /// {@template jetleaf_join_plan_register}
@@ -163,7 +242,7 @@ final class JoinPlan {
         property: property,
         alias: 'j${_joins.length + 1}',
         target: targetMeta,
-        joinColumn: relationship.getJoinColumn() ?? '${SnakeCaseNamingStrategy.toSnakeCase(property)}_${targetMeta.getIdColumn()?.getName() ?? 'id'}',
+        joinColumn: relationship.getJoinColumn() ?? '${SnakeCaseNamingStrategy.toSnakeCase(property)}_${(targetMeta.getIdColumn()?.getName() ?? 'id').replaceFirst(RegExp(r'^_+'), '')}',
       );
 
       currentMeta = targetMeta;
@@ -225,27 +304,37 @@ final class JoinPlan {
   /// The join clauses, or an empty string when the plan has no joins.
   /// {@endtemplate}
   String render(SqlDialect dialect) {
-    if (_joins.isEmpty) return '';
-
     final buffer = StringBuffer();
-    var previousAlias = 'e';
-    var first = true;
 
+    var previousAlias = 'e';
     for (final join in _joins.values) {
       final target = join.target;
       final idColumn = target.getIdColumn()?.getName() ?? 'id';
-      if (!first) {
-        buffer.write(' ');
-      }
-      first = false;
       buffer.write(
-        'INNER JOIN ${dialect.getQualifiedTable(target)} AS ${dialect.escapeIdentifier(join.alias)} '
+        ' INNER JOIN ${dialect.getQualifiedTable(target)} AS ${dialect.escapeIdentifier(join.alias)} '
         'ON ${dialect.escapeIdentifier(previousAlias)}.${dialect.escapeIdentifier(join.joinColumn)} '
         '= ${dialect.escapeIdentifier(join.alias)}.${dialect.escapeIdentifier(idColumn)}',
       );
       previousAlias = join.alias;
     }
 
-    return buffer.toString();
+    for (final entry in _fetchJoins.entries) {
+      final join = entry.value;
+      final target = join.target;
+      final idColumn = target.getIdColumn()?.getName() ?? 'id';
+      final parentPath = entry.key.contains('.')
+          ? entry.key.substring(0, entry.key.lastIndexOf('.'))
+          : '';
+      final parentAlias = parentPath.isEmpty ? 'e' : FetchPlan.aliasFor(parentPath);
+
+      buffer.write(
+        ' LEFT JOIN ${dialect.getQualifiedTable(target)} AS ${dialect.escapeIdentifier(join.alias)} '
+        'ON ${dialect.escapeIdentifier(parentAlias)}.${dialect.escapeIdentifier(join.joinColumn)} '
+        '= ${dialect.escapeIdentifier(join.alias)}.${dialect.escapeIdentifier(idColumn)}',
+      );
+    }
+
+    return buffer.toString().trim();
   }
+
 }

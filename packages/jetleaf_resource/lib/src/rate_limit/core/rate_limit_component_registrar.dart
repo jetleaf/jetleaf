@@ -6,7 +6,7 @@ import '../../base/exceptions.dart';
 import '../../key_generator/key_generator.dart';
 import '../manager/rate_limit_manager.dart';
 import '../resolver/rate_limit_resolver.dart';
-import 'rate_limit_annotation_method_interceptor.dart';
+import './rate_limit_annotation_method_interceptor.dart';
 
 /// {@template jetleaf_rate_limit_component_registrar}
 /// A specialized [RateLimitAnnotationMethodInterceptor] that integrates

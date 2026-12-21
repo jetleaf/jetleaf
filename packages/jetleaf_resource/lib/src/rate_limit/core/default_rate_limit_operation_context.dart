@@ -11,7 +11,7 @@ import '../manager/rate_limit_manager.dart';
 import '../resolver/rate_limit_resolver.dart';
 import '../storage/rate_limit_entry.dart';
 import '../storage/rate_limit_storage.dart';
-import 'rate_limit_operation_context.dart';
+import './rate_limit_operation_context.dart';
 
 /// {@template _rate_limit_operation_context}
 /// Internal implementation of [RateLimitOperationContext] used to encapsulate

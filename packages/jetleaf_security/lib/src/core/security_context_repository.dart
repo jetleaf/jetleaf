@@ -1,7 +1,7 @@
-import 'typedefs.dart';
+import './typedefs.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'security_context.dart';
+import './security_context.dart';
 
 /// {@template deferred_security_context}
 /// A lazily loaded [SecurityContext] whose loader runs at most once.

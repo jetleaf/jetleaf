@@ -3,9 +3,9 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'context/base/application_context.dart';
-import 'context/event/application_event.dart';
-import 'message/message_source.dart';
+import './context/base/application_context.dart';
+import './context/event/application_event.dart';
+import './message/message_source.dart';
 
 /// {@template pod_factory_aware}
 /// 🫘 Interface for components that need access to the [PodFactory].

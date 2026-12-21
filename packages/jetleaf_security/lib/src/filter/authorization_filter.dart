@@ -8,8 +8,8 @@ import '../authorization/authorization_manager.dart';
 import '../core/authentication_trust_resolver.dart';
 import '../core/exceptions.dart';
 import '../core/security_context_holder.dart';
-import 'security_filter.dart';
-import 'security_filter_chain.dart';
+import './security_filter.dart';
+import './security_filter_chain.dart';
 
 /// {@template authorization_rule}
 /// Associates a `RequestMatcher` with a typed [AuthorizationManager].

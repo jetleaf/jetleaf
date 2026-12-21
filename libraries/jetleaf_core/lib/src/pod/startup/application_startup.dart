@@ -1,4 +1,4 @@
-import 'startup.dart';
+import './startup.dart';
 
 part '_application_startup.dart';
 

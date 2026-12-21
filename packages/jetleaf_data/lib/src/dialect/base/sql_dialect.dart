@@ -16,8 +16,8 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../mapping/column_metadata.dart';
 import '../../mapping/entity_metadata.dart';
-import 'database_dialect.dart';
-import 'sql_type_mapper.dart';
+import './database_dialect.dart';
+import './sql_type_mapper.dart';
 
 /// {@template jetleaf_sql_parameter_style}
 /// Defines the parameter placeholder syntax emitted by a [SqlDialect].

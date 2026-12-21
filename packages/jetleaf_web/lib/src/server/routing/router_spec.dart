@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../http/http_method.dart';
-import 'router_interface.dart';
+import './router_interface.dart';
 
 /// {@template jetleaf_route_definition}
 /// A **concrete route declaration** produced by a [Router] or its builder.

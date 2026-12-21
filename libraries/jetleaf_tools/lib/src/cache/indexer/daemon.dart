@@ -5,8 +5,8 @@ import 'dart:io';
 import '../../aot/aot_registrar_writer.dart';
 import '../manager/cacheable_manager.dart';
 import '../writer/cacheable_writer.dart';
-import 'declaration_builder.dart';
-import 'file_discovery.dart';
+import './declaration_builder.dart';
+import './file_discovery.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template jetleaf_tools_command_handler}

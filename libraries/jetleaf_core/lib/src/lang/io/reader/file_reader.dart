@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:convert';
 
 import '../base.dart';
-import 'reader.dart';
+import './reader.dart';
 import '../../exceptions.dart';
 
 /// {@template file_reader}

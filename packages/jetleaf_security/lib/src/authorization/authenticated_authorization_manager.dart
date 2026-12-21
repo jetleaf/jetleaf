@@ -1,8 +1,8 @@
 import '../core/typedefs.dart';
 import '../core/authentication.dart';
 import '../core/authentication_trust_resolver.dart';
-import 'authorization_decision.dart';
-import 'authorization_manager.dart';
+import './authorization_decision.dart';
+import './authorization_manager.dart';
 
 /// {@template authenticated_authorization_manager}
 /// Requires an authenticated principal, with optional rules for anonymous and

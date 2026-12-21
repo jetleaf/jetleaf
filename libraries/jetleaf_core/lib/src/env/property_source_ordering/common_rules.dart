@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../property_source/property_source.dart';
-import 'property_source_ordering_rule.dart';
+import './property_source_ordering_rule.dart';
 
 /// {@template before_rule}
 /// Represents a **reordering rule** for property sources that ensures

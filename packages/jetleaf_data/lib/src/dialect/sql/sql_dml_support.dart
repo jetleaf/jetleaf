@@ -41,13 +41,17 @@ mixin SqlDmlSupport on SqlDialect {
   @override
   String buildInsertQuery(EntityMetadata<dynamic> metadata) {
     final columns = metadata.getInsertColumns();
+    final relationshipColumns = _relationshipColumnNames(metadata);
 
-    if (columns.isEmpty) {
+    if (columns.isEmpty && relationshipColumns.isEmpty) {
       return 'INSERT INTO ${getQualifiedTable(metadata)} DEFAULT VALUES';
     }
 
-    final columnList = columns.map((column) => escapeIdentifier(column.getName())).join(', ');
-    final placeholders = List<String>.generate(columns.length, _placeholderAt).join(', ');
+    final columnList = [
+      ...columns.map((column) => escapeIdentifier(column.getName())),
+      ...relationshipColumns.map(escapeIdentifier),
+    ].join(', ');
+    final placeholders = List<String>.generate(columns.length + relationshipColumns.length, _placeholderAt).join(', ');
 
     final buffer = StringBuffer('INSERT INTO ${getQualifiedTable(metadata)} ($columnList) VALUES ($placeholders)');
     if (supportsReturning()) {
@@ -58,6 +62,33 @@ mixin SqlDmlSupport on SqlDialect {
     }
 
     return buffer.toString();
+  }
+
+  /// {@template jetleaf_sql_dml_support_relationship_column_names}
+  /// Resolves the owning to-one foreign-key column names to write.
+  ///
+  /// Relationship columns come after the mapped columns, in declaration
+  /// order. A relationship whose target has no id column is skipped, as is one
+  /// whose resolved name duplicates an explicitly mapped column.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being written.
+  ///
+  /// ### Returns
+  /// The physical column names, possibly empty.
+  /// {@endtemplate}
+  List<String> _relationshipColumnNames(EntityMetadata<dynamic> metadata) {
+    final result = <String>[];
+    for (final relationshipColumn in metadata.getRelationshipColumns()) {
+      final target = getMetadataRegistry().getForType(relationshipColumn.getTargetEntity());
+      final targetId = target.getIdColumn();
+      if (targetId == null) continue;
+
+      final name = relationshipColumn.resolveName(targetId.getName());
+      if (metadata.getColumnByName(name) != null) continue;
+      result.add(name);
+    }
+    return result;
   }
 
   /// {@template jetleaf_sql_dml_support_placeholder_at}
@@ -92,10 +123,13 @@ mixin SqlDmlSupport on SqlDialect {
     var position = 0;
     String next() => _placeholderAt(position++);
 
-    final sets = metadata
-      .getUpdateColumns()
-      .map((column) => '${escapeIdentifier(column.getName())} = ${next()}')
-      .join(', ');
+    final sets = [
+      ...metadata
+          .getUpdateColumns()
+          .map((column) => '${escapeIdentifier(column.getName())} = ${next()}'),
+      ..._relationshipColumnNames(metadata)
+          .map((name) => '${escapeIdentifier(name)} = ${next()}'),
+    ].join(', ');
 
     final buffer = StringBuffer('UPDATE ${getQualifiedTable(metadata)} SET $sets WHERE ${escapeIdentifier(id.getName())} = ${next()}');
 

@@ -35,7 +35,7 @@
 /// ```
 library;
 
-export 'src/core/message/message_source.dart';
-export 'src/core/message/message_source_loader.dart';
-export 'src/core/message/abstract_message_source.dart';
-export 'src/core/message/configurable_message_source.dart';
+export './src/core/message/message_source.dart';
+export './src/core/message/message_source_loader.dart';
+export './src/core/message/abstract_message_source.dart';
+export './src/core/message/configurable_message_source.dart';

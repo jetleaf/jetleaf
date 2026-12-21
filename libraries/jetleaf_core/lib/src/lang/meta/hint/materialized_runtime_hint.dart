@@ -1,5 +1,5 @@
-import 'runtime_hint.dart';
-import 'abstract_runtime_hint.dart';
+import './runtime_hint.dart';
+import './abstract_runtime_hint.dart';
 import '../../annotation/reflectable_annotations.dart';
 
 import '../class/class.dart';

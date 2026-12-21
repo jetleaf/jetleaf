@@ -18,7 +18,7 @@ import 'package:meta/meta_meta.dart';
 import '../converter/http_message_converter.dart';
 import '../http/media_type.dart';
 import '../server/server_http_request.dart';
-import 'resolvers.dart';
+import './resolvers.dart';
 
 /// {@template jetleaf_param_resolver}
 /// A metadata annotation that associates parameter resolver implementations 

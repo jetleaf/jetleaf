@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'json_node.dart';
+import './json_node.dart';
 
 /// {@template jetleaf_json_boolean_node}
 /// Represents a **JSON boolean node** (`true` or `false`) in the Dart JSON model.

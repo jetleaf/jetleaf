@@ -144,6 +144,18 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'Plugin',
+      link: { type: 'doc', id: 'plugin/overview' },
+      items: [
+        'plugin/overview',
+        'plugin/extension-contract',
+        'plugin/context',
+        'plugin/host-pipeline',
+        'plugin/conventions-and-errors',
+      ],
+    },
+    {
+      type: 'category',
       label: 'Deployment',
       link: { type: 'doc', id: 'deployment/configuration' },
       items: [

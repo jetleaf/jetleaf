@@ -7,171 +7,116 @@ import '../scanner/runtime_scanner.dart';
 import '../scanner/runtime_scanner_configuration.dart';
 import '../scanner/runtime_scanner_summary.dart';
 import 'package:jetleaf_core/lang.dart';
-import 'registrar.dart';
+import './registrar.dart';
 
-/// Executes a **full application runtime scan**, builds a runtime context,
-/// and registers it globally.
+/// {@template jetleaf_tools_runner_reset_runtime_declarations}
+/// Clears the in-isolate declaration caches so the next [runScan] rebuilds
+/// them from the current libraries instead of merging into stale state.
 ///
-/// This method is the **primary entry point** for initializing Jetleaf’s
-/// runtime model in real applications. It orchestrates:
-/// - Source discovery
-/// - Package scanning and exclusion
-/// - Declaration and link generation
-/// - Runtime context creation
+/// The runtime keeps derived caches (names, types, subclasses, annotated
+/// methods) built from its materialized libraries. After a hot reload those
+/// entries can describe the previous version of the code: removed classes stay
+/// resolvable and modified ones keep old metadata alongside the new. This
+/// function calls `Runtime.cleanup()`, which clears those caches and rewinds
+/// the "cache warmed" flag so they are repopulated on demand.
 ///
-/// The resulting runtime context is automatically registered into
-/// [Runtime], making all scanned types, hints, and declarations immediately
-/// available for runtime execution.
+/// It is used by the generated `jl dev` entry stubs after a hot reload. It is
+/// synchronous, takes no arguments and returns nothing; already materialized
+/// source libraries are kept, only the derived caches are discarded.
 ///
-/// ---
+/// ### See Also
+/// - [Runtime]
+/// - [runScan]
+/// {@endtemplate}
+void resetRuntimeDeclarations() => Runtime.cleanup();
+
+/// {@template jetleaf_tools_runner_run_scan}
+/// Runs a full application runtime scan and populates the in-isolate [Runtime].
 ///
-/// ## Parameters
+/// This is the entry point real applications and the `jl` tooling use to turn
+/// Dart sources into Jetleaf's runtime model. It resolves the project root,
+/// optionally prepares the development runtime and its generated AOT registrar,
+/// builds an effective [RuntimeScannerConfiguration], wraps the scanner in
+/// [CacheAwareScanner] when caching is enabled, and finally delegates to
+/// [RuntimeScanner.scan].
 ///
-/// ### `source`
-/// Optional root [Directory] used as the base for scanning.
+/// The declarations discovered by the scan are registered into [Runtime] as a
+/// side effect, so later reflection lookups see the scanned types, hints and
+/// declarations.
 ///
-/// If omitted, the scanner will infer the source root using the current
-/// working directory and runtime environment.
+/// ### Parameters
+/// - [source]: optional project root to scan. When omitted,
+///   `resolveProjectRoot` derives it from the running script and the current
+///   directory.
+/// - [config]: optional configuration whose values are merged into
+///   production-safe defaults (see [Behavior]). Fields it does not set fall
+///   back to the defaults.
+/// - [forceLoadLibraries]: eager library loading for deep reflection or
+///   debugging. It is used only when [config] does not set
+///   [RuntimeScannerConfiguration.forceLoadLibraries]; the config value wins.
+/// - [onInfo], [onWarning], [onError]: logging callbacks. When omitted, the
+///   default [ApplicationRuntimeScanner] prints `(∞INFO∞)`, `(∞WARN∞)` and
+///   `(∞ERROR∞)` prefixed messages to stdout, handling the overwrite flag with
+///   a carriage return.
+/// - [args]: raw arguments forwarded unchanged to [RuntimeScanner.scan], where
+///   generators and feature toggles may read them.
+/// - [configuredScanner]: a scanner to use instead of building an
+///   [ApplicationRuntimeScanner]. The logging callbacks are not forwarded to
+///   it; they only reach the [CacheAwareScanner] wrapper when caching is
+///   enabled, so pass callbacks to the scanner itself if you need them.
+/// - [overrideConfig]: when `true` and [config] is non-null, [config] is used
+///   as-is and the merged defaults are discarded. When [config] is null the
+///   flag has no effect.
 ///
-/// This is commonly used when:
-/// - Running scans in monorepos
-/// - Testing alternate project layouts
-/// - Executing scans from tooling or build systems
+/// ### Returns
+/// The [RuntimeScannerSummary] produced by the scan: build time, collected
+/// infos, warnings and errors, raw logs and generated files.
 ///
-/// ---
+/// ### Behavior
+/// The merged configuration always:
+/// - defaults `skipTests` to `true` and `reload` to `true`;
+/// - keeps the built-in exclusions (`collection`, `analyzer`,
+///   `_fe_analyzer`, and regexes for `example`, `test`, `tool`, `benchmark`,
+///   `.dart_tool` and `build`) and appends
+///   [RuntimeScannerConfiguration.packagesToExclude];
+/// - copies the caller's additions, removals, file and class filters,
+///   tree-shaking, asset/package update flags and output path;
+/// - defaults `outputPath` to `Constant.GENERATED_OUTPUT_PATH`.
 ///
-/// ### `config`
-/// Optional [RuntimeScannerConfiguration] used to customize scanning behavior.
+/// Fields that are not copied (`enableCaching`, `maxConcurrentLoads`,
+/// `buildMode`, the asset extension settings and `tryOutsideIsolate`) keep the
+/// [RuntimeScannerConfiguration] constructor defaults; in particular caching is
+/// on unless [config] is passed with [overrideConfig] and turns it off.
 ///
-/// When provided, this configuration is **merged** with Jetleaf’s
-/// default production-safe configuration:
-/// - Default exclusions are preserved
-/// - Provided values override defaults selectively
+/// In a development runtime with an empty [Runtime], the function first calls
+/// `ensureDevelopmentRuntime` (without an AOT registrar) and then invokes any
+/// registrar bound for this isolate with a `null` factory. In production or AOT
+/// runtimes this preparation is skipped.
 ///
-/// This prevents accidental scanning of:
-/// - Tests
-/// - Tooling
-/// - Build artifacts
-/// - Analyzer internals
+/// ### Notes
+/// - With the default [ApplicationRuntimeScanner], a scan while [Runtime] is
+///   already populated returns an empty summary instead of rescanning.
+/// - Errors from the scanner propagate; `ensureDevelopmentRuntime` itself
+///   swallows its own failures.
 ///
-/// ---
-///
-/// ### `forceLoadLibraries`
-/// Forces all discovered libraries to be loaded eagerly.
-///
-/// This flag is useful when:
-/// - Performing deep reflection analysis
-/// - Generating complete declaration graphs
-/// - Debugging missing type resolution
-///
-/// If [config.forceLoadLibraries] is set, it takes precedence over this value.
-///
-/// ---
-///
-/// ### `onInfo`, `onWarning`, `onError`
-/// Optional logging callbacks invoked during scanning.
-///
-/// If not provided, default handlers print messages to stdout using
-/// clearly distinguishable markers:
-/// - `(∞INFO∞)`
-/// - `(∞WARN∞)`
-/// - `(∞ERROR∞)`
-///
-/// These callbacks allow integration with structured loggers,
-/// CI pipelines, or developer tooling.
-///
-/// ---
-///
-/// ### `args`
-/// Command-line arguments forwarded to the scanner.
-///
-/// These arguments may influence:
-/// - Conditional compilation
-/// - Environment-specific scanning logic
-/// - Feature toggles used by generators
-///
-/// ---
-///
-/// ## Configuration Merging Strategy
-///
-/// The scanner builds a **derived configuration** that:
-/// - Uses Jetleaf-safe defaults
-/// - Applies user overrides selectively
-/// - Preserves exclusion rules critical to performance and correctness
-///
-/// Key defaults include:
-/// - Skipping test directories
-/// - Excluding analyzer and compiler internals
-/// - Preventing accidental scans of `.dart_tool` and `build` directories
-///
-/// ---
-///
-/// ## Execution Flow
-///
-/// 1. An [ApplicationRuntimeScanner] is instantiated with logging hooks.
-/// 2. A merged [RuntimeScannerConfiguration] is constructed.
-/// 3. The scanner performs a full runtime scan using:
-///    - The resolved configuration
-///    - Command-line arguments
-///    - Optional source directory
-/// 4. A [RuntimeScannerSummary] is produced.
-/// 5. The resulting runtime context is registered globally via
-///    [Runtime.register].
-///
-/// ---
-///
-/// ## Returns
-///
-/// A [RuntimeScannerSummary] containing:
-/// - Scan statistics
-/// - Discovered libraries and declarations
-/// - Generated runtime context
-///
-/// This object can be used for:
-/// - Diagnostics
-/// - Build tooling
-/// - Reporting and analysis
-///
-/// ---
-///
-/// ## Example
-///
+/// ### Example
 /// ```dart
 /// final summary = await runScan(
 ///   source: Directory('lib'),
-///   config: RuntimeScannerConfiguration(
-///     enableTreeShaking: true,
-///   ),
+///   config: RuntimeScannerConfiguration(enableTreeShaking: true),
 /// );
 ///
-/// print('Scanned ${summary.libraryCount} libraries');
+/// print('Scan finished at ${summary.getBuildTime()}');
+/// print('${summary.getInfos().length} info messages');
 /// ```
 ///
-/// ---
-///
-/// ## Intended Use Cases
-///
-/// - Application startup initialization
-/// - Build-time runtime generation
-/// - Tooling and code generation pipelines
-/// - Production runtime bootstrapping
-///
-/// ---
-///
-/// ## See Also
-///
+/// ### See Also
 /// - [ApplicationRuntimeScanner]
 /// - [RuntimeScannerConfiguration]
 /// - [RuntimeScannerSummary]
 /// - [Runtime]
-/// Clears the in-isolate declaration caches so the next [runScan] rebuilds
-/// them from the current cache/registry instead of merging into stale state.
-///
-/// Used by the generated `jl dev` entry stubs after a hot reload: without it,
-/// removed classes stay registered forever and modified ones keep old
-/// metadata alongside the new.
-void resetRuntimeDeclarations() => Runtime.cleanup();
-
+/// - [resetRuntimeDeclarations]
+/// {@endtemplate}
 Future<RuntimeScannerSummary> runScan({
   Directory? source,
   RuntimeScannerConfiguration? config,

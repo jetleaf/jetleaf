@@ -15,7 +15,7 @@ import '../crypto/password_encoder_factories.dart';
 import '../filter/filter_chain_proxy.dart';
 import '../filter/security_exception_resolver.dart';
 import '../filter/security_filter_chain.dart';
-import 'http_security.dart';
+import './http_security.dart';
 
 /// {@template security_auto_configuration}
 /// Registers overridable default security Pods.

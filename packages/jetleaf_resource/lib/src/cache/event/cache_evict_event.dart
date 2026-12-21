@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_evict_event}
 /// Event published when an entry is removed (evicted) from a cache.

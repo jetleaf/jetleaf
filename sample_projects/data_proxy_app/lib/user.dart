@@ -1,6 +1,6 @@
 import 'package:jetleaf_data/annotation.dart';
 
-import 'address.dart';
+import './address.dart';
 
 @Entity()
 @Table(name: 'users')

@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../http/http_message.dart';
 import '../http/media_type.dart';
 import '../exception/exceptions.dart';
-import 'abstract_http_message_converter.dart';
+import './abstract_http_message_converter.dart';
 
 /// {@template form_http_message_converter}
 /// [AbstractHttpMessageConverter] implementation for handling HTML form data

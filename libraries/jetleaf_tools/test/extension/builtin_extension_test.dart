@@ -1,25 +1,24 @@
-import 'package:jetleaf_tools/jetleaf_tools.dart';
 import 'package:test/test.dart';
 
-import 'support/extension_test_support.dart';
+import './support/extension_test_support.dart';
 
 void main() {
-  group('BuildExtensionCatalog', () {
+  group('PluginExtensionCatalog', () {
     test('lists the built-in ids', () {
-      expect(BuildExtensionCatalog.readIds(), contains('build-summary'));
+      expect(PluginExtensionCatalog.readIds(), contains('build-summary'));
     });
 
     test('creates a requested extension', () {
-      final extensions = BuildExtensionCatalog.create(['build-summary']);
+      final extensions = PluginExtensionCatalog.create(['build-summary']);
 
       expect(extensions.single, isA<BuildSummaryExtension>());
     });
 
     test('rejects an unknown id with the available list', () {
       expect(
-        () => BuildExtensionCatalog.create(['missing']),
+        () => PluginExtensionCatalog.create(['missing']),
         throwsA(
-          isA<BuildExtensionMissingException>().having(
+          isA<PluginMissingException>().having(
             (error) => error.message,
             'message',
             allOf(contains('missing'), contains('build-summary')),
@@ -34,7 +33,7 @@ void main() {
       final artifacts = InMemoryArtifactSink();
 
       await const BuildSummaryExtension().run(
-        createTestContext(artifacts: artifacts, mode: BuildMode.test),
+        createTestContext(artifacts: artifacts, mode: PluginMode.test),
       );
 
       final content = artifacts.read('.jetleaf/build/build_summary.txt');

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../file_utility/file_utility.dart';
-import 'cache_models.dart';
+import './cache_models.dart';
 import 'package:jetleaf_core/lang.dart';
 
 part '_cacheable_scanner.dart';

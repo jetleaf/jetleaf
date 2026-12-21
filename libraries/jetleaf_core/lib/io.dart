@@ -71,41 +71,41 @@
 /// ```
 library;
 
-export 'src/lang/io/input_stream/input_stream.dart';
-export 'src/lang/io/input_stream/buffered_input_stream.dart';
-export 'src/lang/io/input_stream/file_input_stream.dart';
-export 'src/lang/io/input_stream/network_input_stream.dart';
-export 'src/lang/io/input_stream/byte_array_input_stream.dart';
-export 'src/lang/io/input_stream/string_input_stream.dart';
-export 'src/lang/io/input_stream/input_stream_source.dart';
+export './src/lang/io/input_stream/input_stream.dart';
+export './src/lang/io/input_stream/buffered_input_stream.dart';
+export './src/lang/io/input_stream/file_input_stream.dart';
+export './src/lang/io/input_stream/network_input_stream.dart';
+export './src/lang/io/input_stream/byte_array_input_stream.dart';
+export './src/lang/io/input_stream/string_input_stream.dart';
+export './src/lang/io/input_stream/input_stream_source.dart';
 
-export 'src/lang/io/output_stream/output_stream.dart';
-export 'src/lang/io/output_stream/buffered_output_stream.dart';
-export 'src/lang/io/output_stream/byte_array_output_stream.dart';
-export 'src/lang/io/output_stream/file_output_stream.dart';
-export 'src/lang/io/output_stream/network_output_stream.dart';
-export 'src/lang/io/output_stream/sink_output_stream.dart';
+export './src/lang/io/output_stream/output_stream.dart';
+export './src/lang/io/output_stream/buffered_output_stream.dart';
+export './src/lang/io/output_stream/byte_array_output_stream.dart';
+export './src/lang/io/output_stream/file_output_stream.dart';
+export './src/lang/io/output_stream/network_output_stream.dart';
+export './src/lang/io/output_stream/sink_output_stream.dart';
 
-export 'src/lang/io/reader/reader.dart';
-export 'src/lang/io/reader/file_reader.dart';
-export 'src/lang/io/reader/string_reader.dart';
-export 'src/lang/io/reader/buffered_reader.dart';
+export './src/lang/io/reader/reader.dart';
+export './src/lang/io/reader/file_reader.dart';
+export './src/lang/io/reader/string_reader.dart';
+export './src/lang/io/reader/buffered_reader.dart';
 
-export 'src/lang/io/writer/writer.dart';
-export 'src/lang/io/writer/file_writer.dart';
-export 'src/lang/io/writer/buffered_writer.dart';
+export './src/lang/io/writer/writer.dart';
+export './src/lang/io/writer/file_writer.dart';
+export './src/lang/io/writer/buffered_writer.dart';
 
-export 'src/lang/io/base_stream/base_stream.dart';
-export 'src/lang/io/base_stream/int/int_stream.dart';
-export 'src/lang/io/base_stream/int/_int_stream.dart';
-export 'src/lang/io/base_stream/double/double_stream.dart';
-export 'src/lang/io/base_stream/double/_double_stream.dart';
-export 'src/lang/io/base_stream/generic/generic_stream.dart';
-export 'src/lang/io/base_stream/generic/_generic_stream.dart';
+export './src/lang/io/base_stream/base_stream.dart';
+export './src/lang/io/base_stream/int/int_stream.dart';
+export './src/lang/io/base_stream/int/_int_stream.dart';
+export './src/lang/io/base_stream/double/double_stream.dart';
+export './src/lang/io/base_stream/double/_double_stream.dart';
+export './src/lang/io/base_stream/generic/generic_stream.dart';
+export './src/lang/io/base_stream/generic/_generic_stream.dart';
 
-export 'src/lang/io/print_stream/print_stream.dart';
-export 'src/lang/io/print_stream/console_print_stream.dart';
+export './src/lang/io/print_stream/print_stream.dart';
+export './src/lang/io/print_stream/console_print_stream.dart';
 
-export 'src/lang/io/stream_support.dart';
-export 'src/lang/io/stream_builder.dart';
-export 'src/lang/io/base.dart';
+export './src/lang/io/stream_support.dart';
+export './src/lang/io/stream_builder.dart';
+export './src/lang/io/base.dart';

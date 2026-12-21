@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/sql_dialect.dart';
 import '../sql/abstract_sql_dialect.dart';
-import 'postgres_type_mapper.dart';
+import './postgres_type_mapper.dart';
 import '../../mapping/entity_metadata.dart';
 
 /// {@template jetleaf_postgres_dialect}
@@ -46,8 +46,8 @@ import '../../mapping/entity_metadata.dart';
 /// - [getName] returns `'postgresql'`, the canonical registry key.
 /// - Identifiers are wrapped in double quotes and embedded quotes are
 ///   doubled, so `a"b` becomes `"a""b"`.
-/// - [getUnboundedLimitLiteral] returns `'-1'`, which PostgreSQL treats as no
-///   limit when an `OFFSET` is supplied without one.
+/// - [getUnboundedLimitLiteral] returns `'ALL'`, so an offset without a limit
+///   renders as the valid `LIMIT ALL OFFSET n`.
 ///
 /// ### Example
 /// ```dart
@@ -108,7 +108,7 @@ final class PostgreSqlDialect extends AbstractSqlDialect {
   bool supportsCreateIndexIfNotExists() => true;
 
   @override
-  String getUnboundedLimitLiteral() => '-1';
+  String getUnboundedLimitLiteral() => 'ALL';
 
   @override
   PostgresTypeMapper getTypeMapper() => PostgresTypeMapper();

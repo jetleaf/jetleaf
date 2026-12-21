@@ -15,8 +15,10 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/query.dart';
+import '../annotation/query_advanced.dart';
 import '../mapping/entity_metadata.dart';
-import 'part_tree.dart';
+import './lock_mode.dart';
+import './part_tree.dart';
 
 /// {@template jetleaf_query_execution}
 /// How a repository query method is resolved.
@@ -29,15 +31,19 @@ import 'part_tree.dart';
 /// - [PartTree]
 /// {@endtemplate}
 enum QueryExecution {
+  /// {@template jetleaf_query_query_execution_derived}
   /// Query derived from the method name via [PartTree].
   ///
   /// The predicate, ordering and limit all come from parsing the name.
+  /// {@endtemplate}
   derived,
 
+  /// {@template jetleaf_query_query_execution_declared}
   /// Query explicitly declared via `@Query`.
   ///
   /// The statement text is used as written (JQL is translated later by the
   /// repository proxy), and the method name is only used for parameter names.
+  /// {@endtemplate}
   declared,
 }
 
@@ -52,53 +58,71 @@ enum QueryExecution {
 /// - [QueryMethod.resolveReturnKind]
 /// {@endtemplate}
 enum ReturnKind {
+  /// {@template jetleaf_query_return_kind_void}
   /// `Future<void>` - mutation with no result payload.
   ///
   /// Also covers a `Null` return type.
+  /// {@endtemplate}
   void$,
 
+  /// {@template jetleaf_query_return_kind_single}
   /// Single entity instance (`Future<T>` or `Future<T?>`).
   ///
   /// It is the fallback for any type that is not recognized as another kind.
+  /// {@endtemplate}
   single,
 
+  /// {@template jetleaf_query_return_kind_collection}
   /// Collection of entities (`Future<List<T>>`, `Future<Iterable<T>>`,
   /// `Future<Set<T>>` or `Future<Collection<T>>`).
+  /// {@endtemplate}
   collection,
 
+  /// {@template jetleaf_query_return_kind_page}
   /// Paginated `Page` result (`Future<Page<T>>`).
   ///
   /// The proxy runs a content query and a count query, and wraps both in a
   /// page object.
+  /// {@endtemplate}
   page,
 
+  /// {@template jetleaf_query_return_kind_slice}
   /// Paginated `Slice` result (`Future<Slice<T>>`).
   ///
   /// Like [page], but the total is not counted: the proxy reports the number
   /// of rows it fetched.
+  /// {@endtemplate}
   slice,
 
+  /// {@template jetleaf_query_return_kind_count}
   /// Integer count (`Future<int>` or `Future<long>`).
   ///
   /// The result is a number of matching rows, not entities.
+  /// {@endtemplate}
   count,
 
+  /// {@template jetleaf_query_return_kind_exists}
   /// Boolean existence flag (`Future<bool>`).
   ///
   /// The result is whether at least one row matches, not entities.
+  /// {@endtemplate}
   exists,
 
+  /// {@template jetleaf_query_return_kind_scalar}
   /// Numeric scalar (`Future<num>`, `Future<double>` or `Future<BigInt>`).
   ///
   /// The proxy executes a count query for it, so the first column of the first
   /// row is returned.
+  /// {@endtemplate}
   scalar,
 
+  /// {@template jetleaf_query_return_kind_stream}
   /// Streaming result (`Stream<T>`).
   ///
   /// The proxy executes the query as a collection and the generated method
   /// yields the rows as a stream. Streaming is a client-side view over a
   /// materialized result in this increment; no cursor is kept open.
+  /// {@endtemplate}
   stream,
 }
 
@@ -123,63 +147,90 @@ enum ReturnKind {
 /// - [QueryExecution]
 /// {@endtemplate}
 final class QueryMethod with EqualsAndHashCode {
+  /// {@template jetleaf_query_query_method_class}
   /// Reflective [Class] handle for [QueryMethod].
   ///
   /// It identifies the type in Jetleaf's materialized runtime registry, so
   /// `Class<QueryMethod>()` comparisons and type lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<QueryMethod> CLASS = Class<QueryMethod>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_query_method_method_field}
   /// The reflected repository method.
   ///
   /// It supplies the name, the parameter list and the declared return type.
   ///
   /// A [Method] is the reflective handle for a member: name, parameter
   /// descriptors with their annotations, and declared return type.
+  /// {@endtemplate}
   final Method _method;
 
+  /// {@template jetleaf_query_query_method_metadata_field}
   /// The entity the repository manages.
   ///
   /// It describes the mapped `@Entity` - table, columns, relationships - and
   /// is used to resolve property paths and render statements.
+  /// {@endtemplate}
   final EntityMetadata<dynamic> _metadata;
 
+  /// {@template jetleaf_query_query_method_declared_query_field}
   /// The `@Query` annotation, or `null` for a derived method.
   ///
   /// A [Query] holds the statement text and the `nativeQuery` flag. It is
   /// non-null exactly when the method is declared.
+  /// {@endtemplate}
   final Query? _declaredQuery;
 
+  /// {@template jetleaf_query_query_method_modifying_field}
   /// The `@Modifying` annotation, or `null`.
   ///
   /// The annotation marks a declared query as a mutation and carries
   /// `clearAutomatically`. Its absence does not make the method a select; see
   /// [isModifying].
+  /// {@endtemplate}
   final Modifying? _modifying;
 
+  /// {@template jetleaf_query_query_method_tree_field}
   /// The parsed method name, or `null` for a declared query.
   ///
   /// The [PartTree] is the parsed AST of a derived name: subject, predicate,
   /// ordering and limit. It is `null` for declared queries.
+  /// {@endtemplate}
   final PartTree? _tree;
 
+  /// {@template jetleaf_query_query_method_execution_field}
   /// Whether the method is derived or declared.
   ///
   /// It tells the caller whether to use the tree or the declared query.
+  /// {@endtemplate}
   final QueryExecution _execution;
 
+  /// {@template jetleaf_query_query_method_return_kind_field}
   /// The classified return type shape.
   ///
   /// It captures the shape of the result - entity, collection, page, count,
   /// exists, scalar or void - which decides how the proxy shapes the raw
   /// result.
+  /// {@endtemplate}
   final ReturnKind _returnKind;
 
+  /// {@template jetleaf_query_query_method_constructor}
   /// Creates an analyzed method from already-resolved parts.
   ///
   /// Exactly one of [tree] and [declaredQuery] is non-null, matching
   /// [execution].
-  /// 
+  ///
+  /// ### Parameters
+  /// - [method]: the reflected repository method being analyzed.
+  /// - [metadata]: the entity the repository manages.
+  /// - [declaredQuery]: the parsed `@Query`, or `null` for a derived method.
+  /// - [modifying]: the `@Modifying` annotation, or `null`.
+  /// - [tree]: the parsed method name, or `null` for a declared query.
+  /// - [execution]: whether the method is declared or derived.
+  /// - [returnKind]: the classified return type shape.
+  ///
   /// {@macro jetleaf_query_method}
+  /// {@endtemplate}
   const QueryMethod._({
     required Method method,
     required EntityMetadata<dynamic> metadata,
@@ -196,6 +247,7 @@ final class QueryMethod with EqualsAndHashCode {
         _execution = execution,
         _returnKind = returnKind;
 
+  /// {@template jetleaf_query_query_method_of}
   /// {@macro jetleaf_query_method}
   /// 
   /// Analyzes [method] against [metadata].
@@ -211,6 +263,7 @@ final class QueryMethod with EqualsAndHashCode {
   /// ### Throws
   /// [QueryDerivationException] when the method has no `@Query` and its name
   /// cannot be parsed as a derived query.
+  /// {@endtemplate}
   factory QueryMethod.of(Method method, EntityMetadata<dynamic> metadata) {
     final declaredQuery = method.getDirectAnnotation<Query>();
     final modifying = method.getDirectAnnotation<Modifying>();
@@ -221,6 +274,20 @@ final class QueryMethod with EqualsAndHashCode {
         method: method,
         metadata: metadata,
         declaredQuery: declaredQuery,
+        modifying: modifying,
+        tree: null,
+        execution: QueryExecution.declared,
+        returnKind: returnKind,
+      );
+    }
+
+    final named = metadata.getNamedQuery('${metadata.getSimpleName()}.${method.getName()}') ??
+        metadata.getNamedQuery(method.getName());
+    if (named != null) {
+      return QueryMethod._(
+        method: method,
+        metadata: metadata,
+        declaredQuery: Query(named),
         modifying: modifying,
         tree: null,
         execution: QueryExecution.declared,
@@ -239,6 +306,7 @@ final class QueryMethod with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_query_method_get_method}
   /// Returns the reflective [Method].
   ///
   /// ### Returns
@@ -248,8 +316,10 @@ final class QueryMethod with EqualsAndHashCode {
   /// A [Method] is the reflective handle for a member: it exposes the name, the
   /// parameter descriptors (with their annotations) and the declared return
   /// type. Derivation and parameter binding both read it.
+  /// {@endtemplate}
   Method getMethod() => _method;
 
+  /// {@template jetleaf_query_query_method_get_metadata}
   /// Returns the target [EntityMetadata].
   ///
   /// ### Returns
@@ -258,8 +328,10 @@ final class QueryMethod with EqualsAndHashCode {
   /// Entity metadata describes the mapped `@Entity` - table, columns,
   /// relationships - and is what resolves a property path or renders a
   /// statement.
+  /// {@endtemplate}
   EntityMetadata<dynamic> getMetadata() => _metadata;
 
+  /// {@template jetleaf_query_query_method_get_declared_query}
   /// Returns the `@Query` annotation, if declared.
   ///
   /// ### Returns
@@ -267,8 +339,10 @@ final class QueryMethod with EqualsAndHashCode {
   ///
   /// A [Query] carries the statement text and the `nativeQuery` flag. It is
   /// present exactly when [getExecution] is [QueryExecution.declared].
+  /// {@endtemplate}
   Query? getDeclaredQuery() => _declaredQuery;
 
+  /// {@template jetleaf_query_query_method_get_modifying}
   /// Returns the `@Modifying` annotation, if declared.
   ///
   /// ### Returns
@@ -278,8 +352,26 @@ final class QueryMethod with EqualsAndHashCode {
   /// A [Modifying] marks a declared query as a mutation and carries
   /// `clearAutomatically`. Its absence does not mean the method is a select:
   /// see [isModifying].
+  /// {@endtemplate}
   Modifying? getModifying() => _modifying;
 
+  /// {@template jetleaf_query_query_method_get_lock}
+  /// Returns the `@Lock` annotation of the method, or `null`.
+  ///
+  /// The proxy forwards its [LockModeType] to the rendered criteria so a
+  /// pessimistic query acquires a row lock.
+  /// {@endtemplate}
+  Lock? getLock() => _method.getDirectAnnotation<Lock>();
+
+  /// {@template jetleaf_query_query_method_get_entity_graph}
+  /// Returns the `@EntityGraph` annotation of the method, or `null`.
+  ///
+  /// Its attribute paths are merged into the query's fetch paths by the
+  /// proxy.
+  /// {@endtemplate}
+  EntityGraph? getEntityGraph() => _method.getDirectAnnotation<EntityGraph>();
+
+  /// {@template jetleaf_query_query_method_get_tree}
   /// Returns the parsed [PartTree] for derived queries, or `null` for
   /// `@Query`-declared methods.
   ///
@@ -288,8 +380,10 @@ final class QueryMethod with EqualsAndHashCode {
   ///
   /// The [PartTree] is the parsed AST of a derived method name: subject,
   /// predicate, ordering and limit. It is `null` for declared queries.
+  /// {@endtemplate}
   PartTree? getTree() => _tree;
 
+  /// {@template jetleaf_query_query_method_get_execution}
   /// Returns the [QueryExecution] mode (`derived` or `declared`).
   ///
   /// ### Returns
@@ -298,8 +392,10 @@ final class QueryMethod with EqualsAndHashCode {
   /// It tells the caller which input to use: the [getTree] for
   /// [QueryExecution.derived] or the [getDeclaredQuery] for
   /// [QueryExecution.declared].
+  /// {@endtemplate}
   QueryExecution getExecution() => _execution;
 
+  /// {@template jetleaf_query_query_method_get_return_kind}
   /// Returns the semantic [ReturnKind] of the method.
   ///
   /// ### Returns
@@ -309,8 +405,10 @@ final class QueryMethod with EqualsAndHashCode {
   /// It captures the shape of the result - entity, collection, page, count,
   /// exists, scalar or void - which decides how the proxy shapes the raw
   /// result.
+  /// {@endtemplate}
   ReturnKind getReturnKind() => _returnKind;
 
+  /// {@template jetleaf_query_query_method_get_name}
   /// Returns the method name.
   ///
   /// ### Returns
@@ -319,8 +417,10 @@ final class QueryMethod with EqualsAndHashCode {
   ///
   /// It is the simple method name, used for derivation, error messages and
   /// diagnostics.
+  /// {@endtemplate}
   String getName() => _method.getName();
 
+  /// {@template jetleaf_query_query_method_is_modifying}
   /// Returns `true` if this method executes a data-modifying statement.
   ///
   /// ### Returns
@@ -329,22 +429,33 @@ final class QueryMethod with EqualsAndHashCode {
   /// - the derived subject is delete/remove;
   /// - the declared query starts (after trimming) with `update`, `delete`,
   ///   `insert` or `merge`, case-insensitively.
+  /// {@endtemplate}
   bool isModifying() {
     final query = _declaredQuery;
     return _modifying != null || (_tree?.isDelete() ?? false) || (query != null && _isMutationSql(query.value));
   }
 
+  /// {@template jetleaf_query_query_method_is_count_query}
   /// Returns `true` if this method is a derived `count` query.
   ///
   /// ### Returns
   /// `true` only for a derived query whose subject is `count`. A declared
   /// query always returns `false`, even when it selects a count.
+  /// {@endtemplate}
   bool isCountQuery() => _tree?.isCount() ?? false;
 
+  /// {@template jetleaf_query_query_method_is_mutation_sql}
   /// Whether [value] begins with a mutation keyword.
   ///
   /// Trims leading whitespace, lowercases, then checks for `update`, `delete`,
   /// `insert` or `merge`. It is a prefix check, not a full parse.
+  ///
+  /// ### Parameters
+  /// - [value]: the declared statement text.
+  ///
+  /// ### Returns
+  /// `true` when the trimmed statement starts with a mutation keyword.
+  /// {@endtemplate}
   static bool _isMutationSql(String value) {
     final trimmed = value.trimLeft().toLowerCase();
     return trimmed.startsWith('update') ||
@@ -353,6 +464,7 @@ final class QueryMethod with EqualsAndHashCode {
         trimmed.startsWith('merge');
   }
 
+  /// {@template jetleaf_query_query_method_resolve_return_kind}
   /// Resolves the [ReturnKind] of [method] from its declared return type.
   ///
   /// ### Parameters
@@ -363,6 +475,7 @@ final class QueryMethod with EqualsAndHashCode {
   /// matched by simple name first (`List`, `Page`, `int`, `bool`, ...); if
   /// that is unavailable, the raw return type text is unwrapped and matched.
   /// Anything unrecognized is [ReturnKind.single].
+  /// {@endtemplate}
   static ReturnKind resolveReturnKind(Method method) {
     final rawReturn = method.getReturnType().toString().trim();
     if (rawReturn.startsWith('Stream<')) {
@@ -407,6 +520,7 @@ final class QueryMethod with EqualsAndHashCode {
     return ReturnKind.single;
   }
 
+  /// {@template jetleaf_query_query_method_unwrap_future}
   /// Strips nested `Future<...>` and `FutureOr<...>` wrappers from [raw].
   ///
   /// ### Parameters
@@ -415,6 +529,7 @@ final class QueryMethod with EqualsAndHashCode {
   /// ### Returns
   /// The innermost type text, trimmed. A type without a future wrapper is
   /// returned unchanged.
+  /// {@endtemplate}
   static String _unwrapFuture(String raw) {
     var current = raw.trim();
     while (true) {

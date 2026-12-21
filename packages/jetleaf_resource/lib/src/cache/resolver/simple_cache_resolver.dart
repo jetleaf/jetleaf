@@ -9,8 +9,8 @@ import '../annotations.dart';
 import '../cache_configurer.dart';
 import '../manager/cache_manager.dart';
 import '../storage/cache_storage.dart';
-import 'cache_resolver.dart';
-import 'cache_resolver_registry.dart';
+import './cache_resolver.dart';
+import './cache_resolver_registry.dart';
 
 /// {@template jetleaf_simple_cache_resolver}
 /// Default Jetleaf implementation of the [CacheResolver] interface, providing

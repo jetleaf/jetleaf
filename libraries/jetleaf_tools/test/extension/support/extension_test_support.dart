@@ -1,19 +1,40 @@
+// test/extension/support/extension_test_support.dart
+
 import 'dart:io';
 
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:jetleaf_core/logging.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 import 'package:jetleaf_tools/jetleaf_tools.dart';
+import 'package:jetleaf_tools/src/plugin/context/plugin_context_builder.dart';
+import 'package:jetleaf_tools/src/plugin/output/artifact_sink.dart';
+import 'package:jetleaf_tools/src/plugin/output/diagnostic_sink.dart';
+import 'package:jetleaf_tools/src/plugin/services/package_graph_service.dart';
+
+// Re-export the public SPI and the internal implementations the tests exercise.
+export 'package:jetleaf_plugin/jetleaf_plugin.dart';
+export 'package:jetleaf_tools/src/plugin/catalog/build_summary_extension.dart';
+export 'package:jetleaf_tools/src/plugin/catalog/plugin_extension_catalog.dart';
+export 'package:jetleaf_tools/src/plugin/context/default_plugin_context.dart';
+export 'package:jetleaf_tools/src/plugin/context/plugin_context_builder.dart';
+export 'package:jetleaf_tools/src/plugin/host/plugin_extension_host.dart';
+export 'package:jetleaf_tools/src/plugin/output/artifact_sink.dart';
+export 'package:jetleaf_tools/src/plugin/output/diagnostic_sink.dart';
+export 'package:jetleaf_tools/src/plugin/registry/plugin_extension_loader.dart';
+export 'package:jetleaf_tools/src/plugin/registry/plugin_extension_order_resolver.dart';
+export 'package:jetleaf_tools/src/plugin/registry/plugin_extension_registry.dart';
+export 'package:jetleaf_tools/src/plugin/services/package_graph_service.dart';
 
 /// Configurable extension used by the build-extension tests.
-final class RecordingExtension extends AbstractBuildExtension {
+final class RecordingExtension extends AbstractPluginExtension {
   final String id;
   final List<String> executions;
   final List<String> dependencies;
   final int priority;
   final bool fail;
   final bool bestEffort;
-  final Set<BuildPhase> phases;
-  final BuildApiVersionRange? range;
+  final Set<PluginPhase> phases;
+  final PluginApiVersionRange? range;
 
   const RecordingExtension({
     required this.id,
@@ -22,7 +43,7 @@ final class RecordingExtension extends AbstractBuildExtension {
     this.priority = 0,
     this.fail = false,
     this.bestEffort = false,
-    this.phases = const {BuildPhase.generation},
+    this.phases = const {PluginPhase.generation},
     this.range,
   });
 
@@ -39,14 +60,14 @@ final class RecordingExtension extends AbstractBuildExtension {
   bool isBestEffort() => bestEffort;
 
   @override
-  Set<BuildPhase> resolvePhases() => phases;
+  Set<PluginPhase> resolvePhases() => phases;
 
   @override
-  BuildApiVersionRange readSupportedApiVersions() =>
+  PluginApiVersionRange readSupportedApiVersions() =>
       range ?? super.readSupportedApiVersions();
 
   @override
-  Future<void> run(BuildContext context) async {
+  Future<void> run(PluginContext context) async {
     executions.add(id);
     if (fail) throw StateError('failure in $id');
   }
@@ -69,12 +90,12 @@ final class StubAnalyzerService implements AnalyzerService {
 }
 
 /// Creates a context with test-safe defaults.
-BuildContext createTestContext({
+PluginContext createTestContext({
   ArtifactSink? artifacts,
   DiagnosticSink? diagnostics,
-  BuildMode mode = BuildMode.build,
+  PluginMode mode = PluginMode.build,
 }) =>
-    BuildContextBuilder()
+    PluginContextBuilder()
         .setProjectRoot(Directory.current)
         .setPackageName('test_app')
         .setMode(mode)

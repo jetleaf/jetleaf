@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// {@template jetleaf_tools_discovered_files}
 /// Result of file discovery: every Dart file found in the project, together
@@ -17,7 +18,7 @@ import 'package:jetleaf_core/lang.dart';
 /// analyzer and the cache scanners, so the maps must stay consistent with
 /// [dartFiles].
 /// {@endtemplate}
-final class DiscoveredFiles {
+final class DiscoveredFiles implements PluginFileSet {
   /// All Dart files found, without filtering.
   ///
   /// This includes generated sources, `.dart_tool` and `build` output, and
@@ -30,6 +31,7 @@ final class DiscoveredFiles {
   /// Used to resolve `package:` imports, for example mapping
   /// `my_app` to `file:///path/to/my_app`. A root may be absolute or
   /// relative to the project directory.
+  @override
   final Map<String, Uri> packageUris = {};
 
   /// Mapping of file path to the name of the package that owns it.
@@ -37,6 +39,7 @@ final class DiscoveredFiles {
   /// Keys are the paths recorded by [add] (normally [File.path], which may be
   /// relative or absolute depending on discovery). Consumers that look up a
   /// file should try both its relative and absolute forms.
+  @override
   final Map<String, String> packageNames = {};
 
   /// Gets files that can be scanned (not excluded).
@@ -57,6 +60,7 @@ final class DiscoveredFiles {
   /// Applies the same exclusions as [getScannableDartFiles] and additionally
   /// requires the `.dart` extension, so only real Dart sources reach the
   /// analyzer. A new set is returned; [dartFiles] is not modified.
+  @override
   Set<File> getAnalyzableDartFiles() {
     return dartFiles
       .where((f) => f.path.endsWith(Constant.DART_FILE_EXTENSION))
@@ -67,21 +71,20 @@ final class DiscoveredFiles {
       .toSet();
   }
 
-  /// Files under the generated data repository proxy directory.
+  /// Files under the generated proxy directory.
   ///
-  /// These sources are emitted by `AotDataProxyWriter`. They are normally
+  /// These sources are emitted by the proxy writers. They are normally
   /// excluded from analysis as generated output, but the pod and type
-  /// registries must see them so a generated repository can be injected by its
-  /// contract type.
+  /// registries must see them: a generated repository must be injectable by
+  /// its contract type, and an interception proxy must be discoverable as a
+  /// subclass of the pod it wraps.
+  @override
   Set<File> getGeneratedDataProxyFiles() => dartFiles
-      .where(
-        (file) => file.path.replaceAll('\\', '/').contains(
-              '/${Constant.JETLEAF_GENERATED_DIR_NAME}/'
-              '${Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME}/'
-              '${Constant.DATA_PROXY_DIR_NAME}/',
-            ),
-      )
-      .toSet();
+    .where((file) => file.path.replaceAll('\\', '/').contains(
+      '/${Constant.JETLEAF_GENERATED_DIR_NAME}/'
+      '${Constant.PROXIES_JETLEAF_GENERATED_DIR_NAME}/',
+    ))
+    .toSet();
 
   /// Adds [file] to the discovery result.
   ///

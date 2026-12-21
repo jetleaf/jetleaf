@@ -13,10 +13,10 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../../utils/web_utils.dart';
-import 'route.dart';
-import 'route_entry.dart';
-import 'router_interface.dart';
-import 'router_spec.dart';
+import './route.dart';
+import './route_entry.dart';
+import './router_interface.dart';
+import './router_spec.dart';
 
 /// {@template jetleaf_router}
 /// Defines the **core contract** for Jetleaf’s routing system.

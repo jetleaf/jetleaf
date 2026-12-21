@@ -8,8 +8,8 @@ import '../authentication/username_password_authentication_token.dart';
 import '../core/authentication.dart';
 import '../core/security_context_holder.dart';
 import '../jwt/jwt_authentication_token.dart';
-import 'filter_orders.dart';
-import 'security_filter.dart';
+import './filter_orders.dart';
+import './security_filter.dart';
 
 /// {@template authentication_converter}
 /// Strategy that extracts an unauthenticated [Authentication] token from an

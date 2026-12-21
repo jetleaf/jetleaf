@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../http/http_status.dart';
-import 'view.dart';
+import './view.dart';
 
 /// {@template jetleaf_error_page}
 /// Represents an error page configuration for handling HTTP error responses.

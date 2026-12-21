@@ -7,7 +7,7 @@ import '../profiles/profiles.dart';
 import '../property_resolver/property_resolver.dart';
 import '../property_resolver/property_sources_property_resolver.dart';
 import '../property_source/mutable_property_sources.dart';
-import 'environment.dart';
+import './environment.dart';
 
 /// {@template abstract_environment}
 /// Base class for creating environment implementations in Jetleaf.

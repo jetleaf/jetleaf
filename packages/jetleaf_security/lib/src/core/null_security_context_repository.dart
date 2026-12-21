@@ -1,7 +1,7 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'security_context.dart';
-import 'security_context_repository.dart';
+import './security_context.dart';
+import './security_context_repository.dart';
 
 /// {@template null_security_context_repository}
 /// Repository for stateless authentication.

@@ -4,8 +4,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../annotation_aware_order_comparator.dart';
-import 'lifecycle.dart';
-import 'lifecycle_processor.dart';
+import './lifecycle.dart';
+import './lifecycle_processor.dart';
 
 /// {@template default_lifecycle_processor}
 /// Default implementation of [LifecycleProcessor] that manages the lifecycle of pods.

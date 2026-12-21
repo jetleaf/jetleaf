@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../annotations/others.dart';
-import 'scope_metadata_resolver.dart';
+import './scope_metadata_resolver.dart';
 
 /// {@template annotatedScopeMetadataResolver}
 /// A Jetleaf-provided implementation of [ScopeMetadataResolver] that

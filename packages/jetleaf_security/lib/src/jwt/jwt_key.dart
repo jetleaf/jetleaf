@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'jws_algorithms.dart';
+import './jws_algorithms.dart';
 
 /// {@template jwt_key}
 /// Sealed base type for keys used by the in-house JWS signing and verification

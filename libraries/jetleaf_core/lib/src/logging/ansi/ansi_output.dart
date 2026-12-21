@@ -1,4 +1,4 @@
-import 'ansi_color.dart';
+import './ansi_color.dart';
 
 /// {@template ansi_output}
 /// A utility class for formatting terminal output using ANSI colors and background styles.

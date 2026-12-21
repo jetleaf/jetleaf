@@ -2,8 +2,8 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
 import '../core/authentication.dart';
 import '../core/granted_authority.dart';
-import 'oauth2_user.dart';
-import 'oidc_id_token.dart';
+import './oauth2_user.dart';
+import './oidc_id_token.dart';
 
 /// {@template oauth2_authentication_token}
 /// An [Authentication] representing an authenticated OAuth2/OIDC user.

@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import 'package:jetleaf/jetleaf.dart';
-import 'payment_gateway_service.dart';
+import './payment_gateway_service.dart';
 
 abstract class OrderWorkflowService {
   String processOrder(String orderId, double amount);

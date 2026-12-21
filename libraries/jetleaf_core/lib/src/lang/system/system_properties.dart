@@ -1,5 +1,5 @@
-import 'compilation_mode.dart';
-import 'properties.dart';
+import './compilation_mode.dart';
+import './properties.dart';
 
 /// {@template system_properties}
 /// Immutable snapshot of system runtime properties.

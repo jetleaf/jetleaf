@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import 'int.dart';
-import 'iterable.dart';
+import './int.dart';
+import './iterable.dart';
 
 extension DoubleExtensions on double {
   /// Case equality check.

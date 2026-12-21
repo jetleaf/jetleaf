@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
-import 'lifecycle.dart';
+import './lifecycle.dart';
 import '../definition/pod_definition.dart';
 import '../exceptions.dart';
 import '../helpers/utils.dart';
-import 'pod_processors.dart';
+import './pod_processors.dart';
 
 /// {@template disposable_lifecycle_manager}
 /// An adapter that handles the destruction lifecycle of a managed pod

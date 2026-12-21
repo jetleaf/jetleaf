@@ -18,7 +18,7 @@
 
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
-import 'common_infrastructure.dart';
+import './common_infrastructure.dart';
 
 @Component()
 class EmailProvider {

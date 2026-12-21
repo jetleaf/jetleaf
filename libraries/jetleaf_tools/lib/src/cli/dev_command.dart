@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import '../utils/utils.dart';
 import '../utils/workspace.dart';
 import '../vm/jetleaf_vm.dart';
-import 'jl_command.dart';
+import './jl_command.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template dev_command}

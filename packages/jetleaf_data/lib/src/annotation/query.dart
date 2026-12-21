@@ -46,14 +46,25 @@ final class Query extends ReflectableAnnotation with EqualsAndHashCode {
   /// Whether [value] is a native SQL query (`true`) or JQL query (`false`).
   final bool nativeQuery;
 
+  /// An optional dedicated `COUNT` statement for paged results.
+  ///
+  /// When a method returns `Page` or `Slice`, the proxy has to know how many
+  /// rows match before it can slice the content. Deriving that count from
+  /// [value] is not always possible (for example with `GROUP BY`, `DISTINCT`
+  /// or `UNION`), so a `@Query` may declare the count statement explicitly.
+  ///
+  /// It is `null` when no count query was supplied; the proxy then derives
+  /// one from [value].
+  final String? countQuery;
+
   /// {@macro jetleaf_query_annotation}
-  const Query(this.value, {this.nativeQuery = false});
+  const Query(this.value, {this.nativeQuery = false, this.countQuery});
 
   @override
   Type get annotationType => Query;
 
   @override
-  List<Object?> equalizedProperties() => [value, nativeQuery];
+  List<Object?> equalizedProperties() => [value, nativeQuery, countQuery];
 }
 
 /// {@template jetleaf_modifying_annotation}
@@ -81,16 +92,30 @@ final class Modifying extends ReflectableAnnotation with EqualsAndHashCode {
 
   /// Whether the persistence context should be cleared automatically after
   /// executing the modifying statement.
+  ///
+  /// Clearing drops every managed entity, so later reads reload from the
+  /// database. It is the heavier option and is `false` by default.
   final bool clearAutomatically;
 
+  /// Whether pending changes in the persistence context are flushed before
+  /// the modifying statement runs.
+  ///
+  /// A flush writes queued inserts/updates/deletes first, so the statement
+  /// sees (and does not race with) them. It is `false` by default: a
+  /// statement only flushes when asked.
+  final bool flushAutomatically;
+
   /// {@macro jetleaf_modifying_annotation}
-  const Modifying({this.clearAutomatically = false});
+  const Modifying({
+    this.clearAutomatically = false,
+    this.flushAutomatically = false,
+  });
 
   @override
   Type get annotationType => Modifying;
 
   @override
-  List<Object?> equalizedProperties() => [clearAutomatically];
+  List<Object?> equalizedProperties() => [clearAutomatically, flushAutomatically];
 }
 
 /// {@template jetleaf_param_annotation}

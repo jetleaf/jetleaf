@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'migration_source.dart';
+import './migration_source.dart';
 import '../core/migration.dart';
 
 /// {@template jetleaf_pod_migration_source}

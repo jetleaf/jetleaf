@@ -2,12 +2,12 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/printers.dart';
 import 'package:test/test.dart';
 
-import 'flat_printer_test.dart' as flat_printer_test;
-import 'fmt_printer_test.dart' as fmt_printer_test;
-import 'hybrid_printer_test.dart' as hybrid_printer_test;
-import 'simple_printer_test.dart' as simple_printer_test;
-import 'prefix_printer_test.dart' as prefix_printer_test;
-import 'pretty_printer_test.dart' as pretty_printer_test;
+import './flat_printer_test.dart' as flat_printer_test;
+import './fmt_printer_test.dart' as fmt_printer_test;
+import './hybrid_printer_test.dart' as hybrid_printer_test;
+import './simple_printer_test.dart' as simple_printer_test;
+import './prefix_printer_test.dart' as prefix_printer_test;
+import './pretty_printer_test.dart' as pretty_printer_test;
 import '../lang/meta/test_data.dart' show ensureTestAotRegisteredSync;
 
 void main() {

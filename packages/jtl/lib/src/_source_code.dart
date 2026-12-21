@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'source_code.dart';
+import './source_code.dart';
 
 /// {@template jetleaf_default_source_code}
 /// Represents the **concrete implementation of [SourceCode]**, encapsulating

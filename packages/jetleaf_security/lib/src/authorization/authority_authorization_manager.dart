@@ -1,8 +1,8 @@
 import '../core/typedefs.dart';
 import '../core/authentication.dart';
-import 'authorization_decision.dart';
-import 'authorization_manager.dart';
-import 'role_hierarchy.dart';
+import './authorization_decision.dart';
+import './authorization_manager.dart';
+import './role_hierarchy.dart';
 
 /// {@template authority_authorization_manager}
 /// Checks whether the authenticated principal holds a single authority or role.

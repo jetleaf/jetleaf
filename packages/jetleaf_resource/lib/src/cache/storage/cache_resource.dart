@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'cache.dart';
+import './cache.dart';
 
 /// {@template cache_resource}
 /// A concurrent in-memory cache resource based on [HashMap], implementing

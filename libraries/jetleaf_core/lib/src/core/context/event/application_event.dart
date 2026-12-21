@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/application_context.dart';
-import 'event_listener.dart';
+import './event_listener.dart';
 
 // ============================================== EVENT OBJECT =============================================
 

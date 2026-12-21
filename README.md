@@ -23,7 +23,8 @@
   <a href="#-application-types">Application Types</a> •
   <a href="#-ahead-of-time-aot-compilation">AOT Tooling</a> •
   <a href="#-ecosystem-packages">Ecosystem</a> •
-  <a href="#-testing">Testing</a>
+  <a href="#-testing">Testing</a> •
+  <a href="#-resources">Resources</a>
 </p>
 
 ---
@@ -73,7 +74,22 @@ dart pub get
 
 ---
 
+## 🌐 Resources
+
+Everything around Jetleaf lives on [jetleaf.hapnium.com](https://jetleaf.hapnium.com):
+
+| Resource | Link | What it is for |
+|:---|:---|:---|
+| **Website** | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) | The home of Jetleaf: what it is, what ships in the ecosystem and where to go next. |
+| **Documentation** | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) | The full guides and API documentation: installation, configuration, IoC, web, data and deployment. |
+| **Project Builder** | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) | Scaffold a new Jetleaf project in the browser with the Project Builder, instead of wiring `pubspec.yaml` and the first files by hand. |
+| **Release Notes** | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) | What changed in each release, so you can see the current version and upgrade notes. |
+
+---
+
 ## 🚀 Quick Start
+
+The fastest way to get a project skeleton is the [Jetleaf Project Builder](https://create.jetleaf.hapnium.com). If you prefer to start from scratch, the complete application below is enough.
 
 Here is a complete, runnable Jetleaf application:
 

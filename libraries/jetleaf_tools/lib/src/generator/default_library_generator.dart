@@ -3,7 +3,7 @@ import 'dart:io';
 import '../cache/indexer/declaration_builder.dart';
 import '../cache/indexer/discovered_files.dart';
 import 'package:jetleaf_core/lang.dart';
-import 'library_generator.dart';
+import './library_generator.dart';
 
 /// {@template default_library_generator}
 /// Default AST-based implementation of [LibraryGenerator].

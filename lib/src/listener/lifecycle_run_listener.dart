@@ -5,7 +5,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
 import '../context/bootstrap_context.dart';
-import 'run_listener.dart';
+import './run_listener.dart';
 
 /// {@template jetleaf_lifecycle_run_listener}
 /// A reflection-driven Jetleaf [ApplicationRunListener] that automatically

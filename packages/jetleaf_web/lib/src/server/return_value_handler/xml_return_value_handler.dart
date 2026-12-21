@@ -23,7 +23,7 @@ import '../../utils/web_utils.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../handler_method.dart';
-import 'return_value_handler.dart';
+import './return_value_handler.dart';
 
 /// {@template xml_return_value_handler}
 /// [ReturnValueHandler] implementation that handles **XML-serializable**

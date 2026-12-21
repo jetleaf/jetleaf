@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'default_listable_pod_factory.dart';
+import './default_listable_pod_factory.dart';
 
 /// {@template factory_aware_order_source_provider}
 /// An [OrderSourceProvider] implementation that is aware of the container’s

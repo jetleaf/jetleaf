@@ -148,6 +148,8 @@ final class DefaultMigrationValidator implements MigrationValidator {
   /// - [properties]: the migration configuration; required.
   /// - [versions]: the version helper; defaults to a stateless
   ///   [MigrationVersionSupport].
+  ///
+  /// {@macro jetleaf_default_migration_validator}
   const DefaultMigrationValidator({
     required MigrationChecksum checksum,
     required MigrationProperties properties,

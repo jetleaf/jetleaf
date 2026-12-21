@@ -15,7 +15,7 @@
 
 import '../http/http_message.dart';
 import '../http/http_method.dart';
-import 'response.dart';
+import './response.dart';
 
 /// {@template request_callback}
 /// A functional interface representing a **callback used to prepare an HTTP request**.

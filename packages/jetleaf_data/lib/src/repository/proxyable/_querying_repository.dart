@@ -1,36 +1,51 @@
 part of 'proxyable_repository.dart';
 
+/// {@template jetleaf_data_querying_repository}
 /// Adds query translation to the CRUD-dispatching repository.
 ///
 /// It is the query half of the proxyable repository dispatch: it rewrites a
 /// small JQL subset into SQL and expands `:name` placeholders into positional
 /// bindings on top of the operations inherited from [_DispatchingCrudRepository].
+///
+/// ### Contract and invariants
+/// - [translateJql] and [expandNamedParameters] are pure string functions; they
+///   do not touch the database.
+/// - [dialect] must be a [SqlDialect] for [translateJql]; the cast happens
+///   inside that method, not at construction.
+/// {@endtemplate}
 abstract final class _QueryingRepository extends _DispatchingCrudRepository {
+  /// {@template jetleaf_data_querying_repository_metadata}
   /// The entity the queries target.
   ///
   /// It supplies the table name, the property-to-column mapping and the select
   /// projection used by [translateJql].
+  /// {@endtemplate}
   final EntityMetadata<dynamic> metadata;
 
+  /// {@template jetleaf_data_querying_repository_dialect}
   /// The dialect used to render table and column names.
   ///
   /// [translateJql] requires it to be a [SqlDialect]; named parameters are
   /// rendered with `$n` only when it declares
   /// [SqlParameterStyle.dollarNumbered].
+  /// {@endtemplate}
   final DatabaseDialect dialect;
 
+  /// {@template jetleaf_data_querying_repository_constructor}
   /// Creates a querying repository.
   ///
   /// ### Parameters
   /// - [simple]: the backing entity repository, forwarded to the dispatcher.
   /// - [metadata]: the entity metadata.
   /// - [dialect]: the rendering dialect.
+  /// {@endtemplate}
   const _QueryingRepository({
     required super.simple,
     required this.metadata,
     required this.dialect,
   });
 
+  /// {@template jetleaf_data_querying_repository_translate_jql}
   /// Translates a JQL statement into SQL (JQL-lite).
   ///
   /// This is a sequence of regular-expression rewrites, not a parser:
@@ -39,10 +54,11 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   ///    alias) is replaced by the dialect-qualified table name. `DELETE` is
   ///    normalized to `DELETE FROM`.
   /// 2. An alias that is really a following keyword (`WHERE`, `ORDER`, `JOIN`,
-  ///    ...) is discarded.
+  ///    `SET`, ...) is not treated as an alias; the keyword is preserved.
   /// 3. `alias.property` references become `alias."column"`.
   /// 4. Bare property names become `"column"`, using lookarounds so they are
-  ///    not rewritten inside words, dotted names, casts or quotes.
+  ///    not rewritten inside words, dotted names, casts or quoted identifiers
+  ///    (double quotes and MySQL backticks).
   /// 5. The entity's simple name becomes the qualified table name.
   /// 6. For a `SELECT` with an alias, a bare alias in the projection expands
   ///    to the entity's full select-column list.
@@ -56,6 +72,13 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   ///
   /// ### Throws
   /// A cast error when [dialect] is not a [SqlDialect].
+  ///
+  /// ### Notes
+  /// Because the rewrites are applied in order, a property whose name is also
+  /// a SQL keyword or an alias can be rewritten in an unexpected place; the
+  /// lookarounds only prevent matches inside identifiers, dotted names, casts
+  /// and quotes.
+  /// {@endtemplate}
   String translateJql(String jql) {
     final sqlDialect = dialect as SqlDialect;
     var sql = jql;
@@ -71,6 +94,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
       final keyword = verb == 'DELETE' ? 'DELETE FROM' : verb;
       alias = entityMatch.group(4);
 
+      var suffix = '';
       if (alias != null &&
           const {
             'WHERE',
@@ -83,13 +107,16 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
             'ON',
             'UNION',
           }.contains(alias.toUpperCase())) {
+        // The optional alias group swallowed the next keyword (`UPDATE User SET`).
+        // Keep that text in the statement and treat the entity as unaliased.
+        suffix = entityMatch.group(3)!;
         alias = null;
+      } else if (alias != null) {
+        suffix = ' AS $alias';
       }
 
       final table = sqlDialect.qualifiedTable(metadata);
-      final replacement =
-          alias != null ? '$keyword $table AS $alias' : '$keyword $table';
-      sql = sql.replaceRange(entityMatch.start, entityMatch.end, replacement);
+      sql = sql.replaceRange(entityMatch.start, entityMatch.end, '$keyword $table$suffix');
     }
 
     if (alias != null) {
@@ -107,9 +134,9 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
 
     for (final column in metadata.getColumns()) {
       final pattern = RegExp(
-        r'(?<![\w.:"])' +
+        r'(?<![\w.:"`])' +
             RegExp.escape(column.getProperty()) +
-            r'(?![\w.:"])',
+            r'(?![\w.:"`])',
         caseSensitive: false,
       );
       sql = sql.replaceAll(
@@ -147,6 +174,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
     return sql;
   }
 
+  /// {@template jetleaf_data_querying_repository_expand_named_parameters}
   /// Expands `:name` placeholders into positional bindings in order of
   /// appearance.
   ///
@@ -170,6 +198,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// Matching is a plain regular expression, so it does not understand SQL
   /// syntax: a `:name` inside a string literal, or the `::type` cast syntax,
   /// is treated as a placeholder too.
+  /// {@endtemplate}
   ({String sql, List<Object?> parameters}) expandNamedParameters(
     String sql,
     Map<String, Object?> named,

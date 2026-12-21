@@ -161,14 +161,24 @@ final class RepositoryContextDependencies with EqualsAndHashCode {
   ///
   /// ### Parameters
   /// - [type]: reflective handle of the common assignable type.
+  /// - [allowEagerInit]: when `true`, pods that are registered but not yet
+  ///   instantiated are created before being returned. Leave it `false` to
+  ///   only see pods that already exist as singletons.
   ///
   /// ### Returns
   /// A map from pod name to instance; empty when none is registered.
   ///
+  /// ### Notes
+  /// Extension points resolved from a lifecycle callback (such as
+  /// [RepositoryContextParticipant]s during repository-context startup) must
+  /// pass `true`: their definitions are registered after the repository
+  /// context, so they are not instantiated yet when the callback runs.
+  ///
   /// ### See Also
   /// - [ApplicationContext]
   /// {@endtemplate}
-  Future<Map<String, T>> podsOf<T>(Class<T> type) => _context.getPodsOf<T>(type);
+  Future<Map<String, T>> podsOf<T>(Class<T> type, {bool allowEagerInit = false}) =>
+    _context.getPodsOf<T>(type, allowEagerInit: allowEagerInit);
 
   @override
   List<Object?> equalizedProperties() => [_context];

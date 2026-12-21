@@ -24,7 +24,7 @@ import '../../utils/web_utils.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../handler_method.dart';
-import 'return_value_handler.dart';
+import './return_value_handler.dart';
 
 /// {@template json_return_value_handler}
 /// Jetleaf’s [ReturnValueHandler] implementation that handles

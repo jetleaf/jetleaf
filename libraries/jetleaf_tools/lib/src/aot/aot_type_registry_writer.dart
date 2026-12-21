@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
-import 'aot_sub_registrar_writer.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// {@template aot_type_registry_writer}
 /// 🏷️ **Ahead-Of-Time (AOT) Type Token Registry Code Generator**

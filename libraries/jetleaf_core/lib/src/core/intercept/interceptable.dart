@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'method_interceptor.dart';
+import './method_interceptor.dart';
 
 /// {@template method_invocator}
 /// Represents a deferred executable function that performs a method invocation.

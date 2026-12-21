@@ -1,4 +1,4 @@
-import 'user_details.dart';
+import './user_details.dart';
 
 /// {@template user_details_service}
 /// Core interface for components that load user-specific data during

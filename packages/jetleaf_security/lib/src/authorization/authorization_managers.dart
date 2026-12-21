@@ -1,6 +1,6 @@
 import '../core/typedefs.dart';
-import 'authorization_decision.dart';
-import 'authorization_manager.dart';
+import './authorization_decision.dart';
+import './authorization_manager.dart';
 
 /// {@template authorization_managers}
 /// Factory helpers for composing [AuthorizationManager] instances.

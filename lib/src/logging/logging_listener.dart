@@ -4,7 +4,7 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'jetleaf_logging_property.dart';
+import './jetleaf_logging_property.dart';
 
 /// {@template application_logging_listener}
 /// Jetleaf's application-level [LoggingListener] implementation.

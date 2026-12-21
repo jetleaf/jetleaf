@@ -29,6 +29,12 @@
 /// ```
 library;
 
-export 'document.dart';
-export 'src/dialect/mongo/mongo_dialect.dart';
-export 'src/dialect/mongo/mongo_type_mapper.dart';
+export './document.dart';
+export './src/dialect/mongo/mongo_aggregation.dart';
+export './src/dialect/mongo/mongo_aggregation_executor.dart';
+export './src/dialect/mongo/mongo_criteria.dart';
+export './src/dialect/mongo/mongo_dialect.dart';
+export './src/dialect/mongo/mongo_index_specification.dart';
+export './src/dialect/mongo/mongo_template.dart';
+export './src/dialect/mongo/mongo_update.dart';
+export './src/dialect/mongo/mongo_type_mapper.dart';

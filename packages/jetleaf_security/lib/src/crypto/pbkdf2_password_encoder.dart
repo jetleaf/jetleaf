@@ -9,7 +9,7 @@ import 'package:pointycastle/key_derivators/api.dart';
 import 'package:pointycastle/key_derivators/pbkdf2.dart';
 import 'package:pointycastle/macs/hmac.dart';
 
-import 'password_encoder.dart';
+import './password_encoder.dart';
 
 /// {@template pbkdf2_password_encoder}
 /// [PasswordEncoder] implementation using PBKDF2 with HMAC-SHA256.

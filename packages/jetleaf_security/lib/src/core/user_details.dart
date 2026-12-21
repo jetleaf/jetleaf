@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'granted_authority.dart';
-import 'simple_granted_authority.dart';
+import './granted_authority.dart';
+import './simple_granted_authority.dart';
 
 /// {@template user_details}
 /// Provides the core user information needed for authentication and

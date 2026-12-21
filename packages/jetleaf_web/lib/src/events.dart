@@ -15,10 +15,10 @@
 import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'http/http_message.dart';
-import 'server/server_http_request.dart';
-import 'server/server_http_response.dart';
-import 'web/web.dart';
+import './http/http_message.dart';
+import './server/server_http_request.dart';
+import './server/server_http_response.dart';
+import './web/web.dart';
 
 /// {@template server_event}
 /// Base class for all web server lifecycle events.

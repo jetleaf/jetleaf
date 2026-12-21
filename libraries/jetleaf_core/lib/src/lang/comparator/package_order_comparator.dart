@@ -1,8 +1,8 @@
 import '../declaration/declaration.dart';
 import '../meta/class/class.dart';
 import '../utils/constant.dart';
-import 'order_comparator.dart';
-import 'ordered.dart';
+import './order_comparator.dart';
+import './ordered.dart';
 
 /// {@template packageOrderComparator}
 /// A comparator that orders classes based on their package hierarchy and origin.

@@ -18,8 +18,8 @@ import 'dart:convert';
 import '../../dialect/base/database_dialect.dart';
 import '../../driver/client/database_client.dart';
 import '../resource/migration_resource_loader.dart';
-import 'sql_statement_splitter.dart';
-import 'sql_init_properties.dart';
+import './sql_statement_splitter.dart';
+import './sql_init_properties.dart';
 
 /// {@template jetleaf_sql_init_runner}
 /// Executes the SQL initialization scripts against a [DatabaseClient].
@@ -300,6 +300,25 @@ final class DefaultSqlInitRunner implements SqlInitRunner {
     return (location: path.substring(0, slash), name: path.substring(slash + 1));
   }
 
+  /// {@template default_sql_init_runner_read}
+  /// Reads [name] under [location] with the configured encoding.
+  ///
+  /// `utf-8` and `utf8` use [MigrationResourceLoader.read] directly. Every
+  /// other encoding reads the raw bytes with [MigrationResourceLoader.readBytes]
+  /// and decodes them: `latin1`/`iso-8859-1` with [latin1] and `ascii` with
+  /// [ascii].
+  ///
+  /// ### Parameters
+  /// - [location]: the resource location.
+  /// - [name]: the script file name under [location].
+  ///
+  /// ### Returns
+  /// The decoded script text.
+  ///
+  /// ### Throws
+  /// [IllegalArgumentException] when the configured encoding is not supported,
+  /// or whatever the loader throws when the resource cannot be read.
+  /// {@endtemplate}
   Future<String> _read(String location, String name) async {
     final encoding = _properties.encoding.trim().toLowerCase().replaceAll('_', '-');
     if (encoding == 'utf-8' || encoding == 'utf8') {
@@ -310,7 +329,7 @@ final class DefaultSqlInitRunner implements SqlInitRunner {
     return switch (encoding) {
       'latin1' || 'iso-8859-1' => latin1.decode(bytes),
       'ascii' => ascii.decode(bytes),
-      _ => throw ArgumentError('Unsupported sql.init encoding "${_properties.encoding}"'),
+      _ => throw IllegalArgumentException('Unsupported sql.init encoding "${_properties.encoding}"'),
     };
   }
 }

@@ -15,10 +15,10 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../dialect/base/database_dialect.dart';
 import '../../driver/client/database_client.dart';
-import 'migration_engine_factory.dart';
+import './migration_engine_factory.dart';
 import '../configuration/migration_customization.dart';
-import 'configurable_migration_engine.dart';
-import 'default_migration_engine.dart';
+import './configurable_migration_engine.dart';
+import './default_migration_engine.dart';
 import '../configuration/migration_properties.dart';
 
 /// {@template jetleaf_default_migration_engine_factory}
@@ -45,6 +45,8 @@ final class DefaultMigrationEngineFactory implements MigrationEngineFactory {
   ///
   /// It has no configuration: everything comes from the arguments of
   /// `create`.
+  ///
+  /// {@macro jetleaf_default_migration_engine_factory}
   const DefaultMigrationEngineFactory();
 
   @override

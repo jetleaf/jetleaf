@@ -2,7 +2,7 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'bootstrap_context_impl.dart';
+import './bootstrap_context_impl.dart';
 
 /// {@template bootstrap_context}
 /// A context used during Jetleaf's bootstrapping phase for accessing and managing

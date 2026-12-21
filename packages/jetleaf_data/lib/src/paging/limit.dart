@@ -23,11 +23,17 @@ import 'package:jetleaf_core/lang.dart';
 /// maximum result sizes, or query bounds).
 /// {@endtemplate}
 abstract mixin class Limiting {
+  /// {@template paging_limiting_class}
   /// Reflective class descriptor for [Limiting].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### Notes
+  /// It is a static handle: read it as `Limiting.CLASS` when registering or
+  /// resolving the mixin's type at runtime.
+  /// {@endtemplate}
   static final Class<Limiting> CLASS = Class<Limiting>(null, PackageNames.DATA);
 }
 
@@ -60,31 +66,52 @@ abstract mixin class Limiting {
 /// ```
 /// {@endtemplate}
 sealed class Limit extends Limiting implements EqualsAndHashCode {
+  /// {@template paging_limit_class}
   /// Reflective class descriptor for [Limit].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### Notes
+  /// The sealed hierarchy has two private subclasses; this handle identifies
+  /// the public [Limit] type they share.
+  /// {@endtemplate}
   static final Class<Limit> CLASS = Class<Limit>(null, PackageNames.DATA);
 
-  /// Creates an unlimited (unbounded) limit.
+  /// {@template paging_limit_unlimited}
+  /// Creates an unbounded limit that imposes no maximum.
+  ///
+  /// Use it for "return everything" queries and for unpaged requests, which
+  /// convert to it through `Pageable.toLimit`.
   ///
   /// ### Returns
   /// A new unbounded instance. Instances are not singletons, but they compare
   /// equal, so test with [isUnlimited] rather than identity.
+  ///
+  /// ### Notes
+  /// Calling [max] on the result throws; check [isLimited] first.
+  /// {@endtemplate}
   static Limit unlimited() => _Unlimited._();
 
+  /// {@template paging_limit_of}
   /// Creates a finite limit with the given [max] value.
   ///
   /// ### Parameters
   /// - [max]: the maximum number of elements. It is not validated; a negative
-  ///   value is accepted.
+  ///   value is accepted and stored as-is.
   ///
   /// ### Returns
   /// A bounded instance whose [max] is [max] and which compares equal to any
   /// other limit with the same value.
+  ///
+  /// ### Notes
+  /// Because there is no range check, a negative [max] is a finite limit that
+  /// can never match an element. Callers passing user input should clamp it.
+  /// {@endtemplate}
   static Limit of(int max) => _Limited(max);
 
+  /// {@template paging_limit_max}
   /// Returns the concrete maximum number of elements allowed by this limit.
   ///
   /// ### Returns
@@ -93,18 +120,32 @@ sealed class Limit extends Limiting implements EqualsAndHashCode {
   /// ### Throws
   /// [UnsupportedOperationException] for an unbounded limit - check
   /// [isLimited] first.
+  ///
+  /// ### Notes
+  /// The value is whatever was passed to [of]; it is not clamped or validated.
+  /// {@endtemplate}
   int max();
 
+  /// {@template paging_limit_is_limited}
   /// Returns `true` if this limit represents a concrete maximum.
+  ///
+  /// It classifies the instance by its sealed subtype, so it is the guard to
+  /// check before calling [max].
   ///
   /// ### Returns
   /// `true` for a limit created with [of], `false` for [unlimited].
+  /// {@endtemplate}
   bool isLimited() => this is _Limited;
 
+  /// {@template paging_limit_is_unlimited}
   /// Returns `true` if this limit has no upper bound.
   ///
   /// ### Returns
-  /// The negation of [isLimited].
+  /// The negation of [isLimited]: `true` for [unlimited], `false` for [of].
+  ///
+  /// ### See Also
+  /// - [isLimited]
+  /// {@endtemplate}
   bool isUnlimited() => !isLimited();
 }
 
@@ -115,17 +156,27 @@ sealed class Limit extends Limiting implements EqualsAndHashCode {
 /// [Limit.max] returns a value. Equality is based on the stored maximum.
 /// {@endtemplate}
 final class _Limited extends Limit {
+  /// {@template paging_limited_max_field}
   /// The concrete maximum value represented by this limit.
   ///
-  /// Stored as given: no range check is applied by [Limit.of].
+  /// Stored as given: no range check is applied by [Limit.of], so it may be
+  /// zero or negative. It is read by [max] and is the only component of this
+  /// limit's equality state.
+  /// {@endtemplate}
   final int _max;
 
-  /// Creates a finite limit.
+  /// {@template paging_limited_constructor}
+  /// Creates a finite limit around [_max].
   ///
   /// ### Parameters
-  /// - [_max]: the maximum number of elements.
+  /// - [_max]: the maximum number of elements, stored without validation.
+  ///
+  /// ### Notes
+  /// Prefer [Limit.of], which is the public entry point; this constructor is
+  /// private to keep the sealed hierarchy closed.
   ///
   /// {@macro limited}
+  /// {@endtemplate}
   _Limited(this._max);
 
   @override
@@ -145,11 +196,14 @@ final class _Limited extends Limit {
 /// it, and all instances compare equal.
 /// {@endtemplate}
 final class _Unlimited extends Limit {
+  /// {@template paging_unlimited_constructor}
   /// Creates an unbounded limit.
   ///
-  /// Private because callers should use [Limit.unlimited].
+  /// Private because callers should use [Limit.unlimited]; every instance is
+  /// equal, so no state distinguishes them.
   ///
   /// {@macro unlimited}
+  /// {@endtemplate}
   _Unlimited._();
 
   @override

@@ -85,21 +85,26 @@ import '../../../repository.dart';
 /// - [RepositoryFactorySupport], which supplies metadata, client and dialect.
 /// {@endtemplate}
 abstract class RepositoryExecutor {
+  /// {@template jetleaf_repository_executor_constructor}
   /// Creates a stateless executor.
   ///
   /// Implementations that hold no mutable state should stay `const`-
   /// constructible so they can be registered as pods cheaply.
   ///
   /// {@macro jetleaf_repository_executor}
+  /// {@endtemplate}
   const RepositoryExecutor();
 
+  /// {@template jetleaf_repository_executor_class}
   /// Holds the [Class] metadata for the [RepositoryExecutor] type.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<RepositoryExecutor> CLASS = Class<RepositoryExecutor>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_repository_executor_execute}
   /// Executes the current repository invocation and returns one result of
   /// type [T].
   ///
@@ -122,8 +127,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [executeIterable] for methods that return several rows.
   /// - [Repository.query], the API that calls this method.
+  /// {@endtemplate}
   Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async => null;
 
+  /// {@template jetleaf_repository_executor_execute_iterable}
   /// Executes the current repository invocation and returns multiple results
   /// of type [T].
   ///
@@ -145,8 +152,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [execute] for single-result methods.
   /// - [Repository.queryIterable], the API that calls this method.
+  /// {@endtemplate}
   Future<Iterable<T>> executeIterable<T>([Repository<dynamic, dynamic>? repository]) async => const [];
 
+  /// {@template jetleaf_repository_executor_find_by_id}
   /// Finds an entity by its [id].
   ///
   /// ### Parameters
@@ -161,8 +170,10 @@ abstract class RepositoryExecutor {
   /// ```dart
   /// final user = await executor.findById<User, String>('user-1', users);
   /// ```
+  /// {@endtemplate}
   Future<T?> findById<T, ID>(ID id, Repository<T, ID> repository) async => null;
 
+  /// {@template jetleaf_repository_executor_find_by_property}
   /// Finds a single entity by a given [property].
   ///
   /// ### Parameters
@@ -184,8 +195,10 @@ abstract class RepositoryExecutor {
   ///   'ada@example.com',
   /// );
   /// ```
+  /// {@endtemplate}
   Future<T?> findByProperty<T, ID>(String property, bool ignoreCase, Repository<T, ID> repository, [Object? value]) async => null;
 
+  /// {@template jetleaf_repository_executor_exists_by_id}
   /// Checks whether an entity with the given [id] exists.
   ///
   /// ### Parameters
@@ -205,8 +218,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// An implementation should answer from a cheap existence probe when the
   /// store has one; the default executor loads the row and tests it instead.
+  /// {@endtemplate}
   Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) async => false;
 
+  /// {@template jetleaf_repository_executor_find_all}
   /// Retrieves all entities from [repository].
   ///
   /// ### Returns
@@ -225,8 +240,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// The default executor's result is a [List] in storage order. Prefer
   /// [findPage] or [findAllSorted] when the table is large or order matters.
+  /// {@endtemplate}
   Future<Iterable<T>> findAll<T, ID>(Repository<T, ID> repository) async => const [];
 
+  /// {@template jetleaf_repository_executor_find_all_by_id}
   /// Retrieves all entities matching [ids].
   ///
   /// ### Parameters
@@ -248,8 +265,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// Implementations typically issue one `IN` lookup for the whole set rather
   /// than one per id, omit ids that do not exist, and return storage order.
+  /// {@endtemplate}
   Future<Iterable<T>> findAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async => const [];
 
+  /// {@template jetleaf_repository_executor_get_count}
   /// Returns the total number of entities in [repository].
   ///
   /// ### Returns
@@ -264,8 +283,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// It counts the whole repository, not a predicate. Use a derived `countBy…`
   /// method for filtered counts.
+  /// {@endtemplate}
   Future<int> getCount<T, ID>(Repository<T, ID> repository) async => 0;
 
+  /// {@template jetleaf_repository_executor_save}
   /// Saves [entity] to [repository].
   ///
   /// ### Parameters
@@ -287,8 +308,10 @@ abstract class RepositoryExecutor {
   /// ### See Also
   /// - [saveAll] for a collection.
   /// - [saveAndFlush] when the write must reach the store immediately.
+  /// {@endtemplate}
   Future<S> save<T, ID, S extends T>(S entity, Repository<T, ID> repository) async => entity;
 
+  /// {@template jetleaf_repository_executor_save_all}
   /// Saves multiple [entities] to [repository].
   ///
   /// ### Returns
@@ -299,8 +322,10 @@ abstract class RepositoryExecutor {
   /// Implementations should preserve the iteration order of [entities]. Saving
   /// is not necessarily atomic; wrap it in a transaction when the whole set
   /// must succeed or fail together.
+  /// {@endtemplate}
   Future<Iterable<S>> saveAll<T, ID, S extends T>(Iterable<S> entities, Repository<T, ID> repository) async => const [];
 
+  /// {@template jetleaf_repository_executor_flush}
   /// Flushes pending changes for [repository].
   ///
   /// Call this when buffered writes must reach the store before the next read
@@ -312,8 +337,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// The default does nothing, so it is safe to call unconditionally. An
   /// implementation that buffers writes should send them here.
+  /// {@endtemplate}
   Future<void> flush<T, ID>(Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_save_and_flush}
   /// Saves [entity] and flushes immediately.
   ///
   /// ### Returns
@@ -327,12 +354,14 @@ abstract class RepositoryExecutor {
   /// ```dart
   /// final saved = await executor.saveAndFlush<User, String, User>(user, users);
   /// ```
+  /// {@endtemplate}
   Future<S> saveAndFlush<T, ID, S extends T>(S entity, Repository<T, ID> repository) async {
     final saved = await save<T, ID, S>(entity, repository);
     await flush<T, ID>(repository);
     return saved;
   }
 
+  /// {@template jetleaf_repository_executor_save_all_and_flush}
   /// Saves [entities] and flushes immediately.
   ///
   /// ### Returns
@@ -349,12 +378,14 @@ abstract class RepositoryExecutor {
   ///   users,
   /// );
   /// ```
+  /// {@endtemplate}
   Future<List<S>> saveAllAndFlush<T, ID, S extends T>(Iterable<S> entities, Repository<T, ID> repository) async {
     final saved = List<S>.from(await saveAll<T, ID, S>(entities, repository));
     await flush<T, ID>(repository);
     return saved;
   }
 
+  /// {@template jetleaf_repository_executor_delete_by_id}
   /// Deletes the entity with [id].
   ///
   /// The default does nothing. Implementations should treat an unknown id as a
@@ -367,8 +398,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// The default executor loads the entity first, so a versioned entity is
   /// checked for optimistic locking and an unknown id is a no-op.
+  /// {@endtemplate}
   Future<void> deleteById<T, ID>(ID id, Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_delete_entity}
   /// Deletes [entity].
   ///
   /// The default does nothing. Implementations typically require the entity's
@@ -381,8 +414,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// The default executor requires the entity's identifier and, for a
   /// versioned entity, checks the version.
+  /// {@endtemplate}
   Future<void> deleteEntity<T, ID>(T entity, Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_delete_all_by_id}
   /// Deletes every entity whose id is in [ids].
   ///
   /// The default does nothing. Implementations usually issue one statement for
@@ -395,8 +430,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// It removes rows by identifier without loading them, so optimistic locking
   /// does not apply. An empty set is a no-op.
+  /// {@endtemplate}
   Future<void> deleteAllById<T, ID>(Iterable<ID> ids, Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_delete_all_entities}
   /// Deletes each entity in [entities].
   ///
   /// The default does nothing. Implementations usually delete them one at a
@@ -408,8 +445,10 @@ abstract class RepositoryExecutor {
   ///
   /// ### Notes
   /// It deletes one entity at a time, so a failure can leave a partial result.
+  /// {@endtemplate}
   Future<void> deleteAllEntities<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_delete_all_in_batch}
   /// Deletes [entities] in a single batch statement.
   ///
   /// The default does nothing. Implementations remove rows by identifier, so
@@ -422,8 +461,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// The default executor issues one `DELETE ... WHERE id IN (...)` (or the
   /// document equivalent) and skips entities without an identifier.
+  /// {@endtemplate}
   Future<void> deleteAllInBatch<T, ID>(Iterable<T> entities, Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_delete_all}
   /// Deletes all entities managed by [repository].
   ///
   /// The default does nothing. Implementations should treat this as removing
@@ -437,8 +478,10 @@ abstract class RepositoryExecutor {
   ///
   /// ### Notes
   /// The default executor calls the repository's `deleteAllRecords`, which removes every row or document. It is destructive.
+  /// {@endtemplate}
   Future<void> deleteAll<T, ID>(Repository<T, ID> repository) async {}
 
+  /// {@template jetleaf_repository_executor_find_all_sorted}
   /// Returns all entities sorted according to [sort].
   ///
   /// ### Parameters
@@ -460,8 +503,10 @@ abstract class RepositoryExecutor {
   /// ### Notes
   /// A [Sort] is an ordered list of [SortOrder]s; the first is primary. The
   /// result is unbounded - pair it with a limit or use [findPage].
+  /// {@endtemplate}
   Future<Iterable<T>> findAllSorted<T, ID>(Sort sort, Repository<T, ID> repository) async => const [];
 
+  /// {@template jetleaf_repository_executor_find_page}
   /// Returns a page of entities according to [pageable].
   ///
   /// ### Parameters
@@ -484,5 +529,6 @@ abstract class RepositoryExecutor {
   /// A [Pageable] carries the zero-based page number, page size and sort. The
   /// default executor runs both the content and count queries so the [Page]
   /// reports totals.
+  /// {@endtemplate}
   Future<Page<T>> findPage<T, ID>(Pageable pageable, Repository<T, ID> repository) async => Page.empty();
 }

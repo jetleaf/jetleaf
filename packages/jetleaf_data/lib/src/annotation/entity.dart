@@ -15,6 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
+
 /// {@template jetleaf_entity_annotation}
 /// Marks a class as a **persistent domain entity** mapped to a relational
 /// table or document store collection.
@@ -234,4 +235,93 @@ final class Transient extends ReflectableAnnotation with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [Transient];
+}
+
+/// {@template jetleaf_attribute_override_annotation}
+/// Renames **one nested column** produced by an `@Embedded` or embedded
+/// identifier.
+///
+/// [name] selects the nested attribute. It may be the bare field name
+/// (`city`), a relative path (`geo.lat`) or the full path from the owning
+/// entity (`address.city`). [column] supplies the replacement [Column]
+/// declaration, so its `name`, nullability, length and other options all apply
+/// to the expanded column.
+///
+/// ### Usage Example
+/// ```dart
+/// @Entity()
+/// class User {
+///   @Id()
+///   String? id;
+///
+///   @Embedded()
+///   @AttributeOverride(name: 'city', column: Column(name: 'town'))
+///   Address? address;
+///
+///   User();
+/// }
+/// ```
+///
+/// ### See Also
+/// - [AttributeOverrides]
+/// - [Embedded]
+/// {@endtemplate}
+@Target({TargetKind.field})
+final class AttributeOverride extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [AttributeOverride].
+  static final Class<AttributeOverride> CLASS = Class<AttributeOverride>(null, PackageNames.DATA);
+
+  /// The nested attribute to rename: a field name, a relative path or a full
+  /// path from the owning entity.
+  final String name;
+
+  /// The column declaration applied to the expanded nested column.
+  final Column column;
+
+  /// {@macro jetleaf_attribute_override_annotation}
+  const AttributeOverride({required this.name, required this.column});
+
+  @override
+  Type get annotationType => AttributeOverride;
+
+  @override
+  List<Object?> equalizedProperties() => [name, column];
+}
+
+/// {@template jetleaf_attribute_overrides_annotation}
+/// Container for several [AttributeOverride] declarations on one field.
+///
+/// Dart annotations are not repeatable, so group multiple overrides with this
+/// annotation when more than one nested column needs a custom declaration.
+///
+/// ### Usage Example
+/// ```dart
+/// @Embedded()
+/// @AttributeOverrides([
+///   AttributeOverride(name: 'city', column: Column(name: 'town')),
+///   AttributeOverride(name: 'street', column: Column(name: 'line1')),
+/// ])
+/// Address? address;
+/// ```
+///
+/// ### See Also
+/// - [AttributeOverride]
+/// - [Embedded]
+/// {@endtemplate}
+@Target({TargetKind.field})
+final class AttributeOverrides extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [AttributeOverrides].
+  static final Class<AttributeOverrides> CLASS = Class<AttributeOverrides>(null, PackageNames.DATA);
+
+  /// The grouped overrides, applied in declaration order.
+  final List<AttributeOverride> overrides;
+
+  /// {@macro jetleaf_attribute_overrides_annotation}
+  const AttributeOverrides(this.overrides);
+
+  @override
+  Type get annotationType => AttributeOverrides;
+
+  @override
+  List<Object?> equalizedProperties() => [overrides];
 }

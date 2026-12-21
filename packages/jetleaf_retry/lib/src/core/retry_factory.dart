@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/intercept.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'retry_definition.dart';
+import './retry_definition.dart';
 
 /// {@template retry_factory}
 /// Factory interface responsible for discovering and providing

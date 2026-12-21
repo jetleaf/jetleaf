@@ -3,7 +3,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 import 'package:jetleaf_core/utils.dart';
 
-import 'bootstrap_context.dart';
+import './bootstrap_context.dart';
 
 /// {@template default_bootstrap_context}
 /// The default implementation of [ConfigurableBootstrapContext] in Jetleaf.

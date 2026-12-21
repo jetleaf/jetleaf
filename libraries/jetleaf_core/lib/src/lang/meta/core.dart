@@ -3,10 +3,10 @@ import 'dart:collection';
 import '../annotation/reflectable_annotations.dart';
 import '../commons/version.dart';
 import '../declaration/declaration.dart';
-import 'annotation/annotation.dart';
-import 'class/class.dart';
-import 'parameter/parameter.dart';
-import 'protection_domain/protection_domain.dart';
+import './annotation/annotation.dart';
+import './class/class.dart';
+import './parameter/parameter.dart';
+import './protection_domain/protection_domain.dart';
 
 /// {@template member}
 /// Abstract base class representing a member of a class that extends [Executable].

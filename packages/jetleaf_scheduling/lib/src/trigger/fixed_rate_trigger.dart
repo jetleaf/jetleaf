@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../task/task_execution_context.dart';
-import 'trigger.dart';
+import './trigger.dart';
 
 /// {@template fixedRateTrigger}
 /// Trigger for fixed-rate task execution.

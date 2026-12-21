@@ -1,8 +1,8 @@
-import 'local_date_time.dart';
-import 'zone_id.dart';
-import 'local_date.dart';
-import 'local_time.dart';
-import 'zoned_db.dart';
+import './local_date_time.dart';
+import './zone_id.dart';
+import './local_date.dart';
+import './local_time.dart';
+import './zoned_db.dart';
 
 /// {@template zoned_date_time}
 /// Represents a date-time with timezone information.

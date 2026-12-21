@@ -8,7 +8,7 @@ import 'package:jetleaf_actuator/jetleaf_actuator.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 import 'package:jetleaf_retry/jetleaf_retry.dart';
 
-import 'items_repository.dart';
+import './items_repository.dart';
 
 abstract interface class BillingService {
   Future<String> calculateInvoice(String accountId);

@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'availability_state.dart';
+import './availability_state.dart';
 
 /// {@template availability_event}
 /// Represents an application-level event that conveys a change or report

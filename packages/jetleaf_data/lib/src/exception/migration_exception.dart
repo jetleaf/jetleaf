@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'data_access_exception.dart';
+import './data_access_exception.dart';
 
 /// {@template jetleaf_migration_exception}
 /// A schema migration failed validation, checksum verification or execution.

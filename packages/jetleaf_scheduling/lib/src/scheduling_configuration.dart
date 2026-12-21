@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/pod.dart';
 import 'package:jetleaf_core/annotation.dart';
 
-import 'scheduling_annotation_pod_procesor.dart';
+import './scheduling_annotation_pod_procesor.dart';
 
 /// {@template SchedulingConfiguration}
 /// Configuration class that sets up the infrastructure for Jetleaf task scheduling.

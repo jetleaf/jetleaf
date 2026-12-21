@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'migration_customization.dart';
-import 'migration_properties.dart';
+import './migration_customization.dart';
+import './migration_properties.dart';
 
 /// {@template jetleaf_migration_configurer}
 /// Hook for customizing the migration engine before it is created.
@@ -50,7 +50,7 @@ import 'migration_properties.dart';
 /// }
 /// ```
 /// {@endtemplate}
-abstract interface class MigrationConfigurer {
+abstract interface class MigrationConfigurer implements Ordered {
   /// Reflective [Class] handle for [MigrationConfigurer].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
@@ -58,10 +58,7 @@ abstract interface class MigrationConfigurer {
   /// comparisons and lookups work without mirrors.
   static final Class<MigrationConfigurer> CLASS = Class<MigrationConfigurer>(null, PackageNames.DATA);
 
-  /// Returns the execution order (lower runs first).
-  ///
-  /// ### Returns
-  /// The sort key. The default is `0`; ties are not guaranteed an order.
+  @override
   int getOrder() => 0;
 
   /// Applies changes to [customization] using the bound [properties].

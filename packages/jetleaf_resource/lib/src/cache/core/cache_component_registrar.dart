@@ -9,7 +9,7 @@ import '../error_handler/cache_error_handler.dart';
 import '../error_handler/cache_error_handler_registry.dart';
 import '../manager/cache_manager.dart';
 import '../resolver/cache_resolver.dart';
-import 'cache_annotation_method_interceptor.dart';
+import './cache_annotation_method_interceptor.dart';
 
 /// {@template cache_component_registrar}
 /// Central entry point for Jetleaf cache subsystem initialization and

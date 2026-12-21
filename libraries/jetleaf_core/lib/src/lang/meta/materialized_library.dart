@@ -18,10 +18,10 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import 'annotation/annotation.dart';
-import 'executable/executable_argument.dart';
-import 'standard_type_reifier.dart';
-import 'type_reifier.dart';
+import './annotation/annotation.dart';
+import './executable/executable_argument.dart';
+import './standard_type_reifier.dart';
+import './type_reifier.dart';
 
 /// Executes a reflected instance or static method in an AOT registry.
 ///

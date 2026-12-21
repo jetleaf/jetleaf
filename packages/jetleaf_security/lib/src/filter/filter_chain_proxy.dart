@@ -1,8 +1,8 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../core/security_context_holder.dart';
-import 'security_filter.dart';
-import 'security_filter_chain.dart';
+import './security_filter.dart';
+import './security_filter_chain.dart';
 
 /// {@template filter_chain_proxy}
 /// Single web [Filter] that selects the first matching [SecurityFilterChain]

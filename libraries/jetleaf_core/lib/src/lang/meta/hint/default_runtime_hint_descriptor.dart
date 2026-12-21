@@ -1,5 +1,5 @@
-import 'runtime_hint.dart';
-import 'runtime_hint_descriptor.dart';
+import './runtime_hint.dart';
+import './runtime_hint_descriptor.dart';
 
 /// {@template default_runtime_hint_descriptor}
 /// A concrete implementation of [RuntimeHintDescriptor] that stores hints in a simple list.

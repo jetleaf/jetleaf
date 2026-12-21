@@ -15,13 +15,14 @@
 import 'package:jetleaf_core/lang.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../paging/sort.dart';
+import '../../query/lock_mode.dart';
 import '../../query/part.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
 import '../base/database_dialect.dart';
 import '../base/sql_dialect.dart';
-import 'join_plan.dart';
-import 'sql_render_context.dart';
+import './join_plan.dart';
+import './sql_render_context.dart';
 import '../../exception/mapping_exception.dart';
 
 /// {@template jetleaf_sql_query_rendering}
@@ -77,15 +78,15 @@ mixin SqlQueryRendering on SqlDialect {
 
     final joinPlan = JoinPlan.build(metadata, criteria, getMetadataRegistry());
     final needsAlias = joinPlan.hasJoins ||
-        _hasNestedPath(criteria.getPredicate()) ||
-        criteria.getSort().toList().any((order) => order.property.contains('.'));
+      _hasNestedPath(criteria.getPredicate()) ||
+      criteria.getSort().toList().any((order) => order.property.contains('.'));
     final alias = needsAlias ? 'e' : null;
     final from = alias == null
-        ? getQualifiedTable(metadata)
-        : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
+      ? getQualifiedTable(metadata)
+      : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
 
     final joins = joinPlan.render(this);
-    final projection = _renderProjection(criteria, metadata, alias);
+    final projection = _renderProjection(criteria, metadata, alias, joinPlan);
     final where = _renderWhere(
       criteria.getPredicate(),
       metadata,
@@ -110,11 +111,33 @@ mixin SqlQueryRendering on SqlDialect {
     if (pagination.isNotEmpty) {
       buffer.write(' $pagination');
     }
+    if (criteria.getType() == QueryType.select) {
+      buffer.write(_renderLock(criteria.getLockMode()));
+    }
 
     return RenderedQuery(
       sql: buffer.toString(),
       parameters: ctx.effectiveValues,
     );
+  }
+
+  /// {@template jetleaf_sql_query_rendering_render_lock}
+  /// Renders the row-locking clause for a `@Lock` mode.
+  ///
+  /// Exclusive pessimistic modes become `FOR UPDATE`; shared modes
+  /// ([LockModeType.read] and [LockModeType.pessimisticRead]) become
+  /// `FOR SHARE`. [LockModeType.optimistic] and `null` render nothing, because
+  /// optimistic locking is a version check rather than a database lock.
+  ///
+  /// ### Parameters
+  /// - [mode]: the requested lock mode, or `null`.
+  ///
+  /// ### Returns
+  /// The clause with a leading space, or an empty string.
+  /// {@endtemplate}
+  String _renderLock(LockModeType? mode) {
+    if (mode == null || mode.isOptimistic()) return '';
+    return mode.isExclusive() ? ' FOR UPDATE' : ' FOR SHARE';
   }
 
   /// {@template jetleaf_sql_query_rendering_has_nested_path}
@@ -132,8 +155,8 @@ mixin SqlQueryRendering on SqlDialect {
   /// contains a dot.
   /// {@endtemplate}
   bool _hasNestedPath(Criterion? predicate) =>
-      predicate != null &&
-      predicate.getParts().any((part) => part.getProperty().contains('.'));
+    predicate != null &&
+    predicate.getParts().any((part) => part.getProperty().contains('.'));
 
   /// {@template jetleaf_sql_query_rendering_limit_of}
   /// Resolves the effective `LIMIT` for [criteria].
@@ -175,7 +198,7 @@ mixin SqlQueryRendering on SqlDialect {
   /// ### Returns
   /// The projection expression.
   /// {@endtemplate}
-  String _renderProjection(QueryCriteria criteria, EntityMetadata<dynamic> metadata, String? alias) {
+  String _renderProjection(QueryCriteria criteria, EntityMetadata<dynamic> metadata, String? alias, JoinPlan joinPlan) {
     switch (criteria.getType()) {
       case QueryType.count:
         return 'COUNT(*)';
@@ -186,8 +209,35 @@ mixin SqlQueryRendering on SqlDialect {
         return _fullProjection(metadata, alias);
       case QueryType.select:
         final distinct = criteria.isDistinct() ? 'DISTINCT ' : '';
-        return '$distinct${_fullProjection(metadata, alias)}';
+        return '$distinct${_fullProjection(metadata, alias)}${_fetchProjection(joinPlan)}';
     }
+  }
+
+  /// {@template jetleaf_sql_query_rendering_fetch_projection}
+  /// Projects fetched relationship columns as `<alias>_<column>`.
+  ///
+  /// The row mapper hydrates fetched to-one relationships from those
+  /// prefixed keys, so each column of a fetch join is emitted with its alias
+  /// applied to both the source and the result name.
+  ///
+  /// ### Parameters
+  /// - [joinPlan]: the plan whose [JoinPlan.getFetchJoins] are projected.
+  ///
+  /// ### Returns
+  /// The projection fragments, each prefixed with `, `, or an empty string
+  /// when there are no fetch joins.
+  /// {@endtemplate}
+  String _fetchProjection(JoinPlan joinPlan) {
+    final buffer = StringBuffer();
+    for (final join in joinPlan.getFetchJoins().values) {
+      for (final column in join.target.getColumns()) {
+        buffer.write(
+          ', ${escapeIdentifier(join.alias)}.${escapeIdentifier(column.getName())} '
+          'AS ${escapeIdentifier('${join.alias}_${column.getName()}')}',
+        );
+      }
+    }
+    return buffer.toString();
   }
 
   /// {@template jetleaf_sql_query_rendering_full_projection}
@@ -279,9 +329,15 @@ mixin SqlQueryRendering on SqlDialect {
   ///
   /// A `null` value for equality becomes `IS [NOT] NULL` instead of a
   /// comparison with a placeholder. When the part is case-insensitive, the
-  /// reference (and, for `equals`, `notEquals` and the `LIKE` family, the
-  /// placeholder) is wrapped in `LOWER(...)`; the ordering operators ignore
-  /// that flag. `LIKE` variants add no wildcards themselves.
+  /// reference (and, for `equals`, `notEquals`, `matches` and the `LIKE`
+  /// family, the placeholder) is wrapped in `LOWER(...)`; the ordering
+  /// operators ignore that flag. `LIKE` variants add no wildcards themselves.
+  ///
+  /// `Matches` renders `REGEXP`, which SQLite does not provide: the SQLite
+  /// dialect throws [UnsupportedOperationException] instead of degrading to
+  /// `LIKE`. Emptiness, existence and geo operators are rejected with
+  /// [QueryDerivationException] because they need subqueries or spatial
+  /// functions this renderer does not generate.
   ///
   /// ### Parameters
   /// - [part]: the predicate part, carrying property, operator and flags.
@@ -300,20 +356,48 @@ mixin SqlQueryRendering on SqlDialect {
     JoinPlan joinPlan,
     String? alias,
   ) {
-    final reference = _columnReference(part.getProperty(), metadata, joinPlan, alias);
     final operator = part.getOperator();
+
+    // Reject operators that cannot be expressed correctly before resolving the
+    // column: emptiness tests target collection relationships, which have no
+    // column of their own, and the failure should explain the real reason.
+    if (operator.isEmptinessTest()) {
+      throw QueryDerivationException(
+        'Operator ${operator.getKeyword()} on "${part.getProperty()}" cannot be rendered as SQL: '
+        'collection emptiness needs an EXISTS/NOT EXISTS subquery (an IS NULL check on a column '
+        'would be wrong). Use an explicit @Query with EXISTS.',
+      );
+    }
+
+    if (operator.isExistenceTest()) {
+      throw QueryDerivationException(
+        'Operator ${operator.getKeyword()} on "${part.getProperty()}" needs a predicate subquery, '
+        'which is not supported. Use an explicit @Query.',
+      );
+    }
+
+    if (operator.isGeo()) {
+      throw QueryDerivationException(
+        'Operator ${operator.getKeyword()} on "${part.getProperty()}" is a geo predicate and is '
+        'not supported by the SQL renderer. Use the engine\'s spatial extension with an explicit @Query.',
+      );
+    }
+
+    final reference = _columnReference(part.getProperty(), metadata, joinPlan, alias);
     final ignoreCase = part.isIgnoreCase();
 
     String ci(String expr) => ignoreCase ? 'LOWER($expr)' : expr;
 
     switch (operator) {
       case PartOperator.equals:
-        final value = ctx.take();
+        final value = ctx.takeRaw();
         if (value == null) return '$reference IS NULL';
+        ctx.push(value);
         return '${ci(reference)} = ${ignoreCase ? 'LOWER(${ctx.placeholder()})' : ctx.placeholder()}';
       case PartOperator.notEquals:
-        final value = ctx.take();
+        final value = ctx.takeRaw();
         if (value == null) return '$reference IS NOT NULL';
+        ctx.push(value);
         return '${ci(reference)} <> ${ignoreCase ? 'LOWER(${ctx.placeholder()})' : ctx.placeholder()}';
       case PartOperator.like:
       case PartOperator.notLike:
@@ -360,6 +444,25 @@ mixin SqlQueryRendering on SqlDialect {
         return '$reference IS NULL';
       case PartOperator.isNotNull:
         return '$reference IS NOT NULL';
+      case PartOperator.matches:
+        if (getName() == 'sqlite') {
+          throw UnsupportedOperationException(
+            'Operator Matches on "${part.getProperty()}" is not supported by SQLite: '
+            'SQLite has no built-in REGEXP operator (it only works when the application '
+            'registers a regexp function). Use an explicit query instead.',
+          );
+        }
+        ctx.take();
+        return '${ci(reference)} REGEXP ${ignoreCase ? 'LOWER(${ctx.placeholder()})' : ctx.placeholder()}';
+      case PartOperator.isEmpty:
+      case PartOperator.isNotEmpty:
+      case PartOperator.exists:
+      case PartOperator.notExists:
+      case PartOperator.near:
+      case PartOperator.within:
+        // Handled by the pre-checks above with operator-specific messages; the
+        // cases keep the switch exhaustive over PartOperator.
+        throw QueryDerivationException('Operator ${operator.getKeyword()} on "${part.getProperty()}" is not renderable as SQL');
     }
   }
 

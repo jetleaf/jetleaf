@@ -1,4 +1,4 @@
-import 'iterable.dart';
+import './iterable.dart';
 
 extension NumExtensions on num {
   /// Case equality check.

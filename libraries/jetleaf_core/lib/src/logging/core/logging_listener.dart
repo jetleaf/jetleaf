@@ -1,6 +1,6 @@
 import '../enums/log_level.dart';
 import '../enums/log_type.dart';
-import 'log_printer.dart';
+import './log_printer.dart';
 import '../models/log_config.dart';
 import '../models/log_record.dart';
 

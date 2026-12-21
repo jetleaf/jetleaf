@@ -3,7 +3,7 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
-import 'context_factory.dart';
+import './context_factory.dart';
 
 /// {@template default_application_context_factory}
 /// The default implementation of [ApplicationContextFactory] in Jetleaf.

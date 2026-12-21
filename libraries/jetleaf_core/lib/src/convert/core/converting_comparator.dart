@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'conversion_service.dart';
-import 'converters.dart';
+import './conversion_service.dart';
+import './converters.dart';
 import '../helpers/_commons.dart';
 import '../types/service_converter.dart';
 

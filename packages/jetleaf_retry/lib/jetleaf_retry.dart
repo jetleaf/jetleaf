@@ -93,32 +93,32 @@
 /// © 2025 Hapnium & Jetleaf Contributors
 library;
 
-export 'src/annotations/recover.dart';
-export 'src/annotations/retryable.dart';
+export './src/annotations/recover.dart';
+export './src/annotations/retryable.dart';
 
-export 'src/base/backoff_policy.dart';
-export 'src/base/recovery_callback.dart';
-export 'src/base/retry_callback.dart';
-export 'src/base/retry_context.dart';
-export 'src/base/retry_executor.dart';
-export 'src/base/retry_listener.dart';
-export 'src/base/retry_policy.dart';
-export 'src/base/retry_statistics.dart';
+export './src/base/backoff_policy.dart';
+export './src/base/recovery_callback.dart';
+export './src/base/retry_callback.dart';
+export './src/base/retry_context.dart';
+export './src/base/retry_executor.dart';
+export './src/base/retry_listener.dart';
+export './src/base/retry_policy.dart';
+export './src/base/retry_statistics.dart';
 
-export 'src/event/retry_event.dart';
+export './src/event/retry_event.dart';
 
-export 'src/impl/default_retry_executor.dart';
-export 'src/impl/exponential_backoff_policy.dart';
-export 'src/impl/fixed_backoff_policy.dart';
-export 'src/impl/in_memory_statistics.dart';
-export 'src/impl/simple_retry_context.dart';
-export 'src/impl/simple_retry_policy.dart';
+export './src/impl/default_retry_executor.dart';
+export './src/impl/exponential_backoff_policy.dart';
+export './src/impl/fixed_backoff_policy.dart';
+export './src/impl/in_memory_statistics.dart';
+export './src/impl/simple_retry_context.dart';
+export './src/impl/simple_retry_policy.dart';
 
-export 'src/core/abstract_retry_factory.dart';
-export 'src/core/annotation_aware_retry_factory.dart';
-export 'src/core/executable_retry_factory.dart';
-export 'src/core/retry_definition.dart';
-export 'src/core/retry_factory.dart';
+export './src/core/abstract_retry_factory.dart';
+export './src/core/annotation_aware_retry_factory.dart';
+export './src/core/executable_retry_factory.dart';
+export './src/core/retry_definition.dart';
+export './src/core/retry_factory.dart';
 
-export 'src/retry_auto_configuration.dart';
-export 'src/exceptions.dart';
+export './src/retry_auto_configuration.dart';
+export './src/exceptions.dart';

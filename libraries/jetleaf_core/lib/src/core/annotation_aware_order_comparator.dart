@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'annotations/others.dart';
+import './annotations/others.dart';
 
 /// {@template annotation_aware_order_comparator}
 /// A Jetleaf-provided [OrderComparator] implementation that determines ordering

@@ -13,6 +13,7 @@ import 'package:vm_service/vm_service_io.dart';
 
 import '../cache/indexer/build_command.dart' as builder;
 import '../cache/manager/cacheable_manager.dart';
+import '../plugin/output/extension_log_session.dart';
 import '../utils/utils.dart';
 
 /// {@template aot_registrar}
@@ -269,10 +270,13 @@ Future<bool> ensureDevelopmentRuntime({
     if (needsRebuild) {
       final previousRegistrySource = registryFile.existsSync() ? registryFile.readAsStringSync() : null;
 
-      await builder.runBuild(
-        forTests ? const ['--test'] : const [],
-        root: root,
-      );
+      // Only application arguments that configure the build are forwarded;
+      // everything else belongs to the application.
+      final buildArgs = <String>[
+        if (forTests) '--test',
+        ...args.where((arg) => arg == ExtensionLogOptions.flag || arg.startsWith('${ExtensionLogOptions.flag}=')),
+      ];
+      await builder.runBuild(buildArgs, root: root);
 
       final updatedRegistrySource = registryFile.existsSync() ? registryFile.readAsStringSync() : null;
       registryChanged = updatedRegistrySource != null && previousRegistrySource != updatedRegistrySource;

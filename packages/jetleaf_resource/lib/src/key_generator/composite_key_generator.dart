@@ -5,8 +5,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../cache/cache_configurer.dart';
-import 'key_generator.dart';
-import 'simple_key_generator.dart';
+import './key_generator.dart';
+import './simple_key_generator.dart';
 
 /// {@template jetleaf_composite_key_generator}
 /// A composite [KeyGenerator] that aggregates and coordinates multiple

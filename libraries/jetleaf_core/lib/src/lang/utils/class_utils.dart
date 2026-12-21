@@ -22,8 +22,8 @@ import '../meta/method/method.dart';
 import '../meta/class/class.dart';
 import '../meta/protection_domain/protection_domain.dart';
 import '../runtime/provider/runtime_provider.dart' show Runtime;
-import 'constant.dart';
-import 'reflection_utils.dart';
+import './constant.dart';
+import './reflection_utils.dart';
 
 /// {@template class_utils}
 /// A utility class that provides static methods for working with class hierarchies

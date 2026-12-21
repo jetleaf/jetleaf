@@ -16,7 +16,7 @@ import 'package:pointycastle/signers/ecdsa_signer.dart';
 import 'package:pointycastle/signers/rsa_signer.dart';
 
 import '../crypto/password_encoder.dart';
-import 'jws_algorithms.dart';
+import './jws_algorithms.dart';
 
 /// {@template _rsa_public_param}
 /// Internal adapter exposing an RSA public key to the signing primitive.

@@ -1,8 +1,8 @@
 import "package:jetleaf_core/lang.dart";
 import "package:meta/meta.dart";
 
-import "placeholder_parser.dart";
-import "placeholder_resolver.dart";
+import "./placeholder_parser.dart";
+import "./placeholder_resolver.dart";
 
 /// {@template property_placeholder_helper}
 /// A utility class for resolving string values that contain placeholders

@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../helpers/object.dart';
-import 'pod_expression.dart';
+import './pod_expression.dart';
 
 /// {@template default_pod_expression_resolver}
 /// Default implementation of [PodExpressionResolver] in **Jetleaf**.

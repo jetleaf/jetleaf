@@ -1,0 +1,694 @@
+// ---------------------------------------------------------------------------
+// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+//
+// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+//
+// This source file is part of the JetLeaf Framework and is protected
+// under copyright law. You may not copy, modify, or distribute this file
+// except in compliance with the JetLeaf license.
+//
+// For licensing terms, see the LICENSE file in the root of this project.
+// ---------------------------------------------------------------------------
+//
+// 🔧 Powered by Hapnium — the Dart backend engine 🍃
+
+import 'package:jetleaf_core/lang.dart';
+
+import './repository_cache.dart';
+
+/// {@template jetleaf_cache_eviction_policy}
+/// When a repository cache manager invalidates entries after a mutation.
+///
+/// The policy is consulted by [RepositoryCacheManager.onInsert],
+/// [RepositoryCacheManager.onUpdate] and [RepositoryCacheManager.onDelete].
+/// A targeted policy keeps cached reads alive across unrelated mutations,
+/// while [always] trades hit rate for the simplest possible correctness
+/// guarantee.
+///
+/// ### Values
+/// - [onInsert]: evict after inserts only.
+/// - [onUpdate]: evict after updates only.
+/// - [onDelete]: evict after deletes only.
+/// - [always]: evict after any mutation.
+///
+/// ### See Also
+/// - [RepositoryCacheManager]
+/// {@endtemplate}
+enum CacheEvictionPolicy {
+  /// Evict cached entries when a new entity is inserted.
+  onInsert,
+
+  /// Evict cached entries when an existing entity is updated.
+  onUpdate,
+
+  /// Evict cached entries when an entity is deleted.
+  onDelete,
+
+  /// Evict cached entries after any mutation.
+  always;
+
+  /// {@template jetleaf_cache_eviction_policy_should_evict_on_insert}
+  /// Returns `true` when an insert must invalidate cached entries.
+  ///
+  /// ### Returns
+  /// `true` for [onInsert] and [always].
+  /// {@endtemplate}
+  bool shouldEvictOnInsert() => this == onInsert || this == always;
+
+  /// {@template jetleaf_cache_eviction_policy_should_evict_on_update}
+  /// Returns `true` when an update must invalidate cached entries.
+  ///
+  /// ### Returns
+  /// `true` for [onUpdate] and [always].
+  /// {@endtemplate}
+  bool shouldEvictOnUpdate() => this == onUpdate || this == always;
+
+  /// {@template jetleaf_cache_eviction_policy_should_evict_on_delete}
+  /// Returns `true` when a delete must invalidate cached entries.
+  ///
+  /// ### Returns
+  /// `true` for [onDelete] and [always].
+  /// {@endtemplate}
+  bool shouldEvictOnDelete() => this == onDelete || always == this;
+}
+
+/// {@template jetleaf_repository_cache_key}
+/// Composite key addressing one cached repository read.
+///
+/// It combines the three dimensions that make a cached value unique: the
+/// entity type (which repository region it belongs to), the entity identifier
+/// and an opaque query key chosen by the caller (for example the normalized
+/// method name plus arguments). Two keys are equal exactly when all three
+/// components are equal.
+///
+/// ### Example
+/// ```dart
+/// final key = RepositoryCacheKey(User, 42, 'findByEmail:a@b.c');
+/// ```
+///
+/// ### See Also
+/// - [RepositoryCacheManager]
+/// {@endtemplate}
+final class RepositoryCacheKey with EqualsAndHashCode {
+  /// {@template jetleaf_repository_cache_key_class}
+  /// Reflective [Class] handle for [RepositoryCacheKey].
+  /// {@endtemplate}
+  static final Class<RepositoryCacheKey> CLASS = Class<RepositoryCacheKey>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_repository_cache_key_entity_type}
+  /// The entity type or repository identity this entry belongs to.
+  ///
+  /// It selects the cache region: the manager groups entries by this value, so
+  /// two keys with different entity types never collide even when the id and
+  /// query key match. Usually a type token such as `User`.
+  /// {@endtemplate}
+  final Object _entityType;
+
+  /// {@template jetleaf_repository_cache_key_id}
+  /// The entity identifier, or another value that scopes the read.
+  ///
+  /// For per-entity reads it is the primary key. For queries that do not target
+  /// one row it is whatever discriminator the caller chose, as long as it is
+  /// stable and part of the key.
+  /// {@endtemplate}
+  final Object _id;
+
+  /// {@template jetleaf_repository_cache_key_query_key}
+  /// Opaque key describing the query that produced the cached value.
+  ///
+  /// Typically the normalized method name plus its arguments. The manager never
+  /// interprets it; it only compares it for equality.
+  /// {@endtemplate}
+  final Object _queryKey;
+
+  /// {@template jetleaf_repository_cache_key_constructor}
+  /// Creates a composite cache key.
+  ///
+  /// All three components are required and stored by reference. They are
+  /// compared with [EqualsAndHashCode], so each component must have stable
+  /// equality for lookups to hit.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the repository/entity identity, which selects the region.
+  /// - [id]: the entity identifier or another scoping value.
+  /// - [queryKey]: an opaque query discriminator.
+  /// {@endtemplate}
+  const RepositoryCacheKey(this._entityType, this._id, this._queryKey);
+
+  /// {@template jetleaf_repository_cache_key_get_entity_type}
+  /// Returns the entity type component.
+  ///
+  /// ### Returns
+  /// The value passed as `entityType` to the constructor.
+  /// {@endtemplate}
+  Object getEntityType() => _entityType;
+
+  /// {@template jetleaf_repository_cache_key_get_id}
+  /// Returns the identifier component.
+  ///
+  /// ### Returns
+  /// The value passed as `id` to the constructor.
+  /// {@endtemplate}
+  Object getId() => _id;
+
+  /// {@template jetleaf_repository_cache_key_get_query_key}
+  /// Returns the query discriminator component.
+  ///
+  /// ### Returns
+  /// The value passed as `queryKey` to the constructor.
+  /// {@endtemplate}
+  Object getQueryKey() => _queryKey;
+
+  @override
+  List<Object?> equalizedProperties() => [_entityType, _id, _queryKey];
+}
+
+/// {@template jetleaf_cache_statistics}
+/// Immutable snapshot of a [RepositoryCacheManager]'s counters.
+///
+/// Statistics are a point-in-time value: the manager hands out a new snapshot
+/// on every [RepositoryCacheManager.getStatistics] call, so a stored snapshot
+/// never changes underneath the caller. Derived values such as
+/// [getHitRate] are computed from the counters.
+///
+/// ### See Also
+/// - [RepositoryCacheManager]
+/// {@endtemplate}
+final class CacheStatistics with EqualsAndHashCode {
+  /// {@template jetleaf_cache_statistics_class}
+  /// Reflective [Class] handle for [CacheStatistics].
+  /// {@endtemplate}
+  static final Class<CacheStatistics> CLASS = Class<CacheStatistics>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_cache_statistics_hits_field}
+  /// Number of lookups that found a value.
+  ///
+  /// Incremented by [RepositoryCacheManager.get] on a hit and returned by
+  /// [getHits]. It participates in [getHitRate].
+  /// {@endtemplate}
+  final int _hits;
+
+  /// {@template jetleaf_cache_statistics_misses_field}
+  /// Number of lookups that found nothing.
+  ///
+  /// Incremented by [RepositoryCacheManager.get] on a miss and returned by
+  /// [getMisses]. Together with [_hits] it forms [getRequests].
+  /// {@endtemplate}
+  final int _misses;
+
+  /// {@template jetleaf_cache_statistics_puts_field}
+  /// Number of entries written.
+  ///
+  /// Incremented by [RepositoryCacheManager.put] and returned by [getPuts].
+  /// {@endtemplate}
+  final int _puts;
+
+  /// {@template jetleaf_cache_statistics_evictions_field}
+  /// Number of entries removed by eviction.
+  ///
+  /// Incremented by the manager's eviction paths and returned by
+  /// [getEvictions].
+  /// {@endtemplate}
+  final int _evictions;
+
+  /// {@template jetleaf_cache_statistics_constructor}
+  /// Creates a statistics snapshot.
+  ///
+  /// Every counter defaults to zero, so `const CacheStatistics()` is an empty
+  /// snapshot. The values are copied into private fields; the snapshot does not
+  /// change when the manager's counters move on.
+  ///
+  /// ### Parameters
+  /// - [hits]: cache lookups that found a value.
+  /// - [misses]: cache lookups that found nothing.
+  /// - [puts]: entries written.
+  /// - [evictions]: entries removed by eviction.
+  /// {@endtemplate}
+  const CacheStatistics({
+    int hits = 0,
+    int misses = 0,
+    int puts = 0,
+    int evictions = 0,
+  })  : _hits = hits,
+        _misses = misses,
+        _puts = puts,
+        _evictions = evictions;
+
+  /// {@template jetleaf_cache_statistics_get_hits}
+  /// Returns the number of successful lookups.
+  ///
+  /// ### Returns
+  /// The hits counter captured at snapshot time.
+  /// {@endtemplate}
+  int getHits() => _hits;
+
+  /// {@template jetleaf_cache_statistics_get_misses}
+  /// Returns the number of unsuccessful lookups.
+  ///
+  /// ### Returns
+  /// The misses counter captured at snapshot time.
+  /// {@endtemplate}
+  int getMisses() => _misses;
+
+  /// {@template jetleaf_cache_statistics_get_puts}
+  /// Returns the number of entries written.
+  ///
+  /// ### Returns
+  /// The puts counter captured at snapshot time.
+  /// {@endtemplate}
+  int getPuts() => _puts;
+
+  /// {@template jetleaf_cache_statistics_get_evictions}
+  /// Returns the number of entries evicted.
+  ///
+  /// ### Returns
+  /// The evictions counter captured at snapshot time.
+  /// {@endtemplate}
+  int getEvictions() => _evictions;
+
+  /// {@template jetleaf_cache_statistics_get_requests}
+  /// Returns the total number of lookups (`hits + misses`).
+  ///
+  /// It is the denominator of [getHitRate], computed rather than stored so it
+  /// always agrees with [getHits] and [getMisses].
+  ///
+  /// ### Returns
+  /// The sum of hits and misses.
+  /// {@endtemplate}
+  int getRequests() => _hits + _misses;
+
+  /// {@template jetleaf_cache_statistics_get_hit_rate}
+  /// Returns the hit ratio, between `0.0` and `1.0`.
+  ///
+  /// ### Returns
+  /// `hits / requests`, or `0.0` when no lookup has happened yet.
+  /// {@endtemplate}
+  double getHitRate() {
+    final requests = getRequests();
+    return requests == 0 ? 0.0 : _hits / requests;
+  }
+
+  @override
+  List<Object?> equalizedProperties() => [_hits, _misses, _puts, _evictions];
+}
+
+/// {@template jetleaf_repository_cache_manager}
+/// Manages one [RepositoryCache] region per repository plus hit/miss
+/// statistics and mutation-driven eviction.
+///
+/// It is the layer repositories talk to. Instead of dealing with raw cache
+/// regions, a repository looks values up by entity type, identifier and query
+/// key; the manager composes a [RepositoryCacheKey], picks the matching
+/// region and records whether the lookup hit or missed. After a write the
+/// repository reports the mutation ([onInsert], [onUpdate], [onDelete]) and
+/// the manager invalidates entries according to its [CacheEvictionPolicy].
+///
+/// ### Contract and invariants
+/// - Every entity type gets exactly one region, created lazily by
+///   [getRegion].
+/// - [get] increments the hit or miss counter exactly once per call.
+/// - [evict], [evictEntity], [evictRegion] and [evictAll] increment the
+///   eviction counter by the number of entries actually removed.
+/// - Statistics are cumulative until [resetStatistics].
+///
+/// ### See Also
+/// - [DefaultRepositoryCacheManager]
+/// - [RepositoryCache]
+/// - [CacheEvictionPolicy]
+/// {@endtemplate}
+abstract interface class RepositoryCacheManager {
+  /// {@template jetleaf_repository_cache_manager_class}
+  /// Reflective [Class] handle for [RepositoryCacheManager].
+  /// {@endtemplate}
+  static final Class<RepositoryCacheManager> CLASS = Class<RepositoryCacheManager>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_repository_cache_manager_get_region}
+  /// Returns the cache region for [entityType], creating it when absent.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the repository or entity identity that owns the region.
+  ///
+  /// ### Returns
+  /// The region, never `null`.
+  /// {@endtemplate}
+  RepositoryCache getRegion(Object entityType);
+
+  /// {@template jetleaf_repository_cache_manager_get}
+  /// Looks up a cached value and records a hit or a miss.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the owning repository/entity identity.
+  /// - [id]: the entity identifier.
+  /// - [queryKey]: the query discriminator.
+  ///
+  /// ### Returns
+  /// The cached value, or `null` on a miss.
+  /// {@endtemplate}
+  Object? get(Object entityType, Object id, Object queryKey);
+
+  /// {@template jetleaf_repository_cache_manager_put}
+  /// Stores [value] under the composed key and records the write.
+  ///
+  /// The key is built from [entityType], [id] and [queryKey], exactly like
+  /// [get], and the region is created if needed. The puts counter is
+  /// incremented once per call.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the owning repository/entity identity.
+  /// - [id]: the entity identifier.
+  /// - [queryKey]: the query discriminator.
+  /// - [value]: the value to cache.
+  /// {@endtemplate}
+  void put(Object entityType, Object id, Object queryKey, Object value);
+
+  /// {@template jetleaf_repository_cache_manager_contains}
+  /// Returns `true` when an entry exists for the composed key.
+  ///
+  /// Unlike [get] it does not change the statistics.
+  /// {@endtemplate}
+  bool contains(Object entityType, Object id, Object queryKey);
+
+  /// {@template jetleaf_repository_cache_manager_evict}
+  /// Removes one entry and returns its value.
+  ///
+  /// ### Returns
+  /// The removed value, or `null` when absent.
+  /// {@endtemplate}
+  Object? evict(Object entityType, Object id, Object queryKey);
+
+  /// {@template jetleaf_repository_cache_manager_evict_entity}
+  /// Removes every entry of [entityType] whose identifier equals [id].
+  ///
+  /// This is the invalidation used after a write to one entity: all queries
+  /// cached for that identifier become stale together.
+  /// {@endtemplate}
+  void evictEntity(Object entityType, Object id);
+
+  /// {@template jetleaf_repository_cache_manager_evict_region}
+  /// Discards the whole region for [entityType].
+  ///
+  /// Subsequent lookups recreate an empty region.
+  /// {@endtemplate}
+  void evictRegion(Object entityType);
+
+  /// {@template jetleaf_repository_cache_manager_evict_all}
+  /// Discards every region and entry.
+  ///
+  /// Used for a full flush, for example between requests or in tests. The
+  /// eviction counter grows by the number of entries removed, and later lookups
+  /// recreate regions on demand.
+  /// {@endtemplate}
+  void evictAll();
+
+  /// {@template jetleaf_repository_cache_manager_get_statistics}
+  /// Returns a snapshot of the current counters.
+  ///
+  /// The snapshot is immutable and detached: later cache activity does not
+  /// change it. Use [resetStatistics] to start counting again.
+  ///
+  /// ### Returns
+  /// A [CacheStatistics] with the hits, misses, puts and evictions so far.
+  /// {@endtemplate}
+  CacheStatistics getStatistics();
+
+  /// {@template jetleaf_repository_cache_manager_reset_statistics}
+  /// Resets all counters to zero without touching cached entries.
+  ///
+  /// Cached values stay available; only the counters returned by
+  /// [getStatistics] restart.
+  /// {@endtemplate}
+  void resetStatistics();
+
+  /// {@template jetleaf_repository_cache_manager_get_eviction_policy}
+  /// Returns the policy applied to mutation notifications.
+  ///
+  /// It decides whether [onInsert], [onUpdate] and [onDelete] actually evict.
+  ///
+  /// ### Returns
+  /// The configured [CacheEvictionPolicy].
+  /// {@endtemplate}
+  CacheEvictionPolicy getEvictionPolicy();
+
+  /// {@template jetleaf_repository_cache_manager_on_insert}
+  /// Invalidates entries for a newly inserted entity when the policy says so.
+  ///
+  /// The repository calls it after a successful insert. Entries are removed
+  /// only when [getEvictionPolicy] answers `true` for an insert; otherwise the
+  /// call is a no-op.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the entity type.
+  /// - [id]: the identifier of the inserted entity.
+  /// {@endtemplate}
+  void onInsert(Object entityType, Object id);
+
+  /// {@template jetleaf_repository_cache_manager_on_update}
+  /// Invalidates entries for an updated entity when the policy says so.
+  ///
+  /// The repository calls it after a successful update. Entries are removed
+  /// only when [getEvictionPolicy] answers `true` for an update.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the entity type.
+  /// - [id]: the identifier of the updated entity.
+  /// {@endtemplate}
+  void onUpdate(Object entityType, Object id);
+
+  /// {@template jetleaf_repository_cache_manager_on_delete}
+  /// Invalidates entries for a deleted entity when the policy says so.
+  ///
+  /// The repository calls it after a successful delete. Entries are removed
+  /// only when [getEvictionPolicy] answers `true` for a delete.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the entity type.
+  /// - [id]: the identifier of the deleted entity.
+  /// {@endtemplate}
+  void onDelete(Object entityType, Object id);
+}
+
+/// {@template jetleaf_default_repository_cache_manager}
+/// Default [RepositoryCacheManager] backed by [DefaultRepositoryCache]
+/// regions.
+///
+/// Each region is an independent LRU cache (when [maxEntriesPerRegion] is
+/// set), so a hot repository cannot evict entries belonging to a cold one.
+/// Statistics and eviction policy live on the manager, shared by all regions.
+///
+/// ### Example
+/// ```dart
+/// final manager = DefaultRepositoryCacheManager(
+///   evictionPolicy: CacheEvictionPolicy.onUpdate,
+///   maxEntriesPerRegion: 500,
+/// );
+///
+/// manager.put(User, 1, 'findById', user);
+/// manager.get(User, 1, 'findById'); // hit
+/// manager.onUpdate(User, 1);        // evicts User#1 entries
+/// manager.get(User, 1, 'findById'); // miss
+/// ```
+///
+/// ### See Also
+/// - [RepositoryCacheManager]
+/// - [DefaultRepositoryCache]
+/// {@endtemplate}
+final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
+  /// {@template jetleaf_default_repository_cache_manager_class}
+  /// Reflective [Class] handle for [DefaultRepositoryCacheManager].
+  /// {@endtemplate}
+  static final Class<DefaultRepositoryCacheManager> CLASS = Class<DefaultRepositoryCacheManager>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_default_repository_cache_manager_regions_field}
+  /// One cache region per entity type, keyed by [_regionName].
+  ///
+  /// Regions are created lazily by [getRegion] and dropped by [evictRegion]
+  /// and [evictAll]. Each region is an independent [DefaultRepositoryCache],
+  /// so eviction in one repository cannot remove another's entries.
+  /// {@endtemplate}
+  final Map<String, RepositoryCache> _regions = <String, RepositoryCache>{};
+
+  /// {@template jetleaf_default_repository_cache_manager_eviction_policy_field}
+  /// Policy consulted by [onInsert], [onUpdate] and [onDelete].
+  ///
+  /// Returned by [getEvictionPolicy] and fixed at construction.
+  /// {@endtemplate}
+  final CacheEvictionPolicy _evictionPolicy;
+
+  /// {@template jetleaf_default_repository_cache_manager_max_entries_per_region_field}
+  /// Optional LRU bound handed to every region created by [getRegion].
+  ///
+  /// `null` leaves regions unbounded.
+  /// {@endtemplate}
+  final int? _maxEntriesPerRegion;
+
+  /// {@template jetleaf_default_repository_cache_manager_hits_field}
+  /// Running count of [get] calls that found a value.
+  ///
+  /// Exposed through [getStatistics] and reset by [resetStatistics].
+  /// {@endtemplate}
+  int _hits = 0;
+
+  /// {@template jetleaf_default_repository_cache_manager_misses_field}
+  /// Running count of [get] calls that found nothing.
+  ///
+  /// Exposed through [getStatistics] and reset by [resetStatistics].
+  /// {@endtemplate}
+  int _misses = 0;
+
+  /// {@template jetleaf_default_repository_cache_manager_puts_field}
+  /// Running count of entries written by [put].
+  ///
+  /// Exposed through [getStatistics] and reset by [resetStatistics].
+  /// {@endtemplate}
+  int _puts = 0;
+
+  /// {@template jetleaf_default_repository_cache_manager_evictions_field}
+  /// Running count of entries removed by the eviction paths.
+  ///
+  /// Exposed through [getStatistics] and reset by [resetStatistics].
+  /// {@endtemplate}
+  int _evictions = 0;
+
+  /// {@template jetleaf_default_repository_cache_manager_constructor}
+  /// Creates the manager.
+  ///
+  /// ### Parameters
+  /// - [evictionPolicy]: when mutations invalidate entries. Defaults to
+  ///   [CacheEvictionPolicy.onUpdate], the safest common choice.
+  /// - [maxEntriesPerRegion]: optional LRU bound applied to each region.
+  ///   `null` (the default) leaves regions unbounded.
+  /// {@endtemplate}
+  DefaultRepositoryCacheManager({
+    CacheEvictionPolicy evictionPolicy = CacheEvictionPolicy.onUpdate,
+    int? maxEntriesPerRegion,
+  })  : _evictionPolicy = evictionPolicy,
+        _maxEntriesPerRegion = maxEntriesPerRegion;
+
+  /// {@template jetleaf_default_repository_cache_manager_region_name}
+  /// Returns the region key for [entityType].
+  ///
+  /// Uses `entityType.toString()`, so two distinct objects with the same string
+  /// form share one region. That is intentional for type tokens such as
+  /// `User`, and it is why callers should pass stable identities.
+  /// {@endtemplate}
+  String _regionName(Object entityType) => entityType.toString();
+
+  @override
+  RepositoryCache getRegion(Object entityType) =>
+      _regions.putIfAbsent(_regionName(entityType), () => DefaultRepositoryCache(maxEntries: _maxEntriesPerRegion));
+
+  /// {@template jetleaf_default_repository_cache_manager_get_region_names}
+  /// Returns the names of all regions created so far.
+  ///
+  /// Names are the `toString` of the entity type that owns the region.
+  /// {@endtemplate}
+  List<String> getRegionNames() => _regions.keys.toList(growable: false);
+
+  @override
+  Object? get(Object entityType, Object id, Object queryKey) {
+    final region = getRegion(entityType);
+    final key = RepositoryCacheKey(entityType, id, queryKey);
+
+    if (region.contains(key)) {
+      _hits++;
+      return region.get(key);
+    }
+
+    _misses++;
+    return null;
+  }
+
+  @override
+  void put(Object entityType, Object id, Object queryKey, Object value) {
+    getRegion(entityType).put(RepositoryCacheKey(entityType, id, queryKey), value);
+    _puts++;
+  }
+
+  @override
+  bool contains(Object entityType, Object id, Object queryKey) =>
+      getRegion(entityType).contains(RepositoryCacheKey(entityType, id, queryKey));
+
+  @override
+  Object? evict(Object entityType, Object id, Object queryKey) {
+    final region = getRegion(entityType);
+    final key = RepositoryCacheKey(entityType, id, queryKey);
+    final existed = region.contains(key);
+    final value = region.evict(key);
+    if (existed) {
+      _evictions++;
+    }
+    return value;
+  }
+
+  @override
+  void evictEntity(Object entityType, Object id) {
+    final region = _regions[_regionName(entityType)];
+    if (region == null) {
+      return;
+    }
+
+    for (final key in region.getKeys()) {
+      if (key is RepositoryCacheKey && key.getEntityType() == entityType && key.getId() == id) {
+        region.evict(key);
+        _evictions++;
+      }
+    }
+  }
+
+  @override
+  void evictRegion(Object entityType) {
+    final region = _regions.remove(_regionName(entityType));
+    if (region != null) {
+      _evictions += region.getSize();
+    }
+  }
+
+  @override
+  void evictAll() {
+    for (final region in _regions.values) {
+      _evictions += region.getSize();
+      region.evictAll();
+    }
+    _regions.clear();
+  }
+
+  @override
+  CacheStatistics getStatistics() => CacheStatistics(
+    hits: _hits,
+    misses: _misses,
+    puts: _puts,
+    evictions: _evictions,
+  );
+
+  @override
+  void resetStatistics() {
+    _hits = 0;
+    _misses = 0;
+    _puts = 0;
+    _evictions = 0;
+  }
+
+  @override
+  CacheEvictionPolicy getEvictionPolicy() => _evictionPolicy;
+
+  @override
+  void onInsert(Object entityType, Object id) {
+    if (_evictionPolicy.shouldEvictOnInsert()) {
+      evictEntity(entityType, id);
+    }
+  }
+
+  @override
+  void onUpdate(Object entityType, Object id) {
+    if (_evictionPolicy.shouldEvictOnUpdate()) {
+      evictEntity(entityType, id);
+    }
+  }
+
+  @override
+  void onDelete(Object entityType, Object id) {
+    if (_evictionPolicy.shouldEvictOnDelete()) {
+      evictEntity(entityType, id);
+    }
+  }
+}

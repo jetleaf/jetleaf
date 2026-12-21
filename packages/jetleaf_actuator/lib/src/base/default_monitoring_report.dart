@@ -1,9 +1,9 @@
 import 'dart:collection';
 
-import 'memory_analytics.dart';
-import 'memory_reading.dart';
-import 'process_information.dart';
-import 'monitoring_report.dart';
+import './memory_analytics.dart';
+import './memory_reading.dart';
+import './process_information.dart';
+import './monitoring_report.dart';
 
 /// {@template default_monitoring_report}
 /// Default implementation of [MonitoringReport] that aggregates

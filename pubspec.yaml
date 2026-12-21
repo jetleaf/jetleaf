@@ -1,6 +1,6 @@
 name: jetleaf
 description: Enterprise-grade backend framework bringing dependency injection and lifecycle management to Dart.
-version: 2.1.3
+version: 2.1.4
 
 homepage: https://jetleaf.hapnium.com
 repository: https://github.com/jetleaf/jetleaf
@@ -27,6 +27,7 @@ environment:
 workspace:
   - libraries/jetleaf_core
   - libraries/jetleaf_tools
+  - libraries/jetleaf_plugin
   - packages/jtl
   - packages/jetson
   - packages/jetleaf_data
@@ -41,6 +42,11 @@ workspace:
   - builder/server
   - sample_projects/ultimate
   - sample_projects/data_proxy_app
+  - sample_projects/data_app
+  - sample_projects/data_app_postgres
+  - sample_projects/data_app_mysql
+  - sample_projects/data_app_mongo
+  - sample_projects/data_app_custom_driver
   - sample_projects/cli_app
   - sample_projects/resource_app
   - sample_projects/scanner_app

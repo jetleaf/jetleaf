@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'authentication.dart';
+import './authentication.dart';
 
 /// {@template security_context}
 /// Holds the [Authentication] associated with the current execution context.

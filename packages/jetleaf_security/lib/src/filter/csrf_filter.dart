@@ -7,7 +7,7 @@ import '../authorization/access_denied_handler.dart';
 import '../config/csrf_configuration.dart';
 import '../core/exceptions.dart';
 import '../crypto/password_encoder.dart';
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template jetleaf_security_csrf_filter}
 /// Protects state-changing HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`)

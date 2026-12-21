@@ -93,7 +93,18 @@ abstract class RelationshipAnnotation extends ReflectableAnnotation with EqualsA
     this.joinColumn,
   });
 
+  /// {@template jetleaf_relationship_has_cascade}
   /// Returns `true` when [CascadeType.all] or [type] is present in [cascade].
+  ///
+  /// [CascadeType.all] is a wildcard: an association declared with it answers
+  /// `true` for every [type], so callers do not have to special-case it.
+  ///
+  /// ### Parameters
+  /// - [type]: the cascade operation to test.
+  ///
+  /// ### Returns
+  /// `true` if the operation propagates to the target entity.
+  /// {@endtemplate}
   bool hasCascade(CascadeType type) => cascade.contains(CascadeType.all) || cascade.contains(type);
 }
 
@@ -173,6 +184,13 @@ final class OneToMany extends RelationshipAnnotation {
   /// Reflective [Class] handle for [OneToMany].
   static final Class<OneToMany> CLASS = Class<OneToMany>(null, PackageNames.DATA);
 
+  /// Whether elements removed from the collection are deleted.
+  ///
+  /// When `true`, an element that disappears from the owning collection is
+  /// scheduled for removal instead of only having its foreign key cleared.
+  /// Defaults to `false`.
+  final bool orphanRemoval;
+
   /// {@macro jetleaf_one_to_many_annotation}
   const OneToMany({
     super.targetEntity,
@@ -180,6 +198,7 @@ final class OneToMany extends RelationshipAnnotation {
     super.cascade,
     super.fetch = FetchType.lazy,
     super.joinColumn,
+    this.orphanRemoval = false,
   });
 
   @override
@@ -192,6 +211,7 @@ final class OneToMany extends RelationshipAnnotation {
     cascade,
     fetch,
     joinColumn,
+    orphanRemoval,
   ];
 }
 
@@ -281,6 +301,13 @@ final class ManyToMany extends RelationshipAnnotation {
   /// Foreign key column in the join table referencing the target entity.
   final String? inverseJoinColumn;
 
+  /// Whether elements removed from the collection are deleted.
+  ///
+  /// When `true`, an element that disappears from the owning collection is
+  /// scheduled for removal instead of only having its join row cleared.
+  /// Defaults to `false`.
+  final bool orphanRemoval;
+
   /// {@macro jetleaf_many_to_many_annotation}
   const ManyToMany({
     super.targetEntity,
@@ -290,6 +317,7 @@ final class ManyToMany extends RelationshipAnnotation {
     super.joinColumn,
     this.joinTable,
     this.inverseJoinColumn,
+    this.orphanRemoval = false,
   });
 
   @override
@@ -304,5 +332,6 @@ final class ManyToMany extends RelationshipAnnotation {
     joinColumn,
     joinTable,
     inverseJoinColumn,
+    orphanRemoval,
   ];
 }

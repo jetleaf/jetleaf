@@ -4,8 +4,8 @@ import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_data/paging.dart';
 import 'package:jetleaf_data/repository.dart' hide Repository;
 
-import 'account.dart';
-import 'repository_settings.dart';
+import './account.dart';
+import './repository_settings.dart';
 
 /// Intermediate contract: exercises transitive repository inheritance.
 abstract class BaseAccountRepository<T, ID> extends JetleafRepository<T, ID> {}

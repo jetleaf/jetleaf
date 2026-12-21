@@ -173,3 +173,58 @@ final class IdGeneratorType extends ReflectableAnnotation with EqualsAndHashCode
   @override
   List<Object?> equalizedProperties() => [generator];
 }
+
+/// {@template jetleaf_embedded_id_annotation}
+/// Marks a field as a **composite primary key** whose columns come from the
+/// fields of an embeddable value object.
+///
+/// The field type is normally annotated with `@Embeddable` and its persistent
+/// fields become id columns of the owning entity. Because the key spans several
+/// columns, `EntityMetadata.getIdColumn()` returns `null`; the composite is
+/// exposed instead through `EntityMetadata.getEmbeddedId()` and
+/// `EntityMetadata.getEmbeddedIdColumns()`.
+///
+/// ### Usage Example
+/// ```dart
+/// @Embeddable()
+/// class OrderId {
+///   String? tenant;
+///   int? number;
+///
+///   OrderId();
+/// }
+///
+/// @Entity()
+/// class Order {
+///   @EmbeddedId()
+///   OrderId? id;
+///
+///   Order();
+/// }
+/// ```
+///
+/// ### Design Notes
+/// - The embedded id class should expose a zero-argument constructor.
+/// - `@AttributeOverride` can rename individual key columns.
+/// - The embedded id columns are excluded from `UPDATE` statements and
+///   included in `INSERT` statements.
+///
+/// ### See Also
+/// - [Id]
+/// - `Embedded`
+/// - `Embeddable`
+/// {@endtemplate}
+@Target({TargetKind.field})
+final class EmbeddedId extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [EmbeddedId].
+  static final Class<EmbeddedId> CLASS = Class<EmbeddedId>(null, PackageNames.DATA);
+
+  /// {@macro jetleaf_embedded_id_annotation}
+  const EmbeddedId();
+
+  @override
+  Type get annotationType => EmbeddedId;
+
+  @override
+  List<Object?> equalizedProperties() => [EmbeddedId];
+}

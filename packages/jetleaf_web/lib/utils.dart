@@ -22,6 +22,6 @@
 /// web utilities, without exposing internal implementation details.
 library;
 
-export 'src/utils/encoding.dart';
-export 'src/utils/matrix_variable_utils.dart';
-export 'src/utils/web_utils.dart';
+export './src/utils/encoding.dart';
+export './src/utils/matrix_variable_utils.dart';
+export './src/utils/web_utils.dart';

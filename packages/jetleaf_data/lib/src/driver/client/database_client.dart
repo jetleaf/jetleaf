@@ -15,7 +15,9 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import 'query_result.dart';
+import '../execution/row_cursor.dart';
+import '../execution/statement_options.dart';
+import './query_result.dart';
 
 /// {@template jetleaf_sql_capable_client}
 /// Capability contract for clients that execute SQL statements.
@@ -539,6 +541,118 @@ abstract class DatabaseClient implements SqlCapableClient, DocumentCapableClient
 
   @override
   bool supportsDocuments() => false;
+
+  /// {@template jetleaf_database_client_supports_streaming}
+  /// Reports whether this client can stream a result set row by row.
+  ///
+  /// The default is `false`: [openCursor] then materializes the whole result
+  /// with [query] and wraps it in a [MaterializedRowCursor]. Drivers backed by
+  /// a native cursor override this to return `true` and override [openCursor]
+  /// with a live implementation.
+  ///
+  /// The probe performs no I/O.
+  ///
+  /// ### Returns
+  /// `true` when [openCursor] can avoid materializing the result.
+  ///
+  /// ### See Also
+  /// - [openCursor]
+  /// - [RowCursor]
+  /// {@endtemplate}
+  bool supportsStreaming() => false;
+
+  /// {@template jetleaf_database_client_open_cursor}
+  /// Opens a cursor over the rows produced by [sql].
+  ///
+  /// The default implementation runs [query] and returns a
+  /// [MaterializedRowCursor] over the fetched [QueryResult], so every client
+  /// can offer the cursor API without extra work. Streaming drivers override
+  /// it to return a cursor backed by an open result set.
+  ///
+  /// When [requireStreaming] is `true` the call insists on a live cursor: if
+  /// [supportsStreaming] is `false` it throws [UnsupportedOperationException]
+  /// instead of silently materializing. With the default `false`, the result
+  /// is always materialized when streaming is unavailable.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [requireStreaming]: whether materialization is acceptable. Defaults to
+  ///   `false`.
+  ///
+  /// ### Returns
+  /// A [QueryCursor] over the statement's rows.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when [requireStreaming] is `true` and
+  /// [supportsStreaming] is `false`; otherwise the driver's exception from
+  /// [query].
+  ///
+  /// ### See Also
+  /// - [RowCursor]
+  /// - [QueryResult]
+  /// {@endtemplate}
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) async {
+    if (requireStreaming && !supportsStreaming()) {
+      throw UnsupportedOperationException('$runtimeType does not support streaming result sets');
+    }
+    final result = await query(sql, parameters: parameters);
+    return MaterializedRowCursor(result);
+  }
+
+  /// {@template jetleaf_database_client_query_with_options}
+  /// Runs a query with per-statement [StatementOptions].
+  ///
+  /// The default implementation ignores the options and delegates to
+  /// [query], so existing drivers keep working; drivers that honour fetch
+  /// size, timeouts or row caps override it.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [options]: execution tuning. Defaults to [StatementOptions.defaults].
+  ///
+  /// ### Returns
+  /// The materialized [QueryResult].
+  ///
+  /// ### See Also
+  /// - [executeWithOptions]
+  /// - [StatementOptions]
+  /// {@endtemplate}
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => query(sql, parameters: parameters);
+
+  /// {@template jetleaf_database_client_execute_with_options}
+  /// Runs a mutation with per-statement [StatementOptions].
+  ///
+  /// The default implementation ignores the options and delegates to
+  /// [execute], so existing drivers keep working; drivers that honour
+  /// timeouts or fetch size override it.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [options]: execution tuning. Defaults to [StatementOptions.defaults].
+  ///
+  /// ### Returns
+  /// The affected-row count.
+  ///
+  /// ### See Also
+  /// - [queryWithOptions]
+  /// - [StatementOptions]
+  /// {@endtemplate}
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => execute(sql, parameters: parameters);
 
   /// {@template jetleaf_database_client_is_valid}
   /// Checks whether this client connection is healthy and usable.

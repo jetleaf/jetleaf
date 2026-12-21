@@ -3,8 +3,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:meta/meta.dart';
 
-import 'abstract_versioned_support.dart';
-import 'models.dart';
+import './abstract_versioned_support.dart';
+import './models.dart';
 
 /// Provides profile-aware logging configuration support during environment
 /// initialization.

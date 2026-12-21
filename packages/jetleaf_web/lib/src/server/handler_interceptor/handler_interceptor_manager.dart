@@ -19,7 +19,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../utils/web_utils.dart';
-import 'handler_interceptor.dart';
+import './handler_interceptor.dart';
 
 /// {@template handler_interceptor_manager}
 /// Central registry and lifecycle manager for all [HandlerInterceptor] instances

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'synchronized_lock.dart';
+import './synchronized_lock.dart';
 
 part '_synchronized.dart';
 

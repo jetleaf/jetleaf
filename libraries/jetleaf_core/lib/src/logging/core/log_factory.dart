@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../enums/log_level.dart';
-import 'log.dart';
-import 'logging_listener.dart';
+import './log.dart';
+import './logging_listener.dart';
 
 /// The log content.
 /// 

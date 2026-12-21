@@ -5,7 +5,7 @@ import 'package:jetleaf_core/logging.dart';
 
 import '../definition/pod_definition.dart';
 import '../exceptions.dart';
-import 'lifecycle.dart';
+import './lifecycle.dart';
 
 /// {@template init_methods_manager}
 /// Manages the initialization lifecycle of pods in the Jetleaf IoC container.

@@ -47,9 +47,9 @@
 /// ```
 library;
 
-export 'src/crypto/argon2id_password_encoder.dart';
-export 'src/crypto/bcrypt_password_encoder.dart';
-export 'src/crypto/delegating_password_encoder.dart';
-export 'src/crypto/password_encoder.dart';
-export 'src/crypto/password_encoder_factories.dart';
-export 'src/crypto/pbkdf2_password_encoder.dart';
+export './src/crypto/argon2id_password_encoder.dart';
+export './src/crypto/bcrypt_password_encoder.dart';
+export './src/crypto/delegating_password_encoder.dart';
+export './src/crypto/password_encoder.dart';
+export './src/crypto/password_encoder_factories.dart';
+export './src/crypto/pbkdf2_password_encoder.dart';

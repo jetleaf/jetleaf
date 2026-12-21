@@ -146,6 +146,11 @@ Future<void> deleteInBatch(Iterable<T> entities) => deleteAllInBatch(entities);
 - **Enums**: document the type and every value. Say what the value means and how
   it is classified.
 - **Fields**: say what is stored, when it is null, its default, and who reads it.
+- **Constructors**: never leave one undocumented. When its doc adds nothing
+  beyond the type, reference the type's template with
+  `{@macro <type_template>}`. Give it its own `{@template ...}` block only when
+  it has a distinct contract (different parameters, defaults or behaviour), and
+  let aliases reference that template with `{@macro}`.
 - **Factories**: parameters, return value and which state you get.
 - **Getters**: what they expose and how it differs from the nearest alternative
   (`getClient` vs `getEffectiveClient`).

@@ -7,6 +7,7 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../jetleaf_application.dart';
+import '../jetleaf_version.dart';
 
 /// {@template startup_info_logger}
 /// Logs application startup events in a structured and user-friendly format.
@@ -137,7 +138,7 @@ class StartupLogger {
   /// and Dart runtime versions.
   String _getRunningMessage() {
     final message = StringBuffer('Running with Jetleaf');
-    _appendVersion(message, getClass(null, PackageNames.CORE).getPackage().getVersion());
+    _appendVersion(message, JetleafVersion.getVersion());
     message.write(', Dart');
     _appendVersion(message, Platform.version);
     return message.toString();
@@ -195,8 +196,8 @@ class StartupLogger {
     if (source.isNotEmpty) {
       context.write(source);
     }
-    _append(context, ' started by ', () => System.getEnvVar('USER') ?? System.getEnvVar('USERNAME'));
-    _append(context, ' in ', () => Directory.current.path);
+    _append(context, 'started by ', () => System.getEnvVar('USER') ?? System.getEnvVar('USERNAME'));
+    _append(context, 'in ', () => Directory.current.path);
     if (context.isNotEmpty) {
       message.write(' (');
       message.write(context.toString());

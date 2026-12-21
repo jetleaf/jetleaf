@@ -3,8 +3,8 @@ import 'package:jetleaf_core/logging.dart';
 
 import '../../annotations/conditional.dart';
 import '../../annotations/others.dart';
-import 'condition.dart';
-import 'conditions.dart';
+import './condition.dart';
+import './conditions.dart';
 
 /// {@template conditionEvaluator}
 /// The `ConditionEvaluator` in **Jetleaf** is responsible for evaluating

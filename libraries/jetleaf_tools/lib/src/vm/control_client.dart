@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'jetleaf_vm.dart';
+import './jetleaf_vm.dart';
 
 /// {@template control_client}
 /// Client for the running [JetleafVM] control channel.

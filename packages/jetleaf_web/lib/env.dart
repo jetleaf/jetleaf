@@ -25,5 +25,5 @@
 /// behavior based on environment settings.
 library;
 
-export 'src/env/environment.dart';
-export 'src/env/standard_web_environment.dart';
+export './src/env/environment.dart';
+export './src/env/standard_web_environment.dart';

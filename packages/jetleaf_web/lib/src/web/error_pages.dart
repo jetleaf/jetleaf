@@ -19,7 +19,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../http/http_status.dart';
-import 'error_page.dart';
+import './error_page.dart';
 
 /// {@template error_pages}
 /// Central registry and manager for error page pods in the Jetleaf framework.

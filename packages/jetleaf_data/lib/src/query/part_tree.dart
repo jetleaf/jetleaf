@@ -20,7 +20,7 @@ import '../mapping/entity_metadata.dart';
 import '../mapping/relationship_metadata.dart';
 import '../mapping/entity_metadata_registry.dart';
 import '../paging/sort.dart';
-import 'part.dart';
+import './part.dart';
 
 /// {@template jetleaf_part_subject}
 /// The verb prefix of a derived repository method name.
@@ -37,94 +37,117 @@ import 'part.dart';
 /// | [delete], [remove] | An affected-row count |
 /// {@endtemplate}
 enum PartSubject {
+  /// {@template jetleaf_query_part_subject_find}
   /// `find…` - projects matching entities.
   ///
   /// The default read verb. The projection type comes from the method's
   /// declared return type. [read], [get] and [query] are aliases.
   ///
   /// It is the base verb; the alias values share its result kind.
+  /// {@endtemplate}
   find,
 
+  /// {@template jetleaf_query_part_subject_read}
   /// `read…` - alias of [find].
   ///
   /// It selects entities exactly like [find]; only the verb differs.
   /// [isSelect] classifies it as a select.
   ///
   /// It is one of the four read aliases and returns entities.
+  /// {@endtemplate}
   read,
 
+  /// {@template jetleaf_query_part_subject_get}
   /// `get…` - alias of [find].
   ///
   /// It selects entities exactly like [find]; only the verb differs.
   /// [isSelect] classifies it as a select.
   ///
   /// It is one of the four read aliases and returns entities.
+  /// {@endtemplate}
   get,
 
+  /// {@template jetleaf_query_part_subject_query}
   /// `query…` - alias of [find].
   ///
   /// It selects entities exactly like [find]; only the verb differs.
   /// [isSelect] classifies it as a select.
   ///
   /// It is one of the four read aliases and returns entities.
+  /// {@endtemplate}
   query,
 
+  /// {@template jetleaf_query_part_subject_count}
   /// `count…` - returns the number of matching entities.
   ///
   /// The method should declare an integer return type. It is the only value
   /// for which [isCount] is true.
   ///
   /// The predicate still applies; only the projected result changes.
+  /// {@endtemplate}
   count,
 
+  /// {@template jetleaf_query_part_subject_exists}
   /// `exists…` - returns `true` when at least one entity matches.
   ///
   /// The method should declare a boolean return type. It is the only value for
   /// which [isExists] is true.
   ///
   /// It usually short-circuits to a limited select.
+  /// {@endtemplate}
   exists,
 
+  /// {@template jetleaf_query_part_subject_delete}
   /// `delete…` - deletes matching entities.
   ///
   /// The method usually returns the number of affected rows. Together with
   /// [remove] it is the only value for which [isDelete] is true.
   ///
   /// Ordering and paging are ignored for delete queries.
+  /// {@endtemplate}
   delete,
 
+  /// {@template jetleaf_query_part_subject_remove}
   /// `remove…` - alias of [delete].
   ///
   /// It deletes matching rows and is classified as a delete by [isDelete].
   /// Only the verb differs from [delete].
   ///
   /// Ordering and paging are ignored for delete queries.
+  /// {@endtemplate}
   remove;
 
+  /// {@template jetleaf_query_part_subject_is_count}
   /// Returns `true` if this subject represents a `COUNT` query.
   ///
   /// Only [count] qualifies; the read aliases do not.
   ///
   /// ### Returns
   /// `true` for [count], otherwise `false`.
+  /// {@endtemplate}
   bool isCount() => this == count;
 
+  /// {@template jetleaf_query_part_subject_is_exists}
   /// Returns `true` if this subject represents an `EXISTS` probe.
   ///
   /// Only [exists] qualifies.
   ///
   /// ### Returns
   /// `true` for [exists], otherwise `false`.
+  /// {@endtemplate}
   bool isExists() => this == exists;
 
+  /// {@template jetleaf_query_part_subject_is_delete}
   /// Returns `true` if this subject represents a `DELETE` operation.
   ///
   /// True for [delete] and its alias [remove].
   ///
   /// ### Returns
   /// `true` for [delete] and [remove], otherwise `false`.
+  /// {@endtemplate}
   bool isDelete() => this == delete || this == remove;
 
+  /// {@template jetleaf_query_part_subject_is_select}
   /// Returns `true` if this subject represents a `SELECT` projection.
   ///
   /// True for every read alias ([find], [read], [get], [query]) and false for
@@ -132,6 +155,7 @@ enum PartSubject {
   ///
   /// ### Returns
   /// `true` for the read aliases, otherwise `false`.
+  /// {@endtemplate}
   bool isSelect() => !isCount() && !isExists() && !isDelete();
 }
 
@@ -144,6 +168,7 @@ enum PartSubject {
 /// [CompositeCriterion].
 /// {@endtemplate}
 sealed class Criterion with EqualsAndHashCode {
+  /// {@template jetleaf_query_criterion_constructor}
   /// Creates a criterion node.
   ///
   /// The type is sealed, so only [PartCriterion] and [CompositeCriterion] can
@@ -153,8 +178,10 @@ sealed class Criterion with EqualsAndHashCode {
   ///
   /// ### Notes
   /// It carries no state; subclasses add theirs.
+  /// {@endtemplate}
   const Criterion();
 
+  /// {@template jetleaf_query_criterion_get_parts}
   /// Returns a depth-first iterable of all leaf [Part]s.
   ///
   /// Children are visited in insertion order, so the order is the parameter
@@ -162,6 +189,7 @@ sealed class Criterion with EqualsAndHashCode {
   ///
   /// ### Returns
   /// Every [Part] under this node, or nothing for an empty composite.
+  /// {@endtemplate}
   Iterable<Part> getParts() sync* {
     switch (this) {
       case PartCriterion():
@@ -181,6 +209,7 @@ sealed class Criterion with EqualsAndHashCode {
 /// nodes only group it.
 /// {@endtemplate}
 final class PartCriterion extends Criterion {
+  /// {@template jetleaf_query_part_criterion_class}
   /// Reflective [Class] handle for [PartCriterion].
   ///
   /// It identifies the type in Jetleaf's materialized runtime registry, so
@@ -191,8 +220,10 @@ final class PartCriterion extends Criterion {
   /// ```dart
   /// final handle = PartCriterion.CLASS;
   /// ```
+  /// {@endtemplate}
   static final Class<PartCriterion> CLASS = Class<PartCriterion>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_part_criterion_part}
   /// The wrapped predicate part.
   ///
   /// It carries the resolved property path, the operator, the `IgnoreCase`
@@ -201,21 +232,26 @@ final class PartCriterion extends Criterion {
   /// ### See Also
   /// - [getPart]
   /// - [Part]
+  /// {@endtemplate}
   final Part _part;
 
-  /// Wraps [part] as a leaf criterion.
+  /// {@template jetleaf_query_part_criterion_constructor}
+  /// Wraps a [Part] as a leaf criterion.
   ///
   /// ### Parameters
-  /// - [part]: the predicate part to wrap. It is stored as given.
+  /// - [_part]: the predicate part to wrap. It is stored as given.
   ///
   /// {@macro jetleaf_part_criterion}
   ///
   /// ### Example
   /// ```dart
+  /// final part = Part(property: 'email', operator: PartOperator.equals);
   /// final leaf = PartCriterion(part);
   /// ```
+  /// {@endtemplate}
   const PartCriterion(this._part);
 
+  /// {@template jetleaf_query_part_criterion_get_part}
   /// Returns the wrapped [Part].
   ///
   /// ### Returns
@@ -228,6 +264,7 @@ final class PartCriterion extends Criterion {
   /// ```dart
   /// final property = leaf.getPart().getProperty();
   /// ```
+  /// {@endtemplate}
   Part getPart() => _part;
 
   @override
@@ -244,6 +281,7 @@ final class PartCriterion extends Criterion {
 /// collapses single-child groups instead of building them.
 /// {@endtemplate}
 final class CompositeCriterion extends Criterion {
+  /// {@template jetleaf_query_composite_criterion_class}
   /// Reflective [Class] handle for [CompositeCriterion].
   ///
   /// It identifies the type in Jetleaf's materialized runtime registry, so
@@ -254,8 +292,10 @@ final class CompositeCriterion extends Criterion {
   /// ```dart
   /// final handle = CompositeCriterion.CLASS;
   /// ```
+  /// {@endtemplate}
   static final Class<CompositeCriterion> CLASS = Class<CompositeCriterion>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_composite_criterion_is_or}
   /// Whether this node is a disjunction (`OR`) rather than a conjunction.
   ///
   /// `true` joins children with `OR`, `false` with `AND`. Read it through
@@ -264,8 +304,10 @@ final class CompositeCriterion extends Criterion {
   /// ### See Also
   /// - [isOr]
   /// - [isAnd]
+  /// {@endtemplate}
   final bool _isOr;
 
+  /// {@template jetleaf_query_composite_criterion_children}
   /// The ordered child nodes.
   ///
   /// The order determines parameter binding order: [Criterion.getParts]
@@ -275,8 +317,10 @@ final class CompositeCriterion extends Criterion {
   /// ### See Also
   /// - [getChildren]
   /// - [Criterion.getParts]
+  /// {@endtemplate}
   final List<Criterion> _children;
 
+  /// {@template jetleaf_query_composite_criterion_constructor}
   /// Creates a composite with an explicit operator.
   ///
   /// ### Parameters
@@ -289,24 +333,25 @@ final class CompositeCriterion extends Criterion {
   /// ### Notes
   /// The children are not copied. Use the [CompositeCriterion.and] or
   /// [CompositeCriterion.or] factory for an unmodifiable list.
+  /// {@endtemplate}
   const CompositeCriterion({
     required bool isOr,
     required List<Criterion> children,
   })  : _isOr = isOr,
         _children = children;
 
+  /// {@template jetleaf_query_composite_criterion_and}
   /// Creates an `AND` conjunction of [children].
   ///
   /// ### Parameters
   /// - [children]: the nodes that must all match.
   ///
   /// ### Returns
-  /// A composite with [isAnd] true. The list is wrapped as unmodifiable.
-  ///
-  /// ### Returns
-  /// A composite whose [isAnd] is true.
+  /// A composite whose [isAnd] is true. The list is wrapped as unmodifiable.
+  /// {@endtemplate}
   factory CompositeCriterion.and(List<Criterion> children) => CompositeCriterion(isOr: false, children: List.unmodifiable(children));
 
+  /// {@template jetleaf_query_composite_criterion_or}
   /// Creates an `OR` disjunction of [children].
   ///
   /// ### Parameters
@@ -314,8 +359,10 @@ final class CompositeCriterion extends Criterion {
   ///
   /// ### Returns
   /// A composite with [isOr] true. The list is wrapped as unmodifiable.
+  /// {@endtemplate}
   factory CompositeCriterion.or(List<Criterion> children) => CompositeCriterion(isOr: true, children: List.unmodifiable(children));
 
+  /// {@template jetleaf_query_composite_criterion_is_or_method}
   /// Returns `true` if this node is an `OR` disjunction, or `false` for `AND`.
   ///
   /// ### Returns
@@ -324,8 +371,10 @@ final class CompositeCriterion extends Criterion {
   /// ### See Also
   /// - [isAnd]
   /// - [getChildren]
+  /// {@endtemplate}
   bool isOr() => _isOr;
 
+  /// {@template jetleaf_query_composite_criterion_is_and}
   /// Returns `true` if this node is an `AND` conjunction.
   ///
   /// ### Returns
@@ -334,8 +383,10 @@ final class CompositeCriterion extends Criterion {
   /// ### See Also
   /// - [isOr]
   /// - [getChildren]
+  /// {@endtemplate}
   bool isAnd() => !_isOr;
 
+  /// {@template jetleaf_query_composite_criterion_get_children}
   /// Returns the ordered child [Criterion] nodes.
   ///
   /// ### Returns
@@ -348,6 +399,7 @@ final class CompositeCriterion extends Criterion {
   ///   print(child);
   /// }
   /// ```
+  /// {@endtemplate}
   List<Criterion> getChildren() => _children;
 
   @override
@@ -364,11 +416,16 @@ final class CompositeCriterion extends Criterion {
 /// ```text
 /// method     := subject [Distinct]? [(Top|First)[0-9]*]? ('All' | 'By' predicate)? ('OrderBy' order+)?
 /// subject    := find | read | get | query | count | exists | delete | remove
-/// predicate  := andGroup ('Or' andGroup)*
+/// predicate  := andGroup ('Or' andGroup)* ('AllIgnoreCase')?
 /// andGroup   := part ('And' part)*
 /// part       := propertyPath operator? ('IgnoreCase')?
 /// order      := propertyPath ('Asc' | 'Desc')?
 /// ```
+///
+/// `AllIgnoreCase` is a predicate-wide modifier: it makes every part of the
+/// predicate case-insensitive, exactly as if each part ended in `IgnoreCase`.
+/// A per-part `IgnoreCase` is still accepted and remains valid when the global
+/// modifier is absent.
 ///
 /// ### Contract and invariants
 /// - The tree is immutable after parsing.
@@ -395,6 +452,7 @@ final class CompositeCriterion extends Criterion {
 /// - [Criterion]
 /// {@endtemplate}
 final class PartTree with EqualsAndHashCode {
+  /// {@template jetleaf_query_part_tree_class}
   /// Reflective [Class] handle for [PartTree].
   ///
   /// It identifies the type in Jetleaf's materialized runtime registry, so
@@ -402,8 +460,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [Class] for the metadata API this handle belongs to.
+  /// {@endtemplate}
   static final Class<PartTree> CLASS = Class<PartTree>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_part_tree_subject}
   /// The verb that decides the query's result kind.
   ///
   /// It is parsed from the method-name prefix and drives [isCount],
@@ -414,8 +474,10 @@ final class PartTree with EqualsAndHashCode {
   /// ### See Also
   /// - [getSubject]
   /// - [PartSubject]
+  /// {@endtemplate}
   final PartSubject _subject;
 
+  /// {@template jetleaf_query_part_tree_distinct}
   /// Whether `Distinct` was present in the method name.
   ///
   /// When true the query should remove duplicate rows. It has no effect on
@@ -423,8 +485,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [isDistinct]
+  /// {@endtemplate}
   final bool _distinct;
 
+  /// {@template jetleaf_query_part_tree_limit}
   /// The `Top`/`First` row limit, or `null` when unbounded.
   ///
   /// `Top`/`First` without digits stores `1`. Access it through [getLimit].
@@ -433,8 +497,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [getLimit]
+  /// {@endtemplate}
   final int? _limit;
 
+  /// {@template jetleaf_query_part_tree_predicate}
   /// The root predicate, or `null` for a predicate-free method.
   ///
   /// It is an `OR` of `AND` groups when both connectives are used. Flatten it
@@ -443,8 +509,10 @@ final class PartTree with EqualsAndHashCode {
   /// ### See Also
   /// - [getPredicate]
   /// - [getParts]
+  /// {@endtemplate}
   final Criterion? _predicate;
 
+  /// {@template jetleaf_query_part_tree_sort}
   /// The ordering extracted from `OrderBy`.
   ///
   /// `Sort.UNSORTED` when the method has no `OrderBy`. The first order is the
@@ -453,8 +521,10 @@ final class PartTree with EqualsAndHashCode {
   /// ### See Also
   /// - [getSort]
   /// - [Sort]
+  /// {@endtemplate}
   final Sort _sort;
 
+  /// {@template jetleaf_query_part_tree_constructor}
   /// Creates a parsed tree.
   ///
   /// Normally produced by [parse]; construct it directly only when you are
@@ -468,6 +538,7 @@ final class PartTree with EqualsAndHashCode {
   /// - [limit]: an optional maximum row count.
   ///
   /// {@macro jetleaf_part_tree}
+  /// {@endtemplate}
   const PartTree({
     required PartSubject subject,
     required bool distinct,
@@ -480,6 +551,7 @@ final class PartTree with EqualsAndHashCode {
         _sort = sort,
         _limit = limit;
 
+  /// {@template jetleaf_query_part_tree_get_subject}
   /// Returns the [PartSubject] verb of this query.
   ///
   /// ### Returns
@@ -495,8 +567,10 @@ final class PartTree with EqualsAndHashCode {
   /// final tree = PartTree.parse('countByActiveTrue', metadata: userMetadata);
   /// print(tree.getSubject()); // PartSubject.count
   /// ```
+  /// {@endtemplate}
   PartSubject getSubject() => _subject;
 
+  /// {@template jetleaf_query_part_tree_is_distinct}
   /// Returns `true` if `Distinct` was specified in the method name.
   ///
   /// ### Returns
@@ -509,8 +583,10 @@ final class PartTree with EqualsAndHashCode {
   /// The dialect renders it as `SELECT DISTINCT` for SQL, or a deduplicating
   /// document query. It applies to the projected rows, so it interacts with
   /// the select column list, not with the predicate.
+  /// {@endtemplate}
   bool isDistinct() => _distinct;
 
+  /// {@template jetleaf_query_part_tree_get_limit}
   /// Returns the `Top`/`First` row limit, if specified.
   ///
   /// ### Returns
@@ -526,8 +602,10 @@ final class PartTree with EqualsAndHashCode {
   /// final tree = PartTree.parse('findTop5ByActiveTrue', metadata: userMetadata);
   /// print(tree.getLimit()); // 5
   /// ```
+  /// {@endtemplate}
   int? getLimit() => _limit;
 
+  /// {@template jetleaf_query_part_tree_get_predicate}
   /// Returns the root [Criterion] predicate tree, or `null` when unconditional.
   ///
   /// ### Returns
@@ -540,24 +618,24 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [Criterion] and [PartCriterion].
+  /// {@endtemplate}
   Criterion? getPredicate() => _predicate;
 
+  /// {@template jetleaf_query_part_tree_get_sort}
   /// Returns the [Sort] specification extracted from `OrderBy`.
   ///
   /// ### Returns
   /// The parsed ordering, or `Sort.UNSORTED` when there was no `OrderBy`.
   ///
   /// ### Notes
-  /// The order of [SortOrder]s matters: the first is the primary key. `And`
-  /// is not accepted between orders; write them consecutively
-  /// (`OrderByFirstNameAscLastNameDesc`).
-  ///
   /// A [Sort] is an ordered list of [SortOrder]s - property, direction and an
   /// optional ignore-case flag. The first order is the primary key. The order
   /// comes from `OrderBy` clauses written consecutively; `And` is not accepted
   /// between them.
+  /// {@endtemplate}
   Sort getSort() => _sort;
 
+  /// {@template jetleaf_query_part_tree_get_parameter_count}
   /// Returns the total number of method arguments consumed by [getPredicate].
   ///
   /// ### Returns
@@ -574,11 +652,13 @@ final class PartTree with EqualsAndHashCode {
   /// final tree = PartTree.parse('findByAgeBetween', metadata: userMetadata);
   /// print(tree.getParameterCount()); // 2
   /// ```
+  /// {@endtemplate}
   int getParameterCount() => _predicate?.getParts().fold<int>(
     0,
     (sum, part) => sum + part.getParameterCount(),
   ) ?? 0;
 
+  /// {@template jetleaf_query_part_tree_is_count}
   /// Returns `true` if this is a `count` query.
   ///
   /// ### Returns
@@ -590,35 +670,35 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [isExists] and [isSelect] for the other result kinds.
+  /// {@endtemplate}
   bool isCount() => _subject.isCount();
 
+  /// {@template jetleaf_query_part_tree_is_exists}
   /// Returns `true` if this is an `exists` query.
   ///
   /// ### Returns
   /// `true` when the subject is `exists`.
   ///
   /// ### Notes
-  /// An exists query answers whether at least one row matches and is usually
-  /// backed by a limited select.
-  ///
   /// An existence probe asks only whether at least one row matches, so the
   /// execution layer can use a limited select instead of loading the rows. The
   /// proxy maps it to a boolean.
+  /// {@endtemplate}
   bool isExists() => _subject.isExists();
 
+  /// {@template jetleaf_query_part_tree_is_delete}
   /// Returns `true` if this is a `delete`/`remove` query.
   ///
   /// ### Returns
   /// `true` when the subject is `delete` or `remove`.
   ///
   /// ### Notes
-  /// Both verbs mean the same thing: matching rows are deleted and the
-  /// affected count is returned.
-  ///
   /// Both `delete` and `remove` mean the same thing: matching rows are removed
   /// and the affected count is returned. Ordering and paging do not apply.
+  /// {@endtemplate}
   bool isDelete() => _subject.isDelete();
 
+  /// {@template jetleaf_query_part_tree_is_select}
   /// Returns `true` if this is a `select` query.
   ///
   /// ### Returns
@@ -628,8 +708,10 @@ final class PartTree with EqualsAndHashCode {
   /// ### Notes
   /// It is the negation of the other three, so exactly one of
   /// [isSelect], [isCount], [isExists] and [isDelete] is true.
+  /// {@endtemplate}
   bool isSelect() => _subject.isSelect();
 
+  /// {@template jetleaf_query_part_tree_get_parts}
   /// Returns the flattened list of leaf [Part]s in parameter binding order.
   ///
   /// ### Returns
@@ -646,13 +728,7 @@ final class PartTree with EqualsAndHashCode {
   ///   print('${part.getProperty()} ${part.getOperator().getKeyword()}');
   /// }
   /// ```
-  ///
-  /// ### Example
-  /// ```dart
-  /// for (final part in tree.getParts()) {
-  ///   print('${part.getProperty()} ${part.getOperator().getKeyword()}');
-  /// }
-  /// ```
+  /// {@endtemplate}
   List<Part> getParts() => _predicate?.getParts().toList() ?? const [];
 
   @override
@@ -668,6 +744,7 @@ final class PartTree with EqualsAndHashCode {
   // Parser Implementation
   // ---------------------------------------------------------------------------
 
+  /// {@template jetleaf_query_part_tree_parse}
   /// Parses [methodName] into a [PartTree] validated against [metadata].
   ///
   /// ### Parameters
@@ -701,6 +778,7 @@ final class PartTree with EqualsAndHashCode {
   ///   ordering paths nest at most four relationships deep.
   /// - Property matching is case-insensitive and ignores underscores, and
   ///   longer property names win over shorter prefixes.
+  /// {@endtemplate}
   static PartTree parse(String methodName, {
     required EntityMetadata<dynamic> metadata,
     EntityMetadataRegistry? metadataRegistry,
@@ -777,6 +855,17 @@ final class PartTree with EqualsAndHashCode {
       predicateSource = remaining;
     }
 
+    // 4.5. Predicate-wide `AllIgnoreCase` modifier. It applies to every part,
+    // so it is stripped before the predicate is split and remembered as a flag.
+    var allIgnoreCase = false;
+    if (predicateSource.endsWith('AllIgnoreCase')) {
+      allIgnoreCase = true;
+      predicateSource = predicateSource.substring(
+        0,
+        predicateSource.length - 'AllIgnoreCase'.length,
+      );
+    }
+
     // 5. "By" separator
     String? segmentSource;
     if (predicateSource.isEmpty) {
@@ -805,7 +894,7 @@ final class PartTree with EqualsAndHashCode {
     // 6. Parse predicate
     final predicate = segmentSource == null || segmentSource.isEmpty
         ? null
-        : _parsePredicate(segmentSource, metadata, methodName, registry, metadataResolver);
+        : _parsePredicate(segmentSource, metadata, methodName, registry, metadataResolver, allIgnoreCase);
 
     // 7. Parse ordering
     final sort = _parseOrderBy(orderBySource, metadata, methodName, registry, metadataResolver);
@@ -819,6 +908,7 @@ final class PartTree with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_part_tree_parse_predicate}
   /// Parses the predicate source into a criterion tree.
   ///
   /// Splits on `And`/`Or` connectives, groups each `And` run under one parent,
@@ -831,15 +921,23 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the root entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [allIgnoreCase]: whether a trailing `AllIgnoreCase` made every part
+  ///   case-insensitive.
   ///
   /// ### Returns
   /// The root node, or `null` when the source is empty.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] on a leading, doubled or dangling connective,
+  /// or when a segment cannot be parsed.
+  /// {@endtemplate}
   static Criterion? _parsePredicate(
     String source,
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
     EntityMetadata<dynamic> Function(String name)? metadataResolver,
+    bool allIgnoreCase,
   ) {
     final tokens = <String>[];
     final buffer = StringBuffer();
@@ -894,7 +992,7 @@ final class PartTree with EqualsAndHashCode {
       }
 
       lastWasConnective = false;
-      final part = _parseSegment(token, metadata, methodName, registry, metadataResolver);
+      final part = _parseSegment(token, metadata, methodName, registry, metadataResolver, allIgnoreCase);
       andChildren.add(PartCriterion(part));
     }
 
@@ -913,27 +1011,37 @@ final class PartTree with EqualsAndHashCode {
         : CompositeCriterion.or(orChildren);
   }
 
+  /// {@template jetleaf_query_part_tree_parse_segment}
   /// Parses one predicate segment into a [Part].
   ///
   /// Strips a trailing `IgnoreCase`, then matches the longest operator keyword
   /// as a suffix (defaulting to equality), resolves the remaining text as a
-  /// property path, and validates that `IgnoreCase` is only used with
-  /// like-family, equality or inequality operators.
+  /// property path, and validates that `IgnoreCase` (explicit or inherited
+  /// from `AllIgnoreCase`) is only used with like-family, equality, inequality
+  /// or regex operators.
   ///
   /// ### Parameters
   /// - [segment]: one predicate token, such as `AgeGreaterThan`.
   /// - [metadata]: the root entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [allIgnoreCase]: whether `AllIgnoreCase` applies case-insensitivity to
+  ///   every part.
   ///
   /// ### Returns
   /// A [Part] with the resolved path, operator and `IgnoreCase` flag.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] for an empty segment, a bare `IgnoreCase`, an
+  /// unsupported `IgnoreCase` operator, or an unresolvable property.
+  /// {@endtemplate}
   static Part _parseSegment(
     String segment,
     EntityMetadata<dynamic> metadata,
     String methodName,
     EntityMetadataRegistry registry,
     EntityMetadata<dynamic> Function(String name)? metadataResolver,
+    bool allIgnoreCase,
   ) {
     if (segment.isEmpty) {
       throw QueryDerivationException(
@@ -944,7 +1052,7 @@ final class PartTree with EqualsAndHashCode {
 
     var remaining = segment;
 
-    var ignoreCase = false;
+    var ignoreCase = allIgnoreCase;
     if (remaining.endsWith('IgnoreCase')) {
       ignoreCase = true;
       remaining = remaining.substring(0, remaining.length - 'IgnoreCase'.length);
@@ -968,10 +1076,12 @@ final class PartTree with EqualsAndHashCode {
         if (ignoreCase &&
             !operator.isLikeFamily() &&
             operator != PartOperator.equals &&
-            operator != PartOperator.notEquals) {
+            operator != PartOperator.notEquals &&
+            operator != PartOperator.matches) {
           throw QueryDerivationException(
-            '"IgnoreCase" is only supported on string comparison operators, '
-            'not ${operator.getKeyword()} in "$methodName"',
+            '"IgnoreCase"/"AllIgnoreCase" is only supported on string '
+            'comparison operators, not ${operator.getKeyword()} in '
+            '"$methodName"',
             methodName: methodName,
           );
         }
@@ -994,6 +1104,7 @@ final class PartTree with EqualsAndHashCode {
     );
   }
 
+  /// {@template jetleaf_query_part_tree_resolve_property_path}
   /// Resolves a raw property path against [metadata], returning a dotted path.
   ///
   /// At each level it tries the longest normalized property or relationship
@@ -1014,6 +1125,7 @@ final class PartTree with EqualsAndHashCode {
   /// ### Throws
   /// [QueryDerivationException] when a fragment matches nothing or a path is
   /// not navigable.
+  /// {@endtemplate}
   static String _resolvePropertyPath(
     String raw,
     EntityMetadata<dynamic> metadata,
@@ -1092,12 +1204,22 @@ final class PartTree with EqualsAndHashCode {
     return path.join('.');
   }
 
+  /// {@template jetleaf_query_part_tree_resolve_target_metadata}
   /// Resolves the metadata of a relationship target.
   ///
   /// Prefers the name recorded on [relationship] when the caller supplied a
   /// [metadataResolver]; otherwise falls back to the runtime [Type] through
   /// [registry]. Build-time tooling uses the name path because analyzed
   /// entities have no runtime [Type].
+  ///
+  /// ### Parameters
+  /// - [relationship]: the relationship whose target is resolved.
+  /// - [registry]: the runtime registry used when no resolver is available.
+  /// - [metadataResolver]: optional name-based resolver for build-time use.
+  ///
+  /// ### Returns
+  /// The target entity metadata.
+  /// {@endtemplate}
   static EntityMetadata<dynamic> _resolveTargetMetadata(
     RelationshipMetadata relationship,
     EntityMetadataRegistry registry,
@@ -1110,6 +1232,7 @@ final class PartTree with EqualsAndHashCode {
     return registry.getForType(relationship.getTargetEntity());
   }
 
+  /// {@template jetleaf_query_part_tree_normalize}
   /// Normalizes a name for matching.
   ///
   /// Lowercases the value and removes underscores. Hyphens are deliberately
@@ -1121,8 +1244,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### Returns
   /// The lowercase, underscore-free form.
+  /// {@endtemplate}
   static String _normalize(String value) => value.toLowerCase().replaceAll('_', '');
 
+  /// {@template jetleaf_query_part_tree_consume_raw}
   /// Consumes [normalizedLength] non-separator characters from [raw].
   ///
   /// Underscores and hyphens are skipped without counting toward the length,
@@ -1135,6 +1260,7 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### Returns
   /// The text after the consumed prefix.
+  /// {@endtemplate}
   static String _consumeRaw(String raw, int normalizedLength) {
     var consumed = 0;
     var normalized = 0;
@@ -1150,6 +1276,7 @@ final class PartTree with EqualsAndHashCode {
     return raw.substring(consumed);
   }
 
+  /// {@template jetleaf_query_part_tree_parse_order_by}
   /// Parses the `OrderBy` source into a [Sort].
   ///
   /// Repeatedly resolves a leading property path, then an optional `Desc` or
@@ -1163,6 +1290,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### Returns
   /// A [Sort] with one [SortOrder] per resolved property and direction.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when a leading property cannot be resolved.
+  /// {@endtemplate}
   static Sort _parseOrderBy(
     String source,
     EntityMetadata<dynamic> metadata,
@@ -1195,17 +1326,26 @@ final class PartTree with EqualsAndHashCode {
     return Sort.by(orders);
   }
 
+  /// {@template jetleaf_query_part_tree_resolve_leading_path}
   /// Resolves the longest property path at the start of [source].
   ///
   /// Walks relationships up to [_maxNestingDepth] segments, accumulating the
   /// consumed character count. Stops at a non-relationship, an unresolvable
   /// target or the depth limit.
   ///
+  /// ### Parameters
+  /// - [source]: the remaining `OrderBy` text.
+  /// - [metadata]: the starting entity metadata.
+  /// - [methodName]: used in error messages.
+  /// - [registry]: resolves relationship targets.
+  /// - [metadataResolver]: optional name-based resolver for build-time use.
+  ///
   /// ### Returns
   /// A record with the dotted `path` and the number of characters `consumed`.
   ///
   /// ### Throws
   /// [QueryDerivationException] when no property matches at the first level.
+  /// {@endtemplate}
   static ({String path, int consumed}) _resolveLeadingPath(
     String source,
     EntityMetadata<dynamic> metadata,
@@ -1290,6 +1430,7 @@ final class PartTree with EqualsAndHashCode {
     return (path: segments.join('.'), consumed: consumed);
   }
 
+  /// {@template jetleaf_query_part_tree_max_nesting_depth}
   /// Maximum relationship depth for one `OrderBy` path.
   ///
   /// A guard against pathological names: a deeper path is truncated at four
@@ -1297,8 +1438,10 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### See Also
   /// - [_resolveLeadingPath]
+  /// {@endtemplate}
   static const int _maxNestingDepth = 4;
 
+  /// {@template jetleaf_query_part_tree_leading_digits}
   /// Returns the leading ASCII digit run of [value].
   ///
   /// ### Parameters
@@ -1313,6 +1456,7 @@ final class PartTree with EqualsAndHashCode {
   /// _leadingDigits('5ByAge'); // '5'
   /// _leadingDigits('ByAge');  // null
   /// ```
+  /// {@endtemplate}
   static String? _leadingDigits(String value) {
     var end = 0;
     while (end < value.length && _isDigitCode(value.codeUnitAt(end))) {
@@ -1321,6 +1465,7 @@ final class PartTree with EqualsAndHashCode {
     return end == 0 ? null : value.substring(0, end);
   }
 
+  /// {@template jetleaf_query_part_tree_is_digit_code}
   /// Whether [unit] is an ASCII digit code unit.
   ///
   /// ### Parameters
@@ -1334,8 +1479,10 @@ final class PartTree with EqualsAndHashCode {
   /// _isDigitCode(0x35); // true  ('5')
   /// _isDigitCode(0x41); // false ('A')
   /// ```
+  /// {@endtemplate}
   static bool _isDigitCode(int unit) => unit >= 48 && unit <= 57;
 
+  /// {@template jetleaf_query_part_tree_match_connective_at}
   /// Matches `And`/`Or` at [index] when it is a real connective.
   ///
   /// A connective must be followed by an uppercase letter or the end of
@@ -1347,6 +1494,7 @@ final class PartTree with EqualsAndHashCode {
   /// ### Parameters
   /// - [source]: the text being tokenized.
   /// - [index]: where a connective may start.
+  /// {@endtemplate}
   static String? _matchConnectiveAt(String source, int index) {
     for (final connective in const ['And', 'Or']) {
       if (source.startsWith(connective, index)) {
@@ -1360,6 +1508,7 @@ final class PartTree with EqualsAndHashCode {
     return null;
   }
 
+  /// {@template jetleaf_query_part_tree_is_upper}
   /// Whether [c] is an uppercase letter.
   ///
   /// ### Parameters
@@ -1375,8 +1524,10 @@ final class PartTree with EqualsAndHashCode {
   /// _isUpper('a'); // false
   /// _isUpper('1'); // false
   /// ```
+  /// {@endtemplate}
   static bool _isUpper(String c) => c == c.toUpperCase() && c != c.toLowerCase();
 
+  /// {@template jetleaf_query_part_tree_subjects_by_descending_length}
   /// Subject keywords sorted longest-first, so the longest prefix wins.
   ///
   /// Built once from every [PartSubject] keyword and made unmodifiable.
@@ -1384,6 +1535,7 @@ final class PartTree with EqualsAndHashCode {
   ///
   /// ### Notes
   /// The list is unmodifiable and built once.
+  /// {@endtemplate}
   static final List<_SubjectCandidate> _subjectsByDescendingLength =
       List<_SubjectCandidate>.unmodifiable(
     [
@@ -1399,11 +1551,16 @@ final class PartTree with EqualsAndHashCode {
   );
 }
 
+/// {@template jetleaf_query_property_candidate}
 /// A column or relationship considered while resolving a property path.
 ///
 /// Candidates are collected per metadata level, then sorted by descending
 /// normalized length so the longest match consumes the most text.
+///
+/// It is a private helper of [PartTree] and is never exposed to callers.
+/// {@endtemplate}
 final class _PropertyCandidate {
+  /// {@template jetleaf_query_property_candidate_name}
   /// The Dart property name as declared.
   ///
   /// It is what the resolved dotted path is built from and what is used to
@@ -1411,8 +1568,10 @@ final class _PropertyCandidate {
   ///
   /// ### See Also
   /// - [normalized]
+  /// {@endtemplate}
   final String name;
 
+  /// {@template jetleaf_query_property_candidate_normalized}
   /// The lowercased name with underscores removed, used for prefix matching.
   ///
   /// Matching is a `startsWith` against the normalized remainder, so a longer
@@ -1420,22 +1579,27 @@ final class _PropertyCandidate {
   ///
   /// ### See Also
   /// - [name]
+  /// {@endtemplate}
   final String normalized;
 
+  /// {@template jetleaf_query_property_candidate_is_relationship}
   /// Whether the property is a relationship (and can be navigated through).
   ///
   /// When false, the property must be the last segment of a path.
   ///
   /// ### See Also
   /// - [_resolvePropertyPath]
+  /// {@endtemplate}
   final bool isRelationship;
 
+  /// {@template jetleaf_query_property_candidate_constructor}
   /// Creates a candidate.
   ///
   /// ### Parameters
   /// - [name]: the declared property name.
   /// - [normalized]: the matching form.
   /// - [isRelationship]: whether navigation may continue through it.
+  /// {@endtemplate}
   const _PropertyCandidate({
     required this.name,
     required this.normalized,
@@ -1443,27 +1607,36 @@ final class _PropertyCandidate {
   });
 }
 
+/// {@template jetleaf_query_subject_candidate}
 /// A subject keyword paired with its enum value.
 ///
 /// Used only by the sorted lookup table in [PartTree], where entries are
 /// ordered by descending keyword length so the longest prefix matches first.
+///
+/// It is a private helper and is never exposed to callers.
+/// {@endtemplate}
 final class _SubjectCandidate {
+  /// {@template jetleaf_query_subject_candidate_keyword}
   /// The method-name prefix, such as `find`.
   ///
   /// Matching is case-sensitive and anchored at the start of the method name.
   ///
   /// ### See Also
   /// - [PartSubject]
+  /// {@endtemplate}
   final String keyword;
 
+  /// {@template jetleaf_query_subject_candidate_subject}
   /// The subject it maps to.
   ///
   /// Several keywords can map to subjects with the same meaning (aliases).
   ///
   /// ### See Also
   /// - [PartSubject]
+  /// {@endtemplate}
   final PartSubject subject;
 
+  /// {@template jetleaf_query_subject_candidate_constructor}
   /// Creates a keyword-to-subject pair.
   ///
   /// ### Parameters
@@ -1472,5 +1645,6 @@ final class _SubjectCandidate {
   ///
   /// ### Notes
   /// Both values are stored as given and are final.
+  /// {@endtemplate}
   const _SubjectCandidate(this.keyword, this.subject);
 }

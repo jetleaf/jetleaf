@@ -1,6 +1,6 @@
 import '../locale/locale.dart';
 import '../exceptions.dart';
-import 'currency_database.dart';
+import './currency_database.dart';
 
 part '_currency.dart';
 

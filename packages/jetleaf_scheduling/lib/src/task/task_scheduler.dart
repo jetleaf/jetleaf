@@ -15,7 +15,7 @@
 import 'dart:async';
 
 import '../trigger/trigger.dart';
-import 'scheduled_task.dart';
+import './scheduled_task.dart';
 
 /// A type alias representing a function signature for Jetleaf’s schedulable tasks.
 ///

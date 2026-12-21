@@ -3,7 +3,7 @@ import 'package:jetleaf_web/jetleaf_web.dart';
 import '../authorization/access_denied_handler.dart';
 import '../authorization/authentication_entry_point.dart';
 import '../core/exceptions.dart';
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template exception_translation_filter}
 /// Catches [AuthenticationException] and [AccessDeniedException] thrown by

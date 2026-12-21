@@ -16,11 +16,11 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../exceptions.dart';
 import '../task/task_execution_context.dart';
-import 'cron_trigger.dart';
-import 'fixed_delay_trigger.dart';
-import 'fixed_rate_trigger.dart';
-import 'periodic_trigger.dart';
-import 'trigger.dart';
+import './cron_trigger.dart';
+import './fixed_delay_trigger.dart';
+import './fixed_rate_trigger.dart';
+import './periodic_trigger.dart';
+import './trigger.dart';
 
 /// {@template TriggerBuilder}
 /// A builder class that simplifies the creation of various trigger types

@@ -49,5 +49,5 @@
 /// ```
 library;
 
-export 'src/annotation/security_annotations.dart';
-export 'src/annotation/enable_web_security.dart';
+export './src/annotation/security_annotations.dart';
+export './src/annotation/enable_web_security.dart';

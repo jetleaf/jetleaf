@@ -6,8 +6,8 @@ import 'package:jetleaf_core/pod.dart' show ConfigurableListablePodFactory;
 import '../annotation/enable_web_security.dart';
 import '../authorization/role_hierarchy.dart';
 import '../filter/security_filter_chain.dart';
-import 'method_security_auto_configuration.dart';
-import 'security_auto_configuration.dart';
+import './method_security_auto_configuration.dart';
+import './security_auto_configuration.dart';
 
 /// {@template method_security_enablement_post_processor}
 /// Aligns the pod registry with the security annotations on the application

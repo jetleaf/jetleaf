@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
-import 'exceptions.dart';
+import './exceptions.dart';
 
 /// {@template runnableScheduledMethod}
 /// Adapter that converts a method reflection into a [Runnable] for scheduling.

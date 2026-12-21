@@ -29,8 +29,8 @@ import '../rest/request_spec.dart';
 import '../rest/response.dart';
 import '../uri_builder.dart';
 import '../utils/encoding.dart';
-import 'config.dart';
-import 'executor.dart';
+import './config.dart';
+import './executor.dart';
 
 part '_client.dart';
 

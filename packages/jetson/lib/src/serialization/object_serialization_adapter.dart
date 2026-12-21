@@ -16,11 +16,11 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/generator.dart';
 import '../base/parser.dart';
-import 'deserialization_context.dart';
-import 'object_deserializer.dart';
-import 'object_serializable.dart';
-import 'object_serializer.dart';
-import 'serialization_context.dart';
+import './deserialization_context.dart';
+import './object_deserializer.dart';
+import './object_serializable.dart';
+import './object_serializer.dart';
+import './serialization_context.dart';
 
 /// {@template jetson_object_serialization_adapter}
 /// Combines both **serialization** and **deserialization** responsibilities

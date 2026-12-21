@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'type_filter.dart';
+import './type_filter.dart';
 
 /// {@template annotation_type_filter}
 /// A [TypeFilter] that matches classes based on the presence of specific annotations.

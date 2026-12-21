@@ -9,7 +9,7 @@ import '../lifecycle/lifecycle.dart';
 import '../exceptions.dart';
 import '../helpers/object.dart';
 import '../helpers/utils.dart';
-import 'singleton_pod_registry.dart';
+import './singleton_pod_registry.dart';
 
 /// {@template default_singleton_pod_registry}
 /// Default implementation of the [SingletonPodRegistry] interface.

@@ -2,7 +2,7 @@
 
 import 'package:jetleaf_core/lang.dart' hide Version;
 import 'package:test/test.dart';
-import 'test_data.dart';
+import './test_data.dart';
 
 class ComplexAnnotation {
   final String name;

@@ -17,8 +17,8 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import 'database_client.dart';
-import 'query_result.dart';
+import './database_client.dart';
+import './query_result.dart';
 
 /// {@template jetleaf_closeable_pooled_connection}
 /// Callback invoked when a [PooledConnection] lease is closed.

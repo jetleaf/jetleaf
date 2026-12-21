@@ -94,36 +94,36 @@
 /// ```
 library;
 
-export 'src/core/context/core/generic_application_context.dart';
-export 'src/core/context/core/abstract_application_context.dart';
-export 'src/core/context/core/annotation_config_application_context.dart';
-export 'src/core/context/core/pod_post_processor_manager.dart';
-export 'src/core/context/core/pod_spec.dart';
+export './src/core/context/core/generic_application_context.dart';
+export './src/core/context/core/abstract_application_context.dart';
+export './src/core/context/core/annotation_config_application_context.dart';
+export './src/core/context/core/pod_post_processor_manager.dart';
+export './src/core/context/core/pod_spec.dart';
 
-export 'src/core/context/event/application_event.dart';
-export 'src/core/context/event/event_listener.dart';
-export 'src/core/context/event/application_event_method_adapter.dart';
-export 'src/core/context/event/simple_application_event_bus.dart';
-export 'src/core/context/hot_reload.dart';
+export './src/core/context/event/application_event.dart';
+export './src/core/context/event/event_listener.dart';
+export './src/core/context/event/application_event_method_adapter.dart';
+export './src/core/context/event/simple_application_event_bus.dart';
+export './src/core/context/hot_reload.dart';
 
-export 'src/core/context/exit_code/exit_code.dart';
-export 'src/core/context/exit_code/exit_code_generator.dart';
+export './src/core/context/exit_code/exit_code.dart';
+export './src/core/context/exit_code/exit_code_generator.dart';
 
-export 'src/core/context/type_filters/type_filter.dart';
-export 'src/core/context/type_filters/annotation_type_filter.dart';
-export 'src/core/context/type_filters/assignable_type_filter.dart';
-export 'src/core/context/type_filters/regex_pattern_type_filter.dart';
+export './src/core/context/type_filters/type_filter.dart';
+export './src/core/context/type_filters/annotation_type_filter.dart';
+export './src/core/context/type_filters/assignable_type_filter.dart';
+export './src/core/context/type_filters/regex_pattern_type_filter.dart';
 
-export 'src/core/context/lifecycle/lifecycle.dart';
-export 'src/core/context/lifecycle/application_annotated_lifecycle_processor.dart';
-export 'src/core/context/lifecycle/lifecycle_processor.dart';
+export './src/core/context/lifecycle/lifecycle.dart';
+export './src/core/context/lifecycle/application_annotated_lifecycle_processor.dart';
+export './src/core/context/lifecycle/lifecycle_processor.dart';
 
-export 'src/core/context/base/keep_alive.dart';
-export 'src/core/context/base/helpers.dart' hide EnabledImportClass, DisabledImportClass;
-export 'src/core/context/base/application_context.dart';
-export 'src/core/context/base/application_type.dart';
-export 'src/core/context/base/application_module.dart';
-export 'src/core/context/base/pod_registrar.dart';
-export 'src/core/context/base/application_conversion_service.dart';
-export 'src/core/context/base/application_environment.dart';
-export 'src/core/context/base/pod_factory_customizer.dart';
+export './src/core/context/base/keep_alive.dart';
+export './src/core/context/base/helpers.dart' hide EnabledImportClass, DisabledImportClass;
+export './src/core/context/base/application_context.dart';
+export './src/core/context/base/application_type.dart';
+export './src/core/context/base/application_module.dart';
+export './src/core/context/base/pod_registrar.dart';
+export './src/core/context/base/application_conversion_service.dart';
+export './src/core/context/base/application_environment.dart';
+export './src/core/context/base/pod_factory_customizer.dart';

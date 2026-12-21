@@ -25,9 +25,9 @@
 /// not include server-side request handling concerns.
 library;
 
-export 'src/rest/request_spec.dart';
-export 'src/rest/client.dart';
-export 'src/rest/executor.dart';
-export 'src/rest/interceptor.dart';
-export 'src/rest/request.dart';
-export 'src/rest/response.dart';
+export './src/rest/request_spec.dart';
+export './src/rest/client.dart';
+export './src/rest/executor.dart';
+export './src/rest/interceptor.dart';
+export './src/rest/request.dart';
+export './src/rest/response.dart';

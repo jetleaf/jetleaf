@@ -16,27 +16,27 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/utils.dart';
 
-import 'jetleaf_exception.dart';
-import 'banner/banner.dart';
-import 'banner/_banner.dart';
-import 'pod_factory_post_processor/lazy_initialization_pod_factory_post_processor.dart';
-import 'pod_factory_post_processor/property_source_ordering_pod_factory_post_processor.dart';
-import 'context/bootstrap_context.dart';
-import 'context/bootstrap_context_impl.dart';
-import 'context/context_factory.dart';
-import 'pod_factory_post_processor/runner.dart';
-import 'context/default_context_factory.dart';
-import 'exception_handler/application_exception_handler.dart';
-import 'env/property_source.dart';
-import 'exception_handler/exception_reporter_manager.dart';
-import 'listener/run_listener.dart';
-import 'listener/run_listeners.dart';
-import 'listener/lifecycle_run_listener.dart';
-import 'shutdown/application_shutdown_handler_hook.dart';
-import 'shutdown/application_shutdown_handler.dart';
-import 'logging/logging_listener.dart';
-import 'logging/startup_logger.dart';
-import 'exception_handler/exception_handler.dart';
+import './jetleaf_exception.dart';
+import './banner/banner.dart';
+import './banner/_banner.dart';
+import './pod_factory_post_processor/lazy_initialization_pod_factory_post_processor.dart';
+import './pod_factory_post_processor/property_source_ordering_pod_factory_post_processor.dart';
+import './context/bootstrap_context.dart';
+import './context/bootstrap_context_impl.dart';
+import './context/context_factory.dart';
+import './pod_factory_post_processor/runner.dart';
+import './context/default_context_factory.dart';
+import './exception_handler/application_exception_handler.dart';
+import './env/property_source.dart';
+import './exception_handler/exception_reporter_manager.dart';
+import './listener/run_listener.dart';
+import './listener/run_listeners.dart';
+import './listener/lifecycle_run_listener.dart';
+import './shutdown/application_shutdown_handler_hook.dart';
+import './shutdown/application_shutdown_handler.dart';
+import './logging/logging_listener.dart';
+import './logging/startup_logger.dart';
+import './exception_handler/exception_handler.dart';
 
 part 'internal/_jetleaf_application_support.dart';
 part 'internal/_jetleaf_application_lifecycle.dart';
@@ -381,9 +381,7 @@ final class JetleafApplication extends _JetleafApplicationLifecycle {
   ///
   /// Returns the created application context
   /// {@endtemplate}
-  static Future<ConfigurableApplicationContext?> run(
-    Object primarySource,
-    List<String> args, {
+  static Future<ConfigurableApplicationContext?> run(Object primarySource, List<String> args, {
     RuntimeScannerConfiguration? scanConfiguration,
     AotRegistrar? aotRegistrar,
   }) {

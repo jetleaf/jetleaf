@@ -4,8 +4,8 @@ import '../../declaration/declaration.dart';
 import '../../exceptions.dart';
 import '../../helpers/equals_and_hash_code.dart';
 import '../../utils/constant.dart';
-import 'class.dart';
-import 'class_gettable.dart';
+import './class.dart';
+import './class_gettable.dart';
 import '../protection_domain/protection_domain.dart';
 
 /// Represents the reflective wrapper for Dart's built-in `Object` type.

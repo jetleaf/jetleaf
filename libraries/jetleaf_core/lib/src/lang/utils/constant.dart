@@ -114,10 +114,6 @@ class Constant {
   /// Canonical URI of the `dart:async` library.
   static const String DART_ASYNC_LIBRARY = 'dart:async';
 
-  /// Canonical URI of the `jetleaf_data` repository contract library.
-  static const String JETLEAF_DATA_REPOSITORY_LIBRARY =
-      'package:jetleaf_data/repository.dart';
-
   /// Fallback package name used when a package cannot be identified.
   static const String UNKNOWN_PACKAGE_NAME = 'unknown';
 
@@ -274,8 +270,7 @@ ${BANNER_ART.trim()}
   ///
   /// The manifest is the generator's ownership record and lists every
   /// generated artifact.
-  static const String REPOSITORY_MANIFEST_FILE_NAME =
-      'repository_manifest.json';
+  static const String REPOSITORY_MANIFEST_FILE_NAME = 'repository_manifest.json';
 
   /// Generator identifier recorded in the data repository manifest.
   static const String DATA_PROXY_GENERATOR_NAME = 'jetleaf_data_proxy';
@@ -491,6 +486,12 @@ class PackageNames {
   /// 
   /// Value: `"jetleaf_pod"`
   static const String POD = "${MAIN}_pod";
+
+  /// The Jetleaf plugin/extension SPI package.
+  static const String PLUGIN = "${MAIN}_plugin";
+
+  /// The Jetleaf build toolchain package.
+  static const String TOOLS = "${MAIN}_tools";
 
   /// The package name for the **scheduler** module
   /// 

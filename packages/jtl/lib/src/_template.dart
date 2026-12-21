@@ -14,10 +14,10 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'template.dart';
-import 'source_code.dart';
-import '_source_code.dart';
-import 'filter_registry.dart';
+import './template.dart';
+import './source_code.dart';
+import './_source_code.dart';
+import './filter_registry.dart';
 
 /// {@template jtl_template.read_object_property}
 /// Reads a [property] value from an arbitrary [target] object via JetLeaf

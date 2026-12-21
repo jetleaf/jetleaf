@@ -17,7 +17,7 @@ import 'dart:io';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
-import 'migration_resource_loader.dart';
+import './migration_resource_loader.dart';
 
 /// {@template jetleaf_filesystem_migration_resource_loader}
 /// [MigrationResourceLoader] that reads and writes local directories.
@@ -25,13 +25,37 @@ import 'migration_resource_loader.dart';
 /// Locations are ordinary paths: absolute, relative, or `file:` URIs.
 /// {@endtemplate}
 final class FileSystemMigrationResourceLoader implements MigrationResourceLoader {
+  /// {@template jetleaf_filesystem_migration_resource_loader_class}
   /// Reflective [Class] handle for [FileSystemMigrationResourceLoader].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
+  /// type with the package that owns it, so the pod registry and
+  /// `Class<T>()` comparisons can identify this loader without
+  /// `dart:mirrors`.
+  ///
+  /// ### See Also
+  /// - [MigrationResourceLoader]
+  /// {@endtemplate}
   static final Class<FileSystemMigrationResourceLoader> CLASS =
       Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_filesystem_migration_resource_loader}
   const FileSystemMigrationResourceLoader();
 
+  /// {@template jetleaf_filesystem_migration_resource_loader_path_of}
+  /// Converts [location] into a filesystem path.
+  ///
+  /// A `file:` URI is parsed and turned into an OS path with
+  /// [Uri.toFilePath]; every other value is treated as a plain path and
+  /// returned unchanged. All I/O methods route through it, so both forms are
+  /// accepted everywhere.
+  ///
+  /// ### Parameters
+  /// - [location]: a directory path or a `file:` URI.
+  ///
+  /// ### Returns
+  /// The path understood by `dart:io`.
+  /// {@endtemplate}
   String _pathOf(String location) {
     if (location.startsWith('file:')) {
       return Uri.parse(location).toFilePath();

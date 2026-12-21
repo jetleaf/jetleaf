@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'json_node.dart';
+import './json_node.dart';
 
 /// {@template jetleaf_json_object_node}
 /// Represents a **JSON object node** (`{...}`) in the Dart JSON model.

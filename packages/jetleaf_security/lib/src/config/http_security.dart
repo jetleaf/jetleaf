@@ -1,4 +1,4 @@
-import 'typedefs.dart';
+import './typedefs.dart';
 import '../authentication/authentication_manager.dart';
 import '../authorization/access_denied_handler.dart';
 import '../authorization/authorization_manager.dart';
@@ -14,10 +14,10 @@ import '../filter/rate_limiting_filter.dart';
 import '../filter/security_filter.dart';
 import '../filter/security_filter_chain.dart';
 import '../filter/security_headers_filter.dart';
-import 'cors_configuration.dart';
-import 'csrf_configuration.dart';
-import 'security_filter_chain_builder.dart';
-import 'session_creation_policy.dart';
+import './cors_configuration.dart';
+import './csrf_configuration.dart';
+import './security_filter_chain_builder.dart';
+import './session_creation_policy.dart';
 
 /// {@template authorize_http_requests_configurer}
 /// Fluent registry that maps request patterns to typed authorization managers.

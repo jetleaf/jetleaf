@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../annotations/retryable.dart';
-import 'retry_context.dart';
+import './retry_context.dart';
 
 /// {@template retry_policy}
 /// Strategy interface for retry control and decision-making.

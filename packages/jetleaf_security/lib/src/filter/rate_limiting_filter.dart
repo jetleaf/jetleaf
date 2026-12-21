@@ -1,12 +1,12 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'typedefs.dart';
+import './typedefs.dart';
 import 'dart:convert';
 
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'filter_orders.dart';
-import 'security_filter.dart';
+import './filter_orders.dart';
+import './security_filter.dart';
 
 /// {@template rate_limit_config}
 /// Configuration for [RateLimitingFilter] controlling token bucket capacity

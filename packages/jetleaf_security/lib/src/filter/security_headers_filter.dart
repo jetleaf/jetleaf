@@ -1,9 +1,9 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'filter_orders.dart';
-import 'header_writer.dart';
-import 'security_filter.dart';
+import './filter_orders.dart';
+import './header_writer.dart';
+import './security_filter.dart';
 
 /// {@template security_headers_config}
 /// Configuration for HTTP security response headers injected by

@@ -16,8 +16,8 @@ import '../processors/event_listener_method_processor.dart';
 import '../scanning/annotated_pod_definition_reader.dart';
 import '../scanning/class_path_pod_definition_scanner.dart';
 import '../scanning/configuration_class_post_processor.dart';
-import 'abstract_application_context.dart';
-import 'generic_application_context.dart';
+import './abstract_application_context.dart';
+import './generic_application_context.dart';
 
 /// {@template annotation_config_application_context}
 /// ApplicationContext implementation that supports annotation-based configuration.

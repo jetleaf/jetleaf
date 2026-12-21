@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart' show IllegalStateException;
 import 'dart:async';
 
-import 'security_context.dart';
+import './security_context.dart';
 
 /// {@template security_context_holder}
 /// Associates a [SecurityContext] with the current asynchronous execution flow

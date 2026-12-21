@@ -2,7 +2,7 @@ import '../core/typedefs.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../core/authentication.dart';
-import 'authorization_decision.dart';
+import './authorization_decision.dart';
 
 /// {@template request_authorization_context}
 /// The context supplied to request-level authorization managers.

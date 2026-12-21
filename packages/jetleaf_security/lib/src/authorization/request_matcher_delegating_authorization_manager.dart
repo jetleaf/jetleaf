@@ -1,12 +1,12 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'typedefs.dart';
+import './typedefs.dart';
 import '../core/typedefs.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../core/authentication.dart';
-import 'authorization_decision.dart';
-import 'authorization_manager.dart';
+import './authorization_decision.dart';
+import './authorization_manager.dart';
 
 /// {@template request_authorization_entry}
 /// A request matcher paired with the manager that governs matching requests.

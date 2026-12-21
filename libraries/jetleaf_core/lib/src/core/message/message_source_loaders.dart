@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/utils.dart';
 
-import 'message_source_loader.dart';
+import './message_source_loader.dart';
 
 /// {@template json_message_loader}
 /// MessageSourceLoader implementation for JSON format files.

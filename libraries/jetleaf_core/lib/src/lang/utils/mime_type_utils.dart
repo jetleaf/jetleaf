@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import '../exceptions.dart';
-import 'mime_type.dart';
+import './mime_type.dart';
 
 /// {@template mime_type_utils}
 /// A low-level parsing and validation engine providing stateless utilities for handling

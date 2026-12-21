@@ -33,7 +33,7 @@ import '../operations/migration_operations_factory.dart';
 import '../resolver/migration_resolver.dart';
 import '../resource/migration_resource_loader.dart';
 import '../strategy/migration_strategy.dart';
-import 'migration_initializer.dart';
+import './migration_initializer.dart';
 import '../operations/client_migration_operations_factory.dart';
 import '../engine/default_migration_engine_factory.dart';
 import '../naming/default_migration_naming_strategy.dart';
@@ -43,7 +43,7 @@ import '../resource/asset_migration_resource_loader.dart';
 import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
-import 'migration_properties.dart';
+import './migration_properties.dart';
 import '../schema/script/default_migration_script_writer.dart';
 import '../schema/diff/default_schema_differ.dart';
 import '../schema/snapshot/file_schema_snapshot_repository.dart';
@@ -51,7 +51,7 @@ import '../schema/script/migration_script_writer.dart';
 import '../schema/diff/schema_differ.dart';
 import '../schema/snapshot/schema_snapshot_repository.dart';
 import '../sql/sql_init_properties.dart';
-import 'migration_repository_context_participant.dart';
+import './migration_repository_context_participant.dart';
 
 /// {@template jetleaf_migration_auto_configuration}
 /// Auto-configuration for the migration subsystem.

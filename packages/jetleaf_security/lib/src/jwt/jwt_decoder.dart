@@ -1,14 +1,14 @@
 import 'dart:convert';
 
 import '../core/exceptions.dart';
-import 'jwk.dart';
-import 'jwk_set_source.dart';
-import 'jws_algorithms.dart';
-import 'jwt_base64_url.dart';
-import 'jwt_claims_set.dart';
-import 'jwt_crypto.dart';
-import 'jwt_key.dart';
-import 'jwt_validator.dart';
+import './jwk.dart';
+import './jwk_set_source.dart';
+import './jws_algorithms.dart';
+import './jwt_base64_url.dart';
+import './jwt_claims_set.dart';
+import './jwt_crypto.dart';
+import './jwt_key.dart';
+import './jwt_validator.dart';
 
 /// {@template jwt_decoder}
 /// Decodes and verifies compact JWS token strings into a [JwtClaimsSet].

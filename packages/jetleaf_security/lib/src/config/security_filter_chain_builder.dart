@@ -25,9 +25,9 @@ import '../filter/security_request_firewall.dart';
 import '../filter/security_filter.dart';
 import '../filter/security_filter_chain.dart';
 import '../filter/security_headers_filter.dart';
-import 'cors_configuration.dart';
-import 'csrf_configuration.dart';
-import 'session_creation_policy.dart';
+import './cors_configuration.dart';
+import './csrf_configuration.dart';
+import './session_creation_policy.dart';
 
 /// {@template security_filter_chain_builder}
 /// Assembles a canonical ordered `SecurityFilterChain` from configured security

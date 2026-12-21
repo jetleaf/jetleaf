@@ -24,6 +24,7 @@ import '../exception/data_access_exception.dart';
 /// check, never instantiated or extended.
 /// {@endtemplate}
 abstract final class GeneratedRepositoryDescriptor {
+  /// {@template jetleaf_generated_repository_descriptor_current_version}
   /// Version of the descriptor schema understood by this runtime.
   ///
   /// The generator writes this literal into each generated repository, which
@@ -31,14 +32,18 @@ abstract final class GeneratedRepositoryDescriptor {
   /// generated repository contract changes incompatibly, and update the
   /// generator's emitted literal in the same change - a mismatch between the
   /// two makes every generated repository fail at startup.
+  /// {@endtemplate}
   static const int CURRENT_VERSION = 1;
 
+  /// {@template jetleaf_generated_repository_descriptor_generator_name}
   /// Identifier of the generator that produces data repositories.
   ///
   /// It names the artifact family (`jetleaf_data_proxy`) so tooling and error
   /// reporting can tell which generator produced a descriptor.
+  /// {@endtemplate}
   static const String GENERATOR_NAME = 'jetleaf_data_proxy';
 
+  /// {@template jetleaf_generated_repository_descriptor_ensure_compatible}
   /// Verifies that a generated descriptor with [version] can run here.
   ///
   /// ### Parameters
@@ -51,6 +56,7 @@ abstract final class GeneratedRepositoryDescriptor {
   /// ### Behavior
   /// The check is exact equality. It never falls back to a best-effort mode,
   /// because a version skew means the generated dispatch may be unsound.
+  /// {@endtemplate}
   static void ensureCompatible(int version) {
     if (version != CURRENT_VERSION) {
       throw RepositoryMetadataVersionException(version, CURRENT_VERSION);
@@ -67,17 +73,22 @@ abstract final class GeneratedRepositoryDescriptor {
 /// the user to regenerate with `jl build`.
 /// {@endtemplate}
 class RepositoryMetadataVersionException extends DataAccessException {
+  /// {@template jetleaf_repository_metadata_version_exception_generated_version}
   /// Version embedded in the generated artifact.
   ///
   /// It is the value the generator wrote when the repository was built.
+  /// {@endtemplate}
   final int generatedVersion;
 
+  /// {@template jetleaf_repository_metadata_version_exception_runtime_version}
   /// Version expected by the runtime.
   ///
   /// It is [GeneratedRepositoryDescriptor.CURRENT_VERSION] at the time the
   /// check ran.
+  /// {@endtemplate}
   final int runtimeVersion;
 
+  /// {@template jetleaf_repository_metadata_version_exception_constructor}
   /// Creates the exception for a version mismatch.
   ///
   /// ### Parameters
@@ -85,6 +96,7 @@ class RepositoryMetadataVersionException extends DataAccessException {
   /// - [runtimeVersion]: the version the runtime expects.
   ///
   /// {@macro jetleaf_repository_metadata_version_exception}
+  /// {@endtemplate}
   RepositoryMetadataVersionException(this.generatedVersion, this.runtimeVersion) : super(
     'Generated repository metadata version $generatedVersion is not '
     'compatible with the running Jetleaf runtime ($runtimeVersion). '

@@ -17,18 +17,18 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 import 'package:jetleaf_core/core.dart';
 
-import 'annotations.dart';
-import 'exceptions.dart';
-import 'task/default_scheduling_task_name_generator.dart';
-import 'task/scheduled_task.dart';
-import 'task/concurrent_task_scheduler.dart';
-import 'task/scheduled_task_holder.dart';
-import 'task/scheduling_task_name_generator.dart';
-import 'trigger/trigger.dart';
-import 'trigger/trigger_builder.dart';
-import 'runnable_scheduled_method.dart';
-import 'task/task_scheduler.dart';
-import 'scheduling_configurer.dart';
+import './annotations.dart';
+import './exceptions.dart';
+import './task/default_scheduling_task_name_generator.dart';
+import './task/scheduled_task.dart';
+import './task/concurrent_task_scheduler.dart';
+import './task/scheduled_task_holder.dart';
+import './task/scheduling_task_name_generator.dart';
+import './trigger/trigger.dart';
+import './trigger/trigger_builder.dart';
+import './runnable_scheduled_method.dart';
+import './task/task_scheduler.dart';
+import './scheduling_configurer.dart';
 
 /// {@template SchedulingAnnotationPodProcessor}
 /// Core processor that detects and schedules methods annotated with scheduling annotations.

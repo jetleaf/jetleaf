@@ -1,4 +1,4 @@
-import 'writer.dart';
+import './writer.dart';
 
 /// {@template buffered_writer}
 /// Writes text to a character-output stream, buffering characters to provide

@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'base.dart';
+import './base.dart';
 
 /// {@template constraint_violation_exception}
 /// Represents a **runtime exception** thrown when one or more constraint

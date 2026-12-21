@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'message_source.dart';
+import './message_source.dart';
 
 /// {@template abstract_message_source}
 /// Base implementation of MessageSource providing common functionality.

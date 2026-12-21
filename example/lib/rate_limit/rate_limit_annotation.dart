@@ -4,7 +4,7 @@ import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 
 import '../core/common_infrastructure.dart';
-import 'rate_limit_storage.dart';
+import './rate_limit_storage.dart';
 
 @Service()
 final class RateLimitAnnotation with Interceptable {

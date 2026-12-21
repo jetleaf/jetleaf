@@ -6,7 +6,7 @@ import '../core/pod_factory.dart';
 import '../expression/pod_expression.dart';
 import '../helpers/enums.dart';
 import '../helpers/object.dart';
-import 'commons.dart';
+import './commons.dart';
 
 /// Direct compiled instance supplier function for AOT instantiation (zero reflection).
 typedef PodInstanceSupplier<T> = FutureOr<T> Function(PodFactory factory);

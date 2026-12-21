@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/database_dialect.dart';
-import 'dialect_registry.dart';
+import './dialect_registry.dart';
 import '../mongo/mongo_dialect.dart';
 import '../mysql/mysql_dialect.dart';
 import '../postgres/postgres_dialect.dart';

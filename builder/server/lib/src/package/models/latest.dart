@@ -1,4 +1,4 @@
-import 'pubspec.dart';
+import './pubspec.dart';
 
 /// {@template latest}
 /// Represents the latest release of a Dart/Jetleaf package.

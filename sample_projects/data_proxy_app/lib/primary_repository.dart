@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/repository.dart' hide Repository;
 
-import 'user.dart';
+import './user.dart';
 
 /// Contract with two candidate pods; the generated one is `@Primary`.
 @Repository('primaryRepository')

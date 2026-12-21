@@ -4,7 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'password_encoder.dart';
+import './password_encoder.dart';
 
 /// {@template bcrypt_password_encoder}
 /// Pure-Dart BCrypt (`$2b$`) [PasswordEncoder] using Eksblowfish key scheduling

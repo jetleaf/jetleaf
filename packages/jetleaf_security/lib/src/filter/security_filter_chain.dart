@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template request_matcher}
 /// Strategy interface used by [SecurityFilterChain] to decide whether a chain

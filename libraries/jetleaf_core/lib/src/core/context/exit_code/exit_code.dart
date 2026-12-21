@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation_aware_order_comparator.dart';
 import '../event/application_event.dart';
-import 'exit_code_generator.dart';
+import './exit_code_generator.dart';
 
 /// {@template exit_code_event}
 /// An [ApplicationEvent] that signals the application should exit

@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'application_runtime_scanner.dart';
-import 'runtime_scanner.dart';
-import 'runtime_scanner_configuration.dart';
-import 'runtime_scanner_summary.dart';
+import './application_runtime_scanner.dart';
+import './runtime_scanner.dart';
+import './runtime_scanner_configuration.dart';
+import './runtime_scanner_summary.dart';
 
 /// {@template mock_runtime_scanner}
 /// A mock implementation of [RuntimeScanner] for testing.

@@ -5,7 +5,7 @@ import 'package:jetleaf_core/convert.dart';
 import 'package:meta/meta.dart';
 
 import '../exceptions.dart';
-import 'property_resolver.dart';
+import './property_resolver.dart';
 
 /// {@template environment_logging_listener}
 /// A reactive listener that holds environment-specific logging configuration.

@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'data_access_exception.dart';
+import './data_access_exception.dart';
 
 /// {@template jetleaf_entity_not_found_exception}
 /// An entity that was expected to exist is absent from the store.

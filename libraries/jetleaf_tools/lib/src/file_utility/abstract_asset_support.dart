@@ -3,13 +3,16 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'package:jetleaf_core/lang.dart';
-import 'abstract_file_utility.dart';
-import 'abstract_part_file_utility.dart';
+import './abstract_file_utility.dart';
+import './abstract_part_file_utility.dart';
 
+/// {@template jetleaf_tools_abstract_asset_support_filter}
 /// Signature for file-level asset filtering during filesystem scans.
 ///
 /// A [_Filter] is invoked for every file encountered while recursively
-/// traversing directories during asset discovery.
+/// traversing directories during asset discovery. [_scanWithFilter] calls it
+/// with the absolute file path and the lower-cased extension before reading
+/// the file, so a filter decides cheaply whether the file is even opened.
 ///
 /// Implementations should be **pure predicates**:
 /// - They must not perform I/O
@@ -18,32 +21,37 @@ import 'abstract_part_file_utility.dart';
 /// Returning `true` indicates that the file should be included
 /// as an asset; returning `false` excludes it.
 ///
-/// ---
-///
-/// ## Parameters
+/// ### Parameters
 /// - [filePath]: Absolute path to the file being evaluated
 /// - [extension]: Lower-cased file extension (including the leading `.`),
 ///   derived from [filePath]
 ///
-/// ---
+/// ### Returns
+/// `true` to include the file as an asset, `false` to skip it.
 ///
-/// ## Typical Use Cases
+/// ### Contract and invariants
+/// - The predicate must be deterministic for the same arguments; the scan
+///   may call it once per file.
+/// - A filter that throws aborts the surrounding scan; it should therefore
+///   handle its own edge cases.
+///
+/// ### Typical Use Cases
 /// - Excluding Dart source files (`.dart`)
 /// - Ignoring configured extensions (e.g. `.md`, `.lock`)
 /// - Restricting discovery to user-specified asset types
 /// - Preventing duplicate discovery from canonical directories
 ///
-/// ---
-///
-/// ## Example
+/// ### Example
 /// ```dart
-/// final filter = (String path, String ext) {
+/// final _Filter filter = (String path, String ext) {
 ///   if (ext == '.dart') return false;
 ///   return ext == '.json' || ext == '.yaml';
 /// };
 /// ```
+/// {@endtemplate}
 typedef _Filter = bool Function(String filePath, String extension);
 
+/// {@template jetleaf_tools_abstract_asset_support}
 /// Base class providing **comprehensive asset discovery infrastructure**
 /// for Jetleaf-based applications and frameworks.
 ///
@@ -53,9 +61,11 @@ typedef _Filter = bool Function(String filePath, String extension);
 /// - The current application project
 /// - All resolved package dependencies
 ///
-/// ---
+/// It is the shared base for concrete asset loaders: subclasses inherit the
+/// scanning pipeline and the filtering rules, and typically expose a
+/// higher-level API that calls [discoverAllResources].
 ///
-/// ## Responsibilities
+/// ### Responsibilities
 ///
 /// `AbstractAssetSupport` is responsible for:
 ///
@@ -65,9 +75,16 @@ typedef _Filter = bool Function(String filePath, String extension);
 /// - Associating assets with their originating packages
 /// - Handling I/O errors gracefully
 ///
-/// ---
+/// ### Contract and invariants
+/// - Assets are returned as [Asset] values; each carries its owning package
+///   name, so two identical files from different packages remain distinct.
+/// - Files under the canonical resource directories are discovered by
+///   [_scanDefaultDirectories] only; [_scanRootForExtensions] excludes them
+///   to avoid duplicates.
+/// - Scanning is best effort: unreadable files are reported through the
+///   warning callback and skipped instead of aborting the whole scan.
 ///
-/// ## Design Notes
+/// ### Design Notes
 ///
 /// - This class is **abstract** and intended to be extended
 ///   by concrete build-time or runtime asset loaders
@@ -75,32 +92,20 @@ typedef _Filter = bool Function(String filePath, String extension);
 ///   fully into memory
 /// - Discovery is **order-preserving** within each phase
 ///
-/// ---
-///
-/// ## Performance Considerations
+/// ### Performance Considerations
 ///
 /// - Directory traversal is recursive and I/O heavy
 /// - Consumers are strongly encouraged to cache results
 /// - Dependency scanning can be restricted via configuration
 ///
-/// ---
-///
-/// ## Related Types
+/// ### See Also
 /// - [Asset]
-/// - [MaterialAsset]
-/// - [GenerativeAsset]
 /// - [AbstractPartFileUtility]
-///
-/// ---
-///
-/// ## Typical Lifecycle
-///
-/// 1. Load package configuration
-/// 2. Discover project assets
-/// 3. Discover dependency assets
-/// 4. Discover generative assets (optional)
-/// 5. Return unified asset list
+/// - `MaterialAsset`
+/// - `GenerativeAsset`
+/// {@endtemplate}
 abstract class AbstractAssetSupport extends AbstractPartFileUtility {
+  /// {@template jetleaf_tools_abstract_asset_support_constructor}
   /// Creates a new [AbstractAssetSupport] instance.
   ///
   /// This constructor wires together shared infrastructure required
@@ -110,9 +115,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// All parameters are forwarded directly to the base
   /// [AbstractPartFileUtility] constructor.
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   ///
   /// - [configuration]:
   ///   Global configuration controlling asset discovery behavior,
@@ -132,15 +135,15 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   ///   Utility function used to execute blocking or unsafe operations
   ///   outside the current isolate when required.
   ///
-  /// ---
-  ///
-  /// ## Notes
+  /// ### Notes
   ///
   /// - This constructor performs **no I/O**
   /// - Package configuration is loaded lazily
   /// - Asset discovery does not begin until explicitly requested
+  /// {@endtemplate}
   AbstractAssetSupport(super.configuration, super.onError, super.onInfo, super.onWarning, super.tryOutsideIsolate);
 
+  /// {@template jetleaf_tools_abstract_asset_support_discover_all_resources}
   /// Discovers **all resource assets** available to the current application,
   /// including:
   /// - Project-local resources
@@ -149,18 +152,16 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// This method serves as the **primary asset discovery pipeline** in Jetleaf.
   /// It aggregates assets from multiple sources into a single, unified list.
   ///
-  /// ---
-  ///
-  /// ## Discovery Phases
+  /// ### Discovery Phases
   ///
   /// The discovery process runs in the following order:
   ///
-  /// ### 1️⃣ User Project Scan
+  /// #### 1. User Project Scan
   /// Scans the current project root for resources:
   /// - **Default directories** (`resources/`, `assets/`, and `lib/` variants)
   /// - **Root-level extension-based assets** (based on configuration)
   ///
-  /// ### 2️⃣ Dependency Scan
+  /// #### 2. Dependency Scan
   /// Iterates over all resolved package dependencies and performs the same
   /// scanning strategy as the user project, subject to package filters.
   ///
@@ -168,33 +169,40 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - They appear in `configuration.packagesToExclude`, or
   /// - They are not listed in `configuration.packagesToScan` (when non-empty)
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   /// - [currentPackageName]: Name of the root application package
   /// - [projectRoot]: Optional root directory of the project (defaults to the current directory)
   ///
-  /// ## Returns
+  /// ### Returns
   /// A flat list of all discovered [Asset] instances, including duplicates
-  /// if they originate from different packages or sources.
+  /// if they originate from different packages or sources. The list preserves
+  /// discovery order: project default directories, project root extensions,
+  /// then each dependency in package-config order.
   ///
-  /// ---
+  /// ### Behavior
+  /// - If the package configuration has not been loaded yet, it is loaded
+  ///   first for [projectRoot].
+  /// - Progress is reported through the informational callback; unreadable
+  ///   files are reported as warnings and skipped rather than failing the
+  ///   whole discovery.
+  /// - When `configuration.searchAssetExtensionsInProjectOnly` is `true`,
+  ///   dependency roots are not scanned for extension-based assets, though
+  ///   their default directories are still scanned.
   ///
-  /// ## Notes
+  /// ### Notes
   /// - Asset discovery is **I/O intensive** and should not be run repeatedly
   ///   without caching.
   /// - This method assumes package configuration has been loaded; if not,
   ///   it will load it automatically.
   ///
-  /// ---
-  ///
-  /// ## Example
+  /// ### Example
   /// ```dart
   /// final assets = await discoverAllResources('my_app');
   /// for (final asset in assets) {
   ///   print('${asset.packageName}: ${asset.fileName}');
   /// }
   /// ```
+  /// {@endtemplate}
   Future<List<Asset>> discoverAllResources(String currentPackageName, [Directory? projectRoot]) async {
     if (packageConfigCache == null) {
       await loadPackageConfig(projectRoot);
@@ -238,6 +246,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     return allResources;
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_scan_default_directories}
   /// Scans the **default resource directories** within a package root
   /// and returns all matching non-Dart assets.
   ///
@@ -249,34 +258,28 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   ///
   /// These locations are treated as **canonical asset roots**, and all
   /// non-Dart files within them are included unless explicitly ignored
-  /// by configuration.
+  /// by configuration. Each existing directory is scanned recursively; a
+  /// missing directory is skipped silently.
   ///
-  /// ---
-  ///
-  /// ## Filtering Rules
+  /// ### Filtering Rules
   /// - `.dart` files are always excluded
   /// - Extensions listed in
   ///   `configuration.assetExtensionsToIgnoreSearch` are excluded
+  ///   (compared case-insensitively against the lower-cased extension)
   /// - All remaining files are included
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   /// - [rootPath]: Absolute path to the package root
   /// - [packageName]: Name of the package owning the resources
   ///
-  /// ## Returns
-  /// A list of [Asset] instances discovered in default directories.
+  /// ### Returns
+  /// A list of [Asset] instances discovered in default directories, in
+  /// directory order and then traversal order.
   ///
-  /// ---
-  ///
-  /// ## Example
-  /// ```dart
-  /// final assets = await _scanDefaultDirectories(
-  ///   '/my_package',
-  ///   'my_package',
-  /// );
-  /// ```
+  /// ### See Also
+  /// - [_getSearchDirectories]
+  /// - [_scanRootForExtensions]
+  /// {@endtemplate}
   Future<List<Asset>> _scanDefaultDirectories(String rootPath, String packageName) async {
     final List<Asset> resources = [];
     
@@ -309,13 +312,14 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     return resources;
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_get_search_directories}
   /// Returns the **default directories** that should be searched for
   /// package resources and assets under the given [root] path.
   ///
   /// Jetleaf supports both top-level and `lib/`-scoped resource layouts
   /// to accommodate different package structures and build systems.
   ///
-  /// The following directories are considered (if they exist):
+  /// The following directories are considered (whether or not they exist):
   /// - `<root>/<resources>`
   /// - `<root>/lib/<resources>`
   /// - `<root>/<assets>`
@@ -328,6 +332,14 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// These directories are treated as **canonical locations** for
   /// resource discovery and are excluded from secondary scans to
   /// prevent duplicate asset detection.
+  ///
+  /// ### Parameters
+  /// - [root]: the package root path to resolve the directories against.
+  ///
+  /// ### Returns
+  /// Four [Directory] handles in the order above. Existence is not checked
+  /// here; callers such as [_scanDefaultDirectories] skip missing ones.
+  /// {@endtemplate}
   List<Directory> _getSearchDirectories(String root) => [
     Directory(p.join(root, Constant.RESOURCES_DIR_NAME)),
     Directory(p.join(root, 'lib', Constant.RESOURCES_DIR_NAME)),
@@ -335,6 +347,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     Directory(p.join(root, 'lib', Constant.PACKAGE_ASSET_DIR)),
   ];
 
+  /// {@template jetleaf_tools_abstract_asset_support_scan_root_for_extensions}
   /// Scans the given package [rootPath] for **non-Dart asset files**
   /// that match user-configured extensions and are **not located in
   /// default resource directories**.
@@ -342,8 +355,6 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// This method is intended to find **custom or extension-based assets**
   /// that live outside the conventional `resources/` or `assets/`
   /// directories.
-  ///
-  /// ---
   ///
   /// ### Filtering Rules
   ///
@@ -355,9 +366,12 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - Its extension matches one of
   ///   `configuration.assetExtensionsToSearch`
   ///
-  /// If `assetExtensionsToSearch` is empty, no files are included.
-  ///
-  /// ---
+  /// An explicitly requested extension is matched first: if it is configured
+  /// in `assetExtensionsToSearch`, the ignore list is still honoured but the
+  /// default-directory exclusion is the only other check. Everything else
+  /// falls through to [_passesNormalFilters]. If `assetExtensionsToSearch` is
+  /// empty, no files are included unless the `.env` development exception in
+  /// [_passesNormalFilters] applies.
   ///
   /// ### Parameters
   /// - [rootPath]: Absolute path to the package root directory
@@ -366,6 +380,11 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// ### Returns
   /// A list of [Asset] instances representing the discovered resources.
   /// Returns an empty list if the root directory does not exist.
+  ///
+  /// ### See Also
+  /// - [_passesNormalFilters]
+  /// - [_scanDefaultDirectories]
+  /// {@endtemplate}
   Future<List<Asset>> _scanRootForExtensions(String rootPath, String packageName) async {
     final rootDir = Directory(rootPath);
     if (!rootDir.existsSync()) return [];
@@ -399,6 +418,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     );
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_passes_normal_filters}
   /// Applies the **standard, non-default-directory asset filtering rules**
   /// to a candidate file during root-level or dependency scans.
   ///
@@ -406,9 +426,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// should be included as an asset when scanning directories **outside**
   /// of the canonical `resources/` and `assets/` locations.
   ///
-  /// ---
-  ///
-  /// ## High-Level Behavior
+  /// ### High-Level Behavior
   ///
   /// A file is included **only if all of the following are true**:
   ///
@@ -418,13 +436,11 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// 4. It matches at least one configured search extension
   ///
   /// With one exception:
-  /// - In **development mode**, `.env` files are always included,
-  ///   even if they are not explicitly listed in
-  ///   `assetExtensionsToSearch`.
+  /// - An environment file is included when `.env` is not already listed in
+  ///   `assetExtensionsToSearch`, even if it matches no configured extension.
+  ///   The check does not depend on a build mode; it applies in every run.
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   ///
   /// - [filePath]:
   ///   Absolute path to the file being evaluated.
@@ -436,24 +452,24 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   ///   Absolute path to the package root currently being scanned.
   ///   Used to detect whether a file resides in default asset directories.
   ///
-  /// ---
+  /// ### Special Cases
   ///
-  /// ## Special Cases
-  ///
-  /// ### Development `.env` Files
-  /// When running in development mode:
+  /// #### Environment Files
   /// - Files ending in `.env`
   /// - Or files whose names start with `.env`
   ///
-  /// are included automatically, even if not explicitly configured.
-  /// This supports local environment configuration without polluting
-  /// production asset lists.
+  /// are included automatically when `.env` is not an explicitly configured
+  /// search extension. This supports local environment configuration without
+  /// requiring users to list it. See [_isEnvFile].
   ///
-  /// ---
-  ///
-  /// ## Returns
+  /// ### Returns
   /// `true` if the file should be included as an asset,
   /// otherwise `false`.
+  ///
+  /// ### See Also
+  /// - [_matchesExtension]
+  /// - [_isInDefaultDirectory]
+  /// {@endtemplate}
   bool _passesNormalFilters(String filePath, String extension, String rootPath) {
     final fileName = p.basename(filePath);
     final extensionsToIgnore = configuration.assetExtensionsToIgnoreSearch;
@@ -482,6 +498,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     return extensionsToSearch.any((ext) => _matchesExtension(ext, filePath, fileName, extension));
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_matches_extension}
   /// Determines whether a file matches a configured extension rule.
   ///
   /// This method supports **flexible matching semantics** beyond
@@ -492,9 +509,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - Full filename suffixes (e.g. `.config.json`)
   /// - Filename prefixes (e.g. `.env`)
   ///
-  /// ---
-  ///
-  /// ## Matching Rules
+  /// ### Matching Rules
   ///
   /// A match occurs if **any** of the following are true:
   ///
@@ -502,11 +517,11 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// 2. The full file path ends with the configured value
   /// 3. The file name starts with the configured value
   ///
-  /// All comparisons are performed case-insensitively.
+  /// All comparisons are performed case-insensitively: [ext] is lower-cased
+  /// before it is compared with the already lower-cased [extension] and with
+  /// the raw path and name.
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   ///
   /// - [ext]:
   ///   Configured extension or pattern from user configuration.
@@ -520,16 +535,16 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - [extension]:
   ///   Lower-cased file extension derived from [filePath].
   ///
-  /// ---
-  ///
-  /// ## Returns
+  /// ### Returns
   /// `true` if the file matches the extension rule,
   /// otherwise `false`.
+  /// {@endtemplate}
   bool _matchesExtension(String ext, String filePath, String fileName, String extension) {
     final extLower = ext.toLowerCase();
     return extension == extLower || filePath.endsWith(extLower) || fileName.startsWith(extLower);
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_is_env_file}
   /// Determines whether a file should be treated as an environment file.
   ///
   /// A file is considered an environment file if:
@@ -541,9 +556,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - `.env.local`
   /// - `.env.development`
   ///
-  /// ---
-  ///
-  /// ## Parameters
+  /// ### Parameters
   ///
   /// - [filePath]:
   ///   Absolute path to the file.
@@ -551,30 +564,48 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - [fileName]:
   ///   Basename of the file.
   ///
-  /// ---
-  ///
-  /// ## Returns
+  /// ### Returns
   /// `true` if the file is recognized as an environment file,
   /// otherwise `false`.
+  ///
+  /// ### See Also
+  /// - [_passesNormalFilters]
+  /// {@endtemplate}
   bool _isEnvFile(String filePath, String fileName) => filePath.endsWith(".env") || fileName.startsWith(".env");
 
+  /// {@template jetleaf_tools_abstract_asset_support_is_in_default_directory}
   /// Returns `true` if the given [filePath] resides inside one of the
   /// **default resource directories** for the specified [rootPath].
   ///
   /// This helper is used to prevent duplicate asset discovery when
-  /// performing broader filesystem scans.
+  /// performing broader filesystem scans: a file already found under
+  /// `resources/` or `assets/` must not be collected again by the root-level
+  /// extension scan.
+  ///
+  /// ### Parameters
+  /// - [filePath]: absolute path of the candidate file.
+  /// - [rootPath]: package root the default directories are resolved from.
+  ///
+  /// ### Returns
+  /// `true` when the path starts with any default directory path, even if
+  /// that directory does not exist on disk. `false` otherwise.
+  ///
+  /// ### See Also
+  /// - [_getSearchDirectories]
+  /// {@endtemplate}
   bool _isInDefaultDirectory(String filePath, String rootPath) {
     final defaultDirs = _getSearchDirectories(rootPath);
     return defaultDirs.any((dir) => filePath.startsWith(dir.path));
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_scan_with_filter}
   /// Recursively scans the directory [dir] and returns all assets
   /// that satisfy the provided [filter].
   ///
   /// This method performs the core filesystem traversal and is shared
-  /// by multiple scanning strategies.
-  ///
-  /// ---
+  /// by multiple scanning strategies. For every file it derives the
+  /// lower-cased extension, asks [filter] whether to include it, and only
+  /// then reads the bytes into a `MaterialAsset`.
   ///
   /// ### Behavior
   /// - Traverses directories recursively
@@ -582,14 +613,13 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   /// - Applies the [filter] to each file before loading it
   /// - Reads file contents eagerly into memory
   ///
-  /// ---
-  ///
   /// ### Error Handling
-  /// - Individual file read failures are logged as warnings and skipped
-  /// - Directory traversal failures are logged as errors
-  /// - A summary of failures is emitted after the scan completes
-  ///
-  /// ---
+  /// - Individual file read failures are logged as warnings and skipped;
+  ///   the file is remembered and a summary is emitted after the scan
+  /// - Directory traversal failures are logged as errors, and the assets
+  ///   collected so far are still returned
+  /// - At most three failed files are listed in the summary, the rest are
+  ///   only counted
   ///
   /// ### Parameters
   /// - [dir]: Root directory to scan
@@ -598,6 +628,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   ///
   /// ### Returns
   /// A list of [Asset] objects created from the files that passed the filter.
+  /// {@endtemplate}
   Future<List<Asset>> _scanWithFilter(Directory dir, String packageName, _Filter filter) async {
     final List<Asset> resources = [];
     final List<String> failedFiles = [];
@@ -641,6 +672,7 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
     return resources;
   }
 
+  /// {@template jetleaf_tools_abstract_asset_support_should_scan_package}
   /// Determines whether a package with the given [packageName]
   /// should be scanned for assets and resources.
   ///
@@ -651,10 +683,15 @@ abstract class AbstractAssetSupport extends AbstractPartFileUtility {
   ///   - `packagesToScan` is empty (scan all by default), or
   ///   - it explicitly appears in `packagesToScan`
   ///
-  /// A package is scanned only if it is included **and not excluded**.
+  /// A package is scanned only if it is included **and not excluded**, so an
+  /// exclusion always wins over an explicit inclusion.
+  ///
+  /// ### Parameters
+  /// - [packageName]: the name of the dependency package being considered.
   ///
   /// ### Returns
   /// `true` if the package should be scanned, otherwise `false`.
+  /// {@endtemplate}
   bool _shouldScanPackage(String packageName) {
     final bool excludePackage = configuration.packagesToExclude.contains(packageName);
     final bool includePackage = configuration.packagesToScan.isEmpty || configuration.packagesToScan.contains(packageName);

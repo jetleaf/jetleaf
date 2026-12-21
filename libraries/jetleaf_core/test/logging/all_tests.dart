@@ -1,12 +1,12 @@
 import 'package:test/test.dart';
 
-import 'logger_test.dart' as logger_test;
-import 'flat_printer_test.dart' as flat_printer_test;
-import 'fmt_printer_test.dart' as fmt_printer_test;
-import 'simple_printer_test.dart' as simple_printer_test;
-import 'pretty_printer_test.dart' as pretty_printer_test;
-import 'hybrid_printer_test.dart' as hybrid_printer_test;
-import 'prefix_printer_test.dart' as prefix_printer_test;
+import './logger_test.dart' as logger_test;
+import './flat_printer_test.dart' as flat_printer_test;
+import './fmt_printer_test.dart' as fmt_printer_test;
+import './simple_printer_test.dart' as simple_printer_test;
+import './pretty_printer_test.dart' as pretty_printer_test;
+import './hybrid_printer_test.dart' as hybrid_printer_test;
+import './prefix_printer_test.dart' as prefix_printer_test;
 
 void main() {
   group('logger', () {

@@ -1,7 +1,7 @@
 import '../executable/executable_argument.dart';
 import '../../annotation/reflectable_annotations.dart';
 import '../../helpers/equals_and_hash_code.dart';
-import 'runtime_hint.dart';
+import './runtime_hint.dart';
 
 /// {@template abstract_runtime_hint}
 /// A generic, opt-in base class for implementing strongly typed

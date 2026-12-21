@@ -1,5 +1,5 @@
-import 'authentication.dart';
-import 'security_context.dart';
+import './authentication.dart';
+import './security_context.dart';
 
 /// {@template authentication_supplier}
 /// Supplies the [Authentication] bound to the current execution context.

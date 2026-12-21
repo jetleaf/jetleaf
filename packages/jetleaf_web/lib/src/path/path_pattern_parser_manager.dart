@@ -17,8 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../utils/web_utils.dart';
-import 'path_pattern_parser.dart';
-import 'path_pattern_parser_registry.dart';
+import './path_pattern_parser.dart';
+import './path_pattern_parser_registry.dart';
 
 /// {@template path_pattern_parser_manager}
 /// Manages the [PathPatternParser] instance for Jetleaf's web routing system

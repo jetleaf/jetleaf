@@ -17,8 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../paging/sort.dart';
 import '../../query/query_criteria.dart';
-import 'database_dialect.dart';
-import 'document_type_mapper.dart';
+import './database_dialect.dart';
+import './document_type_mapper.dart';
 
 /// {@template jetleaf_document_dialect}
 /// Abstract base class for document-oriented NoSQL dialects (MongoDB,

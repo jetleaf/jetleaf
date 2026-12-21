@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import 'equals_and_hash_code.dart';
-import 'to_string.dart';
+import './equals_and_hash_code.dart';
+import './to_string.dart';
 
 /// Helper: identity pair for cycle-aware deep equality
 class _IdentPair {

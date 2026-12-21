@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf/jetleaf.dart' hide Logger;
-import 'common_infrastructure.dart';
+import './common_infrastructure.dart';
 
 /// =============================================================
 /// AUTO CONFIGURATION: library-level default pods

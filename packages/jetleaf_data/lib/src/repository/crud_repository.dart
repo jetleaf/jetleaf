@@ -60,13 +60,19 @@ import '../../repository.dart';
 /// {@endtemplate}
 @Generic(CrudRepository)
 abstract class CrudRepository<T, ID> extends Repository<T, ID> {
+  /// {@template jetleaf_crud_repository_class}
   /// The reflective [Class] handle representing the `CrudRepository` interface.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [CrudRepository]
+  /// {@endtemplate}
   static final Class<CrudRepository> CLASS = Class<CrudRepository>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_crud_repository_find_by_id}
   /// Finds an entity by its [id].
   ///
   /// ### Parameters
@@ -88,8 +94,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///   // no such user
   /// }
   /// ```
+  /// {@endtemplate}
   Future<T?> findById(ID id) async => getExecutor()?.findById(id, this);
 
+  /// {@template jetleaf_crud_repository_find_by_property}
   /// Finds a single entity by a given [property].
   ///
   /// ### Parameters
@@ -111,11 +119,13 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// ```dart
   /// final ada = await users.findByProperty('email', false, 'ada@example.com');
   /// ```
+  /// {@endtemplate}
   Future<T?> findByProperty(String property, [
     bool ignoreCase = false,
     Object? value,
   ]) async => getExecutor()?.findByProperty(property, ignoreCase, this, value);
 
+  /// {@template jetleaf_crud_repository_exists_by_id}
   /// Checks if an entity with the given [id] exists.
   ///
   /// ### Parameters
@@ -138,8 +148,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///   // the user is present
   /// }
   /// ```
+  /// {@endtemplate}
   Future<bool> existsById(ID id) async => await getExecutor()?.existsById(id, this) ?? false;
 
+  /// {@template jetleaf_crud_repository_find_all}
   /// Retrieves every entity in the repository.
   ///
   /// ### Returns
@@ -158,8 +170,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// ```dart
   /// final all = await users.findAll();
   /// ```
+  /// {@endtemplate}
   Future<Iterable<T>> findAll() async => await getExecutor()?.findAll(this) ?? const [];
 
+  /// {@template jetleaf_crud_repository_find_all_by_id}
   /// Retrieves every entity whose identifier is in [ids].
   ///
   /// ### Parameters
@@ -179,6 +193,7 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// so split it into chunks.
   ///
   /// Returns an empty iterable when no executor is attached.
+  /// {@endtemplate}
   Future<Iterable<T>> findAllById(Iterable<ID> ids) async => await getExecutor()?.findAllById(ids, this) ?? const [];
 
   /// {@template jl_crud_get_count}
@@ -205,6 +220,7 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// {@macro jl_crud_get_count}
   Future<int> count() async => getCount();
 
+  /// {@template jetleaf_crud_repository_save}
   /// Saves a single [entity] and returns the saved instance.
   ///
   /// ### Parameters
@@ -240,8 +256,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///
   /// Without an executor the entity is returned unchanged and nothing is
   /// persisted, so the return value does not prove a write happened.
+  /// {@endtemplate}
   Future<S> save<S extends T>(S entity) async => await getExecutor()?.save<T, ID, S>(entity, this) ?? entity;
 
+  /// {@template jetleaf_crud_repository_save_all}
   /// Saves every entity in [entities], in order.
   ///
   /// ### Parameters
@@ -259,8 +277,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///
   /// Without an executor the result is empty even when [entities] is not, and
   /// nothing is persisted.
+  /// {@endtemplate}
   Future<Iterable<S>> saveAll<S extends T>(Iterable<S> entities) async => await getExecutor()?.saveAll<T, ID, S>(entities, this) ?? const [];
 
+  /// {@template jetleaf_crud_repository_delete_by_id}
   /// Deletes the entity with the given [id].
   ///
   /// ### Parameters
@@ -273,8 +293,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///
   /// To remove several ids at once without loading them, use [deleteAllById].
   /// Without an executor nothing happens.
+  /// {@endtemplate}
   Future<void> deleteById(ID id) async => await getExecutor()?.deleteById(id, this);
 
+  /// {@template jetleaf_crud_repository_delete}
   /// Deletes the given [entity].
   ///
   /// ### Parameters
@@ -289,8 +311,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// If the row is already gone and the entity has no version, the call
   /// succeeds silently. Associations are not cascaded: relationship metadata
   /// does not drive persistence, so delete related rows explicitly.
+  /// {@endtemplate}
   Future<void> delete(T entity) async => await getExecutor()?.deleteEntity(entity, this);
 
+  /// {@template jetleaf_crud_repository_delete_all_by_id}
   /// Deletes every entity whose identifier is in [ids].
   ///
   /// ### Parameters
@@ -304,8 +328,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// Empty [ids] is a no-op, identifiers that do not exist are ignored, and a
   /// very large set should be split into chunks for the driver's
   /// bound-parameter limit.
+  /// {@endtemplate}
   Future<void> deleteAllById(Iterable<ID> ids) async => await getExecutor()?.deleteAllById(ids, this);
 
+  /// {@template jetleaf_crud_repository_delete_all_by_entities}
   /// Deletes each entity in [entities], one at a time.
   ///
   /// ### Parameters
@@ -318,8 +344,10 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   /// ### Behavior
   /// For a large collection whose entities have identifiers, prefer
   /// `JetleafRepository.deleteAllInBatch`, which issues a single statement.
+  /// {@endtemplate}
   Future<void> deleteAllByEntities(Iterable<T> entities) async => await getExecutor()?.deleteAllEntities(entities, this);
 
+  /// {@template jetleaf_crud_repository_delete_all}
   /// Deletes the given [entities], or every entity when omitted.
   ///
   /// ### Parameters
@@ -338,6 +366,7 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
   ///
   /// The call is not wrapped in a transaction; add one if the deletes must be
   /// all-or-nothing.
+  /// {@endtemplate}
   Future<void> deleteAll([Iterable<T>? entities]) async {
     if (entities != null) {
       await deleteAllByEntities(entities);
@@ -369,11 +398,16 @@ abstract class CrudRepository<T, ID> extends Repository<T, ID> {
 /// {@endtemplate}
 @Generic(ListCrudRepository)
 abstract class ListCrudRepository<T, ID> extends CrudRepository<T, ID> {
+  /// {@template jetleaf_list_crud_repository_class}
   /// The reflective [Class] handle representing the `ListCrudRepository` interface.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [ListCrudRepository]
+  /// {@endtemplate}
   static final Class<ListCrudRepository> CLASS = Class<ListCrudRepository>(null, PackageNames.DATA);
 
   @override

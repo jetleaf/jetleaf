@@ -16,7 +16,7 @@ import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'http_headers.dart';
+import './http_headers.dart';
 
 /// {@template jetleaf_http_cookie}
 /// Represents an **HTTP cookie** as a name-value pair, consistent with the content

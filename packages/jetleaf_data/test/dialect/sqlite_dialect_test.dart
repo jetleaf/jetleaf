@@ -63,4 +63,23 @@ void main() {
     expect(sql, contains('"id" VARCHAR(36)'));
     expect(sql, contains('"label" TEXT'));
   });
+
+  test('pessimistic lock renders after pagination', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      limit: 5,
+      offset: 2,
+      lockMode: LockModeType.pessimisticWrite,
+    );
+
+    expect(dialect.renderQuery(criteria).getSql(), endsWith('LIMIT 5 OFFSET 2 FOR UPDATE'));
+  });
+
+  test('shared lock renders FOR SHARE and optimistic renders nothing', () {
+    final shared = QueryCriteria.select(metadata: users, lockMode: LockModeType.pessimisticRead);
+    final optimistic = QueryCriteria.select(metadata: users, lockMode: LockModeType.optimistic);
+
+    expect(dialect.renderQuery(shared).getSql(), endsWith('FOR SHARE'));
+    expect(dialect.renderQuery(optimistic).getSql(), isNot(contains('FOR ')));
+  });
 }

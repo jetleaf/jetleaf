@@ -31,10 +31,10 @@ import '../../utils/web_utils.dart';
 import '../../path/path_pattern_parser_manager.dart';
 import '../multipart/multipart_resolver.dart';
 import '../multipart/multipart_server_http_request.dart';
-import 'server_dispatcher.dart';
+import './server_dispatcher.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'server_dispatcher_error_listener.dart';
+import './server_dispatcher_error_listener.dart';
 
 /// {@template jetleaf_abstract_server_dispatcher}
 /// A **base implementation** of [ServerDispatcher] providing the full orchestration

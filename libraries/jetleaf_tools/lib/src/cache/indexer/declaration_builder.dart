@@ -4,7 +4,7 @@ import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart' as ast;
 import 'package:path/path.dart' as p;
 
-import 'discovered_files.dart';
+import './discovered_files.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template jetleaf_tools_parsed_unit}
@@ -188,9 +188,9 @@ final class DeclarationBuilder {
 
     final parsedUnits = <_ParsedUnit>[];
 
-    // Generated data repository implementations are normally excluded as
-    // generated output, but they must be part of the declarations so the pod
-    // and type registries can wire them.
+    // Generated proxy implementations are normally excluded as generated
+    // output, but they must be part of the declarations so the pod and type
+    // registries can wire repositories and interception proxies.
     final sourceFiles = <File>{...files.getAnalyzableDartFiles()};
     sourceFiles.addAll(files.getGeneratedDataProxyFiles());
 

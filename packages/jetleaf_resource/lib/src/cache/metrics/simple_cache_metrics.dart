@@ -1,4 +1,4 @@
-import 'cache_metrics.dart';
+import './cache_metrics.dart';
 
 /// {@template jetleaf_cache_metrics}
 /// Tracks and aggregates statistics related to cache operations for a specific cache instance.

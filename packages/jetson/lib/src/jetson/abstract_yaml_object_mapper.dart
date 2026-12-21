@@ -40,7 +40,7 @@ import '../yaml/parser/yaml_parser.dart';
 import '../yaml/parser/string_yaml_parser.dart';
 import '../serialization/serialization_context.dart';
 import '../serialization/deserialization_context.dart';
-import 'abstract_xml_object_mapper.dart';
+import './abstract_xml_object_mapper.dart';
 
 /// {@template abstract_yaml_object_mapper}
 /// Abstract base implementation of [YamlObjectMapper] extending

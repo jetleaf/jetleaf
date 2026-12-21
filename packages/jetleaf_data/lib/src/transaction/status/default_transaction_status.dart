@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../definition/transaction_definition.dart';
-import 'transaction_context.dart';
-import 'transaction_status.dart';
+import './transaction_context.dart';
+import './transaction_status.dart';
 
 /// {@template jetleaf_default_transaction_status_type}
 /// Standard [TransactionStatus] implementation produced by the transaction

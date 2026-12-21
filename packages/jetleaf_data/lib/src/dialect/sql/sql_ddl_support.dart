@@ -51,6 +51,20 @@ mixin SqlDdlSupport on SqlDialect {
       .map((column) => '  ${buildColumnDefinition(metadata, column)}')
       .toList();
 
+    for (final relationshipColumn in metadata.getRelationshipColumns()) {
+      final target = getMetadataRegistry().getForType(relationshipColumn.getTargetEntity());
+      final targetId = target.getIdColumn();
+      if (targetId == null) continue;
+
+      final name = relationshipColumn.resolveName(targetId.getName());
+      if (metadata.getColumnByName(name) != null) continue;
+
+      final nullable = relationshipColumn.isNullable() ? '' : ' NOT NULL';
+      columnLines.add(
+        '  ${escapeIdentifier(name)} ${getTypeMapper().getColumnType(targetId)}$nullable',
+      );
+    }
+
     final id = metadata.getIdColumn();
     if (id != null && !(hasInlineAutoIncrementPrimaryKey() && id.isDatabaseGenerated())) {
       columnLines.add('  PRIMARY KEY (${escapeIdentifier(id.getName())})');
@@ -159,7 +173,10 @@ mixin SqlDdlSupport on SqlDialect {
   /// | anything else | the mapper's normal column type |
   ///
   /// It is called by [SqlDialect.buildColumnType] only when the column is an
-  /// id and is generated, so the strategy is assumed to be present.
+  /// id and is generated, so a strategy may still be absent: custom id
+  /// generators (registered with `@IdGeneratorType`) mark the column as
+  /// generated without declaring a [GenerationStrategy]. In that case the
+  /// mapper's normal column type is used.
   ///
   /// ### Parameters
   /// - [column]: the generated id column.
@@ -167,9 +184,8 @@ mixin SqlDdlSupport on SqlDialect {
   /// ### Returns
   /// The SQL type literal for the column.
   /// {@endtemplate}
-  String _generatedIdType(ColumnMetadata column) => switch (column.getGenerationStrategy()!.name) {
-    'autoIncrement' || 'identity' =>
-      getTypeMapper().getAutoIncrementColumnType(),
+  String _generatedIdType(ColumnMetadata column) => switch (column.getGenerationStrategy()?.name) {
+    'autoIncrement' || 'identity' => getTypeMapper().getAutoIncrementColumnType(),
     'uuid' => 'VARCHAR(36)',
     'snowflake' => 'BIGINT',
     _ => getTypeMapper().getColumnType(column),

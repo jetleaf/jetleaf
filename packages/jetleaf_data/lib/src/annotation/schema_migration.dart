@@ -25,10 +25,15 @@ import 'package:meta/meta_meta.dart';
 /// ### Usage Example
 /// ```dart
 /// @SchemaMigration()
-/// final class CreateUsers extends SqlMigration {
-///   CreateUsers() : super(MigrationVersion.parse('V1__create_users'), const [
-///     'CREATE TABLE users (id INTEGER PRIMARY KEY)',
-///   ]);
+/// final class CreateUsers extends Migration {
+///   const CreateUsers();
+///
+///   @override
+///   MigrationVersion getVersion() => MigrationVersion.parse('V1__create_users');
+///
+///   @override
+///   Future<void> up(MigrationOperations operations) =>
+///       operations.execute('CREATE TABLE users (id INTEGER PRIMARY KEY)');
 /// }
 /// ```
 /// {@endtemplate}

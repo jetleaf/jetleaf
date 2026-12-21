@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'csrf_token_repository.dart';
+import './csrf_token_repository.dart';
 
 /// {@template csrf_token}
 /// Represents a CSRF (Cross-Site Request Forgery) protection token.

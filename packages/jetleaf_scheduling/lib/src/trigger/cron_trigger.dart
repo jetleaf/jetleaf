@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../exceptions.dart';
 import '../task/task_execution_context.dart';
-import 'trigger.dart';
+import './trigger.dart';
 
 /// {@template cronTrigger}
 /// Trigger implementation for cron expression-based scheduling.

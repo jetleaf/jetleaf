@@ -84,8 +84,11 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// The values are stored as given. Prefer [MigrationIgnorePattern.parse] for
   /// text read from configuration, since it trims, lowercases and defaults an
   /// omitted side.
+  ///
+  /// {@macro jetleaf_migration_ignore_pattern}
   const MigrationIgnorePattern(this._typeOrVersion, this._state);
 
+  /// {@template jetleaf_migration_ignore_pattern_parse}
   /// Parses one configuration entry of the form `left:right`.
   ///
   /// Everything before the first `:` is the left side and everything after it
@@ -94,11 +97,21 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// also becomes `*`, so stray input never produces a pattern that matches
   /// nothing.
   ///
+  /// The factory is the text entry point, while the const constructor keeps
+  /// its arguments verbatim. [MigrationIgnorePattern.parseAll] calls it for
+  /// every comma-separated part.
+  ///
   /// ### Parameters
   /// - [raw]: the entry text, for example `'*:future'`.
   ///
   /// ### Returns
-  /// A normalized [MigrationIgnorePattern].
+  /// A normalized [MigrationIgnorePattern], fully lowercased with two non-empty
+  /// sides.
+  ///
+  /// ### Contract and invariants
+  /// - The first `:` is the separator; later ones stay in the right side.
+  /// - An empty left or right side becomes `*`.
+  /// - The result is fully lowercased, so [matches] compares case-insensitively.
   ///
   /// ### Example
   /// ```dart
@@ -106,6 +119,11 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// MigrationIgnorePattern.parse('1.*');       // left '1.*', state '*'
   /// MigrationIgnorePattern.parse(':missing');  // left '*', state 'missing'
   /// ```
+  ///
+  /// ### See Also
+  /// - [MigrationIgnorePattern.parseAll] for lists of entries.
+  /// - [matches] for how the parsed sides are used.
+  /// {@endtemplate}
   factory MigrationIgnorePattern.parse(String raw) {
     final separator = raw.indexOf(':');
     final left = (separator >= 0 ? raw.substring(0, separator) : raw).trim().toLowerCase();

@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../helpers/enums.dart';
 import '../helpers/object.dart';
-import 'scope.dart';
+import './scope.dart';
 
 // --------------------------------------------------------------------------------------------------------
 // SingletonScope

@@ -1,5 +1,5 @@
 import '../helpers/equals_and_hash_code.dart';
-import 'version.dart';
+import './version.dart';
 
 /// {@template range}
 /// Represents a simple semantic version range in **Jetleaf**.

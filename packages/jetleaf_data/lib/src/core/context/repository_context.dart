@@ -16,7 +16,7 @@ import 'package:jetleaf_core/core.dart' show ApplicationEventBusAware;
 import 'package:jetleaf_core/lang.dart';
 
 import '../../../repository.dart';
-import '../definition/repository_definition.dart';
+import '../definition/repository_method_definition.dart';
 import '../definition/repository_type_resolver.dart';
 import '../interceptor/repository_method_interceptor.dart';
 
@@ -34,7 +34,7 @@ import '../interceptor/repository_method_interceptor.dart';
 ///
 /// ### See Also
 /// - [ConfigurableRepositoryContext]
-/// - [RepositoryDefinition]
+/// - [RepositoryMethodDefinition]
 /// - [RepositoryExecutor]
 /// {@endtemplate}
 abstract interface class RepositoryContext implements ApplicationEventBusAware {
@@ -62,7 +62,7 @@ abstract interface class RepositoryContext implements ApplicationEventBusAware {
   static final Class<RepositoryContext> CLASS = Class<RepositoryContext>(null, PackageNames.DATA);
 
   /// {@template jl_ctx_repository_context_get_definition}
-  /// Looks up the [RepositoryDefinition] registered for a repository [method].
+  /// Looks up the [RepositoryMethodDefinition] registered for a repository [method].
   ///
   /// The context keys definitions by declaring type, method name and parameter
   /// signature, so same-named methods on different repositories or overloads do
@@ -81,7 +81,7 @@ abstract interface class RepositoryContext implements ApplicationEventBusAware {
   /// - [ConfigurableRepositoryContext.addDefinition]
   /// - [RepositoryExecutor]
   /// {@endtemplate}
-  RepositoryDefinition? getDefinition(Method method);
+  RepositoryMethodDefinition? getDefinition(Method method);
 
   /// {@template jl_ctx_repository_context_get_executor}
   /// Returns the [RepositoryExecutor] used to run repository operations.
@@ -158,7 +158,7 @@ abstract interface class ConfigurableRepositoryContext implements RepositoryCont
   /// ### See Also
   /// - [RepositoryContext.getDefinition]
   /// {@endtemplate}
-  void addDefinition(RepositoryDefinition definition);
+  void addDefinition(RepositoryMethodDefinition definition);
 
   /// {@template jl_ctx_configurable_repository_context_set_executor}
   /// Installs the [RepositoryExecutor] returned by [RepositoryContext.getExecutor].
@@ -207,7 +207,7 @@ abstract interface class ConfigurableRepositoryContext implements RepositoryCont
 ///   [RepositoryTypeResolverRegistry].
 ///
 /// ### See Also
-/// - [RepositoryDefinition]
+/// - [RepositoryMethodDefinition]
 /// - [RepositoryTypeResolverRegistry]
 /// {@endtemplate}
 abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor implements ConfigurableRepositoryContext {
@@ -231,7 +231,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   ///
   /// Keys are built by [_buildKey] from the declaring class's qualified name,
   /// the method name and the parameter signature; values are the
-  /// [RepositoryDefinition]s added by [addDefinition].
+  /// [RepositoryMethodDefinition]s added by [addDefinition].
   ///
   /// ### Behavior
   /// All reads and writes go through `synchronized(_definitions, ...)`, so the
@@ -243,7 +243,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   /// - [getDefinition]
   /// - [addDefinition]
   /// {@endtemplate}
-  final Map<String, RepositoryDefinition> _definitions = {};
+  final Map<String, RepositoryMethodDefinition> _definitions = {};
 
   /// {@template jl_ctx_abstract_repository_context_type_resolver_registry}
   /// Backing field for [getTypeResolverRegistry].
@@ -282,7 +282,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   }
 
   @override
-  RepositoryDefinition? getDefinition(Method method) {
+  RepositoryMethodDefinition? getDefinition(Method method) {
     return synchronized(_definitions, () {
       final key = _buildKey(method);
       return _definitions[key];
@@ -290,7 +290,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   }
 
   @override
-  void addDefinition(RepositoryDefinition definition) {
+  void addDefinition(RepositoryMethodDefinition definition) {
     return synchronized(_definitions, () {
       final key = _buildKey(definition.getMethod());
       _definitions.remove(key);
@@ -326,10 +326,10 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   }
 
   /// {@template jl_ctx_abstract_repository_context_build_definition}
-  /// Creates the [RepositoryDefinition] for [method] invoked on [target].
+  /// Creates the [RepositoryMethodDefinition] for [method] invoked on [target].
   ///
   /// It asks the configured [RepositoryTypeResolverRegistry] to classify the
-  /// method, then wraps the result in a [DataRepositoryDefinition] carrying the
+  /// method, then wraps the result in a [DataRepositoryMethodDefinition] carrying the
   /// resolved [RepositoryType] and whether the method is internal to the
   /// framework. Discovery calls this for each repository method before
   /// registering it with [addDefinition].
@@ -345,11 +345,11 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   ///
   /// ### See Also
   /// - [RepositoryTypeResolverRegistry.resolve]
-  /// - [DataRepositoryDefinition]
+  /// - [DataRepositoryMethodDefinition]
   /// {@endtemplate}
-  RepositoryDefinition buildDefinition(Method method, Object target) {
+  RepositoryMethodDefinition buildDefinition(Method method, Object target) {
     final resolution = _typeResolverRegistry.resolve(method, target);
-    return DataRepositoryDefinition(
+    return DataRepositoryMethodDefinition(
       isInternal: resolution.isInternal(),
       method: method,
       type: resolution.getType(),

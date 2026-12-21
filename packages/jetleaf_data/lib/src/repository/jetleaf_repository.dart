@@ -17,8 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import '../paging/page.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
-import 'crud_repository.dart';
-import 'paging_and_sort_repository.dart';
+import './crud_repository.dart';
+import './paging_and_sort_repository.dart';
 
 /// {@template jetleaf_jetleaf_repository}
 /// The complete repository contract: list-returning CRUD, paging and sorting,
@@ -73,11 +73,16 @@ import 'paging_and_sort_repository.dart';
 /// {@endtemplate}
 @Generic(JetleafRepository)
 abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implements ListPagingAndSortRepository<T, ID> {
+  /// {@template jetleaf_jetleaf_repository_class}
   /// Reflective handle for the `JetleafRepository` contract.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [JetleafRepository]
+  /// {@endtemplate}
   static final Class<JetleafRepository> CLASS = Class<JetleafRepository>(null, PackageNames.DATA);
 
   @override
@@ -86,6 +91,7 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   @override
   Future<Page<T>> findPage(Pageable pageable) async => await getExecutor()?.findPage(pageable, this) ?? Page.empty();
 
+  /// {@template jetleaf_jetleaf_repository_flush}
   /// Writes any pending changes to the underlying store.
   ///
   /// A repository executor may buffer writes: statements prepared while an
@@ -108,8 +114,10 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   ///
   /// ### See Also
   /// - [saveAndFlush] and [saveAllAndFlush], which save and then flush.
+  /// {@endtemplate}
   Future<void> flush() async => await getExecutor()?.flush<T, ID>(this);
 
+  /// {@template jetleaf_jetleaf_repository_save_and_flush}
   /// Saves [entity] and flushes the store before returning.
   ///
   /// ### Parameters
@@ -134,8 +142,10 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   /// ```dart
   /// final saved = await users.saveAndFlush(user);
   /// ```
+  /// {@endtemplate}
   Future<S> saveAndFlush<S extends T>(S entity) async => await getExecutor()?.saveAndFlush<T, ID, S>(entity, this) ?? entity;
 
+  /// {@template jetleaf_jetleaf_repository_save_all_and_flush}
   /// Saves every entity in [entities] and flushes once at the end.
   ///
   /// ### Parameters
@@ -152,6 +162,7 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   /// Without an attached executor the result is also an empty list, even when
   /// [entities] is not empty, so do not treat the result as an echo of the
   /// input in that case.
+  /// {@endtemplate}
   Future<List<S>> saveAllAndFlush<S extends T>(Iterable<S> entities) async => await getExecutor()?.saveAllAndFlush<T, ID, S>(entities, this) ?? const [];
 
   /// {@template jl_delete_all_in_batch}

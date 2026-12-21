@@ -16,7 +16,7 @@ import 'dart:async';
 
 import '../../exceptions.dart';
 import '../node/yaml_node_type.dart';
-import 'yaml_generator.dart';
+import './yaml_generator.dart';
 
 /// {@template string_yaml_generator}
 /// Internal [YamlGenerator] implementation that writes YAML into a [StringBuffer].

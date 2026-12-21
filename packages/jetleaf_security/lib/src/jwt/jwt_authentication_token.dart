@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
 import '../core/authentication.dart';
 import '../core/granted_authority.dart';
-import 'jwt_claims_set.dart';
+import './jwt_claims_set.dart';
 
 /// {@template jwt_authentication_token}
 /// An [Authentication] representing either a bearer JWT awaiting verification

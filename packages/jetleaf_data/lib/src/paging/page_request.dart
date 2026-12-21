@@ -12,9 +12,9 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'abstract_page_request.dart';
-import 'pageable.dart';
-import 'sort.dart';
+import './abstract_page_request.dart';
+import './pageable.dart';
+import './sort.dart';
 
 /// {@template page_request}
 /// Represents a concrete, paged request with page number, page size, and optional [Sort].
@@ -51,32 +51,66 @@ import 'sort.dart';
 ///   and [Pageable.toScrollPosition].
 /// {@endtemplate}
 final class PageRequest extends AbstractPageRequest {
-  /// Sort configuration for this page request.
+  /// {@template paging_page_request_sort_field}
+  /// The sort configuration carried by this page request.
+  ///
+  /// It is never `null`: the constructor falls back to [Sort.UNSORTED]. It is
+  /// returned by [getSort], propagated by every navigation method, and included
+  /// in equality alongside the page number and size.
+  /// {@endtemplate}
   final Sort _sort;
 
-  /// Constructs a [PageRequest] with a page number, page size, and optional [sort].
+  /// {@template paging_page_request_constructor}
+  /// Creates a page request for [pageNumber] with [pageSize] elements per page.
   ///
-  /// If [sort] is not provided, defaults to [Sort.UNSORTED].
-  /// 
+  /// ### Parameters
+  /// - [pageNumber]: the zero-based page index; `0` or greater.
+  /// - [pageSize]: the number of elements per page; `1` or greater.
+  /// - [sort]: the ordering to apply; defaults to [Sort.UNSORTED] when omitted.
+  ///
+  /// ### Throws
+  /// An [AssertionError] in debug builds when the page number is negative or
+  /// the size is below `1`, inherited from [AbstractPageRequest].
+  ///
   /// {@macro page_request}
+  /// {@endtemplate}
   PageRequest(super.pageNumber, super.pageSize, [Sort? sort]) : _sort = sort ?? Sort.UNSORTED;
 
-  /// Factory constructor creating a page request with explicit direction and properties.
+  /// {@template paging_page_request_of}
+  /// Creates a page request with an explicit sort direction and properties.
   ///
-  /// Example:
+  /// ### Parameters
+  /// - [pageNumber]: the zero-based page index.
+  /// - [pageSize]: the number of elements per page.
+  /// - [direction]: ascending or descending, applied to every property.
+  /// - [properties]: the field names to order by, in priority order.
+  ///
+  /// ### Returns
+  /// A [PageRequest] whose sort is built by [Sort.withDirection].
+  ///
+  /// ### Example
   /// ```dart
   /// final page = PageRequest.of(0, 10, SortDirection.asc, ['name']);
   /// ```
+  /// {@endtemplate}
   static PageRequest of(int pageNumber, int pageSize, SortDirection direction, List<String> properties) {
     return PageRequest(pageNumber, pageSize, Sort.withDirection(direction, properties));
   }
 
-  /// Factory constructor for a page request starting at page 0 with the given size.
+  /// {@template paging_page_request_of_size}
+  /// Creates a page request for the first page with the given [pageSize].
   ///
-  /// Example:
+  /// ### Parameters
+  /// - [pageSize]: the number of elements per page; `1` or greater.
+  ///
+  /// ### Returns
+  /// A [PageRequest] at page `0` with no sorting.
+  ///
+  /// ### Example
   /// ```dart
   /// final page = PageRequest.ofSize(20);
   /// ```
+  /// {@endtemplate}
   static PageRequest ofSize(int pageSize) => PageRequest(0, pageSize);
 
   @override
@@ -94,27 +128,48 @@ final class PageRequest extends AbstractPageRequest {
   @override
   Pageable withPage(int pageNumber) => PageRequest(pageNumber, getPageSize(), getSort());
 
-  /// Returns a new [PageRequest] with the given [direction] and [properties] for sorting.
+  /// {@template paging_page_request_with_direction}
+  /// Returns a new request for the same page and size with a new sort.
   ///
-  /// Example:
+  /// ### Parameters
+  /// - [direction]: ascending or descending, applied to every property.
+  /// - [properties]: the field names to order by.
+  ///
+  /// ### Returns
+  /// A new [PageRequest]; this instance is unchanged. The declared return type
+  /// is [Pageable], so cast when you need the concrete type.
+  ///
+  /// ### Example
   /// ```dart
   /// final page = PageRequest.of(0, 10, SortDirection.asc, ['name']);
   /// final newPage = page.withDirection(SortDirection.desc, ['date']);
   /// print(newPage.getSort()); // sort by date descending
   /// ```
+  /// {@endtemplate}
   Pageable withDirection(SortDirection direction, List<String> properties) => PageRequest(
     getPageNumber(),
     getPageSize(),
     Sort.withDirection(direction, properties)
   );
  
-  /// Returns a new [PageRequest] with a different [sort].
+  /// {@template paging_page_request_with_sorting}
+  /// Returns a new request for the same page and size with the given [sort].
   ///
-  /// Example:
+  /// Unlike [withDirection], it accepts a fully built [Sort], including one
+  /// with per-property directions or case flags.
+  ///
+  /// ### Parameters
+  /// - [sort]: the ordering to apply.
+  ///
+  /// ### Returns
+  /// A new [PageRequest]; this instance is unchanged.
+  ///
+  /// ### Example
   /// ```dart
   /// final page = PageRequest.ofSize(20);
-  /// final sortedPage = page.withSorting(Sort.by(['name'], SortDirection.asc));
+  /// final sortedPage = page.withSorting(Sort.by([SortOrder.asc('name')]));
   /// ```
+  /// {@endtemplate}
   Pageable withSorting(Sort sort) => PageRequest(getPageNumber(), getPageSize(), sort);
 
   @override

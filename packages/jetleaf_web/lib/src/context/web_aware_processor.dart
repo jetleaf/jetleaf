@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'aware.dart';
-import 'server_web_application_context.dart';
+import './aware.dart';
+import './server_web_application_context.dart';
 
 /// {@template web_aware_processor}
 /// A pod initialization processor that automatically injects web-specific

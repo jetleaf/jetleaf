@@ -1,5 +1,5 @@
 import '../exceptions.dart';
-import 'profiles.dart';
+import './profiles.dart';
 
 /// {@template profiles_parser}
 /// Parses one or more profile expressions into a [Profiles] implementation.

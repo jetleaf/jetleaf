@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'naming_strategy.dart';
+import './naming_strategy.dart';
 
 /// {@template jetleaf_camel_case_naming_strategy}
 /// [NamingStrategy] that preserves `camelCase` field names and lowercases only

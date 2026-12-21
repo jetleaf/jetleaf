@@ -1,4 +1,4 @@
-import 'cache_resolver.dart';
+import './cache_resolver.dart';
 
 /// {@template jetleaf_cache_resolver_registry}
 /// A registry contract for managing multiple [CacheResolver] pods within Jetleaf.

@@ -1,4 +1,4 @@
-import 'property_source.dart';
+import './property_source.dart';
 
 /// {@template map_property_source}
 /// A [PropertySource] implementation backed by a [Map] of key-value pairs.

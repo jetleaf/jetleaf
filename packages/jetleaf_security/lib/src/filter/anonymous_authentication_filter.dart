@@ -4,7 +4,7 @@ import '../authentication/anonymous_authentication_token.dart';
 import '../core/granted_authority.dart';
 import '../core/simple_granted_authority.dart';
 import '../core/security_context_holder.dart';
-import 'security_filter.dart';
+import './security_filter.dart';
 
 /// {@template anonymous_authentication_filter}
 /// Establishes a synthetic anonymous principal for requests that carry no

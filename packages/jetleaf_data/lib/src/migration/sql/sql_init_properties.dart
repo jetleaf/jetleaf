@@ -88,7 +88,7 @@ enum SqlInitMode {
   /// The matching mode: [always], [embedded] or [never].
   ///
   /// ### Throws
-  /// [ArgumentError] when [value] is not `always`, `embedded`, `never` or
+  /// [IllegalArgumentException] when [value] is not `always`, `embedded`, `never` or
   /// `off` after trimming and lowercasing.
   ///
   /// ### Example
@@ -101,7 +101,7 @@ enum SqlInitMode {
         'always' => SqlInitMode.always,
         'embedded' => SqlInitMode.embedded,
         'never' || 'off' => SqlInitMode.never,
-        _ => throw ArgumentError('Unsupported sql.init mode "$value"'),
+        _ => throw IllegalArgumentException('Unsupported sql.init mode "$value"'),
       };
 }
 
@@ -236,7 +236,7 @@ final class SqlInitProperties {
   /// | `latin1`, `iso-8859-1` | `latin1` over the raw bytes |
   /// | `ascii` | `ascii` over the raw bytes |
   ///
-  /// Any other value makes the runner throw [ArgumentError] when it reads a
+  /// Any other value makes the runner throw [IllegalArgumentException] when it reads a
   /// script, after the schema and data locations have been resolved.
   ///
   /// Bound from `encoding`.

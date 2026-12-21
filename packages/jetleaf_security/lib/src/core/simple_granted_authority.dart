@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 
-import 'granted_authority.dart';
+import './granted_authority.dart';
 
 /// {@template simple_granted_authority}
 /// Basic concrete [GrantedAuthority] implementation storing a single authority

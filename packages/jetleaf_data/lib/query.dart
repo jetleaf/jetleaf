@@ -30,8 +30,19 @@
 /// ```
 library;
 
-export 'src/query/parameter_binder.dart';
-export 'src/query/part.dart';
-export 'src/query/part_tree.dart';
-export 'src/query/query_criteria.dart';
-export 'src/query/query_method.dart';
+export './src/query/parameter_binder.dart';
+export './src/query/example/default_example_matcher.dart';
+export './src/query/example/example.dart';
+export './src/query/example/example_matcher.dart';
+export './src/query/example/example_predicate.dart';
+export './src/query/example/example_predicate_builder.dart';
+export './src/query/lock_mode.dart';
+export './src/query/part.dart';
+export './src/query/specification/abstract_specification.dart';
+export './src/query/specification/default_specification.dart';
+export './src/query/specification/specification.dart';
+export './src/query/specification/specification_predicate.dart';
+export './src/query/procedure/procedure_method_executor.dart';
+export './src/query/part_tree.dart';
+export './src/query/query_criteria.dart';
+export './src/query/query_method.dart';

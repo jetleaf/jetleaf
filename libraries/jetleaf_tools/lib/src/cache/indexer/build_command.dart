@@ -8,26 +8,257 @@ import 'package:jetleaf_core/lang.dart';
 import '../../builder/reachability.dart';
 import '../../builder/runtime_manifest.dart';
 import '../../aot/aot_registrar_writer.dart';
-import '../../aot/aot_data_proxy_writer.dart';
-import '../../repository/validator/analysis_context_repository_source_validator.dart';
-import 'declaration_builder.dart';
-import 'discovered_files.dart';
-import 'file_discovery.dart';
+import './declaration_builder.dart';
+import './discovered_files.dart';
+import './file_discovery.dart';
 import '../../aot/aot_proxy_writer.dart';
-import '../../extension/analyzer_service.dart';
-import '../../extension/artifact_sink.dart';
-import '../../extension/build_extension_exception.dart';
-import '../../extension/build_extension_host.dart';
-import '../../extension/build_extension_order_resolver.dart';
-import '../../extension/build_extension_registry.dart';
-import '../../extension/builtin/build_extension_catalog.dart';
-import '../../extension/context/build_context_builder.dart';
-import '../../extension/core/build_mode.dart';
-import '../../extension/diagnostic_sink.dart';
-import '../../extension/package_graph_service.dart';
-import '../../extension/project/project_extension_discoverer.dart';
-import '../../extension/project/project_extension_entrypoint_writer.dart';
+import '../../plugin/services/analyzer_service.dart';
+import '../../plugin/output/artifact_sink.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
+import '../../plugin/host/plugin_extension_host.dart';
+import '../../plugin/registry/plugin_extension_order_resolver.dart';
+import '../../plugin/registry/plugin_extension_registry.dart';
+import '../../plugin/catalog/plugin_extension_catalog.dart';
+import '../../plugin/context/plugin_context_builder.dart';
+import '../../plugin/output/diagnostic_sink.dart';
+import '../../plugin/output/extension_log_session.dart';
+import '../../plugin/project/project_extension_snapshot.dart';
+import '../../plugin/services/package_graph_service.dart';
+import '../../plugin/project/project_extension_discoverer.dart';
+import '../../plugin/project/project_extension_entrypoint_writer.dart';
 import 'package:jetleaf_core/logging.dart';
+
+/// {@template jetleaf_tools_early_plugin_phases}
+/// Phases that can still change the source tree and must run before
+/// reachability.
+///
+/// `discovery`, `analysis` and `generation` are the phases that can add or
+/// reshape sources. Anything they write has to be discovered, analyzed,
+/// cached, walked by reachability and finally registered, so they run right
+/// after proxy emission and before [ReachabilityAnalyzer].
+///
+/// ### See Also
+/// - [latePluginPhases]
+/// - [runPluginPhases]
+/// {@endtemplate}
+const Set<PluginPhase> earlyPluginPhases = {
+  PluginPhase.discovery,
+  PluginPhase.analysis,
+  PluginPhase.generation,
+};
+
+/// {@template jetleaf_tools_late_plugin_phases}
+/// Phases that consume the reachability result and the AOT registrar output.
+///
+/// `pruning`, `persistence`, `registration` and `finalization` run after
+/// [AotRegistrarWriter], so their context carries the reachability result and
+/// the final AOT registration state.
+///
+/// ### See Also
+/// - [earlyPluginPhases]
+/// - [runPluginPhases]
+/// {@endtemplate}
+const Set<PluginPhase> latePluginPhases = {
+  PluginPhase.pruning,
+  PluginPhase.persistence,
+  PluginPhase.registration,
+  PluginPhase.finalization,
+};
+
+/// {@template jetleaf_tools_build_source_index}
+/// Discovery result and declaration model for one build pass.
+///
+/// Returned by [reindexProject] so a caller can replace both values together:
+/// the files a declaration was built from and the declarations themselves must
+/// never drift apart.
+/// {@endtemplate}
+final class BuildSourceIndex {
+  /// {@template jetleaf_tools_build_source_index_files}
+  /// Sources discovered for this pass.
+  /// {@endtemplate}
+  final DiscoveredFiles files;
+
+  /// {@template jetleaf_tools_build_source_index_components}
+  /// Declarations built from [files].
+  /// {@endtemplate}
+  final List<ClassDeclaration> components;
+
+  /// {@template jetleaf_tools_build_source_index_constructor}
+  /// Creates an index from a discovery result and its declarations.
+  /// {@endtemplate}
+  const BuildSourceIndex({
+    required this.files,
+    required this.components,
+  });
+}
+
+/// {@template jetleaf_tools_phase_scoped_plugin_extension}
+/// A [PluginExtension] view that joins only a subset of its phases.
+///
+/// The host executes every phase an extension declares, so running only the
+/// early (or only the late) part of the pipeline needs a restricted view.
+/// This wrapper delegates identity, version, priority, best-effort and [run]
+/// to the wrapped extension, but reports only [phases] from [resolvePhases].
+///
+/// Dependencies that point outside the slot are dropped from
+/// [resolveRunsAfter]: they can only refer to extensions that are not part of
+/// this host run, and phase order already covers dependencies in other phases.
+/// {@endtemplate}
+final class PhaseScopedPluginExtension implements PluginExtension {
+  /// {@template jetleaf_tools_phase_scoped_plugin_extension_delegate}
+  /// Extension whose work is executed.
+  /// {@endtemplate}
+  final PluginExtension _delegate;
+
+  /// {@template jetleaf_tools_phase_scoped_plugin_extension_phases}
+  /// Phases this view exposes to the host.
+  /// {@endtemplate}
+  final Set<PluginPhase> _phases;
+
+  /// {@template jetleaf_tools_phase_scoped_plugin_extension_sibling_ids}
+  /// Ids of every extension in the same host run.
+  ///
+  /// Used to keep only dependencies the resolver can actually see.
+  /// {@endtemplate}
+  final Set<String> _siblingIds;
+
+  /// {@template jetleaf_tools_phase_scoped_plugin_extension_constructor}
+  /// Creates a restricted view over [delegate].
+  ///
+  /// ### Parameters
+  /// - [delegate]: the extension to run.
+  /// - [phases]: the phases to expose; must be a subset of the delegate's.
+  /// - [siblingIds]: ids present in the same host run.
+  /// {@endtemplate}
+  PhaseScopedPluginExtension(
+    this._delegate,
+    Set<PluginPhase> phases,
+    this._siblingIds,
+  ) : _phases = Set.unmodifiable(phases);
+
+  @override
+  String obtainId() => _delegate.obtainId();
+
+  @override
+  String readVersion() => _delegate.readVersion();
+
+  @override
+  PluginApiVersionRange readSupportedApiVersions() => _delegate.readSupportedApiVersions();
+
+  @override
+  Set<PluginPhase> resolvePhases() => _phases;
+
+  @override
+  List<String> resolveRunsAfter() =>
+      _delegate.resolveRunsAfter().where(_siblingIds.contains).toList();
+
+  @override
+  int resolvePriority() => _delegate.resolvePriority();
+
+  @override
+  bool isBestEffort() => _delegate.isBestEffort();
+
+  @override
+  Future<void> run(PluginContext context) => _delegate.run(context);
+}
+
+/// {@template jetleaf_tools_run_plugin_phases}
+/// Runs [extensions] for the phases in [phases] against [context].
+///
+/// Each extension is wrapped in a [PhaseScopedPluginExtension] restricted to
+/// its intersection with [phases], so an extension that joins several pipeline
+/// slots runs once per slot with only that slot's phases.
+///
+/// ### Parameters
+/// - [extensions]: the configured extensions.
+/// - [phases]: the pipeline slot to execute, usually [earlyPluginPhases] or
+///   [latePluginPhases].
+/// - [context]: the context handed to every extension.
+/// - [onRunStart]: optional observer called before each extension runs.
+/// - [onRunEnd]: optional observer called after each extension finishes.
+///
+/// ### Returns
+/// `true` when at least one extension ran, `false` when nothing joined
+/// [phases]. Callers use this to decide whether generated sources may exist.
+///
+/// ### Throws
+/// The same errors as [PluginExtensionHost.run], including
+/// [PluginExecutionException] for a non-best-effort failure.
+/// {@endtemplate}
+Future<bool> runPluginPhases({
+  required List<PluginExtension> extensions,
+  required Set<PluginPhase> phases,
+  required PluginContext context,
+  void Function(PluginExtension extension, PluginPhase phase)? onRunStart,
+  void Function(PluginExtensionRun run)? onRunEnd,
+}) async {
+  final selectedById = <String, Set<PluginPhase>>{};
+  for (final extension in extensions) {
+    final selected = extension.resolvePhases().where(phases.contains).toSet();
+    if (selected.isNotEmpty) selectedById[extension.obtainId()] = selected;
+  }
+  if (selectedById.isEmpty) return false;
+
+  final siblingIds = selectedById.keys.toSet();
+  final scoped = <PluginExtension>[
+    for (final extension in extensions)
+      if (selectedById.containsKey(extension.obtainId()))
+        PhaseScopedPluginExtension(
+          extension,
+          selectedById[extension.obtainId()]!,
+          siblingIds,
+        ),
+  ];
+
+  final host = DefaultBuildExtensionHost(
+    DefaultBuildExtensionRegistry(scoped),
+    const DefaultBuildExtensionOrderResolver(),
+    onRunStart: onRunStart,
+    onRunEnd: onRunEnd,
+  );
+  final outcome = await host.run(context);
+
+  for (final diagnostic in outcome.diagnostics) {
+    print('  ${diagnostic.format()}');
+  }
+
+  return outcome.runs.isNotEmpty;
+}
+
+/// {@template jetleaf_tools_reindex_project}
+/// Re-runs discovery and analysis over [projectRoot].
+///
+/// This is the same pass the proxy-emission stage performs: a fresh
+/// [FileDiscovery] scan followed by a fresh [DeclarationBuilder] model. It is
+/// used after an extension wrote sources so the new files become part of the
+/// declarations, cache, reachability walk and AOT registry.
+///
+/// ### Parameters
+/// - [projectRoot]: project being built.
+/// - [packageName]: package name used to resolve `package:` URIs.
+/// - [discovery]: the discovery instance used by the build.
+///
+/// ### Returns
+/// The refreshed files and declarations.
+/// {@endtemplate}
+Future<BuildSourceIndex> reindexProject({
+  required Directory projectRoot,
+  required String packageName,
+  required FileDiscovery discovery,
+}) async {
+  final files = await discovery.discover(
+    skipTests: false,
+    packagesToExclude: [],
+    packagesToScan: [],
+    filesToExclude: [],
+  );
+  final components = await DeclarationBuilder().build(
+    files: files,
+    packageName: packageName,
+  );
+
+  return BuildSourceIndex(files: files, components: components);
+}
 
 /// {@macro jetleaf_tools_build_command}
 ///
@@ -47,16 +278,23 @@ import 'package:jetleaf_core/logging.dart';
 ///    analysis run again so the proxies are part of the declarations, cache,
 ///    manifest and AOT registry; the reachability pass below must see them or
 ///    every proxy is pruned as unreachable.
-/// 4. **Reachability** (unless `--skip-tree-shaking`) — [ReachabilityAnalyzer]
+/// 4. **Early extensions** — extensions joining [earlyPluginPhases]
+///    (discovery, analysis, generation) run next, then the project/dependency
+///    extension subprocess. Discovery and analysis run again when either wrote
+///    sources, so generated files join the declarations before reachability.
+/// 5. **Reachability** (unless `--skip-tree-shaking`) — [ReachabilityAnalyzer]
 ///    computes reachable and pruned paths and [writeReachabilityReport]
 ///    persists the report. Components are filtered only when the analysis
 ///    produced no unresolved imports; otherwise everything is kept.
-/// 5. **Cache** — [CacheWriter] writes the declarations for the selected
+/// 6. **Cache** — [CacheWriter] writes the declarations for the selected
 ///    fingerprint.
-/// 6. **Manifest** — [RuntimeManifest] and [RuntimeManifestStore] record the
+/// 7. **Manifest** — [RuntimeManifest] and [RuntimeManifestStore] record the
 ///    build identity, counts and entries for the launcher.
-/// 7. **AOT registrar** — [AotRegistrarWriter] emits the compile-time pod
+/// 8. **AOT registrar** — [AotRegistrarWriter] emits the compile-time pod
 ///    registrations.
+/// 9. **Late extensions** — extensions joining [latePluginPhases] (pruning,
+///    persistence, registration, finalization) run last, with the
+///    reachability result in their context.
 ///
 /// ### Returns
 /// `0` on success. Failures propagate as exceptions rather than returning a
@@ -99,8 +337,7 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
 
   // 2. Analysis
   print('  Analysis ...');
-  var declarationBuilder = DeclarationBuilder();
-  var components = await declarationBuilder.build(
+  var components = await DeclarationBuilder().build(
     files: files,
     packageName: packageName,
   );
@@ -114,31 +351,132 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     log: print,
     components: components,
   );
-  final dataProxyCount = await AotDataProxyWriter(
-    validator: const AnalysisContextRepositorySourceValidator(),
-  ).emitProjectDataProxies(
-    projectRoot: projectRoot,
-    packageName: packageName,
-    log: print,
-  );
-  if (proxyCount > 0 || dataProxyCount > 0) {
-    print('  Proxy emission: ${proxyCount + dataProxyCount} proxies written');
-    declarationBuilder = DeclarationBuilder();
-    final filesWithProxies = await discovery.discover(
-      skipTests: false,
-      packagesToExclude: [],
-      packagesToScan: [],
-      filesToExclude: [],
-    );
-    components = await declarationBuilder.build(
-      files: filesWithProxies,
+  if (proxyCount > 0) {
+    print('  Proxy emission: $proxyCount proxies written');
+    final index = await reindexProject(
+      projectRoot: projectRoot,
       packageName: packageName,
+      discovery: discovery,
     );
     // The proxy files are written after the initial discovery — the
     // reachability pass below must see them, or every proxy is pruned as
     // unreachable (nothing imports them; they are reached only through the
     // AOT declaration cache).
-    files = filesWithProxies;
+    files = index.files;
+    components = index.components;
+  }
+
+  // 2.6 Run extensions that can still change the source tree before
+  // reachability, then fold their output back into the declaration model.
+  // Built-in extensions are opt-in through --extension=<id>; project
+  // extensions are discovered from the declarations.
+  final extensions = extensionIds.isEmpty
+    ? const <PluginExtension>[]
+    : PluginExtensionCatalog.create(extensionIds);
+
+  if (extensions.isNotEmpty) {
+    print('  Discovered ${extensions.length} extension${extensions.length == 1 ? '' : 's'}');
+    final analyzerService = SharedAnalyzerService(projectRoot);
+    try {
+      // Reachability is deliberately absent: it has not been computed yet,
+      // and an early extension must treat every source as live.
+      final context = PluginContextBuilder()
+        .setProjectRoot(projectRoot)
+        .setPackageName(packageName)
+        .setMode(forTests ? PluginMode.test : PluginMode.build)
+        .setArguments(args)
+        .setLogger(LogFactory.getLog('build'))
+        .setFiles(files)
+        .setComponents(components)
+        .setAnalyzer(analyzerService)
+        .setPackages(DefaultPackageGraphService.fromDiscoveredFiles(files))
+        .setArtifacts(FileArtifactSink(projectRoot))
+        .setDiagnostics(CollectingDiagnosticSink())
+        .build();
+
+      final logListener = attachExtensionLogging(context.readLogger(), args);
+      final ran = await runPluginPhases(
+        extensions: extensions,
+        phases: earlyPluginPhases,
+        context: context,
+        onRunStart: (extension, phase) {
+          logListener?.activeExtensionId = extension.obtainId();
+          print('  Running extension ${extension.obtainId()} (${phase.name}) ...');
+        },
+        onRunEnd: (run) => logListener?.activeExtensionId = null,
+      );
+
+      if (ran) {
+        print('  Early extensions wrote sources; re-indexing ...');
+        final index = await reindexProject(
+          projectRoot: projectRoot,
+          packageName: packageName,
+          discovery: discovery,
+        );
+        files = index.files;
+        components = index.components;
+      }
+    } finally {
+      await analyzerService.dispose();
+    }
+  }
+
+  // 2.7 Run extensions declared by the project itself. They are compiled into
+  // a generated entrypoint so project code can be loaded without mirrors.
+  // This belongs to the early slot: project extensions usually generate
+  // sources that the reachability walk and AOT registrar must see.
+  final projectExtensions = const ProjectExtensionDiscoverer().discover(components: components);
+  final entrypoint = await const ProjectExtensionEntrypointWriter().write(
+    projectRoot: projectRoot,
+    extensions: projectExtensions,
+  );
+
+  if (entrypoint != null) {
+    final generatedBefore = _generatedFileSnapshot(projectRoot);
+
+    // Hand the declaration model to the subprocess so it does not repeat the
+    // discovery and analysis the parent already did.
+    final snapshot = await ProjectExtensionSnapshot.write(
+      projectRoot: projectRoot,
+      files: files,
+      components: components,
+    );
+
+    var exitCode = -1;
+    try {
+      final process = await Process.start(
+        Platform.resolvedExecutable,
+        ['run', entrypoint.path, ...args, snapshot.argument],
+        workingDirectory: projectRoot.path,
+      );
+      // Stream instead of buffering, so extension output is visible while it
+      // runs rather than all at once when the process exits.
+      final stdoutDone = stdout.addStream(process.stdout);
+      final stderrDone = stderr.addStream(process.stderr);
+      exitCode = await process.exitCode;
+      await Future.wait([stdoutDone, stderrDone]);
+    } finally {
+      await snapshot.delete();
+    }
+
+    if (exitCode != 0) {
+      throw PluginException('Project build extensions failed with exit code $exitCode');
+    }
+
+    // The subprocess runs in its own isolate and may have written sources.
+    // Re-index only when the generated tree actually changed, so no-op
+    // extensions do not pay for a second discovery and analysis pass.
+    final generatedAfter = _generatedFileSnapshot(projectRoot);
+    if (!_sameGeneratedFiles(generatedBefore, generatedAfter)) {
+      print('  Project extensions wrote sources; re-indexing ...');
+      final index = await reindexProject(
+        projectRoot: projectRoot,
+        packageName: packageName,
+        discovery: discovery,
+      );
+      files = index.files;
+      components = index.components;
+    }
   }
 
   final reachability = treeShaking
@@ -201,66 +539,36 @@ Future<int> runBuild(List<String> args, {Directory? root}) async {
     forTests: forTests,
   );
 
-  // 6. Run pluggable build extensions (opt-in through --extension=<id>).
-  if (extensionIds.isNotEmpty) {
-    final extensions = BuildExtensionCatalog.create(extensionIds);
+  // 6. Run extensions that consume the final build state (opt-in through
+  // --extension=<id>). Reachability is available from the pruning phase on.
+  if (extensions.isNotEmpty) {
     final analyzerService = SharedAnalyzerService(projectRoot);
 
     try {
-      final contextBuilder = BuildContextBuilder()
-          .setProjectRoot(projectRoot)
-          .setPackageName(packageName)
-          .setMode(forTests ? BuildMode.test : BuildMode.build)
-          .setArguments(args)
-          .setLogger(LogFactory.getLog('build'))
-          .setFiles(files)
-          .setComponents(filteredComponents)
-          .setAnalyzer(analyzerService)
-          .setPackages(DefaultPackageGraphService.fromDiscoveredFiles(files))
-          .setArtifacts(FileArtifactSink(projectRoot))
-          .setDiagnostics(CollectingDiagnosticSink());
+      final contextBuilder = PluginContextBuilder()
+        .setProjectRoot(projectRoot)
+        .setPackageName(packageName)
+        .setMode(forTests ? PluginMode.test : PluginMode.build)
+        .setArguments(args)
+        .setLogger(LogFactory.getLog('build'))
+        .setFiles(files)
+        .setComponents(filteredComponents)
+        .setAnalyzer(analyzerService)
+        .setPackages(DefaultPackageGraphService.fromDiscoveredFiles(files))
+        .setArtifacts(FileArtifactSink(projectRoot))
+        .setDiagnostics(CollectingDiagnosticSink());
 
       if (reachability != null) {
         contextBuilder.setReachability(reachability);
       }
 
-      final host = DefaultBuildExtensionHost(
-        DefaultBuildExtensionRegistry(extensions),
-        const DefaultBuildExtensionOrderResolver(),
+      await runPluginPhases(
+        extensions: extensions,
+        phases: latePluginPhases,
+        context: contextBuilder.build(),
       );
-      final outcome = await host.run(contextBuilder.build());
-
-      for (final diagnostic in outcome.diagnostics) {
-        print('  ${diagnostic.format()}');
-      }
     } finally {
       await analyzerService.dispose();
-    }
-  }
-
-  // 7. Run extensions declared by the project itself. They are compiled into
-  //    a generated entrypoint so project code can be loaded without mirrors.
-  final projectExtensions = const ProjectExtensionDiscoverer().discover(
-    components: components,
-  );
-  final entrypoint = await const ProjectExtensionEntrypointWriter().write(
-    projectRoot: projectRoot,
-    extensions: projectExtensions,
-  );
-
-  if (entrypoint != null) {
-    final result = await Process.run(
-      Platform.resolvedExecutable,
-      ['run', entrypoint.path, ...args],
-      workingDirectory: projectRoot.path,
-    );
-    stdout.write(result.stdout);
-    stderr.write(result.stderr);
-
-    if (result.exitCode != 0) {
-      throw BuildExtensionException(
-        'Project build extensions failed with exit code ${result.exitCode}',
-      );
     }
   }
 
@@ -323,6 +631,31 @@ bool _isReachableComponent(dynamic component, ReachabilityResult reachability, D
       }
     }
     return false;
+  }
+  return true;
+}
+
+/// Snapshot of generated files under `lib/_jetleaf`, keyed by path with mtimes.
+Map<String, int> _generatedFileSnapshot(Directory projectRoot) {
+  final directory = Directory(
+    p.join(projectRoot.path, 'lib', Constant.JETLEAF_GENERATED_DIR_NAME),
+  );
+  if (!directory.existsSync()) return const {};
+
+  final snapshot = <String, int>{};
+  for (final entity in directory.listSync(recursive: true)) {
+    if (entity is File) {
+      snapshot[entity.path] = entity.statSync().modified.millisecondsSinceEpoch;
+    }
+  }
+  return snapshot;
+}
+
+/// Whether two generated-file snapshots are identical.
+bool _sameGeneratedFiles(Map<String, int> before, Map<String, int> after) {
+  if (before.length != after.length) return false;
+  for (final entry in before.entries) {
+    if (after[entry.key] != entry.value) return false;
   }
   return true;
 }

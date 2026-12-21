@@ -122,6 +122,44 @@ void main() {
       });
     });
 
+    test('containing expands the binder wildcards', () {
+      final criteria = QueryCriteria.select(
+        metadata: users,
+        predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.containing)),
+        values: ['%ada%'],
+      );
+
+      expect(dialect.buildFilterDocument(criteria), {
+        'email_address': {'\$regex': '.*ada.*'},
+      });
+    });
+
+    test('relationship paths resolve through join columns', () {
+      final accounts = EntityMetadataRegistry.instance.get<TestAccount>();
+      final criteria = QueryCriteria.select(
+        metadata: accounts,
+        predicate: PartCriterion(Part(property: 'profile.bio', operator_: PartOperator.equals)),
+        values: ['engineer'],
+      );
+
+      expect(dialect.buildFilterDocument(criteria), {
+        'profile_id.bio': 'engineer',
+      });
+    });
+
+    test('explicit join columns are used verbatim in paths', () {
+      final orders = EntityMetadataRegistry.instance.get<TestOrder>();
+      final criteria = QueryCriteria.select(
+        metadata: orders,
+        predicate: PartCriterion(Part(property: 'owner.email', operator_: PartOperator.equals)),
+        values: ['ada@example.com'],
+      );
+
+      expect(dialect.buildFilterDocument(criteria), {
+        'owner_id.email_address': 'ada@example.com',
+      });
+    });
+
     test('isNull and isNotNull render null comparisons', () {
       final criteria = QueryCriteria.select(
         metadata: users,
@@ -182,7 +220,37 @@ void main() {
 
       expect(ddl, contains('createIndex'));
       expect(ddl, contains('idx_users_email'));
-      expect(ddl, contains('unique: true'));
+      expect(ddl, contains('"unique": true'));
+      expect(ddl, contains('"email_address": 1'));
+    });
+
+    test('createIndex understands text, geo and compound definitions', () {
+      final text = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(
+          name: 'idx_users_email_text',
+          columnList: 'email_address text',
+          options: {'weight': 5},
+        ),
+      );
+      expect(text, contains('"email_address": "text"'));
+      expect(text, contains('"weights"'));
+
+      final geo = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(name: 'idx_users_geo', columnList: 'email_address 2dsphere'),
+      );
+      expect(geo, contains('"email_address": "2dsphere"'));
+
+      final compound = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(
+          name: 'idx_users_compound',
+          columnList: "{'email_address': 1, 'user_age': -1}",
+        ),
+      );
+      expect(compound, contains('"email_address": 1'));
+      expect(compound, contains('"user_age": -1'));
     });
   });
 }

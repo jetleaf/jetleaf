@@ -7,7 +7,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 import 'package:meta/meta.dart';
 
-import 'application_shutdown_handler.dart';
+import './application_shutdown_handler.dart';
 
 /// {@template application_shutdown_handler_hook}
 /// The `ApplicationShutdownHandlerHook` is responsible for managing the **graceful

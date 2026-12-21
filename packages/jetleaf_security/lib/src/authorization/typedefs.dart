@@ -1,7 +1,7 @@
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../core/typedefs.dart';
-import 'expression_parser.dart';
+import './expression_parser.dart';
 
 /// {@template request_predicate}
 /// Tests whether a request matches a configured rule or matcher.

@@ -12,9 +12,9 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'route.dart';
-import 'router.dart';
-import 'router_interface.dart';
+import './route.dart';
+import './router.dart';
+import './router_interface.dart';
 
 /// {@template jetleaf_route_dsl}
 /// Jetleaf's **Routing DSL** provides a concise, functional way to

@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'base/application_context.dart';
-import 'event/application_event.dart';
+import './base/application_context.dart';
+import './event/application_event.dart';
 
 /// {@template hot_reload_delta}
 /// Describes the incremental changes detected between two application scans

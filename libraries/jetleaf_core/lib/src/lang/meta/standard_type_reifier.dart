@@ -12,7 +12,7 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'type_reifier.dart';
+import './type_reifier.dart';
 
 /// {@template jetleaf_standard_type_reifier}
 /// Default generic implementation of [TypeReifier] bound to a compile-time

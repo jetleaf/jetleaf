@@ -1,4 +1,4 @@
-import 'rate_limit_event.dart';
+import './rate_limit_event.dart';
 
 /// {@template rate_limit_denied_event}
 /// Event published when a request is **denied** due to exceeding the configured rate limit.

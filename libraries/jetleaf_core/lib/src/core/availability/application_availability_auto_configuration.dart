@@ -2,9 +2,9 @@ import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'application_availability.dart';
-import 'availability_event.dart';
-import 'availability_state.dart';
+import './application_availability.dart';
+import './availability_event.dart';
+import './availability_state.dart';
 
 /// {@template application_availability_auto_configuration}
 /// Provides the default auto-configuration for managing and tracking

@@ -11,7 +11,7 @@ import '../operation/cache_evict_operation.dart';
 import '../operation/cache_put_operation.dart';
 import '../operation/cacheable_operation.dart';
 import '../resolver/cache_resolver.dart';
-import 'default_cache_operation_context.dart';
+import './default_cache_operation_context.dart';
 
 /// {@template jetleaf_cache_annotation_method_interceptor}
 /// A composite [ConditionalMethodInterceptor] that transparently applies

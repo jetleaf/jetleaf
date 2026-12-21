@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../annotations.dart';
-import 'method_performance_tracker.dart';
+import './method_performance_tracker.dart';
 
 /// Tracks the performance of Jetleaf pod instances during their lifecycle.
 ///

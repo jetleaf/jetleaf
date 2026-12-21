@@ -27,7 +27,8 @@ import '../../query/query_criteria.dart';
 import '../base/database_dialect.dart';
 import '../base/document_dialect.dart';
 import '../document/abstract_document_dialect.dart';
-import 'mongo_type_mapper.dart';
+import './mongo_index_specification.dart';
+import './mongo_type_mapper.dart';
 
 /// {@template jetleaf_mongo_dialect}
 /// MongoDB implementation of [DocumentDialect] translating `QueryCriteria`
@@ -311,7 +312,7 @@ final class MongoDialect extends AbstractDocumentDialect {
   /// | `notLike` | `$not` around that regex |
   /// | `startingWith` | `$regex`, anchored at the start |
   /// | `endingWith` | `$regex`, anchored at the end |
-  /// | `containing` | unanchored `$regex`, literal (no `%`/`_` expansion) |
+  /// | `containing` | unanchored `$regex`, expanding the binder's `%` wrappers to `.*` |
   /// | `notContaining` | `$not` around that regex |
   /// | `greaterThan`, `after` | `$gt` |
   /// | `greaterThanEqual` | `$gte` |
@@ -422,7 +423,6 @@ final class MongoDialect extends AbstractDocumentDialect {
               ctx.take(),
               anchorPrefix: false,
               anchorSuffix: false,
-              literal: true,
             ),
             if (ignoreCase) '\$options': 'i',
           },
@@ -435,7 +435,6 @@ final class MongoDialect extends AbstractDocumentDialect {
                 ctx.take(),
                 anchorPrefix: false,
                 anchorSuffix: false,
-                literal: true,
               ),
               if (ignoreCase) '\$options': 'i',
             },
@@ -493,6 +492,11 @@ final class MongoDialect extends AbstractDocumentDialect {
         return {
           field: {'\$ne': null},
         };
+      default:
+        throw QueryDerivationException(
+          'MongoDialect cannot render operator ${operator.name}; '
+          'use an explicit filter or a custom DocumentDialect',
+        );
     }
   }
 
@@ -504,17 +508,15 @@ final class MongoDialect extends AbstractDocumentDialect {
   ///   `toString()`, and `null` becomes the empty string.
   /// - [anchorPrefix]: whether to prepend `^`.
   /// - [anchorSuffix]: whether to append `$`.
-  /// - [literal]: when `true`, the text is escaped but `%` and `_` keep their
-  ///   literal meaning. When `false` (the default), they are expanded to the
-  ///   SQL-style wildcards `.*` and `.`.
   ///
   /// ### Returns
   /// The pattern text with `^` and/or `$` applied only as requested.
   ///
   /// ### Notes
   /// - Regex metacharacters are escaped with [_escapeRegex] before wildcard
-  ///   expansion, so a `%` typed by the caller becomes a wildcard in the
-  ///   non-literal modes.
+  ///   expansion, so a `%` produced by the parameter binder (for
+  ///   `StartingWith`, `EndingWith` and `Containing`) becomes `.*` and `_`
+  ///   becomes `.`, matching SQL `LIKE` semantics.
   /// - The result is a regex source, not a compiled [RegExp] and not a
   ///   complete `$regex` document; [_renderPart] wraps it and adds `$options`
   ///   when needed.
@@ -527,16 +529,9 @@ final class MongoDialect extends AbstractDocumentDialect {
     Object? raw, {
     required bool anchorPrefix,
     required bool anchorSuffix,
-    bool literal = false,
   }) {
     final source = raw?.toString() ?? '';
-    String pattern;
-
-    if (literal) {
-      pattern = _escapeRegex(source);
-    } else {
-      pattern = _escapeRegex(source).replaceAll('%', '.*').replaceAll('_', '.');
-    }
+    final pattern = _escapeRegex(source).replaceAll('%', '.*').replaceAll('_', '.');
 
     final prefix = anchorPrefix ? '^' : '';
     final suffix = anchorSuffix ? '\$' : '';
@@ -599,9 +594,9 @@ final class MongoDialect extends AbstractDocumentDialect {
   ///   (`No column "x" on <Entity> for path "y"`).
   ///
   /// ### Notes
-  /// The join-column recursion is resolved against the owning entity's
-  /// metadata, while the continuation uses the target entity's metadata
-  /// obtained from [DefaultEntityMetadataRegistry].
+  /// A relationship segment contributes its declared join column or the
+  /// synthesized default, then navigation continues against the target
+  /// entity's metadata obtained from [DefaultEntityMetadataRegistry].
   ///
   /// ### See Also
   /// - [_defaultJoinColumn]
@@ -623,12 +618,7 @@ final class MongoDialect extends AbstractDocumentDialect {
           throw QueryDerivationException('Segment "$segment" of path "$propertyPath" is not a relationship — cannot navigate deeper');
         }
 
-        keys.add(
-          _columnKey(
-            relationship.getJoinColumn() ?? _defaultJoinColumn(relationship, segment),
-            current,
-          ),
-        );
+        keys.add(relationship.getJoinColumn() ?? _defaultJoinColumn(relationship, segment));
         current = DefaultEntityMetadataRegistry.instance.getForType(relationship.getTargetEntity());
         continue;
       }
@@ -670,7 +660,8 @@ final class MongoDialect extends AbstractDocumentDialect {
   /// {@endtemplate}
   String _defaultJoinColumn(RelationshipMetadata relationship, String property) {
     final targetMeta = DefaultEntityMetadataRegistry.instance.getForType(relationship.getTargetEntity());
-    return '${SnakeCaseNamingStrategy.toSnakeCase(property)}_${targetMeta.getIdColumn()?.getName() ?? 'id'}';
+    final targetId = (targetMeta.getIdColumn()?.getName() ?? 'id').replaceFirst(RegExp(r'^_+'), '');
+    return '${SnakeCaseNamingStrategy.toSnakeCase(property)}_$targetId';
   }
 
   @override
@@ -750,18 +741,32 @@ final class MongoDialect extends AbstractDocumentDialect {
 
   @override
   String buildCreateIndexQuery(EntityMetadata<dynamic> metadata, EntityIndex index) {
-    final keys = index
-      .getColumnList()
-      .split(',')
-      .map((entry) {
-        final trimmed = entry.trim();
-        final parts = trimmed.split(RegExp(r'\s+'));
-        final direction = parts.length > 1 && parts[1].toLowerCase() == 'desc' ? -1 : 1;
-        return '"${parts.first}": $direction';
-      })
-      .join(', ');
+    final raw = index.getColumnList().trim();
+    final keys = raw.contains(':')
+        ? MongoIndexSpecification.parseCompoundDef(raw)
+        : <String, Object?>{
+            for (final entry in raw.split(','))
+              if (entry.trim().isNotEmpty)
+                entry.trim().split(RegExp(r'\s+')).first: switch (entry.trim().split(RegExp(r'\s+')).skip(1).firstOrNull?.toLowerCase()) {
+                  'desc' => -1,
+                  'text' => 'text',
+                  '2dsphere' => '2dsphere',
+                  _ => 1,
+                },
+          };
 
-    return 'db.${metadata.getTableName()}.createIndex({ $keys }, { name: "${index.getName()}", unique: ${index.isUnique()} })';
+    final options = <String, Object?>{
+      'name': index.getName(),
+      if (index.isUnique()) 'unique': true,
+      for (final entry in index.getOptions().entries)
+        if (entry.key != 'weight') entry.key: entry.value,
+      if (index.getOptions()['weight'] case final weight?)
+        'weights': {for (final field in keys.keys) field: weight},
+    };
+
+    return 'db.${metadata.getTableName()}.createIndex('
+        '${AbstractDocumentDialect.formatDebugDocument(keys)}, '
+        '${AbstractDocumentDialect.formatDebugDocument(options)})';
   }
 
   @override

@@ -1,5 +1,5 @@
 import '../exceptions.dart';
-import 'locale.dart';
+import './locale.dart';
 
 part '_language_range.dart';
 

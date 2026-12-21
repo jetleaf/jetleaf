@@ -1,4 +1,4 @@
-import 'latest.dart';
+import './latest.dart';
 
 /// {@template package}
 /// Represents a Dart/Jetleaf package with its latest release and all available versions.

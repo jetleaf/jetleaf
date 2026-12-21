@@ -23,8 +23,8 @@ import '../method_argument_resolver/method_argument_resolver.dart';
 import '../return_value_handler/return_value_handler.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'exception_adviser.dart';
-import 'method_exception_adviser.dart';
+import './exception_adviser.dart';
+import './method_exception_adviser.dart';
 
 /// {@template jetleaf_exception_advice_manager}
 /// Central coordinator for resolving exception–advice mappings across all

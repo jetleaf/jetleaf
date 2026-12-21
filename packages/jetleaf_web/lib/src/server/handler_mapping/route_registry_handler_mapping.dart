@@ -21,8 +21,8 @@ import '../../path/path_pattern.dart';
 import '../../utils/web_utils.dart';
 import '../handler_method.dart';
 import '../server_http_request.dart';
-import 'abstract_route_dsl_handler_mapping.dart';
-import 'handler_mapping.dart';
+import './abstract_route_dsl_handler_mapping.dart';
+import './handler_mapping.dart';
 
 /// {@template route_registry_handler_mapping}
 /// The central [HandlerMapping] implementation that manages and resolves

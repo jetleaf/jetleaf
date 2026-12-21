@@ -1,7 +1,7 @@
-import 'collector.dart';
+import './collector.dart';
 import '../statistics/int_summary_statistics.dart';
 import '../statistics/double_summary_statistics.dart';
-import 'internals.dart';
+import './internals.dart';
 
 /// {@template collectors}
 /// Implementations of [Collector] that implement various useful reduction

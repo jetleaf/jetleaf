@@ -18,9 +18,9 @@ import '../base/object_mapper.dart';
 import '../serialization/object_deserializer.dart';
 import '../serialization/object_serialization_adapter.dart';
 import '../serialization/object_serializer.dart';
-import 'generator/json_generator.dart';
-import 'parser/json_parser.dart';
-import 'node/json_node.dart';
+import './generator/json_generator.dart';
+import './parser/json_parser.dart';
+import './node/json_node.dart';
 
 /// {@template object_mapper}
 /// Provides a unified abstraction for **object serialization and deserialization**

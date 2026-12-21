@@ -25,7 +25,7 @@ import '../generic_source.dart';
 import '../method/method.dart';
 import '../protection_domain/protection_domain.dart';
 import '../record/record_field.dart';
-import 'class_type.dart';
+import './class_type.dart';
 
 part '_class.dart';
 

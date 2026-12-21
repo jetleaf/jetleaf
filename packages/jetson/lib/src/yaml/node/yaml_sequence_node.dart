@@ -14,8 +14,8 @@
 
 // ignore_for_file: prefer_final_fields
 
-import 'yaml_node.dart';
-import 'yaml_node_type.dart';
+import './yaml_node.dart';
+import './yaml_node_type.dart';
 
 /// Implementation of [YamlNode] representing a YAML sequence (array).
 final class YamlSequenceNode implements YamlNode<List<dynamic>> {

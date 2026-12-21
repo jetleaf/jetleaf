@@ -1,11 +1,11 @@
-import 'typedefs.dart';
+import './typedefs.dart';
 import '../core/exceptions.dart';
 import '../core/security_context_holder.dart';
 import '../annotation/security_annotations.dart';
-import 'authorization_manager.dart';
-import 'expression/security_expression_handler.dart';
-import 'method/method_authorization.dart';
-import 'role_hierarchy.dart';
+import './authorization_manager.dart';
+import './expression/security_expression_handler.dart';
+import './method/method_authorization.dart';
+import './role_hierarchy.dart';
 
 /// {@template method_security_interceptor}
 /// A compatibility facade that runs method authorization checks around a

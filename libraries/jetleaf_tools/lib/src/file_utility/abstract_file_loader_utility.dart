@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:jetleaf_core/lang.dart' show Constant;
 import 'package:path/path.dart' as p;
 
-import 'abstract_file_locator_utility.dart';
+import './abstract_file_locator_utility.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template abstract_file_loader_utility}

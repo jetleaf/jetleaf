@@ -13,8 +13,8 @@ import '../instantiation/simple_executable_strategy.dart';
 import '../lifecycle/disposable_lifecycle_manager.dart';
 import '../lifecycle/init_methods_manager.dart';
 import '../instantiation/executable_strategy.dart';
-import 'abstract_pod_factory.dart';
-import 'pod_factory.dart';
+import './abstract_pod_factory.dart';
+import './pod_factory.dart';
 
 /// {@template abstractAutowirePodFactory}
 /// Abstract base class for pod factories that support autowiring capabilities.

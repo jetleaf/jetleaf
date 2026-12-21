@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'application_event.dart';
+import './application_event.dart';
 
 // ================================== APPLICATION EVENT LISTENER =====================================
 

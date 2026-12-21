@@ -22,7 +22,7 @@ import 'package:meta/meta.dart';
 import '../exception/exceptions.dart';
 import '../server/multipart/part.dart';
 import '../utils/encoding.dart';
-import 'io_part.dart';
+import './io_part.dart';
 
 /// Abstract base class for parsing multipart HTTP requests and handling file uploads.
 ///
