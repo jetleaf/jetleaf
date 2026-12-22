@@ -16,6 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../annotation/inheritance.dart';
 import '../annotation/lifecycle.dart';
+import '../exception/mapping_exception.dart';
 import '../paging/page.dart';
 import '../paging/pageable.dart';
 import '../paging/simple_page.dart';
@@ -619,6 +620,23 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   final InheritanceType? _inheritanceStrategy;
 
+  /// {@template jetleaf_entity_metadata_discriminator_column_field}
+  /// Physical column storing the concrete entity type in a single-table
+  /// hierarchy, or `null` when the entity does not participate in one.
+  /// {@endtemplate}
+  final String? _discriminatorColumn;
+
+  /// {@template jetleaf_entity_metadata_discriminator_value_field}
+  /// Value stored for this entity's concrete type, or `null`.
+  /// {@endtemplate}
+  final String? _discriminatorValue;
+
+  /// {@template jetleaf_entity_metadata_root_entity_type_field}
+  /// Root entity type of the inheritance hierarchy, or `null` when this is the
+  /// root or inheritance is not applied.
+  /// {@endtemplate}
+  final Type? _rootEntityType;
+
   /// {@template jetleaf_entity_metadata_mapped_superclasses_field}
   /// Simple names of `@MappedSuperclass` types contributing fields, most
   /// derived first.
@@ -710,6 +728,9 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     required Map<String, Field> fields,
     String? embeddedIdProperty,
     InheritanceType? inheritanceStrategy,
+    String? discriminatorColumn,
+    String? discriminatorValue,
+    Type? rootEntityType,
     List<String> mappedSuperclasses = const [],
     Map<String, String> namedQueries = const {},
     ColumnMetadata? softDeleteColumn,
@@ -730,6 +751,9 @@ final class EntityMetadata<T> with EqualsAndHashCode {
         _fields = Map.unmodifiable(fields),
         _embeddedIdProperty = embeddedIdProperty,
         _inheritanceStrategy = inheritanceStrategy,
+        _discriminatorColumn = discriminatorColumn,
+        _discriminatorValue = discriminatorValue,
+        _rootEntityType = rootEntityType,
         _mappedSuperclasses = List.unmodifiable(mappedSuperclasses),
         _namedQueries = Map.unmodifiable(namedQueries),
         _softDeleteColumn = softDeleteColumn,
@@ -959,6 +983,22 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// Returns the `@Inheritance` strategy recorded for the entity, or `null`.
   /// {@endtemplate}
   InheritanceType? getInheritanceStrategy() => _inheritanceStrategy;
+
+  /// {@template jetleaf_entity_metadata_get_discriminator_column}
+  /// Returns the discriminator column name, or `null`.
+  /// {@endtemplate}
+  String? getDiscriminatorColumn() => _discriminatorColumn;
+
+  /// {@template jetleaf_entity_metadata_get_discriminator_value}
+  /// Returns the discriminator value for this entity, or `null`.
+  /// {@endtemplate}
+  String? getDiscriminatorValue() => _discriminatorValue;
+
+  /// {@template jetleaf_entity_metadata_get_root_entity_type}
+  /// Returns the hierarchy root type, or `null` when this is the root or the
+  /// entity has no inheritance.
+  /// {@endtemplate}
+  Type? getRootEntityType() => _rootEntityType;
 
   /// {@template jetleaf_entity_metadata_get_mapped_superclasses}
   /// Returns the simple names of `@MappedSuperclass` types that contributed
@@ -1389,8 +1429,16 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// ### Returns
   /// A [SimpleSlice] of [T].
   /// {@endtemplate}
-  Slice<T> createSlice(List<Object?> content, Pageable pageable, {required bool hasNext}) =>
-      SimpleSlice<T>(content.cast<T>().toList(growable: false), pageable, hasNext: hasNext);
+  Slice<T> createSlice(List<Object?> content, Pageable pageable, {required bool hasNext}) {
+    try {
+      return SimpleSlice<T>(content.cast<T>().toList(growable: false), pageable, hasNext: hasNext);
+    } on TypeError catch (error) {
+      throw EntityMappingException(
+        'Cannot build a Slice<$T> from ${content.length} element(s): $error',
+        entityType: T,
+      );
+    }
+  }
 
   /// {@template jetleaf_entity_metadata_create_page}
   /// Builds a [Page] whose element type is this metadata's entity type.
@@ -1406,8 +1454,16 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// ### Returns
   /// A [SimplePage] of [T].
   /// {@endtemplate}
-  Page<T> createPage(List<Object?> content, Pageable pageable, int total) =>
-      SimplePage<T>(content.cast<T>().toList(growable: false), pageable, total);
+  Page<T> createPage(List<Object?> content, Pageable pageable, int total) {
+    try {
+      return SimplePage<T>(content.cast<T>().toList(growable: false), pageable, total);
+    } on TypeError catch (error) {
+      throw EntityMappingException(
+        'Cannot build a Page<$T> from ${content.length} element(s): $error',
+        entityType: T,
+      );
+    }
+  }
 
   T newInstance() => _entityClass.newInstance();
 
@@ -1524,6 +1580,9 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     _indexes,
     _embeddedIdProperty,
     _inheritanceStrategy,
+    _discriminatorColumn,
+    _discriminatorValue,
+    _rootEntityType,
     _mappedSuperclasses,
     _namedQueries,
     _softDeleteColumn,

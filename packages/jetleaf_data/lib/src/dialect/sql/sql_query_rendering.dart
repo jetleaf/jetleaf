@@ -12,8 +12,14 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+import 'dart:convert';
+
 import 'package:jetleaf_core/lang.dart';
+
+import '../../annotation/inheritance.dart';
+import '../../geo/geometry.dart';
 import '../../mapping/entity_metadata.dart';
+import '../../mapping/column_metadata.dart';
 import '../../paging/sort.dart';
 import '../../query/lock_mode.dart';
 import '../../query/part.dart';
@@ -66,9 +72,10 @@ mixin SqlQueryRendering on SqlDialect {
         JoinPlan.build(metadata, criteria, getMetadataRegistry()),
         null,
       );
+      final discriminatorWhere = _withDiscriminator(where, metadata, ctx);
       final buffer = StringBuffer('DELETE FROM ${getQualifiedTable(metadata)}');
-      if (where != null) {
-        buffer.write(' WHERE $where');
+      if (discriminatorWhere != null) {
+        buffer.write(' WHERE $discriminatorWhere');
       }
       return RenderedQuery(
         sql: buffer.toString(),
@@ -77,13 +84,17 @@ mixin SqlQueryRendering on SqlDialect {
     }
 
     final joinPlan = JoinPlan.build(metadata, criteria, getMetadataRegistry());
-    final needsAlias = joinPlan.hasJoins ||
+    final unionSource = _hierarchyUnionSource(metadata);
+    final needsAlias = unionSource != null ||
+      joinPlan.hasJoins ||
       _hasNestedPath(criteria.getPredicate()) ||
       criteria.getSort().toList().any((order) => order.property.contains('.'));
     final alias = needsAlias ? 'e' : null;
-    final from = alias == null
-      ? getQualifiedTable(metadata)
-      : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
+    final from = unionSource != null
+      ? '$unionSource AS ${escapeIdentifier('e')}'
+      : alias == null
+        ? getQualifiedTable(metadata)
+        : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
 
     final joins = joinPlan.render(this);
     final projection = _renderProjection(criteria, metadata, alias, joinPlan);
@@ -94,6 +105,7 @@ mixin SqlQueryRendering on SqlDialect {
       joinPlan,
       alias,
     );
+    final discriminatorWhere = _withDiscriminator(where, metadata, ctx);
     final orderBy = _renderSort(criteria.getSort(), metadata, joinPlan, alias);
     final limit = _limitOf(criteria);
     final pagination = _renderLimitOffset(limit, criteria.getOffset());
@@ -102,8 +114,8 @@ mixin SqlQueryRendering on SqlDialect {
     if (joins.isNotEmpty) {
       buffer.write(' $joins');
     }
-    if (where != null) {
-      buffer.write(' WHERE $where');
+    if (discriminatorWhere != null) {
+      buffer.write(' WHERE $discriminatorWhere');
     }
     if (orderBy.isNotEmpty) {
       buffer.write(' ORDER BY $orderBy');
@@ -138,6 +150,37 @@ mixin SqlQueryRendering on SqlDialect {
   String _renderLock(LockModeType? mode) {
     if (mode == null || mode.isOptimistic()) return '';
     return mode.isExclusive() ? ' FOR UPDATE' : ' FOR SHARE';
+  }
+
+  /// {@template jetleaf_sql_query_rendering_with_discriminator}
+  /// Appends the single-table discriminator predicate for a subclass query.
+  ///
+  /// The hierarchy root is not filtered: it must see every concrete type. A
+  /// subclass is filtered to its own discriminator value, bound after the
+  /// predicate's values so placeholder numbering stays consistent.
+  ///
+  /// ### Parameters
+  /// - [where]: the rendered predicate, or `null`.
+  /// - [metadata]: the queried entity.
+  /// - [ctx]: the render context.
+  ///
+  /// ### Returns
+  /// The predicate with the discriminator clause, or [where] unchanged.
+  /// {@endtemplate}
+  String? _withDiscriminator(
+    String? where,
+    EntityMetadata<dynamic> metadata,
+    SqlRenderContext ctx,
+  ) {
+    if (metadata.getRootEntityType() == null) return where;
+
+    final column = metadata.getDiscriminatorColumn();
+    final value = metadata.getDiscriminatorValue();
+    if (column == null || value == null) return where;
+
+    ctx.push(value);
+    final clause = '${escapeIdentifier(column)} = ${ctx.placeholder()}';
+    return where == null ? clause : '$where AND $clause';
   }
 
   /// {@template jetleaf_sql_query_rendering_has_nested_path}
@@ -255,13 +298,127 @@ mixin SqlQueryRendering on SqlDialect {
   /// The comma-separated projection, or an empty string when the entity has
   /// no select columns.
   /// {@endtemplate}
-  String _fullProjection(EntityMetadata<dynamic> metadata, String? alias) => metadata
-    .getSelectColumns()
+  String _fullProjection(EntityMetadata<dynamic> metadata, String? alias) => _hierarchyColumns(metadata)
     .map((column) => alias == null
       ? escapeIdentifier(column.getName())
       : '${escapeIdentifier(alias)}.${escapeIdentifier(column.getName())}',
     )
     .join(', ');
+
+  /// Returns the select columns of [metadata] plus those of every concrete
+  /// subclass when it participates in a single-table hierarchy.
+  ///
+  /// All classes share one table, so projecting the union lets the row mapper
+  /// hydrate the actual subtype chosen by the discriminator.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the queried entity.
+  ///
+  /// ### Returns
+  /// Distinct columns in root-first order.
+  List<ColumnMetadata> _hierarchyColumns(EntityMetadata<dynamic> metadata) {
+    final result = <ColumnMetadata>[];
+    final seen = <String>{};
+
+    void add(EntityMetadata<dynamic> source) {
+      for (final column in source.getColumns()) {
+        if (seen.add(column.getName().toLowerCase())) result.add(column);
+      }
+    }
+
+    add(metadata);
+    if (metadata.getDiscriminatorColumn() == null) return result;
+
+    final discriminator = metadata.getDiscriminatorColumn()!;
+    if (seen.add(discriminator.toLowerCase())) {
+      result.add(
+        ColumnMetadata(name: discriminator, property: discriminator, fieldType: String),
+      );
+    }
+
+    final rootType = metadata.getRootEntityType() ?? metadata.getEntityType();
+    try {
+      final root = Class.forType<dynamic>(rootType);
+      for (final cls in [root, ...root.getSubClasses()]) {
+        try {
+          add(getMetadataRegistry().getForType(cls.getType()));
+        } on Object {
+          // A subclass without runtime metadata contributes nothing.
+        }
+      }
+    } on Object {
+      // No hierarchy available; project what the metadata declares.
+    }
+
+    return result;
+  }
+
+  /// Builds a `UNION ALL` source for a joined or table-per-class hierarchy
+  /// root, or `null` when [metadata] is not such a root.
+  ///
+  /// Every concrete table is projected onto the same column list: columns it
+  /// owns are selected, missing ones become `NULL`, and the discriminator is
+  /// emitted as a literal so the row mapper can hydrate the actual subtype.
+  /// Each class table is complete in the current mapping, so the union is a
+  /// correct read model for both strategies.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the queried entity.
+  ///
+  /// ### Returns
+  /// A parenthesized union source, without an alias.
+  String? _hierarchyUnionSource(EntityMetadata<dynamic> metadata) {
+    final strategy = metadata.getInheritanceStrategy();
+    if (strategy == null ||
+        strategy == InheritanceType.singleTable ||
+        metadata.getRootEntityType() != null) {
+      return null;
+    }
+
+    final sources = <EntityMetadata<dynamic>>[];
+    try {
+      final root = Class.forType<dynamic>(metadata.getEntityType());
+      for (final cls in [root, ...root.getSubClasses()]) {
+        try {
+          sources.add(getMetadataRegistry().getForType(cls.getType()));
+        } on Object {
+          // An unmaterialized subclass cannot contribute a table.
+        }
+      }
+    } on Object {
+      return null;
+    }
+
+    if (sources.length < 2) return null;
+
+    final columns = _hierarchyColumns(metadata);
+    final discriminator = metadata.getDiscriminatorColumn()?.toLowerCase();
+
+    final selects = <String>[];
+    for (final source in sources) {
+      final available = {
+        for (final column in source.getColumns()) column.getName().toLowerCase(),
+      };
+      final discriminatorValue = source.getDiscriminatorValue();
+
+      final projections = <String>[];
+      for (final column in columns) {
+        final name = column.getName();
+        final lower = name.toLowerCase();
+        if (lower == discriminator && discriminatorValue != null) {
+          projections.add("'${discriminatorValue.replaceAll("'", "''")}' AS ${escapeIdentifier(name)}");
+        } else if (available.contains(lower)) {
+          projections.add(escapeIdentifier(name));
+        } else {
+          projections.add('NULL AS ${escapeIdentifier(name)}');
+        }
+      }
+
+      selects.add('SELECT ${projections.join(', ')} FROM ${getQualifiedTable(source)}');
+    }
+
+    return '(${selects.join(' UNION ALL ')})';
+  }
 
   /// {@template jetleaf_sql_query_rendering_render_where}
   /// Renders the `WHERE` predicate, or nothing when there is none.
@@ -376,13 +533,6 @@ mixin SqlQueryRendering on SqlDialect {
       );
     }
 
-    if (operator.isGeo()) {
-      throw QueryDerivationException(
-        'Operator ${operator.getKeyword()} on "${part.getProperty()}" is a geo predicate and is '
-        'not supported by the SQL renderer. Use the engine\'s spatial extension with an explicit @Query.',
-      );
-    }
-
     final reference = _columnReference(part.getProperty(), metadata, joinPlan, alias);
     final ignoreCase = part.isIgnoreCase();
 
@@ -454,16 +604,98 @@ mixin SqlQueryRendering on SqlDialect {
         }
         ctx.take();
         return '${ci(reference)} REGEXP ${ignoreCase ? 'LOWER(${ctx.placeholder()})' : ctx.placeholder()}';
+      case PartOperator.near:
+        return _renderNear(reference, ctx);
+      case PartOperator.within:
+        return _renderWithin(reference, ctx);
       case PartOperator.isEmpty:
       case PartOperator.isNotEmpty:
       case PartOperator.exists:
       case PartOperator.notExists:
-      case PartOperator.near:
-      case PartOperator.within:
         // Handled by the pre-checks above with operator-specific messages; the
         // cases keep the switch exhaustive over PartOperator.
         throw QueryDerivationException('Operator ${operator.getKeyword()} on "${part.getProperty()}" is not renderable as SQL');
     }
+  }
+
+  /// {@template jetleaf_sql_query_rendering_render_near}
+  /// Renders a `Near` predicate as a distance comparison.
+  ///
+  /// The single argument must be a [GeoCircle]. Its center coordinates and
+  /// radius are bound as three parameters in that order, then the dialect's
+  /// spatial distance form is emitted:
+  /// - PostgreSQL: `ST_DWithin(...::geography, ...::geography, meters)`;
+  /// - MySQL: `ST_Distance_Sphere(...) <= meters`;
+  /// - SQLite/SpatiaLite: `Distance(GeomFromGeoJSON(...), MakePoint(...)) <= meters`;
+  /// - others: a generic `ST_DWithin`.
+  ///
+  /// ### Parameters
+  /// - [reference]: the rendered column reference.
+  /// - [ctx]: the render context.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when the argument is not a [GeoCircle].
+  /// {@endtemplate}
+  String _renderNear(String reference, SqlRenderContext ctx) {
+    final value = ctx.takeRaw();
+    if (value is! GeoCircle) {
+      throw QueryDerivationException('Near requires a GeoCircle argument, got ${value.runtimeType}');
+    }
+
+    ctx.push(value.center.longitude);
+    final longitude = ctx.placeholder();
+    ctx.push(value.center.latitude);
+    final latitude = ctx.placeholder();
+    ctx.push(value.radiusMeters);
+    final radius = ctx.placeholder();
+
+    return switch (getName()) {
+      'postgresql' =>
+        'ST_DWithin($reference::geography, ST_SetSRID(ST_MakePoint($longitude, $latitude), 4326)::geography, $radius)',
+      'mysql' => 'ST_Distance_Sphere($reference, ST_SRID(ST_Point($longitude, $latitude), 4326)) <= $radius',
+      'sqlite' =>
+        'Distance(GeomFromGeoJSON($reference), MakePoint($longitude, $latitude, 4326)) <= $radius',
+      _ => 'ST_DWithin($reference, ST_SetSRID(ST_MakePoint($longitude, $latitude), 4326), $radius)',
+    };
+  }
+
+  /// {@template jetleaf_sql_query_rendering_render_within}
+  /// Renders a `Within` predicate.
+  ///
+  /// The single argument must be a [Geometry] or a [GeoBox]. Its GeoJSON is
+  /// encoded and bound as one parameter, then the dialect's containment form
+  /// is emitted:
+  /// - PostgreSQL/MySQL: `ST_Within(reference, ST_GeomFromGeoJSON(?))`;
+  /// - SQLite/SpatiaLite: `Within(GeomFromGeoJSON(reference), GeomFromGeoJSON(?))`;
+  /// - others: the generic `ST_Within` form.
+  ///
+  /// ### Parameters
+  /// - [reference]: the rendered column reference.
+  /// - [ctx]: the render context.
+  ///
+  /// ### Throws
+  /// [QueryDerivationException] when the argument is not a supported shape.
+  /// {@endtemplate}
+  String _renderWithin(String reference, SqlRenderContext ctx) {
+    final value = ctx.takeRaw();
+    final geometry = value is GeoBox
+        ? value.toGeoJson()
+        : value is Geometry
+            ? value.toGeoJson()
+            : null;
+    if (geometry == null) {
+      throw QueryDerivationException(
+        'Within requires a Geometry or GeoBox argument, got ${value.runtimeType}',
+      );
+    }
+
+    ctx.push(jsonEncode(geometry));
+    final placeholder = ctx.placeholder();
+
+    return switch (getName()) {
+      'sqlite' => 'Within(GeomFromGeoJSON($reference), GeomFromGeoJSON($placeholder))',
+      _ => 'ST_Within($reference, ST_GeomFromGeoJSON($placeholder))',
+    };
   }
 
   /// {@template jetleaf_sql_query_rendering_in_placeholders}

@@ -65,8 +65,8 @@ abstract class AppUserRepository extends BaseAppRepository<AppUser, String> {
   @Query('SELECT u FROM AppUser u WHERE u.email = :email')
   Future<List<AppUser>> findJqlByEmail(@Param('email') String email);
 
-  /// Native query path.
-  @Query('SELECT * FROM app_users WHERE email_address = :email', nativeQuery: true)
+  /// Native query path: a JSON document envelope.
+  @Query('{ "filter": { "email_address": :email } }', nativeQuery: true)
   Future<AppUser?> findNativeByEmail(@Param('email') String email);
 
   /// Modifying query path.
@@ -105,6 +105,9 @@ abstract class ConvertedRecordRepository extends JetleafRepository<ConvertedReco
 @Repository()
 abstract class NamedRecordRepository extends JetleafRepository<NamedRecord, String> {
   Future<List<NamedRecord>> findByLabel(String label);
+
+  /// Resolves `@NamedQuery(name: 'NamedRecord.byLabel')` by convention.
+  Future<List<NamedRecord>> byLabel(String label);
 }
 
 @Repository()

@@ -27,6 +27,7 @@ import '../annotation/id.dart';
 import '../annotation/index.dart';
 import '../annotation/relationships.dart';
 import '../annotation/mongo.dart';
+import '../annotation/spatial.dart';
 import '../annotation/value_generation.dart';
 import '../exception/mapping_exception.dart';
 import './column_metadata.dart';
@@ -179,7 +180,10 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
 
     // A single-table hierarchy shares the root's table: the subclass adds
     // columns but never owns a separate table.
-    final singleTableRoot = _singleTableRoot(entityClass);
+    final inheritanceRoot = _inheritanceRoot(entityClass);
+    final singleTableRoot = inheritanceRoot?.getDirectAnnotation<Inheritance>()?.strategy == InheritanceType.singleTable
+        ? inheritanceRoot
+        : null;
     final tableOwner = singleTableRoot != null && singleTableRoot != entityClass
         ? singleTableRoot
         : entityClass;
@@ -317,6 +321,19 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
           ),
     ];
 
+    String? discriminatorColumn;
+    String? discriminatorValue;
+    Type? rootEntityType;
+    if (inheritanceRoot != null) {
+      discriminatorColumn =
+          inheritanceRoot.getDirectAnnotation<DiscriminatorColumn>()?.name ?? 'dtype';
+      discriminatorValue =
+          entityClass.getDirectAnnotation<DiscriminatorValue>()?.value ?? simpleName;
+      if (inheritanceRoot != entityClass) {
+        rootEntityType = inheritanceRoot.getType();
+      }
+    }
+
     return EntityMetadata<T>(
       entityClass: entityClass,
       entityType: T,
@@ -331,6 +348,9 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
       fields: fields,
       embeddedIdProperty: embeddedIdProperty,
       inheritanceStrategy: _inheritanceStrategy(entityClass),
+      discriminatorColumn: discriminatorColumn,
+      discriminatorValue: discriminatorValue,
+      rootEntityType: rootEntityType,
       mappedSuperclasses: _mappedSuperclasses(entityClass),
       namedQueries: _namedQueries(entityClass),
       softDeleteColumn: softDeleteColumn,
@@ -462,6 +482,7 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
     final enumerated = field.getDirectAnnotation<Enumerated>();
     final temporal = field.getDirectAnnotation<Temporal>();
     final lob = field.getDirectAnnotation<Lob>();
+    final spatial = field.getDirectAnnotation<Spatial>();
 
     return ColumnMetadata(
       name: nameOverride ?? column?.name ?? dbField?.name ?? namingStrategy.fieldToColumnName(fieldName),
@@ -472,7 +493,7 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
       length: column?.length,
       precision: column?.precision,
       scale: column?.scale,
-      columnDefinition: column?.columnDefinition,
+      columnDefinition: column?.columnDefinition ?? spatial?.columnDefinition,
       insertable: column?.insertable ?? true,
       updatable: column?.updatable ?? true,
       isId: forceId || id != null,
@@ -491,6 +512,7 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
       temporalType: temporal?.value,
       isLob: lob != null,
       isEmbeddedId: isEmbeddedId,
+      isSpatial: spatial != null,
     );
   }
 
@@ -550,6 +572,17 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
         EntityIndex(
           name: '${table}_${column.getName()}_2dsphere',
           columnList: '${column.getName()} 2dsphere',
+        ),
+      );
+    }
+
+    final spatial = field.getDirectAnnotation<Spatial>();
+    if (spatial?.indexed ?? false) {
+      indexes.add(
+        EntityIndex(
+          name: '${table}_${column.getName()}_spatial',
+          columnList: column.getName(),
+          options: {'spatial': true},
         ),
       );
     }
@@ -853,17 +886,16 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
   }
 
   /// Returns the nearest ancestor (or [entityClass] itself) that declares
-  /// `@Inheritance(strategy: singleTable)` and is an `@Entity`.
+  /// `@Inheritance` and is an `@Entity`.
   ///
-  /// Subclasses of that root map onto the root's table. Returns `null` when no
-  /// single-table root is declared.
-  Class? _singleTableRoot<T>(Class<T> entityClass) {
+  /// Subclasses of that root share its hierarchy strategy. Returns `null` when
+  /// no inheritance root is declared.
+  Class? _inheritanceRoot<T>(Class<T> entityClass) {
     Class? root;
     Class? current = entityClass;
     while (current != null && current.getSimpleName() != 'Object') {
       final inheritance = current.getDirectAnnotation<Inheritance>();
-      if (inheritance?.strategy == InheritanceType.singleTable &&
-          current.hasDirectAnnotation<Entity>()) {
+      if (inheritance != null && current.hasDirectAnnotation<Entity>()) {
         root = current;
       }
       current = current.getSuperClass();

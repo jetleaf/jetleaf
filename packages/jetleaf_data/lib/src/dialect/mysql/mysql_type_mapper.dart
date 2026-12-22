@@ -88,6 +88,9 @@ final class MySqlTypeMapper extends SqlTypeMapper {
   String getJsonType() => 'JSON';
 
   @override
+  String getGeometryType() => 'GEOMETRY';
+
+  @override
   String getAutoIncrementColumnType() => 'BIGINT AUTO_INCREMENT';
 
   @override

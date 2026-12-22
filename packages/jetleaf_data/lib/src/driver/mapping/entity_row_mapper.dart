@@ -85,6 +85,11 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   /// {@endtemplate}
   final EntityMetadataRegistry _metadataRegistry;
 
+  /// Discriminator value to concrete metadata, resolved lazily from the
+  /// hierarchy root and cached for this mapper.
+  late final Map<String, EntityMetadata<dynamic>> _discriminatorTargets =
+      _buildDiscriminatorTargets();
+
   /// {@template jetleaf_entity_row_mapper_constructor}
   /// Creates a row mapper for the given metadata.
   ///
@@ -164,8 +169,9 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
       exact[entry.key.toLowerCase()] = entry.value;
     }
 
-    final entity = _metadata.newInstance();
-    for (final column in _metadata.getColumns()) {
+    final effectiveMetadata = _resolveDiscriminatedMetadata(exact, normalized);
+    final entity = effectiveMetadata.newInstance();
+    for (final column in effectiveMetadata.getColumns()) {
       final name = column.getName();
       final Object? raw;
       if (exact.containsKey(name.toLowerCase())) {
@@ -178,16 +184,68 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
         raw = normalized[normalizedName];
       }
 
-      _metadata.writeAttribute(
+      effectiveMetadata.writeAttribute(
         entity,
         column.getProperty(),
         _converters.fromColumnValue(column, raw),
       );
     }
 
-    _hydrateFetches(entity, normalized);
-    EntityLifecycle.invoke(_metadata, LifecycleEvent.postLoad, entity as Object);
-    return entity;
+    _hydrateFetches(entity as Object, effectiveMetadata, normalized);
+    EntityLifecycle.invoke(effectiveMetadata, LifecycleEvent.postLoad, entity);
+    return entity as T;
+  }
+
+  /// Chooses the concrete metadata for a row of a single-table hierarchy.
+  ///
+  /// When the mapped entity declares a discriminator column and the row carries
+  /// a known value, the matching subclass metadata is used so a base-type query
+  /// hydrates the actual subtype. Unknown values and non-hierarchy entities
+  /// keep the repository's metadata.
+  ///
+  /// ### Parameters
+  /// - [exact]: row keyed by lower-cased original names.
+  /// - [normalized]: row keyed by [_normalize]d names.
+  ///
+  /// ### Returns
+  /// The concrete metadata to hydrate with.
+  EntityMetadata<dynamic> _resolveDiscriminatedMetadata(
+    Map<String, Object?> exact,
+    Map<String, Object?> normalized,
+  ) {
+    final column = _metadata.getDiscriminatorColumn();
+    if (column == null) return _metadata;
+
+    final raw = exact[column.toLowerCase()] ?? normalized[_normalize(column)];
+    if (raw == null) return _metadata;
+
+    return _discriminatorTargets[raw.toString()] ?? _metadata;
+  }
+
+  /// Builds the discriminator map from the hierarchy root and its subclasses.
+  ///
+  /// Resolution is best-effort: a type that is not materialized at runtime is
+  /// skipped, and the root itself is always considered.
+  Map<String, EntityMetadata<dynamic>> _buildDiscriminatorTargets() {
+    final result = <String, EntityMetadata<dynamic>>{};
+    final rootType = _metadata.getRootEntityType() ?? _metadata.getEntityType();
+
+    try {
+      final root = Class.forType<dynamic>(rootType);
+      for (final cls in [root, ...root.getSubClasses()]) {
+        try {
+          final candidate = _metadataRegistry.getForType(cls.getType());
+          final value = candidate.getDiscriminatorValue();
+          if (value != null) result[value] = candidate;
+        } on Object {
+          // An unmaterialized subclass simply cannot be hydrated.
+        }
+      }
+    } on Object {
+      // No runtime hierarchy: fall back to the current metadata only.
+    }
+
+    return result;
   }
 
   /// {@template jetleaf_entity_row_mapper_hydrate_fetches}
@@ -209,10 +267,10 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   /// Delegates to [_hydrateToOne] with an empty prefix and an empty ancestor
   /// set, then leaves the entity's relationships written in place.
   /// {@endtemplate}
-  void _hydrateFetches(T entity, Map<String, Object?> normalized) {
+  void _hydrateFetches(Object entity, EntityMetadata<dynamic> metadata, Map<String, Object?> normalized) {
     _hydrateToOne(
-      entity as Object,
-      _metadata as EntityMetadata<dynamic>,
+      entity,
+      metadata,
       '',
       normalized,
       <Type>{},
@@ -290,6 +348,7 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
       }
 
       metadata.writeAttribute(entity, property, child);
+      EntityLifecycle.invoke(target, LifecycleEvent.postLoad, child);
     }
   }
 

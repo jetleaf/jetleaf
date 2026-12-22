@@ -13,6 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:meta/meta.dart';
 
 import './repository_cache.dart';
 
@@ -174,6 +175,7 @@ final class RepositoryCacheKey with EqualsAndHashCode {
 /// ### See Also
 /// - [RepositoryCacheManager]
 /// {@endtemplate}
+@internal
 final class CacheStatistics with EqualsAndHashCode {
   /// {@template jetleaf_cache_statistics_class}
   /// Reflective [Class] handle for [CacheStatistics].
@@ -571,7 +573,17 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   /// form share one region. That is intentional for type tokens such as
   /// `User`, and it is why callers should pass stable identities.
   /// {@endtemplate}
-  String _regionName(Object entityType) => entityType.toString();
+  String _regionName(Object entityType) {
+    if (entityType is Class) return entityType.getQualifiedName();
+    if (entityType is Type) {
+      try {
+        return Class.forType<dynamic>(entityType).getQualifiedName();
+      } on Object {
+        return entityType.toString();
+      }
+    }
+    return entityType.toString();
+  }
 
   @override
   RepositoryCache getRegion(Object entityType) =>
@@ -580,7 +592,9 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   /// {@template jetleaf_default_repository_cache_manager_get_region_names}
   /// Returns the names of all regions created so far.
   ///
-  /// Names are the `toString` of the entity type that owns the region.
+  /// A [Class] or [Type] region is named by its qualified name when the
+  /// runtime can resolve it, so same-named types from different libraries do
+  /// not share a region.
   /// {@endtemplate}
   List<String> getRegionNames() => _regions.keys.toList(growable: false);
 

@@ -305,13 +305,26 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   /// Duplicate paths are removed while preserving order. Returns immediately
   /// when [owners] is empty, so a query with no rows costs no follow-up work.
   /// {@endtemplate}
+  /// Casts a dynamic owner list to [T], translating a failed cast into an
+  /// [EntityMappingException].
+  List<T> _castOwners(List<Object?> owners) {
+    try {
+      return owners.cast<T>().toList(growable: false);
+    } on TypeError catch (error) {
+      throw EntityMappingException(
+        'Cannot hydrate collections for ${owners.length} owner(s) as $T: $error',
+        entityType: T,
+      );
+    }
+  }
+
   Future<void> fetchCollections(QueryCriteria criteria, List<Object?> owners) async {
     if (owners.isEmpty) return;
 
     // The proxy resolves this repository through a `dynamic` type argument,
     // while the concrete instance may be typed for the real entity. Cast the
     // owner list through a view so the runtime generic check succeeds.
-    final typedOwners = owners.cast<T>().toList(growable: false);
+    final typedOwners = _castOwners(owners);
 
     final paths = <String>[];
     final seen = <String>{};

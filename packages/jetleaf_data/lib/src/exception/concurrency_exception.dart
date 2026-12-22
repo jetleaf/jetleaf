@@ -40,3 +40,19 @@ class OptimisticLockException extends DataAccessException {
   /// {@endtemplate}
   OptimisticLockException(super.message, [super.cause]);
 }
+
+/// Thrown when a pessimistic database lock cannot be acquired or a deadlock
+/// aborts the statement.
+///
+/// Unlike [OptimisticLockException], no version check happened: the database
+/// itself refused the lock (SQLite `database is locked`, MySQL lock wait
+/// timeout, PostgreSQL deadlock, ...). The safe response is usually to retry
+/// the whole transaction, not to reload one entity.
+class PessimisticLockingFailureException extends DataAccessException {
+  /// Creates a pessimistic-lock failure.
+  ///
+  /// ### Parameters
+  /// - [message]: the failing statement and driver message.
+  /// - [cause]: the underlying driver error.
+  PessimisticLockingFailureException(super.message, [super.cause]);
+}

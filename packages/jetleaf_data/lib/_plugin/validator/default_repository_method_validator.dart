@@ -40,6 +40,13 @@ final class DefaultRepositoryMethodValidator
     for (final method in model.methods) {
       if (!_shouldValidate(method, fragmentNames)) continue;
 
+      // A method backed by a @NamedQuery is a declared query even though it has
+      // no @Query annotation; its name is not a derived-query grammar.
+      if (entityMetadata.getNamedQuery('${entityMetadata.getSimpleName()}.${method.name}') != null ||
+          entityMetadata.getNamedQuery(method.name) != null) {
+        continue;
+      }
+
       final diagnostics = <RepositoryDiagnostic>[];
       try {
         final tree = PartTree.parse(

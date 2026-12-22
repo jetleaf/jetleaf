@@ -162,6 +162,20 @@ void main() {
       });
     });
 
+    test('and keeps incompatible conditions in \$and', () {
+      final filter = MongoCriteria()
+          .isNull('a')
+          .and(MongoCriteria().eq('a', 5))
+          .build();
+
+      expect(filter, {
+        '\$and': [
+          {'a': null},
+          {'a': 5},
+        ],
+      });
+    });
+
     test('or wraps both sides in \$or', () {
       final filter = MongoCriteria()
           .eq('status', 'active')

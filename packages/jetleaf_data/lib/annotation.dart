@@ -60,6 +60,7 @@ export './src/annotation/lazy.dart';
 export './src/annotation/lifecycle.dart';
 export './src/annotation/named_query.dart';
 export './src/annotation/soft_delete.dart';
+export './src/annotation/spatial.dart';
 export './src/annotation/id.dart';
 export './src/annotation/index.dart';
 export './src/annotation/mongo.dart';

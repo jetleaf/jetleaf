@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/constraint_exception.dart';
+import '../../exception/concurrency_exception.dart';
 import '../../exception/data_access_exception.dart';
 import '../../exception/resource_exception.dart';
 
@@ -141,6 +142,13 @@ final class DefaultDatabaseExceptionTranslator implements DatabaseExceptionTrans
 
     if (message.contains('syntax error') || message.contains('no such table') || message.contains('no such column') || message.contains('unknown column')) {
       return BadSqlGrammarException(_describe(error, sql), error);
+    }
+
+    if (message.contains('database is locked') ||
+        message.contains('deadlock') ||
+        message.contains('lock wait timeout') ||
+        message.contains('could not obtain lock')) {
+      return PessimisticLockingFailureException(_describe(error, sql), error);
     }
 
     if (message.contains('connection') || message.contains('socket') || message.contains('broken pipe') || message.contains('connection reset')) {

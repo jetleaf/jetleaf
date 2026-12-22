@@ -18,7 +18,8 @@ class UserService {
   Future<AppUser> register(String email, String name) async {
     final user = AppUser()
       ..email = email
-      ..displayName = name;
+      ..displayName = name
+      ..location = const GeoPoint(13.4050, 52.5200);
     return _users.save(user);
   }
 

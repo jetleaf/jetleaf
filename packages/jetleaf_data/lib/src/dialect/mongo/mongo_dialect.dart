@@ -15,6 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/mapping_exception.dart';
+import '../../geo/geometry.dart';
 import '../../mapping/column_metadata.dart';
 import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
@@ -125,11 +126,22 @@ final class MongoDialect extends AbstractDocumentDialect {
   String escapeIdentifier(String identifier) => identifier.replaceAll('"', '\\"');
 
   @override
-  Map<String, Object?> buildFilterDocument(QueryCriteria criteria) => _renderCriterionInner(
-    criteria.getPredicate(),
-    _FilterContext(criteria.getValues()),
-    criteria.getMetadata(),
-  );
+  Map<String, Object?> buildFilterDocument(QueryCriteria criteria) {
+    final filter = _renderCriterionInner(
+      criteria.getPredicate(),
+      _FilterContext(criteria.getValues()),
+      criteria.getMetadata(),
+    );
+
+    final metadata = criteria.getMetadata();
+    final column = metadata.getDiscriminatorColumn();
+    final value = metadata.getDiscriminatorValue();
+    if (metadata.getRootEntityType() != null && column != null && value != null) {
+      return _mergeAnd([filter, {column: value}]);
+    }
+
+    return filter;
+  }
 
   /// {@template mongo_dialect_render_criterion_inner}
   /// Recursively translates a [Criterion] tree into one BSON filter document.
@@ -492,6 +504,36 @@ final class MongoDialect extends AbstractDocumentDialect {
         return {
           field: {'\$ne': null},
         };
+      case PartOperator.near:
+        final value = ctx.take();
+        if (value is! GeoCircle) {
+          throw QueryDerivationException('Near requires a GeoCircle argument, got ${value.runtimeType}');
+        }
+        return {
+          field: {
+            '\$near': {
+              '\$geometry': value.center.toGeoJson(),
+              '\$maxDistance': value.radiusMeters,
+            },
+          },
+        };
+      case PartOperator.within:
+        final value = ctx.take();
+        final geometry = value is GeoBox
+            ? value.toGeoJson()
+            : value is Geometry
+                ? value.toGeoJson()
+                : null;
+        if (geometry == null) {
+          throw QueryDerivationException(
+            'Within requires a Geometry or GeoBox argument, got ${value.runtimeType}',
+          );
+        }
+        return {
+          field: {
+            '\$geoWithin': {'\$geometry': geometry},
+          },
+        };
       default:
         throw QueryDerivationException(
           'MongoDialect cannot render operator ${operator.name}; '
@@ -742,6 +784,7 @@ final class MongoDialect extends AbstractDocumentDialect {
   @override
   String buildCreateIndexQuery(EntityMetadata<dynamic> metadata, EntityIndex index) {
     final raw = index.getColumnList().trim();
+    final spatial = index.getOptions()['spatial'] == true;
     final keys = raw.contains(':')
         ? MongoIndexSpecification.parseCompoundDef(raw)
         : <String, Object?>{
@@ -751,7 +794,7 @@ final class MongoDialect extends AbstractDocumentDialect {
                   'desc' => -1,
                   'text' => 'text',
                   '2dsphere' => '2dsphere',
-                  _ => 1,
+                  _ => spatial ? '2dsphere' : 1,
                 },
           };
 

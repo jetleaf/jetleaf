@@ -33,7 +33,8 @@ void main() {
     });
 
     test('defaults ambiguous and empty statements to write', () {
-      expect(classifier.classify('WITH x AS (SELECT 1) SELECT * FROM x'), RoutingDecision.write);
+      expect(classifier.classify('WITH x AS (SELECT 1) SELECT * FROM x'), RoutingDecision.read);
+      expect(classifier.classify('WITH x AS (DELETE FROM t RETURNING id) SELECT * FROM x'), RoutingDecision.write);
       expect(classifier.classify(''), RoutingDecision.write);
       expect(classifier.classify('   '), RoutingDecision.write);
       expect(classifier.classify('-- only a comment'), RoutingDecision.write);

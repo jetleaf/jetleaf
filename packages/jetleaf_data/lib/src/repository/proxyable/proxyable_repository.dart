@@ -18,6 +18,7 @@ import '../../paging/pageable.dart';
 import '../../paging/simple_page.dart';
 import '../../paging/sort.dart';
 import '../../query/parameter_binder.dart';
+import '../../query/part.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
 import '../../query/query_method.dart';
@@ -309,6 +310,46 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// [IncorrectResultSizeDataAccessException] when a single-result query
   /// matches more than one row.
   /// {@endtemplate}
+  /// Returns the method that carries the query-shaping annotations.
+  ///
+  /// The generated proxy method copies `@Query`/`@Modifying` but not every
+  /// advanced annotation. When the proxy method lacks them, the matching
+  /// method on one of the proxy's interfaces is used instead.
+  ///
+  /// ### Parameters
+  /// - [method]: the reflected proxy method.
+  ///
+  /// ### Returns
+  /// [method] or a contract method with richer annotations.
+  Method _annotationMethod(Method method) {
+    bool interesting(Method candidate) =>
+        candidate.getDirectAnnotation<Lock>() != null ||
+        candidate.getDirectAnnotation<EntityGraph>() != null ||
+        candidate.getDirectAnnotation<Procedure>() != null ||
+        candidate.getDirectAnnotation<QueryHint>() != null ||
+        candidate.getDirectAnnotation<QueryHints>() != null;
+
+    if (interesting(method)) return method;
+
+    final name = method.getName();
+    final candidates = <Class>[_repositoryClass, ..._repositoryClass.getInterfaces()];
+    Class? current = _repositoryClass.getSuperClass();
+    while (current != null) {
+      candidates.add(current);
+      current = current.getSuperClass();
+    }
+
+
+    for (final contract in candidates) {
+      final candidate = contract.getMethod(name);
+      if (candidate != null && interesting(candidate)) {
+        return candidate;
+      }
+    }
+
+    return method;
+  }
+
   Future<dynamic> invokeMethod(
     Method method,
     List<Object?> positional, [
@@ -320,19 +361,20 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       return crud;
     }
 
+    final annotationMethod = _annotationMethod(method);
     final ordered = ParameterBinder.normalizeArguments(
       positional,
       named,
-      method,
+      annotationMethod,
       methodName: memberName,
     );
 
-    final procedure = method.getDirectAnnotation<Procedure>();
+    final procedure = annotationMethod.getDirectAnnotation<Procedure>();
     if (procedure != null) {
-      return _executeProcedure(procedure, method, ordered);
+      return _executeProcedure(procedure, annotationMethod, ordered);
     }
 
-    final queryMethod = QueryMethod.of(method, metadata);
+    final queryMethod = QueryMethod.of(annotationMethod, metadata);
 
     final defaultExecution = queryMethod.getExecution();
     final execution = _lookupStrategy?.resolve(queryMethod, defaultExecution) ?? defaultExecution;
@@ -565,9 +607,25 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       case ReturnKind.exists:
         return simple.executeQueryExists(tree, bound.getPositional());
       case ReturnKind.scalar:
-        return simple.executeQueryCount(tree, bound.getPositional());
+        final criteria = _selectCriteria(
+          tree,
+          bound.getPositional(),
+          explicitSort,
+          pageable,
+          cap: 1,
+          queryMethod: queryMethod,
+        );
+        return _fetchScalar(criteria);
       case ReturnKind.void$:
-        await simple.executeQueryDelete(tree, bound.getPositional());
+        final criteria = _selectCriteria(
+          tree,
+          bound.getPositional(),
+          explicitSort,
+          pageable,
+          cap: 1,
+          queryMethod: queryMethod,
+        );
+        await _fetchMapped(criteria);
         return null;
     }
   }
@@ -622,6 +680,42 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
   /// ### Returns
   /// The mapped entities, in result order.
   /// {@endtemplate}
+  /// {@template jetleaf_proxyable_repository_fetch_scalar}
+  /// Runs [criteria] and returns the first column of the first row.
+  ///
+  /// Used by derived methods with a scalar return type. Unlike a count, it
+  /// preserves whatever the projection produced (an aggregate, a single
+  /// selected column, ...).
+  ///
+  /// ### Parameters
+  /// - [criteria]: the statement to run.
+  ///
+  /// ### Returns
+  /// The first value, or `null` when no row matched.
+  /// {@endtemplate}
+  Future<Object?> _fetchScalar(QueryCriteria criteria) async {
+    if (dialect is DocumentDialect) {
+      final documentDialect = dialect as DocumentDialect;
+      final documents = await _getAmbientClient().findDocuments(
+        metadata.getTableName(),
+        documentDialect.buildFilterDocument(criteria),
+        sort: criteria.getSort().isSorted()
+            ? documentDialect.buildSortDocument(criteria.getSort(), metadata)
+            : null,
+        limit: criteria.getLimit(),
+        skip: criteria.getOffset(),
+      );
+      return documents.firstOrNull?.values.firstOrNull;
+    }
+
+    final rendered = (dialect as SqlDialect).renderQuery(criteria);
+    final result = await _getAmbientClient().query(
+      rendered.getSql(),
+      parameters: rendered.getParameters(),
+    );
+    return result.getRows().firstOrNull?.values.firstOrNull;
+  }
+
   Future<List<dynamic>> _fetchMapped(QueryCriteria criteria) async {
     if (dialect is DocumentDialect) {
       final documentDialect = dialect as DocumentDialect;
@@ -695,18 +789,25 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       query: declared.value,
     );
 
-    final sql = declared.nativeQuery
-        ? declared.value
-        : translateJql(declared.value);
-    final expanded = expandNamedParameters(sql, bound.getNamed());
-
     if (dialect is DocumentDialect) {
       return _executeDeclaredDocument(queryMethod, declared, bound);
     }
 
+    final sql = declared.nativeQuery
+        ? declared.value
+        : translateJql(declared.value);
+    final expanded = expandNamedParameters(sql, bound.getNamed());
+    final lock = queryMethod.getLock()?.getValue();
+    final lockClause = lock == null || lock.isOptimistic() || queryMethod.isModifying()
+        ? ''
+        : lock.isExclusive()
+            ? ' FOR UPDATE'
+            : ' FOR SHARE';
+    final statement = '${expanded.sql}$lockClause';
+
     if (queryMethod.isModifying()) {
       final affected = await _getAmbientClient().execute(
-        expanded.sql,
+        statement,
         parameters: expanded.parameters,
       );
       return switch (queryMethod.getReturnKind()) {
@@ -716,7 +817,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     }
 
     final result = await _getAmbientClient().query(
-      expanded.sql,
+      statement,
       parameters: expanded.parameters,
     );
     final mapper = EntityRowMapper<dynamic>(metadata);
@@ -757,12 +858,6 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     }
   }
 
-  /// {@template jetleaf_proxyable_repository_symbol_name}
-  /// Returns the plain name of [symbol].
-  ///
-  /// `Symbol.toString()` yields `Symbol("name")` on the VM; the name is
-  /// extracted from that form, with a fallback that strips a leading `#`.
-  /// {@endtemplate}
   /// {@template jetleaf_proxyable_repository_execute_declared_document}
   /// Executes a native `@Query` against a document store.
   ///
@@ -790,18 +885,84 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     BoundParameters bound,
   ) async {
     if (!declared.nativeQuery) {
-      throw UnsupportedOperationException(
-        'JQL @Query is not supported on document dialects; use '
-        'nativeQuery: true with a JSON document statement',
-      );
+      if (queryMethod.isModifying()) {
+        final parsed = _parseSimpleDocumentUpdateJql(declared.value, bound.getNamed());
+        if (parsed == null) {
+          throw UnsupportedOperationException(
+            'JQL modifying @Query on a document store must look like '
+            'UPDATE Entity [alias] SET prop = :param [, ...] [WHERE ...]: ${declared.value}',
+          );
+        }
+
+        final affected = await _getAmbientClient().updateDocuments(
+          metadata.getTableName(),
+          parsed.filter,
+          parsed.update,
+        );
+        return switch (queryMethod.getReturnKind()) {
+          ReturnKind.count || ReturnKind.scalar => affected,
+          _ => null,
+        };
+      }
+
+      final criteria = _parseSimpleDocumentJql(declared.value, bound.getNamed());
+      final filter = (dialect as DocumentDialect).buildFilterDocument(criteria);
+      final client = _getAmbientClient();
+      final table = metadata.getTableName();
+      final mapper = EntityRowMapper<dynamic>(metadata);
+
+      switch (queryMethod.getReturnKind()) {
+        case ReturnKind.count:
+          return await client.countDocuments(table, filter);
+        case ReturnKind.exists:
+          return (await client.findDocuments(table, filter, limit: 1)).isNotEmpty;
+        case ReturnKind.single:
+          final documents = await client.findDocuments(table, filter, limit: 2);
+          if (documents.length > 1) {
+            throw IncorrectResultSizeDataAccessException(
+              'Expected at most one document for ${queryMethod.getName()}, got ${documents.length}',
+              1,
+              documents.length,
+            );
+          }
+          return documents.firstOrNull == null ? null : mapper.mapRow(documents.first);
+        case ReturnKind.collection:
+        case ReturnKind.stream:
+          final documents = await client.findDocuments(table, filter);
+          return [for (final document in documents) mapper.mapRow(document)];
+        case ReturnKind.scalar:
+          final documents = await client.findDocuments(table, filter, limit: 1);
+          return documents.firstOrNull?.values.firstOrNull;
+        case ReturnKind.void$:
+          await client.findDocuments(table, filter, limit: 1);
+          return null;
+        case ReturnKind.page:
+        case ReturnKind.slice:
+          throw UnsupportedOperationException(
+            'JQL document @Query methods returning Page/Slice are not supported',
+          );
+      }
     }
 
     var raw = declared.value;
     for (final entry in bound.getNamed().entries) {
-      raw = raw.replaceAll(':${entry.key}', jsonEncode(entry.value));
+      final String encoded;
+      try {
+        encoded = jsonEncode(entry.value);
+      } on JsonUnsupportedObjectError catch (error) {
+        throw IllegalArgumentException(
+          'Cannot bind :${entry.key} to a JSON document query: $error',
+        );
+      }
+      raw = raw.replaceAll(':${entry.key}', encoded);
     }
 
-    final decoded = jsonDecode(raw);
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } on FormatException catch (error) {
+      throw IllegalArgumentException('A document @Query must be valid JSON: $error');
+    }
     if (decoded is! Map<String, dynamic>) {
       throw IllegalArgumentException(
         'A document @Query must decode to a JSON object, got ${decoded.runtimeType}',
@@ -877,6 +1038,183 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     }
   }
 
+  /// {@template jetleaf_proxyable_repository_parse_simple_document_jql}
+  /// Parses a minimal JQL `SELECT` into [QueryCriteria].
+  ///
+  /// Supported shape:
+  /// `SELECT <projection> FROM <Entity> [alias] [WHERE alias.prop OP :param
+  /// [AND ...]]`. Operators are `=`, `<>`, `!=`, `>`, `>=`, `<`, `<=` and
+  /// `LIKE`. Anything else (joins, OR, ORDER BY, subqueries) is rejected with
+  /// [UnsupportedOperationException].
+  ///
+  /// ### Parameters
+  /// - [jql]: the statement text.
+  /// - [named]: the bound named values.
+  ///
+  /// ### Returns
+  /// Select criteria whose predicate is the AND of the parsed terms.
+  /// {@endtemplate}
+  QueryCriteria _parseSimpleDocumentJql(String jql, Map<String, Object?> named) {
+    final statement = RegExp(
+      r'^\s*SELECT\s+.+?\s+FROM\s+([A-Za-z_]\w*)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?(?:\s+WHERE\s+(.+?))?\s*$',
+      caseSensitive: false,
+      dotAll: true,
+    ).firstMatch(jql);
+
+    if (statement == null) {
+      throw UnsupportedOperationException(
+        'Unsupported document JQL (expected SELECT ... FROM Entity [alias] [WHERE ...]): $jql',
+      );
+    }
+
+    final entityName = statement.group(1)!;
+    if (entityName != metadata.getSimpleName()) {
+      throw UnsupportedOperationException(
+        'Document JQL must select from ${metadata.getSimpleName()}, got $entityName',
+      );
+    }
+
+    final alias = statement.group(2);
+    final where = statement.group(3);
+    final criteria = <Criterion>[];
+    final values = <Object?>[];
+
+    if (where != null && where.trim().isNotEmpty) {
+      for (final term in where.split(RegExp(r'\s+AND\s+', caseSensitive: false))) {
+        final match = RegExp(
+          r'^\s*(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\s*(=|<>|!=|>=|<=|>|<|LIKE)\s*:([A-Za-z_]\w*)\s*$',
+          caseSensitive: false,
+        ).firstMatch(term);
+
+        if (match == null) {
+          throw UnsupportedOperationException(
+            'Unsupported document JQL term "$term" (only simple AND comparisons are supported)',
+          );
+        }
+
+        final qualifier = match.group(1);
+        if (qualifier != null && alias != null && qualifier != alias) {
+          throw UnsupportedOperationException(
+            'Document JQL alias "$qualifier" does not match "$alias"',
+          );
+        }
+
+        final property = match.group(2)!;
+        final operator = switch (match.group(3)!.toUpperCase()) {
+          '=' => PartOperator.equals,
+          '<>' || '!=' => PartOperator.notEquals,
+          '>' => PartOperator.greaterThan,
+          '>=' => PartOperator.greaterThanEqual,
+          '<' => PartOperator.lessThan,
+          '<=' => PartOperator.lessThanEqual,
+          'LIKE' => PartOperator.like,
+          _ => throw UnsupportedOperationException('Unsupported operator ${match.group(3)}'),
+        };
+        final parameter = match.group(4)!;
+        if (!named.containsKey(parameter)) {
+          throw QueryDerivationException(
+            'No argument bound for parameter ":$parameter"',
+            methodName: parameter,
+          );
+        }
+
+        criteria.add(PartCriterion(Part(property: property, operator_: operator)));
+        values.add(named[parameter]);
+      }
+    }
+
+    return QueryCriteria.select(
+      metadata: metadata,
+      predicate: criteria.isEmpty ? null : CompositeCriterion.and(criteria),
+      values: values,
+    );
+  }
+
+  /// Parses a minimal document `UPDATE Entity SET prop = :param [WHERE ...]`.
+  ///
+  /// The `SET` properties are resolved to column names and the `WHERE` clause
+  /// is parsed with [_parseSimpleDocumentJql] by synthesizing a `SELECT`.
+  ///
+  /// ### Parameters
+  /// - [jql]: the update statement.
+  /// - [named]: the bound named values.
+  ///
+  /// ### Returns
+  /// A filter and `$set` update, or `null` when the statement is not a simple
+  /// document update.
+  ({Map<String, Object?> filter, Map<String, Object?> update})? _parseSimpleDocumentUpdateJql(
+    String jql,
+    Map<String, Object?> named,
+  ) {
+    final statement = RegExp(
+      r'^\s*UPDATE\s+([A-Za-z_]\w*)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?\s+SET\s+(.+?)(?:\s+WHERE\s+(.+))?\s*$',
+      caseSensitive: false,
+      dotAll: true,
+    ).firstMatch(jql);
+
+    if (statement == null) return null;
+
+    final entityName = statement.group(1)!;
+    if (entityName != metadata.getSimpleName()) {
+      throw UnsupportedOperationException(
+        'Document JQL must update ${metadata.getSimpleName()}, got $entityName',
+      );
+    }
+
+    final alias = statement.group(2);
+    final update = <String, Object?>{};
+    for (final term in statement.group(3)!.split(',')) {
+      final match = RegExp(
+        r'^\s*(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\s*=\s*:([A-Za-z_]\w*)\s*$',
+      ).firstMatch(term);
+      if (match == null) {
+        throw UnsupportedOperationException('Unsupported document JQL SET term "$term"');
+      }
+
+      final qualifier = match.group(1);
+      if (qualifier != null && alias != null && qualifier != alias) {
+        throw UnsupportedOperationException(
+          'Document JQL alias "$qualifier" does not match "$alias"',
+        );
+      }
+
+      final column = metadata.getColumnByProperty(match.group(2)!);
+      if (column == null) {
+        throw QueryDerivationException(
+          'No column for property "${match.group(2)}" on ${metadata.getSimpleName()}',
+        );
+      }
+
+      final parameter = match.group(3)!;
+      if (!named.containsKey(parameter)) {
+        throw QueryDerivationException(
+          'No argument bound for parameter ":$parameter"',
+          methodName: parameter,
+        );
+      }
+      update[column.getName()] = named[parameter];
+    }
+
+    final where = statement.group(4);
+    final criteria = where == null || where.trim().isEmpty
+        ? QueryCriteria.select(metadata: metadata)
+        : _parseSimpleDocumentJql(
+            'SELECT e FROM ${metadata.getSimpleName()} e WHERE $where',
+            named,
+          );
+
+    return (
+      filter: (dialect as DocumentDialect).buildFilterDocument(criteria),
+      update: {'\$set': update},
+    );
+  }
+
+  /// {@template jetleaf_proxyable_repository_symbol_name}
+  /// Returns the plain name of [symbol].
+  ///
+  /// `Symbol.toString()` yields `Symbol("name")` on the VM; the name is
+  /// extracted from that form, with a fallback that strips a leading `#`.
+  /// {@endtemplate}
   static String _symbolName(Symbol symbol) {
     final raw = symbol.toString();
     final match = RegExp(r'Symbol\("([A-Za-z_][A-Za-z0-9_]*)"\)').firstMatch(raw);

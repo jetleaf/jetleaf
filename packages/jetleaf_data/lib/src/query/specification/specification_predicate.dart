@@ -280,11 +280,12 @@ final class SpecificationPredicate with EqualsAndHashCode {
   /// - [namedValues]: named bindings for declared queries.
   ///
   /// ### Returns
-  /// Criteria carrying [getCriterion] and [getValues].
+  /// Criteria carrying [getCriterion] and [getValues]. For [isMatchNone] it
+  /// carries an `IS NULL AND IS NOT NULL` predicate on the entity's identifier,
+  /// which every dialect renders as false.
   ///
   /// ### Throws
-  /// [StateError] when [isMatchNone] is true: there is no portable
-  /// always-false criterion to render.
+  /// [StateError] when [isMatchNone] is true and the entity maps no column.
   /// {@endtemplate}
   QueryCriteria toQueryCriteria(
     EntityMetadata<dynamic> metadata, {
@@ -296,9 +297,27 @@ final class SpecificationPredicate with EqualsAndHashCode {
     Map<String, Object?> namedValues = const {},
   }) {
     if (isMatchNone()) {
-      throw IllegalStateException(
-        'A SpecificationPredicate that matches nothing cannot be rendered as '
-        'a query: the criterion model has no dialect-independent FALSE leaf',
+      final column = metadata.getIdColumn() ?? metadata.getColumns().firstOrNull;
+      if (column == null) {
+        throw IllegalStateException(
+          'A SpecificationPredicate that matches nothing cannot be rendered for '
+          '${metadata.getSimpleName()}: it maps no column to build a FALSE leaf',
+        );
+      }
+
+      return QueryCriteria(
+        metadata: metadata,
+        type: type,
+        predicate: CompositeCriterion.and([
+          PartCriterion(Part(property: column.getProperty(), operator_: PartOperator.isNull)),
+          PartCriterion(Part(property: column.getProperty(), operator_: PartOperator.isNotNull)),
+        ]),
+        values: const [],
+        sort: sort,
+        limit: limit,
+        offset: offset,
+        distinct: distinct,
+        namedValues: namedValues,
       );
     }
 

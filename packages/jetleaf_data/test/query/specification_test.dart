@@ -275,11 +275,14 @@ void main() {
       expect(predicate.isMatchAll(), isTrue);
     });
 
-    test('a match-none predicate cannot be rendered', () {
+    test('a match-none predicate renders a portable false leaf', () {
       final predicate = Specification.where<Object>(
         null,
       ).not().toPredicate(users);
-      expect(() => predicate.toQueryCriteria(users), throwsA(isA<IllegalStateException>()));
+      final criteria = predicate.toQueryCriteria(users);
+
+      expect(criteria.getPredicate(), isA<CompositeCriterion>());
+      expect(criteria.getValues(), isEmpty);
     });
   });
 

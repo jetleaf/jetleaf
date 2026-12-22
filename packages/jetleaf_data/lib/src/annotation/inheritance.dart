@@ -73,8 +73,11 @@ final class MappedSuperclass extends ReflectableAnnotation with EqualsAndHashCod
 /// | [joined] | Each class has its own table joined by the identifier |
 /// | [tablePerClass] | Each concrete class has a complete table |
 ///
-/// The framework records the strategy on [EntityMetadata] for dialects and
-/// tooling; it does not yet build a discriminator-based query engine.
+/// The framework records the strategy on [EntityMetadata]. Single-table
+/// hierarchies share the root table and use a discriminator column, so a base
+/// repository can hydrate concrete subtypes. Joined and table-per-class
+/// hierarchies keep one table per class and are read through a hierarchy
+/// union, which preserves polymorphic query results without a join planner.
 ///
 /// ### See Also
 /// - [Inheritance]
@@ -93,9 +96,10 @@ enum InheritanceType {
 /// {@template jetleaf_inheritance_annotation}
 /// Declares the **storage strategy** for an entity inheritance hierarchy.
 ///
-/// The strategy is recorded in [EntityMetadata] so schema generation and
-/// dialect code can inspect it. Query planning across a hierarchy is not
-/// implemented: the annotation is metadata, not a discriminator engine.
+/// The strategy is recorded in [EntityMetadata]. Single-table roots share one
+/// table and a discriminator; joined and table-per-class roots read through a
+/// union of their class tables. [DiscriminatorColumn] and [DiscriminatorValue]
+/// customize the single-table marker.
 ///
 /// ### Usage Example
 /// ```dart
@@ -129,4 +133,59 @@ final class Inheritance extends ReflectableAnnotation with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [strategy];
+}
+
+/// {@template jetleaf_discriminator_column_annotation}
+/// Names the column that stores the concrete entity type in a single-table
+/// hierarchy.
+///
+/// It is read from the hierarchy root. When absent, the builder uses `dtype`.
+///
+/// ### See Also
+/// - [Inheritance]
+/// - [DiscriminatorValue]
+/// {@endtemplate}
+@Target({TargetKind.classType})
+final class DiscriminatorColumn extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [DiscriminatorColumn].
+  static final Class<DiscriminatorColumn> CLASS = Class<DiscriminatorColumn>(null, PackageNames.DATA);
+
+  /// The physical column name; `dtype` by default.
+  final String name;
+
+  /// {@macro jetleaf_discriminator_column_annotation}
+  const DiscriminatorColumn({this.name = 'dtype'});
+
+  @override
+  Type get annotationType => DiscriminatorColumn;
+
+  @override
+  List<Object?> equalizedProperties() => [name];
+}
+
+/// {@template jetleaf_discriminator_value_annotation}
+/// Sets the discriminator value stored for one entity class.
+///
+/// It defaults to the class's simple name when not declared. Root and
+/// subclass entities may both declare it.
+///
+/// ### See Also
+/// - [DiscriminatorColumn]
+/// {@endtemplate}
+@Target({TargetKind.classType})
+final class DiscriminatorValue extends ReflectableAnnotation with EqualsAndHashCode {
+  /// Reflective [Class] handle for [DiscriminatorValue].
+  static final Class<DiscriminatorValue> CLASS = Class<DiscriminatorValue>(null, PackageNames.DATA);
+
+  /// The stored value.
+  final String value;
+
+  /// {@macro jetleaf_discriminator_value_annotation}
+  const DiscriminatorValue(this.value);
+
+  @override
+  Type get annotationType => DiscriminatorValue;
+
+  @override
+  List<Object?> equalizedProperties() => [value];
 }

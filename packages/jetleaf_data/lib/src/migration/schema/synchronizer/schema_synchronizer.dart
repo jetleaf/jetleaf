@@ -826,6 +826,13 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   /// A lazy sequence of synthetic column descriptors, possibly empty.
   /// {@endtemplate}
   Iterable<ColumnMetadata> _relationshipColumns(EntityMetadata<dynamic> metadata) sync* {
+    final discriminator = metadata.getDiscriminatorColumn();
+    if (discriminator != null &&
+        metadata.getDiscriminatorValue() != null &&
+        metadata.getColumnByName(discriminator) == null) {
+      yield ColumnMetadata(name: discriminator, property: discriminator, fieldType: String);
+    }
+
     for (final relationshipColumn in metadata.getRelationshipColumns()) {
       final target = _metadataRegistry.getForType(relationshipColumn.getTargetEntity());
       final targetId = target.getIdColumn();

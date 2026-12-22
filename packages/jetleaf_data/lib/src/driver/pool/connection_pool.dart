@@ -137,9 +137,9 @@ final class PoolConfiguration with EqualsAndHashCode {
   ///   (default `true`).
   /// - [validationQuery]: probe statement (default `'SELECT 1'`).
   ///
-  /// The constructor performs no validation of ranges. Nonsensical values are
-  /// not corrected: a non-positive duration simply disables the matching limit,
-  /// and a non-positive maximum leaves the pool unable to open connections.
+  /// The constructor validates only through asserts: `maxConnections` must be
+  /// positive and `minIdle` must be between `0` and `maxConnections`. Because
+  /// asserts are debug-only, release builds still accept nonsensical values.
   /// {@endtemplate}
   const PoolConfiguration({
     int maxConnections = 10,
@@ -150,7 +150,10 @@ final class PoolConfiguration with EqualsAndHashCode {
     Duration leakDetectionThreshold = Duration.zero,
     bool validateOnCheckout = true,
     String validationQuery = 'SELECT 1',
-  })  : _maxConnections = maxConnections,
+  })  : assert(maxConnections > 0, 'maxConnections must be positive'),
+        assert(minIdle >= 0, 'minIdle must not be negative'),
+        assert(minIdle <= maxConnections, 'minIdle must not exceed maxConnections'),
+        _maxConnections = maxConnections,
         _minIdle = minIdle,
         _connectionTimeout = connectionTimeout,
         _idleTimeout = idleTimeout,

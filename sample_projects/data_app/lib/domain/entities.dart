@@ -92,6 +92,10 @@ class AppUser {
   @Embedded()
   Address? address;
 
+  @Spatial(indexed: true)
+  @Column(name: 'location')
+  GeoPoint? location;
+
   @OneToOne(targetEntity: ClassType<AppProfile>(), cascade: [CascadeType.all], fetch: FetchType.eager)
   AppProfile? profile;
 
@@ -255,6 +259,52 @@ class Dog extends Animal {
   String? breed;
 
   Dog();
+}
+
+@Entity()
+@Table(name: 'vehicles')
+@Inheritance(strategy: InheritanceType.tablePerClass)
+class Vehicle {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(name: 'vehicle_label')
+  String? label;
+
+  Vehicle();
+}
+
+@Entity()
+@Table(name: 'cars')
+class Car extends Vehicle {
+  @Column(name: 'car_model')
+  String? model;
+
+  Car();
+}
+
+@Entity()
+@Table(name: 'payments')
+@Inheritance(strategy: InheritanceType.joined)
+class Payment {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(name: 'payment_reference')
+  String? reference;
+
+  Payment();
+}
+
+@Entity()
+@Table(name: 'card_payments')
+class CardPayment extends Payment {
+  @Column(name: 'card_number')
+  String? cardNumber;
+
+  CardPayment();
 }
 
 enum Priority { low, normal, high }

@@ -111,7 +111,8 @@ abstract interface class StatementClassifier {
 /// - **write**: `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `REPLACE`, `CREATE`,
 ///   `ALTER`, `DROP`, `TRUNCATE`, `GRANT`, `REVOKE`, `CALL`, `SET`, `BEGIN`,
 ///   `COMMIT`, `ROLLBACK`.
-/// - everything else (including `WITH`, whose body may write): **write**.
+/// - everything else: **write**. A `WITH` statement is read only when its text
+///   contains no data-modifying keyword.
 ///
 /// ### Limitations
 /// This is a lexical heuristic, not a parser: a `SELECT` containing a
@@ -170,6 +171,16 @@ final class DefaultStatementClassifier implements StatementClassifier {
     if (keyword == null) {
       return RoutingDecision.write;
     }
+
+    // A CTE is read-only when its body contains no data-modifying keyword.
+    // Anything ambiguous stays on the primary.
+    if (keyword == 'WITH') {
+      final lower = sql.toLowerCase();
+      final modifies = RegExp(r'\b(insert|update|delete|merge|create|alter|drop|truncate)\b')
+          .hasMatch(lower);
+      return modifies ? RoutingDecision.write : RoutingDecision.read;
+    }
+
     return _readKeywords.contains(keyword) ? RoutingDecision.read : RoutingDecision.write;
   }
 

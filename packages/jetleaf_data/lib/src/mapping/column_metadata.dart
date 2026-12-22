@@ -276,6 +276,12 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   final bool _isEmbeddedId;
 
+  /// Whether this column is a spatial geometry type.
+  ///
+  /// Set by `@Spatial` or inferred from a geometry field type. Read through
+  /// [isSpatial] by the SQL type mappers.
+  final bool _isSpatial;
+
   /// {@template jetleaf_data_column_metadata_constructor}
   /// Creates an immutable column descriptor.
   ///
@@ -353,6 +359,7 @@ final class ColumnMetadata with EqualsAndHashCode {
     TemporalType? temporalType,
     bool isLob = false,
     bool isEmbeddedId = false,
+    bool isSpatial = false,
   })  : _name = name,
         _property = property,
         _fieldType = fieldType,
@@ -379,7 +386,8 @@ final class ColumnMetadata with EqualsAndHashCode {
         _enumeratedType = enumeratedType,
         _temporalType = temporalType,
         _isLob = isLob,
-        _isEmbeddedId = isEmbeddedId;
+        _isEmbeddedId = isEmbeddedId,
+        _isSpatial = isSpatial;
 
   /// {@template jetleaf_data_column_metadata_get_name}
   /// Returns the physical column name or document key.
@@ -657,6 +665,9 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   bool isEmbeddedId() => _isEmbeddedId;
 
+  /// Returns whether this column stores a spatial geometry.
+  bool isSpatial() => _isSpatial;
+
   /// {@template jetleaf_data_column_metadata_is_database_generated}
   /// Whether the database engine produces the identifier.
   ///
@@ -704,6 +715,7 @@ final class ColumnMetadata with EqualsAndHashCode {
     _temporalType,
     _isLob,
     _isEmbeddedId,
+    _isSpatial,
   ];
 }
 /// {@template jetleaf_data_field_converters_cache}

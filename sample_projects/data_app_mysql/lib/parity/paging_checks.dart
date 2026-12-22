@@ -53,7 +53,8 @@ Future<void> runPagingChecks(Parity parity, ParityEnv env) async {
 
     parity.equal(slice.getContent().length, 2);
     parity.equal(slice.getNumberOfElements(), 2);
-    expectStatement(parity, env.client, RegExp(r'LIMIT 2 OFFSET 0'));
+    parity.isTrue(slice.hasNext());
+    expectStatement(parity, env.client, RegExp(r'LIMIT 3 OFFSET 0'));
     final counts = env.client.allMatching('COUNT(*)');
     parity.that(counts.isEmpty, 'a Slice must not run a count query, saw $counts');
   }, covers: ['Slice']);

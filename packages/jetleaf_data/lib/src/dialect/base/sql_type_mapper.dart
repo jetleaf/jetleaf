@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../geo/geometry.dart';
 import '../../mapping/column_metadata.dart';
 import '../../mapping/type_converter_registry.dart';
 import './type_mapper.dart';
@@ -142,6 +143,9 @@ abstract class SqlTypeMapper with EqualsAndHashCode implements TypeMapper {
     final type = column.getFieldType();
     if (column.isLob()) {
       return type == String ? getClobType() : getBlobType();
+    }
+    if (type == GeoPoint || type == GeoPolygon || column.isSpatial()) {
+      return getGeometryType();
     }
 
     if (type == String) {
@@ -280,6 +284,19 @@ abstract class SqlTypeMapper with EqualsAndHashCode implements TypeMapper {
   /// - [getClobType]
   /// {@endtemplate}
   String getBlobType() => 'BLOB';
+
+  /// {@template jetleaf_sql_type_mapper_get_geometry_type}
+  /// Returns the SQL type used for geometry columns.
+  ///
+  /// ### Returns
+  /// `'TEXT'` by default, because GeoJSON is stored as text on engines
+  /// without a native spatial type. PostgreSQL overrides it with a PostGIS
+  /// geometry type and MySQL with `GEOMETRY`.
+  ///
+  /// ### See Also
+  /// - [getColumnType]
+  /// {@endtemplate}
+  String getGeometryType() => 'TEXT';
 
   /// {@template jetleaf_sql_type_mapper_get_default_type}
   /// Returns the fallback type for unmapped Dart types.

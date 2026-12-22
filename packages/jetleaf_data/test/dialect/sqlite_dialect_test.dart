@@ -82,4 +82,40 @@ void main() {
     expect(dialect.renderQuery(shared).getSql(), endsWith('FOR SHARE'));
     expect(dialect.renderQuery(optimistic).getSql(), isNot(contains('FOR ')));
   });
+
+  test('near renders a SpatiaLite distance predicate', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.near)),
+      values: [const GeoCircle(GeoPoint(13.4, 52.5), 500)],
+    );
+
+    final rendered = dialect.renderQuery(criteria);
+    expect(
+      rendered.getSql(),
+      contains('Distance(GeomFromGeoJSON("email_address"), MakePoint(?, ?, 4326)) <= ?'),
+    );
+    expect(rendered.getParameters(), [13.4, 52.5, 500.0]);
+  });
+
+  test('within renders a SpatiaLite containment predicate', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.within)),
+      values: [
+        GeoPolygon([
+          const GeoPoint(0, 0),
+          const GeoPoint(0, 1),
+          const GeoPoint(1, 1),
+        ]),
+      ],
+    );
+
+    final rendered = dialect.renderQuery(criteria);
+    expect(
+      rendered.getSql(),
+      contains('Within(GeomFromGeoJSON("email_address"), GeomFromGeoJSON(?))'),
+    );
+    expect(rendered.getParameters().single, contains('"type":"Polygon"'));
+  });
 }

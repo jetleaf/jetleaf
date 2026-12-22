@@ -76,6 +76,7 @@ export './src/event/repository_event.dart';
 // Paging & sorting
 // =========================================================================
 export './paging.dart';
+export './geo.dart';
 
 // =========================================================================
 // Repository contracts & runtime

@@ -121,6 +121,7 @@ final class DefaultTypeConverterRegistry with EqualsAndHashCode implements Confi
     const DateTimeConverter(),
     const EnumConverter(),
     const NumberConverter(),
+    const GeometryConverter(),
     const IdentityConverter(),
   ]);
 

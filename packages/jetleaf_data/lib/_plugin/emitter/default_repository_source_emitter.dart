@@ -762,7 +762,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       return '() async {\n'
           '        final result = await query<$container<dynamic>>();\n'
           '        if (result == null) {\n'
-          "          throw StateError('No repository executor available');\n"
+          "          throw IllegalStateException('No repository executor available');\n"
           '        }\n'
           '        return result.map((item) {\n'
           '          final entity = item as $entityName;\n'

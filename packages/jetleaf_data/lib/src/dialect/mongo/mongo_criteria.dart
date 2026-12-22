@@ -585,12 +585,41 @@ abstract class AbstractMongoCriteria with EqualsAndHashCode implements MongoCrit
     final merged = <String, Object?>{};
     for (final filter in filters) {
       for (final entry in filter.entries) {
-        final existing = merged[entry.key];
-        if (existing == null && !merged.containsKey(entry.key)) {
+        if (!merged.containsKey(entry.key)) {
           merged[entry.key] = _copyValue(entry.value);
           continue;
         }
-        merged[entry.key] = _mergeValues(existing, entry.value);
+
+        final existing = merged[entry.key];
+        final incoming = entry.value;
+
+        if (existing is Map && incoming is Map) {
+          merged[entry.key] = _mergeValues(existing, incoming);
+          continue;
+        }
+
+        if (existing == incoming) {
+          continue;
+        }
+
+        // Two incompatible conditions on the same key cannot be flattened:
+        // `{a: null}` AND `{a: 5}` must match nothing, not `{a: 5}`.
+        merged.remove(entry.key);
+        final clauses = <Map<String, Object?>>[];
+        final previousAnd = merged.remove('\$and');
+        if (previousAnd is List) {
+          for (final clause in previousAnd) {
+            if (clause is Map<String, Object?>) {
+              clauses.add(clause);
+            } else if (clause is Map) {
+              clauses.add(Map<String, Object?>.from(clause));
+            }
+          }
+        }
+        clauses
+          ..add({entry.key: existing})
+          ..add({entry.key: incoming});
+        merged['\$and'] = clauses;
       }
     }
     return merged;

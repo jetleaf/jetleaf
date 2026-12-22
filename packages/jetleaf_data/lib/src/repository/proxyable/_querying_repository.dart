@@ -195,9 +195,9 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// [named].
   ///
   /// ### Notes
-  /// Matching is a plain regular expression, so it does not understand SQL
-  /// syntax: a `:name` inside a string literal, or the `::type` cast syntax,
-  /// is treated as a placeholder too.
+  /// The scan is quote-aware: `:name` inside single- or double-quoted text is
+  /// left alone, and `::type` casts are preserved. Escaped quotes (`''` inside
+  /// a single-quoted string, or a backslash escape) do not end the literal.
   /// {@endtemplate}
   ({String sql, List<Object?> parameters}) expandNamedParameters(
     String sql,
@@ -208,10 +208,58 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
         (dialect as SqlDialect).getParameterStyle() == SqlParameterStyle.dollarNumbered;
     final buffer = StringBuffer();
 
-    var last = 0;
-    for (final match in RegExp(r':([A-Za-z_][A-Za-z0-9_]*)').allMatches(sql)) {
-      buffer.write(sql.substring(last, match.start));
-      final name = match.group(1)!;
+    String? quote;
+    var index = 0;
+    while (index < sql.length) {
+      final char = sql[index];
+
+      if (quote != null) {
+        buffer.write(char);
+        if (char == '\\' && index + 1 < sql.length) {
+          buffer.write(sql[index + 1]);
+          index += 2;
+          continue;
+        }
+        if (char == quote) {
+          // A doubled quote is an escaped quote, not the end of the literal.
+          if (index + 1 < sql.length && sql[index + 1] == quote) {
+            buffer.write(quote);
+            index += 2;
+            continue;
+          }
+          quote = null;
+        }
+        index++;
+        continue;
+      }
+
+      if (char == "'" || char == '"') {
+        quote = char;
+        buffer.write(char);
+        index++;
+        continue;
+      }
+
+      if (char != ':') {
+        buffer.write(char);
+        index++;
+        continue;
+      }
+
+      if (index + 1 < sql.length && sql[index + 1] == ':') {
+        buffer.write('::');
+        index += 2;
+        continue;
+      }
+
+      final match = RegExp(r'[A-Za-z_][A-Za-z0-9_]*').matchAsPrefix(sql, index + 1);
+      if (match == null) {
+        buffer.write(char);
+        index++;
+        continue;
+      }
+
+      final name = match.group(0)!;
       if (!named.containsKey(name)) {
         throw QueryDerivationException(
           'No argument bound for parameter ":$name"',
@@ -221,10 +269,9 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
 
       parameters.add(named[name]);
       buffer.write(dollarStyle ? '\$${parameters.length}' : '?');
-      last = match.end;
+      index = match.end;
     }
 
-    buffer.write(sql.substring(last));
     return (sql: buffer.toString(), parameters: parameters);
   }
 }

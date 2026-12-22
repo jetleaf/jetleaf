@@ -148,7 +148,7 @@ final class RecordingDatabaseClient extends DatabaseClient {
     final whereIndex = _indexOfKeyword(sql, upper, 'WHERE');
     if (whereIndex < 0) return null;
     var end = sql.length;
-    for (final keyword in ['ORDER BY', 'LIMIT', 'OFFSET', 'RETURNING']) {
+    for (final keyword in ['ORDER BY', 'LIMIT', 'OFFSET', 'RETURNING', 'FOR UPDATE', 'FOR SHARE', 'FOR NO KEY UPDATE', 'FOR KEY SHARE']) {
       final index = _indexOfKeyword(sql, upper, keyword, start: whereIndex + 5);
       if (index >= 0 && index < end) end = index;
     }

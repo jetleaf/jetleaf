@@ -1,3 +1,4 @@
+import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:jetleaf_core/lang.dart';
@@ -105,6 +106,31 @@ final class AnalyzerEntityMetadataFactory {
       if (name != null) addProperty(name, method.returnType);
     }
 
+    final namedQueries = <String, String>{};
+    for (final annotation in element.metadata.annotations) {
+      final value = annotation.computeConstantValue();
+      if (value == null) continue;
+
+      void addNamedQuery(Object? annotationValue) {
+        if (annotationValue is! DartObject) return;
+        final name = annotationValue.getField('name')?.toStringValue();
+        final query = annotationValue.getField('query')?.toStringValue();
+        if (name != null && query != null) namedQueries[name] = query;
+      }
+
+      switch (value.type?.element?.name) {
+        case 'NamedQuery':
+          addNamedQuery(value);
+        case 'NamedQueries':
+          final queries = value.getField('queries')?.toListValue();
+          if (queries != null) {
+            for (final query in queries) {
+              addNamedQuery(query);
+            }
+          }
+      }
+    }
+
     return EntityMetadata(
       entityClass: Class<dynamic>(),
       entityType: Object,
@@ -114,6 +140,7 @@ final class AnalyzerEntityMetadataFactory {
       relationships: relationships,
       indexes: const [],
       fields: const {},
+      namedQueries: namedQueries,
     );
   }
 

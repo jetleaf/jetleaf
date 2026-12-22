@@ -31,6 +31,14 @@ import './transaction/manager/platform_transaction_manager.dart';
 import './transaction/manager/data_source_transaction_manager.dart';
 import './driver/pool/connection_factory.dart';
 import './driver/pool/connection_pool_factory.dart';
+import './driver/execution/batch_executor.dart';
+import './driver/template/database_template.dart';
+import './dialect/mongo/mongo_dialect.dart';
+import './dialect/mongo/mongo_template.dart';
+import './persistence/lazy/lazy_loader.dart';
+import './transaction/support/transaction_template.dart';
+import './callback/default_entity_callbacks.dart';
+import './callback/entity_callbacks.dart';
 import 'driver/client/database_client.dart';
 import 'repository/factory_support/repository_factory_support.dart';
 
@@ -79,6 +87,24 @@ final class DataAutoConfiguration {
 
   /// The pod name for the pool-backed database client.
   static const String DATABASE_CLIENT_POD_NAME = "jetleaf.data.databaseClient";
+
+  /// The pod name for the query/update template.
+  static const String DATABASE_TEMPLATE_POD_NAME = "jetleaf.data.databaseTemplate";
+
+  /// The pod name for the programmatic transaction template.
+  static const String TRANSACTION_TEMPLATE_POD_NAME = "jetleaf.data.transactionTemplate";
+
+  /// The pod name for the entity callback pipeline.
+  static const String ENTITY_CALLBACKS_POD_NAME = "jetleaf.data.entityCallbacks";
+
+  /// The pod name for the lazy-relationship loader.
+  static const String LAZY_LOADER_POD_NAME = "jetleaf.data.lazyLoader";
+
+  /// The pod name for the batch executor.
+  static const String BATCH_EXECUTOR_POD_NAME = "jetleaf.data.batchExecutor";
+
+  /// The pod name for the MongoDB template.
+  static const String MONGO_TEMPLATE_POD_NAME = "jetleaf.data.mongoTemplate";
 
   /// The pod name for the connection pool factory.
   static const String CONNECTION_POOL_FACTORY_POD_NAME = "jetleaf.data.connectionPoolFactory";
@@ -131,6 +157,48 @@ final class DataAutoConfiguration {
   @ConditionalOnMissingPod(values: [DatabaseClient])
   @ConditionalOnPod([ConnectionFactory])
   DatabaseClient databaseClient(ConnectionFactory connections) => PoolLeasingDatabaseClient(connections);
+
+  /// Registers a [DatabaseTemplate] over the available [DatabaseClient].
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: DATABASE_TEMPLATE_POD_NAME)
+  @ConditionalOnMissingPod(values: [DatabaseTemplate])
+  @ConditionalOnPod([DatabaseClient])
+  DatabaseTemplate databaseTemplate(DatabaseClient client) => DatabaseTemplate(client);
+
+  /// Registers a [TransactionTemplate] over the available
+  /// [PlatformTransactionManager].
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: TRANSACTION_TEMPLATE_POD_NAME)
+  @ConditionalOnMissingPod(values: [TransactionTemplate])
+  @ConditionalOnPod([PlatformTransactionManager])
+  TransactionTemplate transactionTemplate(PlatformTransactionManager manager) =>
+      TransactionTemplate(manager);
+
+  /// Registers the default [EntityCallbacks] pipeline.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: ENTITY_CALLBACKS_POD_NAME)
+  @ConditionalOnMissingPod(values: [EntityCallbacks])
+  EntityCallbacks entityCallbacks() => DefaultEntityCallbacks();
+
+  /// Registers the default [LazyLoader].
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: LAZY_LOADER_POD_NAME)
+  @ConditionalOnMissingPod(values: [LazyLoader])
+  LazyLoader lazyLoader() => const DefaultLazyLoader();
+
+  /// Registers a [BatchExecutor] over the available SQL client.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: BATCH_EXECUTOR_POD_NAME)
+  @ConditionalOnMissingPod(values: [BatchExecutor])
+  @ConditionalOnPod([DatabaseClient])
+  BatchExecutor batchExecutor(DatabaseClient client) => DefaultBatchExecutor(client);
+
+  /// Registers a [MongoTemplate] when the MongoDB dialect and a client exist.
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: MONGO_TEMPLATE_POD_NAME)
+  @ConditionalOnMissingPod(values: [MongoTemplate])
+  @ConditionalOnPod([MongoDialect, DatabaseClient])
+  MongoTemplate mongoTemplate(DatabaseClient client) => MongoTemplate(client);
 
   /// Registers the default [ConnectionPoolFactory].
   @Role(DesignRole.INFRASTRUCTURE)

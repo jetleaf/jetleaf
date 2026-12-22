@@ -38,6 +38,13 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
   /// {@endtemplate}
   final ConnectionFactory _pool;
 
+  /// The lease held for the duration of an explicit transaction, or `null`.
+  ///
+  /// While set, every operation reuses this connection and its `close` is
+  /// deferred to commit/rollback, so the transaction sees one physical
+  /// connection.
+  PooledConnection? _transactionLease;
+
   /// {@template jetleaf_pool_leasing_client_constructor}
   /// Creates a leasing client over [pool].
   ///
@@ -62,6 +69,11 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
   /// or error is propagated unchanged.
   /// {@endtemplate}
   Future<T> _withLease<T>(Future<T> Function(PooledConnection lease) body) async {
+    final active = _transactionLease;
+    if (active != null) {
+      return body(active);
+    }
+
     final lease = await _pool.getConnection();
     try {
       return await body(lease);
@@ -88,16 +100,60 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
   }) => _withLease((lease) => lease.execute(sql, parameters: parameters));
 
   @override
-  Future<void> beginTransaction() async {}
+  Future<void> beginTransaction() async {
+    if (_transactionLease != null) {
+      throw IllegalStateException('A transaction is already active on this client');
+    }
+    final lease = await _pool.getConnection();
+    try {
+      await lease.beginTransaction();
+      _transactionLease = lease;
+    } on Object {
+      await lease.close();
+      rethrow;
+    }
+  }
 
   @override
-  Future<void> commitTransaction() async {}
+  Future<void> commitTransaction() async {
+    final lease = _transactionLease;
+    if (lease == null) return;
+    try {
+      await lease.commitTransaction();
+    } finally {
+      _transactionLease = null;
+      await lease.close();
+    }
+  }
 
   @override
-  Future<void> rollbackTransaction() async {}
+  Future<void> rollbackTransaction() async {
+    final lease = _transactionLease;
+    if (lease == null) return;
+    try {
+      await lease.rollbackTransaction();
+    } finally {
+      _transactionLease = null;
+      await lease.close();
+    }
+  }
 
   @override
-  Future<void> setReadOnly(bool readOnly) async {}
+  Future<void> setReadOnly(bool readOnly) async {
+    await _transactionLease?.setReadOnly(readOnly);
+  }
+
+  @override
+  Future<void> resetTransactionState() async {
+    final lease = _transactionLease;
+    if (lease == null) return;
+    try {
+      await lease.resetTransactionState();
+    } finally {
+      _transactionLease = null;
+      await lease.close();
+    }
+  }
 
   @override
   Future<Map<String, Object?>> insertDocument(

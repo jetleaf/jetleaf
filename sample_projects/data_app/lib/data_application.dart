@@ -2,6 +2,7 @@
 
 import 'package:jetleaf/jetleaf.dart';
 
+import 'domain/repositories.dart';
 import 'user_service.dart';
 
 /// A normal Jetleaf application: one starter class with its dependencies
@@ -9,8 +10,9 @@ import 'user_service.dart';
 @JetleafApplicationStarter()
 class DataApplication implements CommandLineRunner {
   final UserService _users;
+  final NamedRecordRepository _namedRecords;
 
-  DataApplication(this._users);
+  DataApplication(this._users, this._namedRecords);
 
   @override
   int getOrder() => 0;
@@ -25,6 +27,9 @@ class DataApplication implements CommandLineRunner {
 
     final older = await _users.olderThan(10);
     print('Users older than 10: ${older.length}');
+
+    final named = await _namedRecords.byLabel('missing');
+    print('Named query rows: ${named.length}');
 
   }
 }

@@ -42,16 +42,23 @@ mixin SqlDmlSupport on SqlDialect {
   String buildInsertQuery(EntityMetadata<dynamic> metadata) {
     final columns = metadata.getInsertColumns();
     final relationshipColumns = _relationshipColumnNames(metadata);
+    final discriminatorColumn = metadata.getDiscriminatorValue() == null
+        ? null
+        : metadata.getDiscriminatorColumn();
 
-    if (columns.isEmpty && relationshipColumns.isEmpty) {
+    if (columns.isEmpty && relationshipColumns.isEmpty && discriminatorColumn == null) {
       return 'INSERT INTO ${getQualifiedTable(metadata)} DEFAULT VALUES';
     }
 
     final columnList = [
       ...columns.map((column) => escapeIdentifier(column.getName())),
       ...relationshipColumns.map(escapeIdentifier),
+      if (discriminatorColumn != null) escapeIdentifier(discriminatorColumn),
     ].join(', ');
-    final placeholders = List<String>.generate(columns.length + relationshipColumns.length, _placeholderAt).join(', ');
+    final placeholders = List<String>.generate(
+      columns.length + relationshipColumns.length + (discriminatorColumn == null ? 0 : 1),
+      _placeholderAt,
+    ).join(', ');
 
     final buffer = StringBuffer('INSERT INTO ${getQualifiedTable(metadata)} ($columnList) VALUES ($placeholders)');
     if (supportsReturning()) {

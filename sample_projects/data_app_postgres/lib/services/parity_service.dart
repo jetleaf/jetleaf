@@ -565,12 +565,8 @@ class ParityService {
       _verify(user != null, 'no user');
       final sql = _last('FROM "app_users"').sql;
       _verify(sql.contains(r'"id" = $1'), sql);
+      _verify(sql.contains('FOR UPDATE'), sql);
     });
-    _report.skip(
-      area,
-      '@Lock pessimistic lock clause',
-      '@Lock is declared but never read by the executor or dialect; see PARITY.md "Framework issues"',
-    );
 
     await _check(area, '@NamedQuery through repository', () async {
       final record = await _named.findByLabel('alpha');

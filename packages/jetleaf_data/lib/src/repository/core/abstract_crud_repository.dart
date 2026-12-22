@@ -729,6 +729,11 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       _metadata.readAttribute(entity, column.getProperty()),
     )).toList();
     final valuesMap = _valuesMap(columns, values);
+    final discriminatorValue = _metadata.getDiscriminatorValue();
+    final discriminatorColumn = _metadata.getDiscriminatorColumn();
+    if (discriminatorValue != null && discriminatorColumn != null) {
+      valuesMap[discriminatorColumn] = discriminatorValue;
+    }
 
     if (_dialect is DocumentDialect) {
       final inserted = await getActiveClient().insertDocument(
@@ -740,7 +745,11 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return entity;
     }
 
-    final sqlValues = [...values, ..._relationshipColumnValues(entity)];
+    final sqlValues = [
+      ...values,
+      ..._relationshipColumnValues(entity),
+      ?discriminatorValue,
+    ];
     final sql = _dialect.buildInsertQuery(_metadata);
     final sqlDialect = _dialect is SqlDialect ? _dialect : null;
     if (sqlDialect != null && sqlDialect.supportsReturning()) {
@@ -1369,7 +1378,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       predicate: PartCriterion(
         Part(
           property: property,
-          operator_: value == null ? PartOperator.isNotNull : PartOperator.equals,
+          operator_: value == null ? PartOperator.isNull : PartOperator.equals,
           ignoreCase: ignoreCase,
         ),
       ),

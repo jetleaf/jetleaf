@@ -65,6 +65,15 @@ mixin SqlDdlSupport on SqlDialect {
       );
     }
 
+    final discriminatorColumn = metadata.getDiscriminatorColumn();
+    if (discriminatorColumn != null &&
+        metadata.getDiscriminatorValue() != null &&
+        metadata.getColumnByName(discriminatorColumn) == null) {
+      columnLines.add(
+        '  ${escapeIdentifier(discriminatorColumn)} ${getTypeMapper().getStringType(255)} NOT NULL',
+      );
+    }
+
     final id = metadata.getIdColumn();
     if (id != null && !(hasInlineAutoIncrementPrimaryKey() && id.isDatabaseGenerated())) {
       columnLines.add('  PRIMARY KEY (${escapeIdentifier(id.getName())})');

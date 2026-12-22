@@ -76,6 +76,11 @@ abstract class ProfileReader {
 abstract class AccountRepository extends JetleafRepository<Account, AccountId> {}
 
 @Repository()
+abstract class NamedRecordRepository extends JetleafRepository<NamedRecord, String> {
+  Future<List<NamedRecord>> byLabel(String label);
+}
+
+@Repository()
 abstract class LifecycleRepository extends JetleafRepository<LifecycleRecord, String> {}
 
 @Repository()

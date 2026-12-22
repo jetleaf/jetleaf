@@ -160,6 +160,51 @@ void main() {
       });
     });
 
+    test('near and within render geo operators', () {
+      final near = QueryCriteria.select(
+        metadata: users,
+        predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.near)),
+        values: [const GeoCircle(GeoPoint(13.4, 52.5), 500)],
+      );
+      expect(dialect.buildFilterDocument(near), {
+        'email_address': {
+          '\$near': {
+            '\$geometry': {
+              'type': 'Point',
+              'coordinates': [13.4, 52.5],
+            },
+            '\$maxDistance': 500.0,
+          },
+        },
+      });
+
+      final within = QueryCriteria.select(
+        metadata: users,
+        predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.within)),
+        values: [
+          GeoBox(const GeoPoint(0, 0), const GeoPoint(1, 1)),
+        ],
+      );
+      expect(dialect.buildFilterDocument(within), {
+        'email_address': {
+          '\$geoWithin': {
+            '\$geometry': {
+              'type': 'Polygon',
+              'coordinates': [
+                [
+                  [0.0, 0.0],
+                  [1.0, 0.0],
+                  [1.0, 1.0],
+                  [0.0, 1.0],
+                  [0.0, 0.0],
+                ],
+              ],
+            },
+          },
+        },
+      });
+    });
+
     test('isNull and isNotNull render null comparisons', () {
       final criteria = QueryCriteria.select(
         metadata: users,

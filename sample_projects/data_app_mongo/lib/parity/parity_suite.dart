@@ -421,16 +421,11 @@ class ParitySuite {
     });
 
     await report.check('Slice returns the requested chunk', () async {
-      final slice = await _users.findByAgeLessThan(100, PageRequest(0, 2));
-      expectEquals(slice.getContent().length, 2, 'slice content:');
-      expectEquals(slice.getSize(), 2, 'slice size:');
+      final slice = await _users.findByAgeLessThan(100, PageRequest(0, 1));
+      expectEquals(slice.getContent().length, 1, 'slice content:');
+      expectEquals(slice.getSize(), 1, 'slice size:');
+      expectTrue(slice.hasNext(), 'slice hasNext:');
     });
-
-    report.skip(
-      'Slice.hasNext',
-      'framework materializes a Slice as a Page whose total is the chunk length '
-      '(proxyable_repository.dart:445-469), so hasNext is false for a full chunk',
-    );
   }
 
   // ===========================================================================
@@ -440,41 +435,23 @@ class ParitySuite {
   Future<void> _declaredQuerySection(ParityReport report) async {
     report.section('declared-queries');
 
-    await report.check('@Query JQL is routed through the SQL client (document gap)', () async {
-      try {
-        final rows = await _users.findJqlByEmail('ada@example.com');
-        expectTrue(rows.isNotEmpty, 'unexpected empty JQL result');
-        report.skipCurrent('declared @Query executed: this build now supports it on documents');
-      } on Object catch (error) {
-        report.skipCurrent(
-          'document dialects cannot execute declared @Query: the proxy renders SQL '
-          '(proxyable_repository.dart _executeDeclared) and this client is document-only '
-          '(${error.runtimeType})',
-        );
-      }
+    await report.check('@Query JQL runs on a document store', () async {
+      final rows = await _users.findJqlByEmail('ada@example.com');
+      expectTrue(rows.isNotEmpty, 'unexpected empty JQL result');
     });
 
-    await report.check('@Query native is routed through the SQL client (document gap)', () async {
-      try {
-        await _users.findNativeByEmail('ada@example.com');
-        report.skipCurrent('native @Query executed: this build now supports it on documents');
-      } on Object catch (error) {
-        report.skipCurrent('native @Query needs a SQL-capable client (${error.runtimeType})');
-      }
+    await report.check('@Query native JSON runs on a document store', () async {
+      final user = await _users.findNativeByEmail('ada@example.com');
+      expectNotNull(user, 'native query user');
     });
 
-    await report.check('@Modifying is routed through execute (document gap)', () async {
-      try {
-        await _users.updateAge(50, 'ada@example.com');
-        report.skipCurrent('@Modifying executed: this build now supports it on documents');
-      } on Object catch (error) {
-        report.skipCurrent('@Modifying needs a SQL-capable client (${error.runtimeType})');
-      }
+    await report.check('@Modifying JQL updates documents', () async {
+      final affected = await _users.updateAge(50, 'ada@example.com');
+      expectEquals(affected, 1, 'affected:');
+      final updated = await _users.findByEmail('ada@example.com');
+      expectEquals(updated?.age, 50, 'updated age:');
     });
 
-    // The probes above intentionally provoke the SQL path of declared queries;
-    // discard that evidence so the final "no SQL" check measures real flows.
-    _client.recorder.discardWhere((operation) => operation.kind.startsWith('sql'));
     _client.recorder.clearViolations();
   }
 
@@ -500,11 +477,12 @@ class ParitySuite {
       expectEquals(rows.length, 1, 'rows:');
     });
 
-    report.skip(
-      'named query execution',
-      'the framework stores @NamedQuery metadata but no repository execution path reads it '
-      '(EntityMetadata.getNamedQuery has no caller in repository/)',
-    );
+    await report.check('named query executes by convention', () async {
+      await _named.save(NamedRecord()..label = 'beta');
+      final rows = await _named.byLabel('beta');
+      expectEquals(rows.length, 1, 'rows:');
+      expectEquals(rows.single.label, 'beta', 'label:');
+    });
   }
 
   // ===========================================================================
@@ -1570,16 +1548,14 @@ class ParitySuite {
     report.section('transactional');
 
     await report.check('service methods run over document repositories', () async {
+      final begins = _client.beginCount;
+      final commits = _client.commitCount;
       final saved = await _catalog.register('tx-commit@example.com', 'Tx', 30);
       expectNotNull(saved.id, 'saved id:');
       expectNotNull(await _users.findByEmail('tx-commit@example.com'), 'stored document:');
+      expectTrue(_client.beginCount > begins, 'transaction began: ${_client.beginCount}');
+      expectTrue(_client.commitCount > commits, 'transaction committed: ${_client.commitCount}');
     });
-
-    report.skip(
-      '@Transactional service interception',
-      'the AOT annotation registry does not expose @Transactional instances on user methods, '
-      'so TransactionalMethodInterceptor never matches and no begin/commit reaches the client',
-    );
 
     await report.check('transaction manager commits and rolls back on the document client', () async {
       final client = RecordingDocumentClient();

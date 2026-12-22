@@ -15,6 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../exception/mapping_exception.dart';
+import '../geo/geometry.dart';
 import './type_converter.dart';
 
 /// {@template jetleaf_bool_converter}
@@ -297,6 +298,39 @@ final class EnumConverter extends BaseTypeConverter {
     } catch (_) {
       return false;
     }
+  }
+}
+
+/// {@template jetleaf_geometry_converter}
+/// [TypeConverter] storing geometry values as GeoJSON text.
+///
+/// Works for [GeoPoint] and [GeoPolygon]: writing encodes the value with
+/// [Geometry.toGeoJsonString], reading accepts a JSON string or a decoded map
+/// and reconstructs the geometry declared by the attribute type.
+///
+/// ### See Also
+/// - [Geometry]
+/// - [geometryFromJson]
+/// {@endtemplate}
+final class GeometryConverter extends BaseTypeConverter {
+  /// Reflective [Class] handle for [GeometryConverter].
+  static final Class<GeometryConverter> CLASS = Class<GeometryConverter>(null, PackageNames.DATA);
+
+  /// Creates a const, stateless geometry converter.
+  const GeometryConverter();
+
+  @override
+  bool canConvertToColumn(Type attributeType) =>
+      attributeType == GeoPoint || attributeType == GeoPolygon;
+
+  @override
+  Object? toColumn(Object? value) =>
+      value is Geometry ? value.toGeoJsonString() : value;
+
+  @override
+  Object? fromColumn(Object? value, Type attributeType) {
+    if (value == null) return null;
+    return geometryFromJson(value, attributeType);
   }
 }
 

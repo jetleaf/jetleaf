@@ -92,6 +92,9 @@ final class PostgresTypeMapper extends SqlTypeMapper {
   String getBlobType() => 'BYTEA';
 
   @override
+  String getGeometryType() => 'geometry(Geometry, 4326)';
+
+  @override
   String getAutoIncrementColumnType() => 'BIGSERIAL';
 
   @override

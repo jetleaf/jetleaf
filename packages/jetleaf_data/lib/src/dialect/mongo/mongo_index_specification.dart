@@ -191,7 +191,7 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   /// ### Throws
   /// [IllegalArgumentException] when [CompoundIndex.def] has no entries, an
   /// entry without a colon, an empty field name or no keys at all, and
-  /// [FormatException] when a direction token is empty.
+  /// [IllegalArgumentException] when a direction token is empty.
   ///
   /// ### See Also
   /// - [parseCompoundDef]
@@ -384,7 +384,7 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   /// ### Throws
   /// [IllegalArgumentException] for an empty definition, an entry without a
   /// colon, an empty field name or a definition that yields no keys, and
-  /// [FormatException] when an entry's direction is empty.
+  /// [IllegalArgumentException] when an entry's direction is empty.
   /// {@endtemplate}
   static Map<String, Object?> parseCompoundDef(String def) {
     var text = def.trim();
@@ -502,7 +502,7 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   static Object _parseDirection(String value) {
     final token = _unquote(value).trim();
     if (token.isEmpty) {
-      throw const FormatException('Empty index direction');
+      throw IllegalArgumentException('Empty index direction');
     }
 
     final asInt = int.tryParse(token);
