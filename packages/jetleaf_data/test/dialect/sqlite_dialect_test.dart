@@ -2,7 +2,7 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 
 import '../support/ensure_registry.dart';
 import '../support/test_entities.dart';

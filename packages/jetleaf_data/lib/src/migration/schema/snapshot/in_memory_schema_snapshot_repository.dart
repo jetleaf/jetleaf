@@ -25,7 +25,7 @@ import './schema_snapshot_repository.dart';
 /// Because there is no I/O, every operation completes immediately and none of
 /// them can fail.
 ///
-/// Unlike [FileSchemaSnapshotRepository], there is no "supported location"
+/// Unlike `FileSchemaSnapshotRepository`, there is no "supported location"
 /// check: loading before the first save returns `null`, and the optional
 /// constructor argument lets a test seed the initial state without a prior
 /// save.
@@ -37,7 +37,7 @@ import './schema_snapshot_repository.dart';
 /// - [clear] leaves the repository equivalent to a freshly constructed one.
 ///
 /// ### See Also
-/// - [FileSchemaSnapshotRepository] for a durable JSON-backed store.
+/// - `FileSchemaSnapshotRepository` for a durable JSON-backed store.
 /// - [SchemaSnapshot]
 /// {@endtemplate}
 final class InMemorySchemaSnapshotRepository implements SchemaSnapshotRepository {

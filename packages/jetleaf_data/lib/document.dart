@@ -12,11 +12,18 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_document_library}
 /// 📄 **JetLeaf Document Store Abstractions**
 ///
-/// Provides the base [DatabaseDialect], [RenderedQuery], [DocumentDialect], and
-/// [DocumentTypeMapper] abstractions for NoSQL document databases without
-/// pulling any relational SQL dialect symbols into scope.
+/// The engine-agnostic contracts for NoSQL document databases, kept separate
+/// from relational SQL dialect symbols:
+/// - [DatabaseDialect] and [RenderedQuery] - the dialect base shared with SQL
+///   engines and a rendered statement ready for execution.
+/// - [DocumentDialect] - query rendering for document engines.
+/// - [DocumentTypeMapper] - attribute-to-document type mapping.
+///
+/// Concrete document dialects and BSON type mappers live in
+/// `package:jetleaf_data_mongo`.
 ///
 /// ### Usage Example
 /// ```dart
@@ -26,9 +33,9 @@
 ///   // Implement document query rendering and type mapping
 /// }
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/dialect/base/database_dialect.dart';
 export './src/dialect/base/document_dialect.dart';
 export './src/dialect/base/document_type_mapper.dart';
-export './src/dialect/document/abstract_document_dialect.dart';

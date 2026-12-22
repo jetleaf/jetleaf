@@ -68,7 +68,12 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class Embeddable extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Embeddable_class}
   /// Reflective [Class] handle for [Embeddable].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Embeddable> CLASS = Class<Embeddable>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_embeddable_annotation}
@@ -111,7 +116,12 @@ final class Embeddable extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Embedded extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Embedded_class}
   /// Reflective [Class] handle for [Embedded].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Embedded> CLASS = Class<Embedded>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_embedded_annotation}

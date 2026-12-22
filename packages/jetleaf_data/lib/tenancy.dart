@@ -12,22 +12,26 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_tenancy_library}
 /// 🏢 **JetLeaf Multi-Tenancy Library**
 ///
-/// Exposes the tenant context and the client decorators that apply it:
-/// - [TenantContext] — zone-scoped current tenant.
-/// - [TenantResolver] with [FixedTenantResolver] and [HeaderTenantResolver].
-/// - [TenantAwareDatabaseClient] — scopes document operations and delegates
-///   SQL predicate rendering to a [SqlTenantPredicateRenderer].
+/// The tenant context and the client decorators that apply it:
+/// - [TenantContext] - the zone-scoped current tenant.
+/// - [TenantResolver] with [FixedTenantResolver] and [HeaderTenantResolver],
+///   resolving a tenant from a [TenantResolutionContext].
+/// - [TenantAwareDatabaseClient] - scopes document operations and delegates
+///   SQL predicate rendering to a [SqlTenantPredicateRenderer] that produces a
+///   [TenantSqlPredicate].
 ///
 /// ### Usage Example
 /// ```dart
 /// import 'package:jetleaf_data/tenancy.dart';
 ///
-/// TenantContext.run('acme', () async {
+/// await TenantContext.run('acme', () async {
 ///   final invoices = await invoiceRepository.findAll();
 /// });
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/tenancy/tenant_aware_database_client.dart';

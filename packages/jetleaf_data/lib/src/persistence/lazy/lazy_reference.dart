@@ -13,6 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_lazy_value_loader}
 /// Callback that performs the actual asynchronous load for a
@@ -184,7 +185,7 @@ abstract interface class LazyReference<T> {
 ///
 /// It stores the owner, property, loader and loaded value, de-duplicates
 /// concurrent loads and caches both present and absent results. Subclasses
-/// normally add nothing and only exist to provide the concrete [CLASS]
+/// normally add nothing and only exist to provide the concrete `CLASS`
 /// handle.
 ///
 /// ### Value semantics
@@ -337,6 +338,7 @@ abstract class AbstractLazyReference<T>
 /// It inherits the caching algorithm from [AbstractLazyReference] and only
 /// contributes its reflective handle.
 /// {@endtemplate}
+@internal
 final class DefaultLazyReference<T> extends AbstractLazyReference<T> {
   /// {@template jetleaf_default_lazy_reference_class}
   /// Reflective [Class] descriptor for [DefaultLazyReference].

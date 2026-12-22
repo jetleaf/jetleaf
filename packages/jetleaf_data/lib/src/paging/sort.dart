@@ -319,9 +319,6 @@ final class SortOrder with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [direction, property, ignoreCase];
-
-  @override
-  String toString() => "SortOrder(property: $property, direction: $direction, ignoreCase: $ignoreCase)";
 }
 
 /// {@template sort}
@@ -512,12 +509,4 @@ final class Sort extends StandardGenericStream<SortOrder> with EqualsAndHashCode
 
   @override
   List<Object?> equalizedProperties() => [toList()];
-
-  @override
-  String toString() {
-    if (isEmpty()) {
-      return "Sort(UNSORTED)";
-    }
-    return "Sort(${toList()})";
-  }
 }

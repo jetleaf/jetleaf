@@ -29,7 +29,7 @@ import '../../mapping/entity_metadata.dart';
 ///   the collection entry after a change is processed.
 ///
 /// ### See Also
-/// - [AbstractPersistenceContext]
+/// - `AbstractPersistenceContext`
 /// {@endtemplate}
 final class EntitySnapshot with EqualsAndHashCode {
   /// {@template jetleaf_entity_snapshot_class}
@@ -66,7 +66,8 @@ final class EntitySnapshot with EqualsAndHashCode {
   /// - [_collections]: captured collection elements keyed by relationship
   ///   property name.
   ///
-  /// Private so the only way to build a snapshot is [capture], which reads the
+  /// Private so the only way to build a snapshot is [EntitySnapshot.capture],
+  /// which reads the
   /// maps from entity metadata.
   /// {@endtemplate}
   const EntitySnapshot._(this._values, this._collections);

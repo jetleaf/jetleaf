@@ -7,9 +7,7 @@
 import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
-import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/jetleaf_data_sql.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_database_client.dart';
@@ -505,20 +503,6 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
       final written = await File(output).readAsString();
       expect(written, contains('CREATE TABLE IF NOT EXISTS "users"'));
     });
-
-    test('document history works with a document dialect', () async {
-      final mongoClient = FakeDatabaseClient();
-      final engine = _engine(
-        client: mongoClient,
-        dialect: const MongoDialect(),
-        migrations: [_v1(), _v2()],
-      );
-
-      final result = await engine.migrate();
-
-      expect(result.getApplied(), hasLength(2));
-      expect(mongoClient.collections['jetleaf_schema_migrations'], hasLength(2));
-    });
   });
 
   group('MigrationRunner (legacy API)', () {
@@ -526,7 +510,7 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
       final client = FakeDatabaseClient();
       _HistoryBackend().install(client);
 
-      final runner = DefaultMigrationRunner(client, const SqliteDialect());
+      final runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
       final result = await runner.migrate([_v1()]);
 
       expect(result.getApplied().map((version) => version.getValue()), ['1']);
@@ -535,7 +519,7 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
     test('skips applied migrations and rejects checksum drift', () async {
       final client = FakeDatabaseClient();
       _HistoryBackend().install(client);
-      final runner = DefaultMigrationRunner(client, const SqliteDialect());
+      final runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
 
       await runner.migrate([_v1()]);
       final second = await runner.migrate([_v1()]);
@@ -556,7 +540,7 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
     test('rejects duplicates before touching the database', () async {
       final client = FakeDatabaseClient();
       _HistoryBackend().install(client);
-      final runner = DefaultMigrationRunner(client, const SqliteDialect());
+      final runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
 
       expect(
         () => runner.migrate([_v1(), _v1()]),
@@ -573,7 +557,7 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
         return null;
       });
 
-      final runner = DefaultMigrationRunner(client, const SqliteDialect());
+      final runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
       await expectLater(
         () => runner.migrate([SqlMigration(MigrationVersion.parse('V1__boom'), const ['BOOM'])]),
         throwsA(isA<MigrationException>()),
@@ -581,16 +565,6 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
 
       expect(client.transactionRollbackCount, 1);
       expect(client.transactionCommitCount, 0);
-    });
-
-    test('records document history through the document client', () async {
-      final client = FakeDatabaseClient();
-      final runner = DefaultMigrationRunner(client, const MongoDialect());
-
-      final result = await runner.migrate([_v1(), _v2()]);
-
-      expect(result.getApplied(), hasLength(2));
-      expect(client.collections['jetleaf_schema_migrations'], hasLength(2));
     });
   });
 
@@ -607,8 +581,8 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
       final loaders = (configuration.migrationResourceLoader() as CompositeMigrationResourceLoader).getLoaders();
       expect(loaders.whereType<FileSystemMigrationResourceLoader>(), hasLength(1));
       expect(loaders.whereType<AssetMigrationResourceLoader>(), hasLength(1));
-      expect(configuration.schemaDiffer(), isA<DefaultSchemaDiffer>());
-      expect(configuration.migrationScriptWriter(), isA<DefaultMigrationScriptWriter>());
+      expect(const SqlMigrationAutoConfiguration().schemaDiffer(), isA<DefaultSchemaDiffer>());
+      expect(const SqlMigrationAutoConfiguration().migrationScriptWriter(), isA<DefaultMigrationScriptWriter>());
       expect(configuration.migrationStrategy(), isA<DefaultMigrationStrategy>());
     });
   });

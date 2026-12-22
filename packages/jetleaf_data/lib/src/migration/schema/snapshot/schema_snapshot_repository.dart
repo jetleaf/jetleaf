@@ -29,7 +29,7 @@ import './schema_snapshot.dart';
 ///
 /// Implementations decide where the snapshot lives: a JSON file, memory or a
 /// remote store. The built-in ones are [InMemorySchemaSnapshotRepository] and
-/// [FileSchemaSnapshotRepository].
+/// `FileSchemaSnapshotRepository`.
 ///
 /// ### Contract and invariants
 /// - [load] returns `null` when nothing has been stored yet; callers treat that

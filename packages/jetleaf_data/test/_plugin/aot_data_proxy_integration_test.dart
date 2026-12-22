@@ -50,7 +50,7 @@ import 'package:jetleaf_data/repository.dart' hide Repository;
 import 'user.dart';
 
 @Repository('userRepository')
-abstract interface class UserRepository extends JetleafRepository<User, String> {
+abstract class UserRepository extends JetleafRepository<User, String> {
   Future<User?> findByEmail(String email);
   Future<List<User>> findByActiveTrueOrderByNameAsc();
   Future<int> countByActiveTrue();

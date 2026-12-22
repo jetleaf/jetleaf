@@ -44,11 +44,13 @@ import './entity_callbacks.dart';
 /// - [EntityCallbacks]
 /// {@endtemplate}
 final class DefaultEntityCallbacks extends AbstractEntityCallbacks {
+  /// {@template jetleaf_default_entity_callbacks_class}
   /// Reflective [Class] handle for [DefaultEntityCallbacks].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultEntityCallbacks> CLASS = Class<DefaultEntityCallbacks>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_default_entity_callbacks}

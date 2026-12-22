@@ -23,7 +23,7 @@ import '../core/migration_version.dart';
 import '../helpers/migration_ignore_pattern.dart';
 import '../helpers/migration_version_support.dart';
 
-/// {@template jetleaf_migration_validator}
+/// {@template jetleaf_data_migration_engine_migration_validator_migration_validator_type}
 /// Validates the schema history against the supplied migrations: checksums,
 /// missing/future rows, failed rows, and out-of-order pending migrations.
 ///
@@ -55,13 +55,16 @@ import '../helpers/migration_version_support.dart';
 /// - [MigrationProperties] for the ignore and tolerance switches.
 /// {@endtemplate}
 abstract interface class MigrationValidator {
+  /// {@template jetleaf_data_migration_engine_migration_validator_migration_validator_class}
   /// Reflective [Class] handle for [MigrationValidator].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<MigrationValidator> CLASS = Class<MigrationValidator>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_engine_migration_validator_migration_validator_validate}
   /// Compares [applied] history rows with [available] migration definitions
   /// and returns one message per inconsistency.
   ///
@@ -88,8 +91,14 @@ abstract interface class MigrationValidator {
   /// Entries matching `ignoreMigrationPatterns` are skipped before reporting.
   /// Finally, when `outOfOrder` is disabled, every unapplied versioned
   /// migration older than the newest applied one is reported as out of order.
+  ///
+  /// ### See Also
+  /// - [validateOrThrow] for the same check as an exception.
+  /// - [MigrationIgnorePattern] for the pattern syntax.
+  /// {@endtemplate}
   List<String> validate(List<Migration> available, List<AppliedMigration> applied);
 
+  /// {@template jetleaf_data_migration_engine_migration_validator_migration_validator_validate_or_throw}
   /// Runs [validate] and throws when it reports at least one problem.
   ///
   /// ### Parameters
@@ -100,10 +109,14 @@ abstract interface class MigrationValidator {
   /// [MigrationException] whose message lists every error returned by
   /// [validate], one per line, when that list is not empty. The method returns
   /// normally when the history is consistent.
+  ///
+  /// ### See Also
+  /// - [validate] for the messages it throws on.
+  /// {@endtemplate}
   void validateOrThrow(List<Migration> available, List<AppliedMigration> applied);
 }
 
-/// {@template jetleaf_default_migration_validator}
+/// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_type}
 /// The default [MigrationValidator].
 ///
 /// It classifies each history row against the supplied migrations using the
@@ -119,28 +132,42 @@ abstract interface class MigrationValidator {
 /// - [MigrationIgnorePattern] for the syntax of ignored states.
 /// {@endtemplate}
 final class DefaultMigrationValidator implements MigrationValidator {
+  /// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_class}
   /// Reflective [Class] handle for [DefaultMigrationValidator].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultMigrationValidator> CLASS = Class<DefaultMigrationValidator>(null, PackageNames.DATA);
+  /// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_checksum}
   /// The checksum strategy used to fingerprint migrations.
   ///
   /// A row is reported as changed when its recorded checksum differs from
   /// [MigrationChecksum.compute] of the matching migration. Repeatable
   /// migrations are exempt because they are expected to change.
+  /// {@endtemplate}
   final MigrationChecksum _checksum;
+  /// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_properties}
   /// The migration configuration read during validation.
   ///
   /// It supplies the ignore patterns and the `ignoreMissingMigrations`,
   /// `ignoreFutureMigrations` and `outOfOrder` switches that decide which
   /// findings are reported.
+  /// {@endtemplate}
   final MigrationProperties _properties;
+  /// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_versions}
   /// The version helper used to locate the baseline and the highest applied
   /// and available versions.
+  ///
+  /// It parses migration identities into comparable versions, so the validator
+  /// can skip rows at or below the baseline and decide whether an applied row is
+  /// newer than every supplied migration. The constructor defaults it to a
+  /// stateless `const MigrationVersionSupport()`, and it is never null.
+  /// {@endtemplate}
   final MigrationVersionSupport _versions;
 
+  /// {@template jetleaf_data_migration_engine_migration_validator_default_migration_validator_constructor}
   /// Creates a validator from its collaborators.
   ///
   /// ### Parameters
@@ -149,7 +176,8 @@ final class DefaultMigrationValidator implements MigrationValidator {
   /// - [versions]: the version helper; defaults to a stateless
   ///   [MigrationVersionSupport].
   ///
-  /// {@macro jetleaf_default_migration_validator}
+  /// {@macro jetleaf_data_migration_engine_migration_validator_default_migration_validator_type}
+  /// {@endtemplate}
   const DefaultMigrationValidator({
     required MigrationChecksum checksum,
     required MigrationProperties properties,

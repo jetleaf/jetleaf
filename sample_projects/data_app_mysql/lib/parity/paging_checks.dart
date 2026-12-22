@@ -1,6 +1,5 @@
 // sample_projects/data_app_mysql/lib/parity/paging_checks.dart
 
-import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
 
 import '../support/parity.dart';

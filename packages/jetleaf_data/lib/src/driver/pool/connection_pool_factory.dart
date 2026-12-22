@@ -89,12 +89,7 @@ final class DefaultConnectionPoolFactory implements ConnectionPoolFactory {
   /// {@endtemplate}
   static final Class<DefaultConnectionPoolFactory> CLASS = Class<DefaultConnectionPoolFactory>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_default_connection_pool_factory_constructor}
-  /// Creates the stateless default factory.
-  ///
-  /// The constructor takes no arguments and allocates nothing, so the factory
-  /// is usable as a `const` value shared by the pod container.
-  /// {@endtemplate}
+  /// {@macro jetleaf_default_connection_pool_factory}
   const DefaultConnectionPoolFactory();
 
   @override

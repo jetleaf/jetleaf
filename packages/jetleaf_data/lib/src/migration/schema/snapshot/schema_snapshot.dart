@@ -619,7 +619,7 @@ final class SchemaSnapshot with EqualsAndHashCode {
   /// Restores a snapshot from JSON.
   ///
   /// It is the inverse of [toJson] and is how a snapshot persisted by
-  /// [FileSchemaSnapshotRepository] is read back.
+  /// `FileSchemaSnapshotRepository` is read back.
   ///
   /// ### Parameters
   /// - [json]: a map produced by [toJson].

@@ -313,10 +313,23 @@ final class EnumConverter extends BaseTypeConverter {
 /// - [geometryFromJson]
 /// {@endtemplate}
 final class GeometryConverter extends BaseTypeConverter {
+  /// {@template jetleaf_geometry_converter_class}
   /// Reflective [Class] handle for [GeometryConverter].
+  ///
+  /// [Class] is Jetleaf's runtime type descriptor for a declaration, built
+  /// here from a `null` source and the `jetleaf_data` package name. Framework
+  /// code uses it to identify the converter without a hard-coded string.
+  ///
+  /// ### See Also
+  /// - [GeometryConverter]
+  /// {@endtemplate}
   static final Class<GeometryConverter> CLASS = Class<GeometryConverter>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_geometry_converter_constructor}
   /// Creates a const, stateless geometry converter.
+  ///
+  /// It holds no configuration, so one instance can be shared everywhere.
+  /// {@endtemplate}
   const GeometryConverter();
 
   @override

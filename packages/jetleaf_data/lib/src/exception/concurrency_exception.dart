@@ -41,18 +41,40 @@ class OptimisticLockException extends DataAccessException {
   OptimisticLockException(super.message, [super.cause]);
 }
 
-/// Thrown when a pessimistic database lock cannot be acquired or a deadlock
-/// aborts the statement.
+/// {@template jetleaf_pessimistic_locking_failure_exception}
+/// A pessimistic database lock could not be acquired, or a deadlock aborted
+/// the statement.
 ///
 /// Unlike [OptimisticLockException], no version check happened: the database
 /// itself refused the lock (SQLite `database is locked`, MySQL lock wait
-/// timeout, PostgreSQL deadlock, ...). The safe response is usually to retry
-/// the whole transaction, not to reload one entity.
+/// timeout, PostgreSQL deadlock, ...). The row was not necessarily changed by
+/// another writer - the engine gave up waiting for exclusive access.
+///
+/// ### Why it happens
+/// Another transaction holds a conflicting lock, a lock-ordering cycle turned
+/// into a deadlock, or a statement waited longer than the configured timeout.
+///
+/// ### Handling
+/// Retry the whole transaction after a short backoff, keep transactions short
+/// and acquire locks in a consistent order. Reloading a single entity does not
+/// help, because the problem is the lock, not a stale version.
+///
+/// ### See Also
+/// - [OptimisticLockException]
+/// - [DataAccessException]
+/// {@endtemplate}
 class PessimisticLockingFailureException extends DataAccessException {
+  /// {@template jetleaf_pessimistic_locking_failure_exception_constructor}
   /// Creates a pessimistic-lock failure.
   ///
   /// ### Parameters
   /// - [message]: the failing statement and driver message.
-  /// - [cause]: the underlying driver error.
+  /// - [cause]: the underlying driver error, which usually carries the
+  ///   engine's lock or deadlock code.
+  ///
+  /// ### Notes
+  /// Pass the driver error as [cause] so a retry policy can inspect the engine
+  /// code instead of parsing the message.
+  /// {@endtemplate}
   PessimisticLockingFailureException(super.message, [super.cause]);
 }

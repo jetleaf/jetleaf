@@ -34,7 +34,8 @@ import './persistence_context_holder.dart';
 /// - Work executed through [run] shares one context for the whole callback.
 /// - The context is bound to the zone; nested repository calls resolve it
 ///   through `PersistenceContextHolder`.
-/// - [runInTransaction] commits only when [body] and [flush] both succeed.
+/// - [runInTransaction] commits only when the body and the flush callback both
+///   succeed.
 ///
 /// ### Usage Example
 /// ```dart

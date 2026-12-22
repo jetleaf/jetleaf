@@ -9,11 +9,12 @@
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
-// 
+//
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'package:jetleaf_core/core.dart' show ApplicationEventBusAware;
+import 'package:jetleaf_core/core.dart' show ApplicationContext, ApplicationContextAware, ApplicationEventBusAware;
 import 'package:jetleaf_core/lang.dart';
+import 'package:meta/meta.dart';
 
 import '../../../repository.dart';
 import '../definition/repository_method_definition.dart';
@@ -210,7 +211,8 @@ abstract interface class ConfigurableRepositoryContext implements RepositoryCont
 /// - [RepositoryMethodDefinition]
 /// - [RepositoryTypeResolverRegistry]
 /// {@endtemplate}
-abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor implements ConfigurableRepositoryContext {
+abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor
+    implements ConfigurableRepositoryContext, ApplicationContextAware {
   /// {@template jl_ctx_abstract_repository_context_class}
   /// Reflective [Class] handle for [AbstractRepositoryContext].
   ///
@@ -225,6 +227,104 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   /// - [AbstractRepositoryContext]
   /// {@endtemplate}
   static final Class<AbstractRepositoryContext> CLASS = Class<AbstractRepositoryContext>(null, PackageNames.DATA);
+
+  /// {@template jl_ctx_abstract_repository_context_application_context}
+  /// The application context injected by [setApplicationContext].
+  ///
+  /// The protected lookup helpers ([resolvePod], [resolveNullablePod] and
+  /// [podsOf]) delegate to it, as does [getApplicationContext] for subclasses
+  /// that need the full context. It is `late` because the container sets it
+  /// after construction.
+  ///
+  /// ### Notes
+  /// Reading it before injection throws a [LateInitializationError].
+  /// {@endtemplate}
+  late ApplicationContext _applicationContext;
+
+  /// {@template jl_ctx_abstract_repository_context_get_application_context}
+  /// Returns the [ApplicationContext] injected into this context.
+  ///
+  /// Subclasses use it when they need to make a context call that the
+  /// protected helpers do not wrap, rather than holding their own reference.
+  ///
+  /// ### Returns
+  /// The injected application context; never `null` after initialization.
+  ///
+  /// ### Notes
+  /// Throws a [LateInitializationError] when called before
+  /// [setApplicationContext].
+  /// {@endtemplate}
+  @protected
+  ApplicationContext getApplicationContext() => _applicationContext;
+
+  /// {@template jl_ctx_abstract_repository_context_resolve_nullable_pod}
+  /// Returns the pod registered for [type], or `null` when there is none.
+  ///
+  /// It checks `containsType` first and only then calls `get`, so a missing type
+  /// is not an error. This is the building block for optional collaborators,
+  /// such as the dialect, the auditor provider or a database client.
+  ///
+  /// ### Parameters
+  /// - [type]: reflective handle of the requested type.
+  ///
+  /// ### Returns
+  /// The pod instance, or `null` when the context does not contain [type].
+  ///
+  /// ### See Also
+  /// - [resolvePod]
+  /// {@endtemplate}
+  @protected
+  Future<T?> resolveNullablePod<T>(Class<T> type) async {
+    final context = getApplicationContext();
+    if (!await context.containsType(type)) return null;
+    return context.get(type);
+  }
+
+  /// {@template jl_ctx_abstract_repository_context_resolve_pod}
+  /// Returns the pod for [type], falling back to [fallback] when absent.
+  ///
+  /// The fallback is a factory, so it only runs when the type is missing; use it
+  /// for shared defaults such as a default registry's shared instance. Errors
+  /// thrown by the fallback propagate to the caller.
+  ///
+  /// ### Parameters
+  /// - [type]: reflective handle of the requested type.
+  /// - [fallback]: builds the value when no pod is registered.
+  ///
+  /// ### Returns
+  /// The pod, or the result of [fallback].
+  ///
+  /// ### See Also
+  /// - [resolveNullablePod]
+  /// {@endtemplate}
+  @protected
+  Future<T> resolvePod<T>(Class<T> type, T Function() fallback) async => await resolveNullablePod(type) ?? fallback();
+
+  /// {@template jl_ctx_abstract_repository_context_pods_of}
+  /// Returns every pod assignable to [type], keyed by pod name.
+  ///
+  /// Used to gather extension points that may have several implementations,
+  /// such as data configurers or context participants. Callers that care about
+  /// order must sort the returned values themselves.
+  ///
+  /// ### Parameters
+  /// - [type]: reflective handle of the common assignable type.
+  /// - [allowEagerInit]: when `true`, pods that are registered but not yet
+  ///   instantiated are created before being returned. Leave it `false` to only
+  ///   see pods that already exist as singletons.
+  ///
+  /// ### Returns
+  /// A map from pod name to instance; empty when none is registered.
+  ///
+  /// ### Notes
+  /// Extension points resolved from a lifecycle callback (such as
+  /// [RepositoryContextParticipant]s during repository-context startup) must
+  /// pass `true`: their definitions are registered after the repository
+  /// context, so they are not instantiated yet when the callback runs.
+  /// {@endtemplate}
+  @protected
+  Future<Map<String, T>> podsOf<T>(Class<T> type, {bool allowEagerInit = false}) =>
+      getApplicationContext().getPodsOf<T>(type, allowEagerInit: allowEagerInit);
 
   /// {@template jl_ctx_abstract_repository_context_definitions}
   /// Registry of known repository method definitions.
@@ -274,7 +374,13 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   /// - [setTypeResolverRegistry]
   /// - [buildDefinition]
   /// {@endtemplate}
+  @protected
   RepositoryTypeResolverRegistry getTypeResolverRegistry() => _typeResolverRegistry;
+
+  @override
+  void setApplicationContext(ApplicationContext applicationContext) {
+    _applicationContext = applicationContext;
+  }
 
   @override
   void setTypeResolverRegistry(RepositoryTypeResolverRegistry registry) {
@@ -347,6 +453,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor imp
   /// - [RepositoryTypeResolverRegistry.resolve]
   /// - [DataRepositoryMethodDefinition]
   /// {@endtemplate}
+  @protected
   RepositoryMethodDefinition buildDefinition(Method method, Object target) {
     final resolution = _typeResolverRegistry.resolve(method, target);
     return DataRepositoryMethodDefinition(

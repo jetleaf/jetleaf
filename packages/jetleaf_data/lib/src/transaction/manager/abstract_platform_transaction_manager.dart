@@ -24,6 +24,7 @@ import '../status/transaction_context.dart';
 import '../status/transaction_status.dart';
 import '../support/transaction_synchronization.dart';
 import './platform_transaction_manager.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_abstract_platform_transaction_manager}
 /// Template implementation of [PlatformTransactionManager].
@@ -109,6 +110,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### See Also
   /// - [isExistingTransaction]
   /// {@endtemplate}
+  @protected
   TransactionContext? doGetTransaction();
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_begin}
@@ -129,6 +131,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// Any error from the resource. The framework rolls back and closes what was
   /// started before rethrowing.
   /// {@endtemplate}
+  @protected
   Future<void> doBegin(TransactionContext context, TransactionDefinition definition);
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_commit}
@@ -143,6 +146,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the context whose resource should be committed.
   /// {@endtemplate}
+  @protected
   Future<void> doCommit(TransactionContext context);
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_rollback}
@@ -157,6 +161,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the context whose resource should be rolled back.
   /// {@endtemplate}
+  @protected
   Future<void> doRollback(TransactionContext context);
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_set_rollback_only}
@@ -171,6 +176,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the shared context to mark.
   /// {@endtemplate}
+  @protected
   Future<void> doSetRollbackOnly(TransactionContext context) async => context.setRollbackOnly();
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_suspend}
@@ -185,6 +191,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the transaction being suspended.
   /// {@endtemplate}
+  @protected
   Future<void> doSuspend(TransactionContext context) async {}
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_resume}
@@ -197,6 +204,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the suspended transaction to re-attach.
   /// {@endtemplate}
+  @protected
   Future<void> doResume(TransactionContext context) async {}
 
   /// {@template jetleaf_abstract_platform_transaction_manager_do_close}
@@ -210,6 +218,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Parameters
   /// - [context]: the context whose resource should be released.
   /// {@endtemplate}
+  @protected
   Future<void> doClose(TransactionContext context);
 
   /// {@template jetleaf_abstract_platform_transaction_manager_is_existing_transaction}
@@ -226,6 +235,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Returns
   /// `true` when a transaction is active, `false` otherwise.
   /// {@endtemplate}
+  @protected
   bool isExistingTransaction(TransactionContext? context) => context != null && context.getResourceOrNull() != null;
 
   /// {@template jetleaf_abstract_platform_transaction_manager_get_max_connections}
@@ -241,6 +251,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// ### Returns
   /// The connection limit, or `null` when unbounded.
   /// {@endtemplate}
+  @protected
   int? getMaxConnections() => null;
 
   /// {@template jetleaf_abstract_platform_transaction_manager_is_nested_transaction_allowed}

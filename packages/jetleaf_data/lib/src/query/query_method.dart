@@ -552,7 +552,4 @@ final class QueryMethod with EqualsAndHashCode {
     _execution,
     _returnKind,
   ];
-
-  @override
-  String toString() => 'QueryMethod(${_method.getName()}; execution: $_execution; return: $_returnKind)';
 }

@@ -18,7 +18,7 @@ import 'package:jetleaf_core/lang.dart';
 import './migration_source.dart';
 import '../core/migration.dart';
 
-/// {@template jetleaf_pod_migration_source}
+/// {@template jetleaf_data_migration_source_pod_migration_source}
 /// A [MigrationSource] that discovers every [Migration] pod in the application
 /// context.
 ///
@@ -43,7 +43,7 @@ import '../core/migration.dart';
 /// - [Migration]
 /// {@endtemplate}
 final class PodMigrationSource implements MigrationSource {
-  /// {@template jetleaf_pod_migration_source_class}
+  /// {@template jetleaf_data_migration_source_pod_migration_source_class}
   /// Reflective [Class] handle for [PodMigrationSource].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -54,7 +54,7 @@ final class PodMigrationSource implements MigrationSource {
   /// {@endtemplate}
   static final Class<PodMigrationSource> CLASS = Class<PodMigrationSource>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_pod_migration_source_context}
+  /// {@template jetleaf_data_migration_source_pod_migration_source_context}
   /// The application context searched for [Migration] pods.
   ///
   /// It is the same context that created the source, so it already knows every
@@ -63,7 +63,7 @@ final class PodMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final ApplicationContext _context;
 
-  /// {@template jetleaf_pod_migration_source_constructor}
+  /// {@template jetleaf_data_migration_source_pod_migration_source_constructor}
   /// Creates a pod source over [_context].
   ///
   /// ### Parameters

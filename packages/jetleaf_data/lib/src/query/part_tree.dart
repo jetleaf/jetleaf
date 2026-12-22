@@ -269,9 +269,6 @@ final class PartCriterion extends Criterion {
 
   @override
   List<Object?> equalizedProperties() => [_part];
-
-  @override
-  String toString() => _part.toString();
 }
 
 /// {@template jetleaf_composite_criterion}
@@ -404,9 +401,6 @@ final class CompositeCriterion extends Criterion {
 
   @override
   List<Object?> equalizedProperties() => [_isOr, _children];
-
-  @override
-  String toString() => '(${_children.map((c) => c.toString()).join(_isOr ? ' OR ' : ' AND ')})';
 }
 
 /// {@template jetleaf_part_tree}
@@ -753,6 +747,9 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the entity metadata used to resolve property names.
   /// - [metadataRegistry]: resolves nested relationship targets. Defaults to
   ///   [DefaultEntityMetadataRegistry.instance].
+  /// - [metadataResolver]: an optional name-based resolver for relationship
+  ///   targets, preferred over [metadataRegistry] when the relationship
+  ///   records a target entity name.
   ///
   /// ### Returns
   /// The parsed tree, with subject, distinct flag, limit, predicate and sort.
@@ -921,6 +918,8 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the root entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [metadataResolver]: optional name-based resolver passed to path
+  ///   resolution.
   /// - [allIgnoreCase]: whether a trailing `AllIgnoreCase` made every part
   ///   case-insensitive.
   ///
@@ -1025,6 +1024,8 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the root entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [metadataResolver]: optional name-based resolver passed to path
+  ///   resolution.
   /// - [allIgnoreCase]: whether `AllIgnoreCase` applies case-insensitivity to
   ///   every part.
   ///
@@ -1118,6 +1119,8 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the starting entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [metadataResolver]: optional name-based resolver for relationship
+  ///   targets.
   ///
   /// ### Returns
   /// The dotted property path.
@@ -1287,6 +1290,8 @@ final class PartTree with EqualsAndHashCode {
   /// - [metadata]: the root entity metadata.
   /// - [methodName]: used in error messages.
   /// - [registry]: resolves relationship targets.
+  /// - [metadataResolver]: optional name-based resolver for relationship
+  ///   targets.
   ///
   /// ### Returns
   /// A [Sort] with one [SortOrder] per resolved property and direction.

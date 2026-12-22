@@ -36,16 +36,61 @@ import './repository_cache.dart';
 /// - [RepositoryCacheManager]
 /// {@endtemplate}
 enum CacheEvictionPolicy {
+  /// {@template jetleaf_cache_eviction_policy_on_insert}
   /// Evict cached entries when a new entity is inserted.
+  ///
+  /// [RepositoryCacheManager.onInsert] consults [shouldEvictOnInsert] and
+  /// invalidates the entries of the inserted identifier only when it answers
+  /// `true`. An insert can change the result of cached queries (a count, or a
+  /// find by a filter the new row matches), so it is treated as a mutation of
+  /// the entity's region.
+  ///
+  /// ### See Also
+  /// - [always]
+  /// - [shouldEvictOnInsert]
+  /// {@endtemplate}
   onInsert,
 
+  /// {@template jetleaf_cache_eviction_policy_on_update}
   /// Evict cached entries when an existing entity is updated.
+  ///
+  /// [RepositoryCacheManager.onUpdate] consults [shouldEvictOnUpdate] and
+  /// invalidates the entries of the updated identifier only when it answers
+  /// `true`. An update can change both the values cached for the entity and
+  /// the rows matched by cached queries.
+  ///
+  /// ### See Also
+  /// - [always]
+  /// - [shouldEvictOnUpdate]
+  /// {@endtemplate}
   onUpdate,
 
+  /// {@template jetleaf_cache_eviction_policy_on_delete}
   /// Evict cached entries when an entity is deleted.
+  ///
+  /// [RepositoryCacheManager.onDelete] consults [shouldEvictOnDelete] and
+  /// invalidates the entries of the deleted identifier only when it answers
+  /// `true`. A delete can leave cached reads pointing at a row that no longer
+  /// exists.
+  ///
+  /// ### See Also
+  /// - [always]
+  /// - [shouldEvictOnDelete]
+  /// {@endtemplate}
   onDelete,
 
+  /// {@template jetleaf_cache_eviction_policy_always}
   /// Evict cached entries after any mutation.
+  ///
+  /// Answers `true` to [shouldEvictOnInsert], [shouldEvictOnUpdate] and
+  /// [shouldEvictOnDelete], so every insert, update and delete invalidates
+  /// entries. It trades hit rate for the simplest correctness guarantee.
+  ///
+  /// ### See Also
+  /// - [onInsert]
+  /// - [onUpdate]
+  /// - [onDelete]
+  /// {@endtemplate}
   always;
 
   /// {@template jetleaf_cache_eviction_policy_should_evict_on_insert}

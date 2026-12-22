@@ -31,7 +31,7 @@ import './sort.dart';
 ///
 /// ### Example Usage
 /// ```dart
-/// final page = PageRequest.of(0, 10, SortDirection.asc, ['name']);
+/// final page = PageRequest.of(0, 10, SortDirection.ASC, ['name']);
 /// print(page.getPageNumber()); // 0
 /// print(page.getPageSize());   // 10
 /// print(page.getSort());       // Sort([SortOrder(property=name, direction=ASC)])
@@ -39,7 +39,7 @@ import './sort.dart';
 /// final nextPage = page.getNext();
 /// print(nextPage.getPageNumber()); // 1
 ///
-/// final customSort = page.withDirection(SortDirection.desc, ['date']);
+/// final customSort = page.withDirection(SortDirection.DESC, ['date']);
 /// print(customSort.getSort()); // Sort([SortOrder(property=date, direction=DESC)])
 /// ```
 ///
@@ -90,7 +90,7 @@ final class PageRequest extends AbstractPageRequest {
   ///
   /// ### Example
   /// ```dart
-  /// final page = PageRequest.of(0, 10, SortDirection.asc, ['name']);
+  /// final page = PageRequest.of(0, 10, SortDirection.ASC, ['name']);
   /// ```
   /// {@endtemplate}
   static PageRequest of(int pageNumber, int pageSize, SortDirection direction, List<String> properties) {
@@ -141,8 +141,8 @@ final class PageRequest extends AbstractPageRequest {
   ///
   /// ### Example
   /// ```dart
-  /// final page = PageRequest.of(0, 10, SortDirection.asc, ['name']);
-  /// final newPage = page.withDirection(SortDirection.desc, ['date']);
+  /// final page = PageRequest.of(0, 10, SortDirection.ASC, ['name']);
+  /// final newPage = page.withDirection(SortDirection.DESC, ['date']);
   /// print(newPage.getSort()); // sort by date descending
   /// ```
   /// {@endtemplate}
@@ -174,7 +174,4 @@ final class PageRequest extends AbstractPageRequest {
 
   @override
   List<Object?> equalizedProperties() => [super.equalizedProperties(), _sort];
-
-  @override
-  String toString() => 'PageRequest(page: ${getPageNumber()}, size: ${getPageSize()}, sort: $_sort)';
 }

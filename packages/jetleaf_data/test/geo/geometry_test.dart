@@ -1,4 +1,3 @@
-import 'package:jetleaf_data/geo.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
 import 'package:test/test.dart';
 

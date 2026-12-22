@@ -34,5 +34,6 @@ dependencies:
   path: ^1.9.1
 
 dev_dependencies:
+  jetleaf_data_sql: any
   test: ^1.29.0
   lints: ^6.0.0

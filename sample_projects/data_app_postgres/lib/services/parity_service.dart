@@ -2,7 +2,8 @@
 
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/postgres.dart';
+import 'package:jetleaf_data_sql/migration.dart';
+import 'package:jetleaf_data_sql/postgres.dart';
 
 import '../data_config.dart';
 import '../domain/entities.dart';
@@ -128,11 +129,37 @@ class ParityService {
       final sql = postgres as SqlDialect;
       final mapper = sql.getTypeMapper();
       _verify(mapper is PostgresTypeMapper, 'got ${mapper.runtimeType}');
-      _verify(mapper.getJsonType() == 'JSONB', 'json: ${mapper.getJsonType()}');
-      _verify(mapper.getAutoIncrementColumnType() == 'BIGSERIAL', 'auto: ${mapper.getAutoIncrementColumnType()}');
-      _verify(mapper.getFloatingPointType() == 'DOUBLE PRECISION', 'float: ${mapper.getFloatingPointType()}');
-      _verify(mapper.getDateTimeType() == 'TIMESTAMP WITH TIME ZONE', 'date: ${mapper.getDateTimeType()}');
-      _verify(mapper.getLargeTextType() == 'TEXT', 'lob: ${mapper.getLargeTextType()}');
+      _verify(
+        mapper.getColumnType(ColumnMetadata(name: 'j', property: 'j', fieldType: Map)) == 'JSONB',
+        'json: ${mapper.getColumnType(ColumnMetadata(name: 'j', property: 'j', fieldType: Map))}',
+      );
+      _verify(
+        sql.buildColumnType(
+              _metadata<AppUser>(),
+              ColumnMetadata(
+                name: 'id',
+                property: 'id',
+                fieldType: int,
+                isId: true,
+                isGenerated: true,
+                generationStrategy: GenerationStrategy.autoIncrement,
+              ),
+            ) ==
+            'BIGSERIAL',
+        'auto',
+      );
+      _verify(
+        mapper.getColumnType(ColumnMetadata(name: 'f', property: 'f', fieldType: double)) == 'DOUBLE PRECISION',
+        'float: ${mapper.getColumnType(ColumnMetadata(name: 'f', property: 'f', fieldType: double))}',
+      );
+      _verify(
+        mapper.getColumnType(ColumnMetadata(name: 'd', property: 'd', fieldType: DateTime)) == 'TIMESTAMP WITH TIME ZONE',
+        'date: ${mapper.getColumnType(ColumnMetadata(name: 'd', property: 'd', fieldType: DateTime))}',
+      );
+      _verify(
+        mapper.getColumnType(ColumnMetadata(name: 't', property: 't', fieldType: String)) == 'TEXT',
+        'text: ${mapper.getColumnType(ColumnMetadata(name: 't', property: 't', fieldType: String))}',
+      );
     });
 
     await _check(area, 'renderQuery placeholders', () async {
@@ -722,7 +749,7 @@ class ParityService {
       _verify(updates.isNotEmpty, 'recent: ${_client.recorded.reversed.take(4).map((s) => '${s.sql} ${s.parameters}').join(' | ')}');
       _verify(updates.last.sql.contains('SET'), updates.last.sql);
       final row = _client.tables['soft_records']!.firstWhere((row) => row['id'] == 's-1');
-      _verify(row['deleted'] == true || row['deleted'] == 1, 'row flag ${row['deleted']}');
+      _verify(row['deleted'] == true || row['deleted'] == 1, 'row flag ${row['deleted']} sql=${updates.last.sql} params=${updates.last.parameters}');
     });
 
     await _check(area, 'reads exclude deleted rows', () async {
@@ -1146,14 +1173,12 @@ class ParityService {
       _verify(_client.lastContaining('batch@example.com') == null, 'parameters are not inlined');
     });
 
-    await _check(area, 'MaterializedRowCursor', () async {
-      final cursor = MaterializedRowCursor.fromRows([
+    await _check(area, 'QueryCursor.fromRows', () async {
+      final cursor = QueryCursor.fromRows([
         {'id': 1},
         {'id': 2},
       ]);
-      _verify(cursor.getLength() == 2, 'length ${cursor.getLength()}');
       _verify((await cursor.nextRow())?['id'] == 1, 'first row');
-      _verify(cursor.getPosition() == 1, 'position ${cursor.getPosition()}');
       _verify((await cursor.nextRow())?['id'] == 2, 'second row');
       _verify(await cursor.nextRow() == null, 'expected exhaustion');
     });

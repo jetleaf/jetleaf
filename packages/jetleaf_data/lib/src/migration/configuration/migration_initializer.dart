@@ -21,7 +21,6 @@ import 'package:jetleaf_core/pod.dart';
 
 import '../../mapping/entity_type_discoverer.dart';
 import '../../dialect/base/database_dialect.dart';
-import '../../dialect/base/sql_dialect.dart';
 import '../../dialect/registry/default_dialect_registry.dart';
 import '../../dialect/registry/dialect_registry.dart';
 import '../../driver/pool/connection_pool.dart';
@@ -45,32 +44,21 @@ import '../engine/default_migration_engine_factory.dart';
 import '../naming/default_migration_naming_strategy.dart';
 import '../resolver/default_migration_resolver.dart';
 import '../strategy/default_migration_strategy.dart';
-import '../history/document_migration_history_repository.dart';
 import '../source/file_migration_source.dart';
 import '../resource/asset_migration_resource_loader.dart';
 import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
-import '../lock/noop_migration_lock_manager.dart';
 import '../helpers/placeholder_replacer.dart';
 import '../source/pod_migration_source.dart';
-import '../history/sql_migration_history_repository.dart';
-import '../lock/table_migration_lock_manager.dart';
 import '../../event/migration_event.dart';
 import './migration_customization.dart';
 import '../core/migration_models.dart';
 import './migration_properties.dart';
-import '../schema/script/default_migration_script_writer.dart';
-import '../schema/diff/default_schema_differ.dart';
-import '../schema/migration/entity_migration_generator.dart';
-import '../schema/snapshot/file_schema_snapshot_repository.dart';
-import '../schema/script/migration_script_writer.dart';
-import '../schema/diff/schema_differ.dart';
-import '../schema/snapshot/schema_snapshot_repository.dart';
-import '../sql/sql_init_properties.dart';
-import '../sql/sql_init_runner.dart';
+import '../generation/migration_generator.dart';
+import '../platform/migration_platform.dart';
 
-/// {@template jetleaf_migration_initializer}
+/// {@template jetleaf_data_migration_configuration_migration_initializer_migration_initializer}
 /// The application-lifecycle entry point of the migration subsystem.
 ///
 /// It resolves the database client (directly or by leasing a pooled
@@ -82,13 +70,22 @@ import '../sql/sql_init_runner.dart';
 /// [SmartInitializingSingleton.onSingletonReady].
 /// {@endtemplate}
 abstract interface class MigrationInitializer {
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_migration_initializer_class}
   /// Reflective [Class] handle for [MigrationInitializer].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
-  /// the type in the materialized runtime registry so `Class<T>()`
-  /// comparisons and lookups work without mirrors.
+  /// the type in the materialized runtime registry so `Class<T>()` comparisons
+  /// and lookups work without mirrors.
+  ///
+  /// The repository-context participant uses it to check whether an initializer
+  /// pod exists before resolving one.
+  ///
+  /// ### See Also
+  /// - [MigrationInitializer]
+  /// {@endtemplate}
   static final Class<MigrationInitializer> CLASS = Class<MigrationInitializer>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_migration_initializer_run_if_needed}
   /// Runs the configured strategy once, re-running when [force] is set.
   ///
   /// ### Parameters
@@ -104,10 +101,11 @@ abstract interface class MigrationInitializer {
   ///   (`failOnMissingLocations`) or a migration fails.
   /// - Connection errors when leasing from a pool still fails after the
   ///   configured retries.
+  /// {@endtemplate}
   Future<MigrationResult?> runIfNeeded({bool force = false});
 }
 
-/// {@template jetleaf_default_migration_initializer}
+/// {@template jetleaf_data_migration_configuration_migration_initializer_default_migration_initializer}
 /// The default [MigrationInitializer].
 ///
 /// It is a context-aware, initializing pod and a smart singleton:
@@ -129,23 +127,39 @@ abstract interface class MigrationInitializer {
 /// `force` is passed. Skips (disabled, no dialect, no client) also set it.
 /// {@endtemplate}
 final class DefaultMigrationInitializer implements MigrationInitializer, ApplicationContextAware, InitializingPod, SmartInitializingSingleton, PackageIdentifier {
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_default_migration_initializer_class}
   /// Reflective [Class] handle for [DefaultMigrationInitializer].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()` comparisons
+  /// and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [DefaultMigrationInitializer]
+  /// {@endtemplate}
   static final Class<DefaultMigrationInitializer> CLASS = Class<DefaultMigrationInitializer>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_application_context}
   /// The context the initializer resolves pods from.
   ///
   /// Injected through [ApplicationContextAware]; it supplies the environment,
-  /// the client or pool, and every SPI collaborator.
+  /// the client or pool, and every SPI collaborator. It is `late`, so it must be
+  /// set before [runIfNeeded] is called.
+  /// {@endtemplate}
   late ApplicationContext _applicationContext;
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_completed}
   /// Whether a run has finished (or been skipped).
   ///
   /// Guards against repeating work; `runIfNeeded(force: true)` bypasses it.
+  /// {@endtemplate}
   bool _completed = false;
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_logger}
   /// Logger tag `migrationInitializer`.
   ///
   /// It reports skips and the outcome of a run.
+  /// {@endtemplate}
   final Log _logger = LogFactory.getLog('migrationInitializer');
 
   @override
@@ -184,6 +198,7 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
       _completed = true;
       return null;
     }
+    final activeDialect = dialect;
 
     DatabaseClient? client;
     DatabaseClient? leased;
@@ -238,27 +253,43 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
         ),
       );
 
+      // ignore: avoid_print
+      final platforms = (await _applicationContext.getPodsOf<MigrationPlatform>(
+        MigrationPlatform.CLASS,
+        allowEagerInit: true,
+      )).values.toList();
+      // ignore: avoid_print
+      MigrationPlatform? platform;
+      for (final candidate in platforms) {
+        if (candidate.supports(activeDialect)) {
+          platform = candidate;
+          break;
+        }
+      }
+      if (platform == null) {
+        throw MigrationException(
+          'No MigrationPlatform supports dialect "${dialect.getName()}". '
+          'Add jetleaf_data_sql or jetleaf_data_mongo as a dependency.',
+        );
+      }
+      final activePlatform = platform;
+
       final history = await _resolve<MigrationHistoryRepository>(
         MigrationHistoryRepository.CLASS,
-        () => dialect is SqlDialect
-          ? SqlMigrationHistoryRepository(
-              client: client!,
-              dialect: dialect,
-              tableName: properties.table,
-              schema: properties.schema,
-            )
-          : DocumentMigrationHistoryRepository(client: client!, collectionName: properties.table),
+        () => activePlatform.createHistoryRepository(
+          client: client!,
+          dialect: activeDialect,
+          properties: properties,
+        ),
       );
 
       final lock = await _resolve<MigrationLockManager>(
         MigrationLockManager.CLASS,
-        () => dialect is SqlDialect
-          ? TableMigrationLockManager(
-              client: client!,
-              dialect: dialect,
-              schema: properties.schema,
-            )
-          : NoOpMigrationLockManager(),
+        () => activePlatform.createLockManager(
+          client: client!,
+          dialect: activeDialect,
+          properties: properties,
+        ),
       );
 
       if (properties.failOnMissingLocations) {
@@ -288,24 +319,16 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
         .where((callback) => !properties.skipDefaultCallbacks || !callback.isDefault())
         .toList(growable: false);
 
-      EntityMigrationGenerator? generator;
-      if (dialect is SqlDialect && await _applicationContext.containsType(EntityMetadataRegistry.CLASS)) {
+      MigrationGenerator? generator;
+      if (await _applicationContext.containsType(EntityMetadataRegistry.CLASS)) {
         final metadataRegistry = await _applicationContext.get(EntityMetadataRegistry.CLASS);
-        generator = EntityMigrationGenerator(
-          metadataRegistry: metadataRegistry,
-          snapshotRepository: await _resolve<SchemaSnapshotRepository>(
-            SchemaSnapshotRepository.CLASS,
-            () => FileSchemaSnapshotRepository(loader: loader, location: properties.generateLocation),
-          ),
-          differ: await _resolve<SchemaDiffer>(SchemaDiffer.CLASS, DefaultSchemaDiffer.new),
-          scriptWriter: await _resolve<MigrationScriptWriter>(
-            MigrationScriptWriter.CLASS,
-            DefaultMigrationScriptWriter.new,
-          ),
-          resourceLoader: loader,
-          dialect: dialect,
-          properties: properties,
-        );
+        generator = await _resolveNullable<MigrationGenerator>(MigrationGenerator.CLASS) ??
+            activePlatform.createGenerator(
+              dialect: activeDialect,
+              properties: properties,
+              loader: loader,
+              metadataRegistry: metadataRegistry,
+            );
       }
 
       final customization = MigrationCustomization(
@@ -366,7 +389,7 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
         '(${result.getApplied().length} applied, ${result.getReverted().length} reverted)',
       );
 
-      await _runSqlInit(client: client, dialect: dialect, loader: loader);
+      await activePlatform.afterRun(client: client, dialect: activeDialect, loader: loader);
 
       _completed = true;
       return result;
@@ -377,32 +400,17 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
     }
   }
 
-  /// Runs `schema.sql`/`data.sql` initialization when enabled.
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_default_dialect}
+  /// Returns the dialect to use when no [DatabaseDialect] pod is registered.
   ///
-  /// Resolves [SqlInitProperties] (pod or default), returns immediately when
-  /// disabled, and otherwise runs [SqlInitRunner] with the same client,
-  /// dialect and loader as the migration run.
-  Future<void> _runSqlInit({
-    required DatabaseClient client,
-    required DatabaseDialect dialect,
-    required MigrationResourceLoader loader,
-  }) async {
-    final properties = await _resolve<SqlInitProperties>(SqlInitProperties.CLASS, SqlInitProperties.new);
-    if (!properties.enabled) return;
-
-    await SqlInitRunner(
-      client: client,
-      dialect: dialect,
-      loader: loader,
-      properties: properties,
-    ).run();
-  }
-
-  /// Returns the types of every non-abstract class annotated with `@Entity`.
+  /// It resolves the application's [DialectRegistry] pod when one exists and
+  /// otherwise the shared [DefaultDialectRegistry], then asks it for its
+  /// default dialect. The result can still be `null` when the registry knows no
+  /// dialect, in which case the caller skips migrations.
   ///
-  /// It walks the materialized runtime registry and checks direct annotations.
-  /// Used as the customization's `entityTypeProvider` so migration generation
-  /// covers exactly the entities the application declares.
+  /// ### Returns
+  /// The registry's default dialect, or `null`.
+  /// {@endtemplate}
   Future<DatabaseDialect?> _defaultDialect() async {
     final registry = await _applicationContext.containsType(DialectRegistry.CLASS)
         ? await _applicationContext.get(DialectRegistry.CLASS)
@@ -412,27 +420,52 @@ final class DefaultMigrationInitializer implements MigrationInitializer, Applica
 
 
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_resolve_nullable}
   /// Returns the pod for [type], or `null` when none is registered.
   ///
   /// It checks [ApplicationContext.containsType] first so a missing optional
   /// collaborator does not throw.
+  ///
+  /// ### Parameters
+  /// - [type]: the reflective type to resolve.
+  ///
+  /// ### Returns
+  /// The registered pod, or `null`.
+  /// {@endtemplate}
   Future<T?> _resolveNullable<T>(Class<T> type) async {
     if (!await _applicationContext.containsType(type)) return null;
     return _applicationContext.get(type);
   }
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_resolve}
   /// Returns the pod for [type], or [fallback] when none is registered.
   ///
   /// This is how every overridable SPI collaborator is chosen: application pod
   /// first, framework default second.
+  ///
+  /// ### Parameters
+  /// - [type]: the reflective type to resolve.
+  /// - [fallback]: builds the default when no pod exists.
+  ///
+  /// ### Returns
+  /// The registered pod, or the value of [fallback].
+  /// {@endtemplate}
   Future<T> _resolve<T>(Class<T> type, T Function() fallback) async {
     final existing = await _resolveNullable(type);
     return existing ?? fallback();
   }
 
+  /// {@template jetleaf_data_migration_configuration_migration_initializer_pods_of}
   /// Returns every pod of [type], keyed by pod name.
   ///
   /// Used for the open-ended extension points: extra migration sources,
   /// callbacks and configurers.
+  ///
+  /// ### Parameters
+  /// - [type]: the reflective type to resolve.
+  ///
+  /// ### Returns
+  /// A map from pod name to pod instance.
+  /// {@endtemplate}
   Future<Map<String, T>> _podsOf<T>(Class<T> type) => _applicationContext.getPodsOf<T>(type);
 }

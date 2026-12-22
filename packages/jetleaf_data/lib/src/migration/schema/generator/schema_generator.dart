@@ -17,7 +17,6 @@ import 'package:jetleaf_core/lang.dart';
 import '../../../dialect/base/database_dialect.dart';
 import '../../../mapping/entity_metadata.dart';
 import '../../../mapping/entity_metadata_registry.dart';
-import './default_schema_generator.dart';
 
 /// {@template jetleaf_schema_generation_result}
 /// Immutable container holding the DDL statements generated for a single
@@ -161,7 +160,7 @@ final class SchemaGenerationResult with EqualsAndHashCode {
 /// - [SchemaGenerationResult]
 /// - [DatabaseDialect]
 /// - [EntityMetadata]
-/// - [DefaultSchemaGenerator]
+/// - `DefaultSchemaGenerator`
 /// {@endtemplate}
 abstract interface class SchemaGenerator {
   /// {@template jetleaf_schema_generator_class}
@@ -172,26 +171,6 @@ abstract interface class SchemaGenerator {
   /// without `dart:mirrors`, and is registered under [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<SchemaGenerator> CLASS = Class<SchemaGenerator>(null, PackageNames.DATA);
-
-  /// {@template jetleaf_schema_generator_factory}
-  /// Creates the default generator.
-  ///
-  /// This is a redirecting factory: it returns a [DefaultSchemaGenerator], so
-  /// `SchemaGenerator(dialect)` is shorthand for the default implementation
-  /// while the contract stays replaceable through the pod system.
-  ///
-  /// ### Parameters
-  /// - [dialect]: the dialect used to render DDL.
-  /// - [metadataRegistry]: the registry used to resolve entity metadata;
-  ///   defaults to [EntityMetadataRegistry.instance] when omitted.
-  ///
-  /// ### Returns
-  /// A [DefaultSchemaGenerator] bound to the given dialect and registry.
-  /// {@endtemplate}
-  factory SchemaGenerator(
-    DatabaseDialect dialect, {
-    EntityMetadataRegistry? metadataRegistry,
-  }) = DefaultSchemaGenerator;
 
   /// {@template jetleaf_schema_generator_get_dialect}
   /// Returns the [DatabaseDialect] used to render DDL statements.

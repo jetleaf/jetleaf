@@ -3,11 +3,9 @@
 import 'package:test/test.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/query.dart';
-import 'package:jetleaf_data/src/dialect/base/database_dialect.dart';
-import 'package:jetleaf_data/src/dialect/base/sql_dialect.dart';
-import 'package:jetleaf_data/src/dialect/mysql/mysql_dialect.dart';
-import 'package:jetleaf_data/src/dialect/postgres/postgres_dialect.dart';
-import 'package:jetleaf_data/src/dialect/sqlite/sqlite_dialect.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
+import 'package:jetleaf_data_sql/postgres.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 import 'package:jetleaf_data/src/exception/mapping_exception.dart';
 
 import './manual_metadata.dart';
@@ -131,7 +129,7 @@ void main() {
           isA<QueryDerivationException>().having(
             (error) => error.getMessage(),
             'message',
-            contains('geo'),
+            contains('GeoCircle'),
           ),
         ),
       );

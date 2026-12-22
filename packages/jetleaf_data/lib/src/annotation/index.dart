@@ -39,16 +39,33 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class Index extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Index_class}
   /// Reflective [Class] handle for [Index].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Index> CLASS = Class<Index>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_index_name}
   /// Optional explicit index name.
+  ///
+  /// When `null` or empty, [getEffectiveName] derives one from [columnList] and
+  /// the table name.
+  /// {@endtemplate}
   final String? name;
 
+  /// {@template jetleaf_index_column_list}
   /// Comma-separated list of indexed columns (e.g. `'last_name, first_name DESC'`).
+  ///
+  /// Each entry may carry an `ASC` or `DESC` suffix. The list must not be empty;
+  /// the constructor asserts it.
+  /// {@endtemplate}
   final String columnList;
 
-  /// Whether the index enforces uniqueness.
+  /// {@template jetleaf_index_unique}
+  /// Whether the index enforces uniqueness; defaults to `false`.
+  /// {@endtemplate}
   final bool unique;
 
   /// {@macro jetleaf_index_annotation}
@@ -133,10 +150,19 @@ final class Index extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class Indexes extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Indexes_class}
   /// Reflective [Class] handle for [Indexes].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Indexes> CLASS = Class<Indexes>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_indexes_indexes}
   /// The list of [Index] definitions declared on the entity.
+  ///
+  /// Each definition is created independently when the schema is generated.
+  /// {@endtemplate}
   final List<Index> indexes;
 
   /// {@macro jetleaf_indexes_annotation}

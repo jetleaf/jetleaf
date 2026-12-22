@@ -171,8 +171,7 @@ final class DefaultXaTransactionManager implements XaTransactionManager {
   /// {@template jetleaf_default_xa_transaction_manager_class}
   /// Reflective [Class] handle for [DefaultXaTransactionManager].
   /// {@endtemplate}
-  static final Class<DefaultXaTransactionManager> CLASS =
-      Class<DefaultXaTransactionManager>(null, PackageNames.DATA);
+  static final Class<DefaultXaTransactionManager> CLASS = Class<DefaultXaTransactionManager>(null, PackageNames.DATA);
 
   /// {@template jetleaf_default_xa_transaction_manager_resources_field}
   /// Enlisted branches in enlistment order.

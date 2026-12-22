@@ -388,17 +388,7 @@ final class DefaultRepositoryTypeResolverRegistry implements RepositoryTypeResol
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class ListCrudRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_list_crud_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = ListCrudRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_list_crud_repository_type_resolver_type}
   const ListCrudRepositoryTypeResolver();
 
   @override
@@ -429,17 +419,7 @@ final class ListCrudRepositoryTypeResolver implements RepositoryTypeResolver {
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class CrudRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_crud_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = CrudRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_crud_repository_type_resolver_type}
   const CrudRepositoryTypeResolver();
 
   @override
@@ -470,17 +450,7 @@ final class CrudRepositoryTypeResolver implements RepositoryTypeResolver {
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class ListPagingAndSortRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_list_paging_and_sort_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = ListPagingAndSortRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_list_paging_and_sort_repository_type_resolver_type}
   const ListPagingAndSortRepositoryTypeResolver();
 
   @override
@@ -511,17 +481,7 @@ final class ListPagingAndSortRepositoryTypeResolver implements RepositoryTypeRes
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class PagingAndSortRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_paging_and_sort_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = PagingAndSortRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_paging_and_sort_repository_type_resolver_type}
   const PagingAndSortRepositoryTypeResolver();
 
   @override
@@ -553,17 +513,7 @@ final class PagingAndSortRepositoryTypeResolver implements RepositoryTypeResolve
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class BaseRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_base_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = BaseRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_base_repository_type_resolver_type}
   const BaseRepositoryTypeResolver();
 
   @override

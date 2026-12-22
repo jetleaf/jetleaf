@@ -17,7 +17,7 @@ import './migration_naming_strategy.dart';
 import '../core/migration_models.dart';
 import '../core/migration_version.dart';
 
-/// {@template jetleaf_default_migration_naming_strategy}
+/// {@template jetleaf_data_migration_naming_default_migration_naming_strategy}
 /// The conventional [MigrationNamingStrategy] for SQL migration files.
 ///
 /// A name is built from a prefix, an optional version, a separator and a
@@ -56,7 +56,7 @@ import '../core/migration_version.dart';
 /// - [MigrationType]
 /// {@endtemplate}
 final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
-  /// {@template jetleaf_default_migration_naming_strategy_class}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_class}
   /// Reflective [Class] handle for [DefaultMigrationNamingStrategy].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -64,7 +64,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
   /// compare and look up types with `Class<T>()` instead of `dart:mirrors`.
   /// {@endtemplate}
   static final Class<DefaultMigrationNamingStrategy> CLASS = Class<DefaultMigrationNamingStrategy>(null, PackageNames.DATA);
-  /// {@template jetleaf_default_migration_naming_strategy_versioned_prefix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_versioned_prefix}
   /// Prefix that marks a versioned migration.
   ///
   /// Matched case-insensitively; defaults to `'V'`. A versioned name is one
@@ -72,28 +72,28 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
   /// make every name look versioned.
   /// {@endtemplate}
   final String _versionedPrefix;
-  /// {@template jetleaf_default_migration_naming_strategy_repeatable_prefix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_repeatable_prefix}
   /// Prefix that marks a repeatable migration.
   ///
   /// Matched case-insensitively; defaults to `'R'`. It is checked first by
   /// [parseType], so when two prefixes overlap the repeatable one wins.
   /// {@endtemplate}
   final String _repeatablePrefix;
-  /// {@template jetleaf_default_migration_naming_strategy_undo_prefix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_undo_prefix}
   /// Prefix that marks an undo migration.
   ///
   /// Matched case-insensitively; defaults to `'U'`. It is checked after the
   /// repeatable prefix and before the baseline prefix.
   /// {@endtemplate}
   final String _undoPrefix;
-  /// {@template jetleaf_default_migration_naming_strategy_baseline_prefix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_baseline_prefix}
   /// Prefix that marks a baseline marker.
   ///
   /// Matched case-insensitively; defaults to `'B'`. It is checked last, before
   /// falling back to versioned.
   /// {@endtemplate}
   final String _baselinePrefix;
-  /// {@template jetleaf_default_migration_naming_strategy_separator}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_separator}
   /// Text between the version (or prefix) and the description.
   ///
   /// Defaults to `'__'`. It is also what [parseDescription] searches for: the
@@ -101,7 +101,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
   /// description.
   /// {@endtemplate}
   final String _separator;
-  /// {@template jetleaf_default_migration_naming_strategy_suffixes}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_suffixes}
   /// Accepted file suffixes, matched case-insensitively.
   ///
   /// Defaults to `['.sql']`. A name must end with one of them for
@@ -110,7 +110,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
   /// {@endtemplate}
   final List<String> _suffixes;
 
-  /// {@template jetleaf_default_migration_naming_strategy_constructor}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_constructor}
   /// Creates a naming strategy with the given conventions.
   ///
   /// Every argument is optional and changes which file names are recognized.
@@ -148,7 +148,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
         _separator = separator,
         _suffixes = suffixes;
 
-  /// {@template jetleaf_default_migration_naming_strategy_has_suffix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_has_suffix}
   /// Whether [name] ends with one of [_suffixes], ignoring case.
   ///
   /// ### Parameters
@@ -160,7 +160,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
   /// {@endtemplate}
   bool _hasSuffix(String name) => _suffixes.any((suffix) => name.toLowerCase().endsWith(suffix.toLowerCase()));
 
-  /// {@template jetleaf_default_migration_naming_strategy_base_name}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_base_name}
   /// Returns the last path segment of [fileName].
   ///
   /// ### Parameters
@@ -177,7 +177,7 @@ final class DefaultMigrationNamingStrategy implements MigrationNamingStrategy {
     return separator >= 0 ? normalized.substring(separator + 1) : normalized;
   }
 
-  /// {@template jetleaf_default_migration_naming_strategy_strip_suffix}
+  /// {@template jetleaf_data_migration_naming_default_migration_naming_strategy_strip_suffix}
   /// Removes the first matching suffix from [name].
   ///
   /// ### Parameters

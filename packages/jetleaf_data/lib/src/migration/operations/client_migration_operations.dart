@@ -18,7 +18,7 @@ import '../../driver/client/query_result.dart';
 import '../core/migration.dart';
 import '../helpers/placeholder_replacer.dart';
 
-/// {@template jetleaf_client_migration_operations}
+/// {@template jetleaf_data_migration_operations_client_migration_operations}
 /// [MigrationOperations] backed by a [DatabaseClient] and an optional
 /// [PlaceholderReplacer].
 ///
@@ -56,7 +56,7 @@ import '../helpers/placeholder_replacer.dart';
 /// - [PlaceholderReplacer] for the `${...}` expansion applied to SQL.
 /// {@endtemplate}
 final class ClientMigrationOperations implements MigrationOperations {
-  /// {@template jetleaf_client_migration_operations_class_handle}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_class_handle}
   /// Reflective [Class] handle for [ClientMigrationOperations].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -72,7 +72,7 @@ final class ClientMigrationOperations implements MigrationOperations {
   /// - [MigrationOperations.CLASS]
   /// {@endtemplate}
   static final Class<ClientMigrationOperations> CLASS = Class<ClientMigrationOperations>(null, PackageNames.DATA);
-  /// {@template jetleaf_client_migration_operations_client}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_client}
   /// The driver client every operation is delegated to.
   ///
   /// It is stored by reference and never replaced. It owns the connection and
@@ -83,7 +83,7 @@ final class ClientMigrationOperations implements MigrationOperations {
   /// requires it.
   /// {@endtemplate}
   final DatabaseClient _client;
-  /// {@template jetleaf_client_migration_operations_placeholders}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_placeholders}
   /// Optional placeholder expander applied to SQL before execution.
   ///
   /// It is an optional positional constructor argument and defaults to `null`.
@@ -92,7 +92,7 @@ final class ClientMigrationOperations implements MigrationOperations {
   /// {@endtemplate}
   final PlaceholderReplacer? _placeholders;
 
-  /// {@template jetleaf_client_migration_operations_constructor}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_constructor}
   /// Creates operations over a client with optional placeholder expansion.
   ///
   /// It only stores its arguments: no connection is opened and no statement is
@@ -100,9 +100,9 @@ final class ClientMigrationOperations implements MigrationOperations {
   /// constant context when both arguments are constant.
   ///
   /// ### Parameters
-  /// - [client]: the driver client to delegate to. Required; it stays owned by
+  /// - [_client]: the driver client to delegate to. Required; it stays owned by
   ///   the caller.
-  /// - [placeholders]: the run's replacer. Optional; omit it when expansion is
+  /// - [_placeholders]: the run's replacer. Optional; omit it when expansion is
   ///   disabled or unnecessary.
   ///
   /// ### Example
@@ -111,6 +111,8 @@ final class ClientMigrationOperations implements MigrationOperations {
   ///   client,
   ///   PlaceholderReplacer(placeholders: {'schema': 'public'}),
   /// );
+  /// // With the replacer above, `CREATE TABLE ${schema}.users (...)` sent
+  /// // through operations.execute expands to `CREATE TABLE public.users (...)`.
   /// ```
   ///
   /// ### See Also
@@ -118,7 +120,7 @@ final class ClientMigrationOperations implements MigrationOperations {
   /// {@endtemplate}
   const ClientMigrationOperations(this._client, [this._placeholders]);
 
-  /// {@template jetleaf_client_migration_operations_resolve}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_resolve}
   /// Expands placeholders in [sql] when a replacer is configured.
   ///
   /// It is the single place expansion happens: [execute] and [query] route

@@ -4,7 +4,7 @@ import 'package:jetleaf_data/repository.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('DefaultLazyLoader', () {
+  group('LazyLoader', () {
     late Object owner;
 
     setUp(() => owner = Object());
@@ -16,7 +16,7 @@ void main() {
         loader: () async => null,
       );
 
-      final value = await const DefaultLazyLoader().loadOne<Object>(
+      final value = await LazyLoader().loadOne<Object>(
         owner: owner,
         property: 'profile',
         reference: reference,
@@ -37,7 +37,7 @@ void main() {
         loader: () async => null,
       );
 
-      final value = await const DefaultLazyLoader().loadOne<Object>(
+      final value = await LazyLoader().loadOne<Object>(
         owner: owner,
         property: 'profile',
         reference: reference,
@@ -57,7 +57,7 @@ void main() {
       );
 
       await expectLater(
-        const DefaultLazyLoader().loadOne<Object>(
+        LazyLoader().loadOne<Object>(
           owner: owner,
           property: 'profile',
           reference: reference,
@@ -74,7 +74,7 @@ void main() {
         loader: () async => const [],
       );
 
-      final values = await const DefaultLazyLoader().loadMany<Object>(
+      final values = await LazyLoader().loadMany<Object>(
         owner: owner,
         property: 'orders',
         reference: reference,
@@ -95,7 +95,7 @@ void main() {
       );
 
       await expectLater(
-        const DefaultLazyLoader().loadMany<Object>(
+        LazyLoader().loadMany<Object>(
           owner: owner,
           property: 'orders',
           reference: reference,
@@ -113,7 +113,7 @@ void main() {
       );
 
       await expectLater(
-        const DefaultLazyLoader().loadMany<Object>(
+        LazyLoader().loadMany<Object>(
           owner: owner,
           property: 'orders',
           reference: reference,

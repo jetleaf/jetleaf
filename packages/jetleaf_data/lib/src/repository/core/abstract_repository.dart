@@ -47,7 +47,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   /// {@template jetleaf_data_abstract_repository_dialect}
   /// The dialect that renders criteria and DDL.
   ///
-  /// Its concrete type decides whether execution is relational ([SqlDialect])
+  /// Its concrete type decides whether execution is relational ([DatabaseDialect.isRelational])
   /// or document-based ([DocumentDialect]); the execution helpers branch on
   /// that.
   /// {@endtemplate}
@@ -272,7 +272,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       ];
     }
 
-    final rendered = (_dialect as SqlDialect).renderQuery(effective);
+    final rendered = _dialect.renderQuery(effective);
     final result = await getActiveClient().query(
       rendered.getSql(),
       parameters: rendered.getParameters(),
@@ -284,29 +284,29 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       ],
     ];
 
-    await fetchCollections(effective, entities);
+    await fetchCollectionsForCriteria(effective, entities);
     return entities;
   }
 
-  /// {@template jetleaf_data_abstract_repository_fetch_collections}
-  /// Fetches every requested to-many relationship for [owners] in batches.
-  ///
-  /// Paths come from [QueryCriteria.getFetchPaths] first, then from eager
-  /// collection relationships on the root entity. Each path is resolved
-  /// through its to-one prefix (if any) to the entities that actually own the
-  /// collection, and each collection is loaded with one follow-up query for
-  /// all owners at once. Invalid or non-collection paths are skipped.
-  ///
-  /// ### Parameters
-  /// - [criteria]: the criteria whose fetch paths were requested.
-  /// - [owners]: the already-mapped root entities.
-  ///
-  /// ### Behavior
-  /// Duplicate paths are removed while preserving order. Returns immediately
-  /// when [owners] is empty, so a query with no rows costs no follow-up work.
-  /// {@endtemplate}
+  /// {@template jetleaf_data_abstract_repository_cast_owners}
   /// Casts a dynamic owner list to [T], translating a failed cast into an
   /// [EntityMappingException].
+  ///
+  /// The proxy resolves this repository through a `dynamic` type argument, so
+  /// owner lists arrive as `List<Object?>` even though every entry is really a
+  /// [T]. This view performs the runtime generic check once, before collection
+  /// hydration, and rethrows a [TypeError] as an [EntityMappingException] that
+  /// names the owner count and the expected type.
+  ///
+  /// ### Parameters
+  /// - [owners]: the already-mapped root entities.
+  ///
+  /// ### Returns
+  /// The same owners as a fixed-length `List<T>`.
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when an owner is not a [T].
+  /// {@endtemplate}
   List<T> _castOwners(List<Object?> owners) {
     try {
       return owners.cast<T>().toList(growable: false);
@@ -318,7 +318,29 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
     }
   }
 
-  Future<void> fetchCollections(QueryCriteria criteria, List<Object?> owners) async {
+  /// {@template jetleaf_data_abstract_repository_fetch_collections}
+  /// Fetches every requested to-many relationship for [owners] in batches.
+  ///
+  /// Paths come from [QueryCriteria.getFetchPaths] first, then from eager
+  /// collection relationships on the root entity. Each path is resolved
+  /// through its to-one prefix (if any) to the entities that actually own the
+  /// collection, and each collection is loaded with one follow-up query for
+  /// all owners at once. Invalid or non-collection paths are skipped.
+  ///
+  /// This is the post-query hydration step: the root rows have already been
+  /// mapped to entities, and the collections that a single row cannot carry are
+  /// filled in afterwards, avoiding one query per owner.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the criteria whose fetch paths were requested.
+  /// - [owners]: the already-mapped root entities.
+  ///
+  /// ### Behavior
+  /// Duplicate paths are removed while preserving order. Returns immediately
+  /// when [owners] is empty, so a query with no rows costs no follow-up work.
+  /// Each path is loaded with one query for all owners, not one per owner.
+  /// {@endtemplate}
+  Future<void> fetchCollectionsForCriteria(QueryCriteria criteria, List<Object?> owners) async {
     if (owners.isEmpty) return;
 
     // The proxy resolves this repository through a `dynamic` type argument,
@@ -522,7 +544,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   ///
   /// ### Behavior
   /// Does nothing when the owner has no id column, no owners were supplied, or
-  /// the dialect is not a [SqlDialect].
+  /// the dialect is not relational.
   /// {@endtemplate}
   Future<void> _fetchElementCollection(
     EntityMetadata<dynamic> ownerMetadata,
@@ -530,7 +552,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
     Map<Object?, Object> owners,
   ) async {
     final ownerIdColumn = ownerMetadata.getIdColumn();
-    if (ownerIdColumn == null || owners.isEmpty || _dialect is! SqlDialect) return;
+    if (ownerIdColumn == null || owners.isEmpty || !_dialect.isRelational()) return;
 
     final dialect = _dialect;
     final parameterKeys = <Object?, Object>{};
@@ -677,7 +699,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       )] = entry.value;
     }
 
-    final dialect = _dialect as SqlDialect;
+    final dialect = _dialect;
     final parameters = parameterKeys.keys.toList(growable: false);
     final sql = StringBuffer('SELECT * FROM ${dialect.getQualifiedTable(target)}'
         ' WHERE ${dialect.escapeIdentifier(foreignKey)} '
@@ -724,7 +746,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
     RelationshipMetadata relationship,
     Map<Object?, Object> ownerKeys,
   ) async {
-    final dialect = _dialect as SqlDialect;
+    final dialect = _dialect;
     var joinTable = relationship.getJoinTable();
     var ownerForeignKey = relationship.getJoinColumn();
     var targetForeignKey = relationship.getInverseJoinColumn();
@@ -824,9 +846,8 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   /// `?, ?, ...` for question-mark dialects or `$1, $2, ...` for
   /// dollar-numbered ones.
   /// {@endtemplate}
-  String _inPlaceholders(SqlDialect dialect, int count) => [
-    for (var i = 0; i < count; i++)
-      dialect.getParameterStyle() == SqlParameterStyle.dollarNumbered ? '\$${i + 1}' : '?',
+  String _inPlaceholders(DatabaseDialect dialect, int count) => [
+    for (var i = 0; i < count; i++) dialect.getPlaceholder(i),
   ].join(', ');
 
   /// {@template jetleaf_data_abstract_repository_append_soft_delete_sql}
@@ -847,7 +868,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
     StringBuffer buffer,
     List<Object?> parameters,
     EntityMetadata<dynamic> metadata,
-    SqlDialect dialect,
+    DatabaseDialect dialect,
   ) {
     if (!metadata.isSoftDeleteEnabled()) return;
     final column = metadata.getSoftDeleteColumn();
@@ -859,9 +880,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       return;
     }
 
-    final placeholder = dialect.getParameterStyle() == SqlParameterStyle.dollarNumbered
-        ? '\$${parameters.length + 1}'
-        : '?';
+    final placeholder = dialect.getPlaceholder(parameters.length);
     buffer.write(' AND ${dialect.escapeIdentifier(column.getName())} = $placeholder');
     parameters.add(_converters.toColumnValue(column, active));
   }
@@ -962,7 +981,7 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       return getActiveClient().countDocuments(_metadata.getTableName(), filter);
     }
 
-    final rendered = (_dialect as SqlDialect).renderQuery(effective);
+    final rendered = _dialect.renderQuery(effective);
     final result = await getActiveClient().query(
       rendered.getSql(),
       parameters: rendered.getParameters(),
@@ -972,8 +991,8 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
     }
 
     final firstRow = result.getRows().first;
-    final value = firstRow.values.first;
-    return (value as num?)?.toInt() ?? 0;
+    final value = firstRow.values.firstOrNull;
+    return value is num ? value.toInt() : 0;
   }
 
   /// {@template jetleaf_data_abstract_repository_from_document}

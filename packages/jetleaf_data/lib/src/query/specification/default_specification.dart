@@ -101,8 +101,8 @@ final class DefaultSpecification<T> extends AbstractSpecification<T>
   /// Creates a specification that matches no row.
   ///
   /// Negating [alwaysTrue] produces it. Its predicate carries no criterion and
-  /// [SpecificationPredicate.toQueryCriteria] rejects it, because the criterion
-  /// model has no portable always-false leaf.
+  /// [SpecificationPredicate.toQueryCriteria] renders it as a `FALSE` predicate
+  /// on a mapped column, rejecting it only when the entity maps no column.
   ///
   /// ### Returns
   /// A specification whose predicate is

@@ -17,6 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../../paging/page.dart';
 import '../../paging/pageable.dart';
 import '../../paging/sort.dart';
+import '../../query/example/example.dart';
 import '../../../repository.dart';
 
 /// {@template jetleaf_repository_executor}
@@ -197,6 +198,48 @@ abstract class RepositoryExecutor {
   /// ```
   /// {@endtemplate}
   Future<T?> findByProperty<T, ID>(String property, bool ignoreCase, Repository<T, ID> repository, [Object? value]) async => null;
+
+  /// {@template jetleaf_repository_executor_find_by_example}
+  /// Finds every entity matching [example].
+  ///
+  /// Backs [JetleafRepository.findAllByExample]. The example pairs a probe
+  /// entity with an [ExampleMatcher], so the executor turns the participating
+  /// properties into predicates instead of running a method-name query.
+  ///
+  /// ### Parameters
+  /// - [example]: the probe and matcher.
+  /// - [repository]: the repository to read from.
+  ///
+  /// ### Returns
+  /// The matching entities, empty when nothing matches. The default returns an
+  /// empty iterable.
+  /// {@endtemplate}
+  Future<Iterable<T>> findByExample<T, ID>(Example<T> example, Repository<T, ID> repository) async => const [];
+
+  /// {@template jetleaf_repository_executor_fetch_collections}
+  /// Hydrates the requested to-many relationships on [owners].
+  ///
+  /// Backs [JetleafRepository.fetchCollections]. A row cannot carry a
+  /// collection, so after the owners are mapped this runs one follow-up query
+  /// per path for all owners at once.
+  ///
+  /// ### Parameters
+  /// - [owners]: the already-loaded entities.
+  /// - [paths]: dotted relationship paths to load; empty means the entity's
+  ///   eager collections.
+  /// - [repository]: the repository the entities belong to.
+  ///
+  /// ### Returns
+  /// Nothing; the collections on [owners] are filled in place.
+  ///
+  /// ### Behavior
+  /// The default does nothing when no executor is attached.
+  /// {@endtemplate}
+  Future<void> fetchCollections<T, ID>(
+    List<T> owners,
+    List<String> paths,
+    Repository<T, ID> repository,
+  ) async {}
 
   /// {@template jetleaf_repository_executor_exists_by_id}
   /// Checks whether an entity with the given [id] exists.

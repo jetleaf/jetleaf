@@ -21,7 +21,7 @@ import './abstract_persistence_context.dart';
 ///
 /// It adds nothing beyond the shared algorithm; it exists so callers have a
 /// concrete, final context to instantiate. Use it directly or through the
-/// [PersistenceContext] factory.
+/// `PersistenceContext` factory.
 ///
 /// ### Example
 /// ```dart
@@ -31,7 +31,7 @@ import './abstract_persistence_context.dart';
 ///
 /// ### See Also
 /// - [AbstractPersistenceContext]
-/// - [PersistenceContext]
+/// - `PersistenceContext`
 /// {@endtemplate}
 final class DefaultPersistenceContext extends AbstractPersistenceContext {
   /// {@template jetleaf_default_persistence_context_class}

@@ -19,6 +19,7 @@ import '../../exception/data_access_exception.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../context/persistence_context.dart';
 import './lazy_reference.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_lazy_loader}
 /// Contract that resolves a lazy relationship on demand and caches it in a
@@ -158,6 +159,7 @@ abstract interface class LazyLoader {
 /// `CrudRepository.findAll` read filtered by the inverse property. Every
 /// result is cached in the supplied [LazyReference].
 /// {@endtemplate}
+@internal
 final class DefaultLazyLoader implements LazyLoader {
   /// {@template jetleaf_default_lazy_loader_class}
   /// Reflective [Class] descriptor for [DefaultLazyLoader].

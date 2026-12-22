@@ -12,15 +12,23 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_query_library}
 /// 🔍 **JetLeaf Query Derivation & Binding Library**
 ///
-/// Exposes the method-name query derivation parser, criteria AST, and
-/// parameter binding infrastructure:
-/// - [PartTree], [PartSubject], [Criterion], [PartCriterion], [CompositeCriterion]
-/// - [Part] & [PartOperator]
-/// - [QueryCriteria] & [QueryType]
-/// - [QueryMethod], [QueryExecution], [ReturnKind]
-/// - [ParameterBinder] & [BoundParameters]
+/// The method-name query derivation parser, criteria AST and parameter binding
+/// infrastructure:
+/// - **Derivation**: [PartTree], [PartSubject], [Criterion], [PartCriterion]
+///   and [CompositeCriterion] parse a method name into a predicate tree.
+/// - **Parts**: [Part] and [PartOperator] describe one parsed condition.
+/// - **Criteria**: [QueryCriteria] and [QueryType] classify the final query.
+/// - **Execution**: [QueryMethod], [QueryExecution] and [ReturnKind] describe
+///   how a repository method is executed and what it returns.
+/// - **Binding**: [ParameterBinder] and [BoundParameters] bind method
+///   arguments to the derived or declared query.
+/// - **Examples and specifications**: [Example], [ExampleMatcher],
+///   [ExamplePredicate], [Specification] and [SpecificationPredicate].
+/// - **Locking and procedures**: [LockModeType] and the procedure method
+///   executor.
 ///
 /// ### Usage Example
 /// ```dart
@@ -28,6 +36,7 @@
 ///
 /// final tree = PartTree.parse('findTop5ByActiveTrueOrderByCreatedAtDesc', metadata: userMetadata);
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/query/parameter_binder.dart';

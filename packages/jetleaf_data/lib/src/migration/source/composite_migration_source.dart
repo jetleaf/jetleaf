@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 import './migration_source.dart';
 import '../core/migration.dart';
 
-/// {@template jetleaf_composite_migration_source}
+/// {@template jetleaf_data_migration_source_composite_migration_source}
 /// A [MigrationSource] that aggregates several other sources into one.
 ///
 /// It lets a caller treat an ordered group of sources as a single source: each
@@ -46,7 +46,7 @@ import '../core/migration.dart';
 /// - [Migration]
 /// {@endtemplate}
 final class CompositeMigrationSource implements MigrationSource {
-  /// {@template jetleaf_composite_migration_source_class}
+  /// {@template jetleaf_data_migration_source_composite_migration_source_class}
   /// Reflective [Class] handle for [CompositeMigrationSource].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -57,7 +57,7 @@ final class CompositeMigrationSource implements MigrationSource {
   /// {@endtemplate}
   static final Class<CompositeMigrationSource> CLASS = Class<CompositeMigrationSource>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_composite_migration_source_sources}
+  /// {@template jetleaf_data_migration_source_composite_migration_source_sources}
   /// The child sources visited by [resolve], in order.
   ///
   /// The list is retained as supplied, not copied or wrapped, so a caller that
@@ -67,7 +67,7 @@ final class CompositeMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final List<MigrationSource> _sources;
 
-  /// {@template jetleaf_composite_migration_source_constructor}
+  /// {@template jetleaf_data_migration_source_composite_migration_source_constructor}
   /// Creates a composite over [_sources].
   ///
   /// ### Parameters

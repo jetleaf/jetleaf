@@ -57,8 +57,7 @@ abstract interface class ValueGenerationContext {
   /// locate the declaration. It is static metadata, used when the type must be
   /// addressed as a value rather than instantiated.
   /// {@endtemplate}
-  static final Class<ValueGenerationContext> CLASS =
-      Class<ValueGenerationContext>(null, PackageNames.DATA);
+  static final Class<ValueGenerationContext> CLASS = Class<ValueGenerationContext>(null, PackageNames.DATA);
 
   /// {@template jetleaf_value_generation_context_get_metadata}
   /// Returns the mapping metadata of the entity being persisted.

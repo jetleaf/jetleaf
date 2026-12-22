@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-/// {@template jetleaf_migration_lock_manager}
+/// {@template jetleaf_data_migration_lock_migration_lock_manager}
 /// Serializes migration execution across application instances.
 ///
 /// A migration run mutates the shared schema history and the schema itself, so
@@ -63,7 +63,7 @@ import 'package:jetleaf_core/lang.dart';
 /// - [isLocked]
 /// {@endtemplate}
 abstract interface class MigrationLockManager {
-  /// {@template jetleaf_migration_lock_manager_class}
+  /// {@template jetleaf_data_migration_lock_migration_lock_manager_class}
   /// Reflective [Class] handle for [MigrationLockManager].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: instead of reaching
@@ -77,7 +77,7 @@ abstract interface class MigrationLockManager {
   /// {@endtemplate}
   static final Class<MigrationLockManager> CLASS = Class<MigrationLockManager>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_lock_manager_acquire_lock}
+  /// {@template jetleaf_data_migration_lock_migration_lock_manager_acquire_lock}
   /// Attempts to take the migration lock for this instance.
   ///
   /// The migration engine calls it before applying any migration and retries
@@ -102,7 +102,7 @@ abstract interface class MigrationLockManager {
   /// {@endtemplate}
   Future<bool> acquireLock();
 
-  /// {@template jetleaf_migration_lock_manager_release_lock}
+  /// {@template jetleaf_data_migration_lock_migration_lock_manager_release_lock}
   /// Releases the migration lock held by this instance.
   ///
   /// The engine calls it from a `finally` block after a run, so it executes
@@ -119,7 +119,7 @@ abstract interface class MigrationLockManager {
   /// {@endtemplate}
   Future<void> releaseLock();
 
-  /// {@template jetleaf_migration_lock_manager_is_locked}
+  /// {@template jetleaf_data_migration_lock_migration_lock_manager_is_locked}
   /// Returns `true` while this instance holds the lock.
   ///
   /// ### Returns

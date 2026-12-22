@@ -51,6 +51,13 @@ class EntityMappingException extends DataAccessException {
 
   /// {@template jetleaf_entity_mapping_exception_get_entity_type}
   /// Returns the entity [Type] that failed to map, if known.
+  ///
+  /// This is the accessor form of [entityType], for callers that read the
+  /// offending type through a method. It returns `null` when the failure is
+  /// not tied to one entity, such as an un-inferable repository contract.
+  ///
+  /// ### Returns
+  /// The offending entity type, or `null` when unknown.
   /// {@endtemplate}
   Type? getEntityType() => entityType;
 }
@@ -91,6 +98,12 @@ class QueryDerivationException extends DataAccessException {
 
   /// {@template jetleaf_query_derivation_exception_get_method_name}
   /// Returns the repository method name that failed derivation, if known.
+  ///
+  /// This is the accessor form of [methodName]. It returns `null` when the
+  /// failure came from a helper that did not know the method name.
+  ///
+  /// ### Returns
+  /// The offending method name, or `null` when unknown.
   /// {@endtemplate}
   String? getMethodName() => methodName;
 }

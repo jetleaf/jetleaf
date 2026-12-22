@@ -19,7 +19,6 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
 import '../../dialect/base/database_dialect.dart';
-import '../../dialect/base/sql_dialect.dart';
 import '../../driver/client/database_client.dart';
 import '../../exception/migration_exception.dart';
 import '../callback/migration_callback.dart';
@@ -39,13 +38,13 @@ import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
-import '../schema/migration/entity_migration_generator.dart';
+import '../generation/migration_generator.dart';
 import './configurable_migration_engine.dart';
 import '../history/historical_migration.dart';
 import '../helpers/migration_ignore_pattern.dart';
 import '../helpers/migration_version_support.dart';
 
-/// {@template jetleaf_abstract_migration_engine}
+/// {@template jetleaf_data_migration_engine_abstract_migration_engine_type}
 /// The shared implementation of [ConfigurableMigrationEngine].
 ///
 /// It owns the migration lifecycle - resolve, baseline, validate, lock,
@@ -66,60 +65,159 @@ import '../helpers/migration_version_support.dart';
 /// `generate`) reuse the same collaborators and history.
 /// {@endtemplate}
 abstract class AbstractMigrationEngine with EqualsAndHashCode implements ConfigurableMigrationEngine {
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_class}
   /// Reflective [Class] handle for [AbstractMigrationEngine].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// The value is a `static final`, created once per isolate and shared by
+  /// every engine instance. Use it to register or look up the engine type in
+  /// the pod container instead of relying on runtime type reflection.
+  /// {@endtemplate}
   static final Class<AbstractMigrationEngine> CLASS = Class<AbstractMigrationEngine>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_client}
   /// The client statements run on.
+  ///
+  /// It is the client every statement, transaction and history query of a
+  /// run goes through, so the engine, the history repository and the
+  /// operations handle share one session. It is never null.
+  /// {@endtemplate}
   final DatabaseClient _client;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_dialect}
   /// The dialect that renders statements.
+  ///
+  /// Besides rendering statements it answers whether the database is
+  /// relational, which is what gates transactions and grouped runs. It is
+  /// never null.
+  /// {@endtemplate}
   final DatabaseDialect _dialect;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_history_repository}
   /// The history store.
+  ///
+  /// It is the single source of truth for what already ran: the engine calls
+  /// it to initialize the store, list rows, record success or failure, remove
+  /// a row, update a checksum and drop the store. Every maintenance operation
+  /// works through it, and it is never null.
+  /// {@endtemplate}
   final MigrationHistoryRepository _historyRepository;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_lock_manager}
   /// Coordinates exclusive access between migration processes.
+  ///
+  /// Defaults to a [NoOpMigrationLockManager], which always succeeds and
+  /// protects nothing; supply a database-backed manager when more than one
+  /// instance can migrate the same schema.
+  /// {@endtemplate}
   final MigrationLockManager _lockManager;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_sources}
   /// Where migrations come from.
+  ///
+  /// Each source is queried in order and the results are concatenated; the
+  /// list may be empty, in which case no migration is ever available.
+  /// {@endtemplate}
   final List<MigrationSource> _sources;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_resolver}
   /// Orders and filters migrations against the history.
+  ///
+  /// It receives the available list, the applied rows and the properties, and
+  /// returns the migrations this run should consider. Defaults to
+  /// [DefaultMigrationResolver].
+  /// {@endtemplate}
   final MigrationResolver _resolver;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_checksum}
   /// Fingerprints migrations.
+  ///
+  /// Defaults to [FnV1aMigrationChecksum]. The same strategy must be used for
+  /// every row in one history table, otherwise validation reports old rows as
+  /// changed.
+  /// {@endtemplate}
   final MigrationChecksum _checksum;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_callbacks}
   /// Lifecycle callbacks, sorted by order before use.
+  ///
+  /// The engine never reorders this list in place: each run sorts a copy, so
+  /// the configured order is preserved here. It may be empty.
+  /// {@endtemplate}
   final List<MigrationCallback> _callbacks;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_properties}
   /// The configuration.
+  ///
+  /// It is never null: when none is supplied the engine creates a
+  /// [MigrationProperties] with its defaults. It drives mode selection,
+  /// validation, locking, placeholders and generation.
+  /// {@endtemplate}
   final MigrationProperties _properties;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_operations_factory}
   /// Creates the operations handle migrations execute with.
+  ///
+  /// Defaults to [ClientMigrationOperationsFactory]. It receives the client and
+  /// the placeholder replacer, and its handle is what migrations and callbacks
+  /// execute against.
+  /// {@endtemplate}
   final MigrationOperationsFactory _operationsFactory;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_versions}
   /// Version ordering and baseline helpers.
+  ///
+  /// Defaults to a stateless `const MigrationVersionSupport()`. It is the one
+  /// place version parsing, baseline detection and next-version arithmetic
+  /// live.
+  /// {@endtemplate}
   final MigrationVersionSupport _versions;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_generator}
   /// Optional entity-driven migration generator.
+  ///
+  /// It is null when the engine was built without generation support, and
+  /// [MigrationMode.generate] then fails with a [MigrationException]. When
+  /// present it produces a migration from entity types and persists the new
+  /// schema snapshot after the migration is applied.
+  /// {@endtemplate}
   final MigrationGenerator? _generator;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_entity_type_provider}
   /// Optional entity-type provider for [generate].
+  ///
+  /// It is null when not supplied. [generate] calls it only when the caller
+  /// passes an empty entity-type iterable; when the provider is null too, the
+  /// run is a no-op.
+  /// {@endtemplate}
   final Iterable<Type> Function()? _entityTypeProvider;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_placeholders}
   /// Resolves `${...}` placeholders in migration scripts.
   ///
   /// Built from [_properties] unless one was supplied to the constructor.
+  ///
+  /// The constructor assigns it once, either to the supplied replacer or to
+  /// one built from [MigrationProperties.placeholders],
+  /// [MigrationProperties.placeholderReplacement],
+  /// [MigrationProperties.placeholderPrefix] and
+  /// [MigrationProperties.placeholderSuffix]. The operations factory uses it
+  /// to expand placeholders in scripts.
+  /// {@endtemplate}
   late final PlaceholderReplacer _placeholders;
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_logger}
   /// Logger tag `migrationEngine`.
+  ///
+  /// The tag groups every engine message under `migrationEngine` in the log
+  /// output. It is created once per engine instance and never null.
+  /// {@endtemplate}
   final Log _logger = LogFactory.getLog('migrationEngine');
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_constructor}
   /// Creates an engine.
   ///
   /// ### Parameters
@@ -134,7 +232,13 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   /// - [generator], [entityTypeProvider]: optional generation support.
   /// - [versionSupport]: defaults to the standard support.
   ///
-  /// {@macro jetleaf_abstract_migration_engine}
+  /// Every collaborator is stored as given and the optional ones fall back to
+  /// the defaults listed above, so the engine is usable with only the three
+  /// required arguments. The placeholder replacer is assigned in the
+  /// constructor body, after the fields.
+  ///
+  /// {@macro jetleaf_data_migration_engine_abstract_migration_engine_type}
+  /// {@endtemplate}
   AbstractMigrationEngine({
     required DatabaseClient client,
     required DatabaseDialect dialect,
@@ -230,6 +334,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   @override
   Future<MigrationResult> migrate() => _migrate();
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_migrate}
   /// The shared migration pipeline behind `migrate` and `generate`.
   ///
   /// ### Parameters
@@ -254,6 +359,19 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   ///
   /// ### Returns
   /// A [MigrationResult] with the rows applied by this run.
+  ///
+  /// ### Throws
+  /// [MigrationException] when two migrations share an id, when validation
+  /// fails, when a pending migration is older than the newest applied one and
+  /// `out-of-order` is disabled, when a migration fails, or when the lock
+  /// cannot be acquired.
+  ///
+  /// ### Notes
+  /// The lock is released in a `finally` block, so it is not held after the
+  /// returned future completes. A dry run executes `up()` against a recording
+  /// handle and never writes to the database; it can still write the recorded
+  /// statements to `dry-run-output`.
+  /// {@endtemplate}
   Future<MigrationResult> _migrate({
     List<Migration> additional = const [],
     MigrationMode mode = MigrationMode.migrate,
@@ -341,7 +459,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
         MigrationCallbackContext(mode: mode, operations: operations),
       );
 
-      final grouped = _properties.group && _client.supportsSql() && _dialect is SqlDialect;
+      final grouped = _properties.group && _client.supportsSql() && _dialect.isRelational();
       if (grouped) {
         await _client.beginTransaction();
       }
@@ -411,6 +529,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     }
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_apply_one}
   /// Applies one migration and records the outcome.
   ///
   /// ### Parameters
@@ -432,6 +551,11 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   ///
   /// ### Returns
   /// The success row written for the migration.
+  ///
+  /// ### Throws
+  /// [MigrationException] wrapping the original error, after the failed row
+  /// is recorded and the `onError` callbacks have run.
+  /// {@endtemplate}
   Future<AppliedMigration> _applyOne(
     Migration migration,
     List<MigrationCallback> callbacks,
@@ -453,7 +577,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     final transactional = manageTransaction &&
       (_properties.mixed || migration.isTransactional()) &&
       _client.supportsSql() &&
-      _dialect is SqlDialect;
+      _dialect.isRelational();
 
     if (transactional) {
       await _client.beginTransaction();
@@ -555,10 +679,20 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     return MigrationResult(mode: MigrationMode.info, infos: infos);
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_validate_or_throw}
   /// Throws when [_validationErrors] finds anything.
   ///
   /// The message lists each problem as a bullet under "Migration validation
   /// failed".
+  ///
+  /// ### Parameters
+  /// - [available]: the migrations the sources supply.
+  /// - [applied]: the rows read from the schema history.
+  ///
+  /// ### Throws
+  /// [MigrationException] listing every message from [_validationErrors] as
+  /// a bullet, when the list is not empty.
+  /// {@endtemplate}
   void _validateOrThrow(List<Migration> available, List<AppliedMigration> applied) {
     final errors = _validationErrors(available, applied);
     if (errors.isNotEmpty) {
@@ -566,6 +700,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     }
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_validation_errors}
   /// Collects the reasons the current state is inconsistent.
   ///
   /// Checks, in order:
@@ -581,6 +716,15 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   ///
   /// ### Returns
   /// A list of human-readable errors, empty when the state is consistent.
+  ///
+  /// ### Parameters
+  /// - [available]: the migrations the sources supply.
+  /// - [applied]: the rows read from the schema history.
+  ///
+  /// ### Notes
+  /// It only collects messages; use [_validateOrThrow] to turn them into an
+  /// exception. The order of the checks is the order of the returned list.
+  /// {@endtemplate}
   List<String> _validationErrors(List<Migration> available, List<AppliedMigration> applied) {
     final errors = <String>[];
     final availableById = {for (final migration in available) migration.getId(): migration};
@@ -656,6 +800,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     return errors;
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_build_infos}
   /// Builds the state view used by `info` and `validate`.
   ///
   /// Every supplied migration (except undo scripts) becomes a [MigrationInfo]
@@ -663,6 +808,15 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   /// Applied rows that are no longer supplied are added as
   /// [HistoricalMigration]s with state `baseline`, `missing` or `failed`.
   /// The list is sorted by parsed version, falling back to id text.
+  ///
+  /// ### Parameters
+  /// - [available]: the migrations the sources supply.
+  /// - [applied]: the rows read from the schema history.
+  ///
+  /// ### Returns
+  /// One [MigrationInfo] per supplied migration and per unmatched history
+  /// row, sorted by parsed version.
+  /// {@endtemplate}
   List<MigrationInfo> _buildInfos(List<Migration> available, List<AppliedMigration> applied) {
     final appliedById = {for (final row in applied) row.getVersion(): row};
     final availableById = {for (final migration in available) migration.getId(): migration};
@@ -826,7 +980,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
         }
 
         final operations = _operationsFactory.create(_client, _placeholders);
-        final transactional = _client.supportsSql() && _dialect is SqlDialect;
+        final transactional = _client.supportsSql() && _dialect.isRelational();
 
         if (transactional) await _client.beginTransaction();
         try {
@@ -896,10 +1050,15 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   // Helpers
   // ---------------------------------------------------------------------------
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_resolve_available}
   /// Resolves every source into one list of migrations.
   ///
   /// Sources are queried in order and their results concatenated. No duplicate
   /// check is done here; [_checkDuplicates] does it.
+  ///
+  /// ### Returns
+  /// The concatenated migrations, in source order.
+  /// {@endtemplate}
   Future<List<Migration>> _resolveAvailable() async {
     final migrations = <Migration>[];
     for (final source in _sources) {
@@ -908,6 +1067,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     return migrations;
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_check_duplicates}
   /// Rejects migrations that share an id.
   ///
   /// Two migrations with the same [Migration.getId] would make the history
@@ -918,6 +1078,10 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   ///
   /// ### Throws
   /// [MigrationException] naming the duplicated identity.
+  ///
+  /// ### Parameters
+  /// - [migrations]: the combined migrations to check.
+  /// {@endtemplate}
   List<Migration> _checkDuplicates(List<Migration> migrations) {
     final seen = <String>{};
     for (final migration in migrations) {
@@ -928,11 +1092,17 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     return migrations;
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_maybe_baseline}
   /// Records a baseline row when the history is empty and migrations exist.
   ///
   /// Only when `baselineOnMigrate` is enabled, nothing has been applied and at
   /// least one migration is available. The row uses `baselineVersion` and
   /// `baselineDescription`.
+  ///
+  /// ### Parameters
+  /// - [applied]: the rows currently in the history.
+  /// - [available]: the migrations the sources supply.
+  /// {@endtemplate}
   Future<void> _maybeBaseline(List<AppliedMigration> applied, List<Migration> available) async {
     if (!_properties.baselineOnMigrate || applied.isNotEmpty || available.isEmpty) {
       return;
@@ -953,6 +1123,7 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     _logger.info('Baselined schema history at version ${version.getValue()}');
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_acquire_lock}
   /// Acquires the migration lock, retrying.
   ///
   /// Makes at least one attempt (`lockRetryCount` is clamped to a minimum of
@@ -960,6 +1131,11 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
   ///
   /// ### Throws
   /// [MigrationException] when every attempt fails.
+  ///
+  /// ### Behavior
+  /// It calls [MigrationLockManager.acquireLock] up to `lockRetryCount` times
+  /// (at least once), waiting 100 milliseconds between failed attempts.
+  /// {@endtemplate}
   Future<void> _acquireLock() async {
     final attempts = _properties.lockRetryCount < 1 ? 1 : _properties.lockRetryCount;
     for (var attempt = 0; attempt < attempts; attempt++) {
@@ -971,20 +1147,32 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     throw MigrationException('Could not acquire the migration lock after $attempts attempts');
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_sorted_callbacks}
   /// Returns the callbacks sorted by ascending order.
   ///
   /// It copies the list first, so the configured callbacks are not reordered.
   /// The sort is not stable: equal orders have no guaranteed relative order.
+  ///
+  /// ### Returns
+  /// A new list, sorted by [MigrationCallback.getOrder].
+  /// {@endtemplate}
   List<MigrationCallback> _sortedCallbacks() {
     final callbacks = [..._callbacks];
     OrderComparator.sortList(callbacks);
     return callbacks;
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_fire}
   /// Invokes one hook on every callback, in order.
   ///
   /// Each call is awaited, so callbacks run sequentially. An exception stops
   /// the sequence and propagates to the caller.
+  ///
+  /// ### Parameters
+  /// - [callbacks]: the sorted hooks to invoke.
+  /// - [invoke]: the adapter that calls the right hook on one callback.
+  /// - [event]: the context passed to every call.
+  /// {@endtemplate}
   Future<void> _fire(
     List<MigrationCallback> callbacks,
     Future<void> Function(MigrationCallback callback, MigrationCallbackContext event) invoke,
@@ -995,9 +1183,15 @@ abstract class AbstractMigrationEngine with EqualsAndHashCode implements Configu
     }
   }
 
+  /// {@template jetleaf_data_migration_engine_abstract_migration_engine_installed_by}
   /// The principal recorded on history rows.
   ///
   /// Uses `installedBy` when configured, otherwise `jetleaf`.
+  ///
+  /// ### Returns
+  /// [MigrationProperties.installedBy] when set, otherwise the literal
+  /// `jetleaf`.
+  /// {@endtemplate}
   String _installedBy() => _properties.installedBy ?? 'jetleaf';
 
   @override

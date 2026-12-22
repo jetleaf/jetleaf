@@ -37,15 +37,32 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class Query extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Query_class}
   /// Reflective [Class] handle for [Query].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Query> CLASS = Class<Query>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_value}
   /// The JQL or native SQL query string.
+  ///
+  /// Its meaning depends on [nativeQuery]: JQL is translated against entity
+  /// metadata, native SQL is sent to the driver unchanged apart from `:name`
+  /// parameter expansion.
+  /// {@endtemplate}
   final String value;
 
+  /// {@template jetleaf_query_native_query}
   /// Whether [value] is a native SQL query (`true`) or JQL query (`false`).
+  ///
+  /// Defaults to `false`. Set it to `true` when the statement already targets
+  /// the physical schema and should not be translated.
+  /// {@endtemplate}
   final bool nativeQuery;
 
+  /// {@template jetleaf_query_count_query}
   /// An optional dedicated `COUNT` statement for paged results.
   ///
   /// When a method returns `Page` or `Slice`, the proxy has to know how many
@@ -55,6 +72,7 @@ final class Query extends ReflectableAnnotation with EqualsAndHashCode {
   ///
   /// It is `null` when no count query was supplied; the proxy then derives
   /// one from [value].
+  /// {@endtemplate}
   final String? countQuery;
 
   /// {@macro jetleaf_query_annotation}
@@ -87,22 +105,31 @@ final class Query extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class Modifying extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Modifying_class}
   /// Reflective [Class] handle for [Modifying].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Modifying> CLASS = Class<Modifying>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_modifying_clear_automatically}
   /// Whether the persistence context should be cleared automatically after
   /// executing the modifying statement.
   ///
   /// Clearing drops every managed entity, so later reads reload from the
   /// database. It is the heavier option and is `false` by default.
+  /// {@endtemplate}
   final bool clearAutomatically;
 
+  /// {@template jetleaf_modifying_flush_automatically}
   /// Whether pending changes in the persistence context are flushed before
   /// the modifying statement runs.
   ///
   /// A flush writes queued inserts/updates/deletes first, so the statement
   /// sees (and does not race with) them. It is `false` by default: a
   /// statement only flushes when asked.
+  /// {@endtemplate}
   final bool flushAutomatically;
 
   /// {@macro jetleaf_modifying_annotation}
@@ -134,10 +161,19 @@ final class Modifying extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.parameter})
 final class Param extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Param_class}
   /// Reflective [Class] handle for [Param].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Param> CLASS = Class<Param>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_param_name}
   /// The placeholder parameter name referenced in the query (`:name`).
+  ///
+  /// It must match the name used in the query text, without the leading colon.
+  /// {@endtemplate}
   final String name;
 
   /// {@macro jetleaf_param_annotation}

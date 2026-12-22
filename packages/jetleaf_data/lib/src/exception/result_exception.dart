@@ -31,7 +31,12 @@ class EntityNotFoundException extends DataAccessException {
   /// {@template jetleaf_entity_not_found_exception_entity_type}
   /// The runtime type of the missing entity.
   ///
-  /// Null when the thrower did not know it.
+  /// Null when the thrower did not know it. API layers read it to name the
+  /// resource in a `404` response without parsing [message].
+  ///
+  /// ### See Also
+  /// - [id]
+  /// - [getEntityType]
   /// {@endtemplate}
   final Type? entityType;
 
@@ -39,7 +44,12 @@ class EntityNotFoundException extends DataAccessException {
   /// The identifier that was looked up.
   ///
   /// Typed as [Object] because the exception does not know the repository's id
-  /// type. Null when unknown.
+  /// type. Null when unknown. Handlers echo it into the `404` payload so the
+  /// caller learns which key was missing.
+  ///
+  /// ### See Also
+  /// - [entityType]
+  /// - [getId]
   /// {@endtemplate}
   final Object? id;
 
@@ -61,11 +71,23 @@ class EntityNotFoundException extends DataAccessException {
 
   /// {@template jetleaf_entity_not_found_exception_get_entity_type}
   /// Returns the runtime [Type] of the missing entity, if known.
+  ///
+  /// This is the accessor form of [entityType], for callers that read it
+  /// through a method.
+  ///
+  /// ### Returns
+  /// The missing entity's type, or `null` when the thrower did not know it.
   /// {@endtemplate}
   Type? getEntityType() => entityType;
 
   /// {@template jetleaf_entity_not_found_exception_get_id}
   /// Returns the identifier that was looked up, if known.
+  ///
+  /// This is the accessor form of [id], for callers that read it through a
+  /// method.
+  ///
+  /// ### Returns
+  /// The looked-up identifier, or `null` when the thrower did not know it.
   /// {@endtemplate}
   Object? getId() => id;
 }
@@ -84,11 +106,26 @@ class EntityNotFoundException extends DataAccessException {
 class IncorrectResultSizeDataAccessException extends DataAccessException {
   /// {@template jetleaf_incorrect_result_size_exception_expected_size}
   /// The expected number of rows.
+  ///
+  /// For a single-result method this is normally `1`; for a ranged result it is
+  /// the maximum the caller declared acceptable. Callers compare it with
+  /// [actualSize] to explain the mismatch.
+  ///
+  /// ### See Also
+  /// - [actualSize]
+  /// - [getExpectedSize]
   /// {@endtemplate}
   final int expectedSize;
 
   /// {@template jetleaf_incorrect_result_size_exception_actual_size}
   /// The actual number of rows returned, if known.
+  ///
+  /// Null when the executor detected the mismatch without counting the rows,
+  /// for example when it stopped after the first extra row.
+  ///
+  /// ### See Also
+  /// - [expectedSize]
+  /// - [getActualSize]
   /// {@endtemplate}
   final int? actualSize;
 
@@ -108,11 +145,21 @@ class IncorrectResultSizeDataAccessException extends DataAccessException {
 
   /// {@template jetleaf_incorrect_result_size_exception_get_expected_size}
   /// Returns the expected number of rows.
+  ///
+  /// This is the accessor form of [expectedSize].
+  ///
+  /// ### Returns
+  /// The maximum number of rows the caller expected.
   /// {@endtemplate}
   int getExpectedSize() => expectedSize;
 
   /// {@template jetleaf_incorrect_result_size_exception_get_actual_size}
   /// Returns the actual number of rows returned, if known.
+  ///
+  /// This is the accessor form of [actualSize].
+  ///
+  /// ### Returns
+  /// The row count, or `null` when it was not counted.
   /// {@endtemplate}
   int? getActualSize() => actualSize;
 }
@@ -133,6 +180,12 @@ class IncorrectResultSizeDataAccessException extends DataAccessException {
 class EmptyResultDataAccessException extends DataAccessException {
   /// {@template jetleaf_empty_result_exception_expected_size}
   /// The expected number of rows, normally `1`.
+  ///
+  /// It records how many rows the query had to return to be valid, so a
+  /// handler can tell a required single result from a minimum-count query.
+  ///
+  /// ### See Also
+  /// - [getExpectedSize]
   /// {@endtemplate}
   final int expectedSize;
 
@@ -147,6 +200,11 @@ class EmptyResultDataAccessException extends DataAccessException {
 
   /// {@template jetleaf_empty_result_exception_get_expected_size}
   /// Returns the expected number of rows.
+  ///
+  /// This is the accessor form of [expectedSize].
+  ///
+  /// ### Returns
+  /// The minimum number of rows the query had to return.
   /// {@endtemplate}
   int getExpectedSize() => expectedSize;
 }

@@ -1,7 +1,7 @@
 // sample_projects/data_app_mysql/lib/parity/dialect_checks.dart
 
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mysql.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
 
 import '../domain/entities.dart';
 import '../support/parity.dart';
@@ -51,17 +51,42 @@ Future<void> runDialectChecks(
 
   await parity.check('type mapper maps Dart types to MySQL column types', () {
     final mapper = dialect.getTypeMapper();
-    parity.equal(mapper.getStringType(120), 'VARCHAR(120)');
-    parity.equal(mapper.getStringType(null), 'TEXT');
-    parity.equal(mapper.getIntegerType(), 'BIGINT');
-    parity.equal(mapper.getBooleanType(), 'TINYINT(1)');
-    parity.equal(mapper.getDateTimeType(), 'DATETIME(6)');
-    parity.equal(mapper.getFloatingPointType(), 'DOUBLE');
-    parity.equal(mapper.getJsonType(), 'JSON');
-    parity.equal(mapper.getAutoIncrementColumnType(), 'BIGINT AUTO_INCREMENT');
-    parity.equal(mapper.getVersionColumnType(), 'BIGINT');
-    parity.equal(mapper.getDecimalType(10, 2), 'NUMERIC(10, 2)');
-    parity.equal(mapper.getLargeTextType(), 'TEXT');
+    parity.equal(
+      mapper.getColumnType(ColumnMetadata(name: 's', property: 's', fieldType: String, length: 120)),
+      'VARCHAR(120)',
+    );
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 's', property: 's', fieldType: String)), 'TEXT');
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 'i', property: 'i', fieldType: int)), 'BIGINT');
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 'b', property: 'b', fieldType: bool)), 'TINYINT(1)');
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 'd', property: 'd', fieldType: DateTime)), 'DATETIME(6)');
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 'f', property: 'f', fieldType: double)), 'DOUBLE');
+    parity.equal(mapper.getColumnType(ColumnMetadata(name: 'j', property: 'j', fieldType: Map)), 'JSON');
+    parity.equal(
+      dialect.buildColumnType(
+        metadataRegistry.get<AppUser>(),
+        ColumnMetadata(
+          name: 'id',
+          property: 'id',
+          fieldType: int,
+          isId: true,
+          isGenerated: true,
+          generationStrategy: GenerationStrategy.autoIncrement,
+        ),
+      ),
+      'BIGINT AUTO_INCREMENT',
+    );
+    parity.equal(
+      mapper.getColumnType(ColumnMetadata(name: 'v', property: 'v', fieldType: int, isVersion: true)),
+      'BIGINT',
+    );
+    parity.equal(
+      mapper.getColumnType(ColumnMetadata(name: 'n', property: 'n', fieldType: double, precision: 10, scale: 2)),
+      'NUMERIC(10, 2)',
+    );
+    parity.equal(
+      mapper.getColumnType(ColumnMetadata(name: 'l', property: 'l', fieldType: String, isLob: true)),
+      'TEXT',
+    );
   }, covers: ['MySqlTypeMapper', 'SqlTypeMapper']);
 
   await parity.check('introspection SQL targets information_schema + DATABASE()', () {

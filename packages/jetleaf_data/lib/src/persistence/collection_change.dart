@@ -22,7 +22,8 @@ import '../mapping/relationship_metadata.dart';
 /// and the live entity.
 ///
 /// The persistence context produces one instance per changed collection: it
-/// records the [owner], the [relationship] that changed, and the elements
+/// records the owner ([getOwner]), the relationship that changed
+/// ([getRelationship]), and the elements
 /// added to or removed from the collection. Elements are compared by identity,
 /// matching the snapshot semantics, so two equal but distinct instances are
 /// treated as different elements.

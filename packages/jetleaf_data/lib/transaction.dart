@@ -12,15 +12,24 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_transaction_library}
 /// 🔄 **JetLeaf Transaction Management Library**
 ///
-/// Provides declarative (`@Transactional`) and programmatic transaction
-/// coordination across `Zone`-bound database connections:
-/// - [PlatformTransactionManager] & [DataSourceTransactionManager]
-/// - [TransactionDefinition] & [DefaultTransactionDefinition]
-/// - [TransactionStatus], [DefaultTransactionStatus], [TransactionContext]
-/// - [TransactionInterceptor] & [TransactionalMethodInterceptor]
-/// - [ZoneTransactionHolder], [TransactionSynchronization], [TransactionTemplate]
+/// Declarative (`@Transactional`) and programmatic transaction coordination
+/// across `Zone`-bound database connections:
+/// - **Managers**: [PlatformTransactionManager],
+///   [AbstractPlatformTransactionManager], [DataSourceTransactionManager] and
+///   the XA managers with [XaResource] and [InMemoryXaResource].
+/// - **Definitions and status**: [TransactionDefinition],
+///   [DefaultTransactionDefinition], [TransactionStatus],
+///   [DefaultTransactionStatus] and [TransactionContext].
+/// - **Interception**: [TransactionInterceptor] and
+///   [TransactionalMethodInterceptor].
+/// - **Zone and synchronization**: [ZoneTransactionHolder],
+///   [TransactionSynchronization], [TransactionSynchronizationManager] and
+///   [TransactionOutcome].
+/// - **Resources and templates**: [TransactionResource],
+///   [PooledConnectionTransactionResource] and [TransactionTemplate].
 ///
 /// ### Usage Example
 /// ```dart
@@ -35,6 +44,7 @@
 ///   rethrow;
 /// }
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/transaction/definition/default_transaction_definition.dart';

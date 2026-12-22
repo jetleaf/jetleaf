@@ -128,7 +128,7 @@ abstract interface class TenantResolver {
 /// [TenantResolver] that always returns the same tenant.
 ///
 /// Useful for single-tenant deployments, background jobs and tests. The
-/// [context] is ignored, and a `null` [tenantId] models "no tenant".
+/// [context] is ignored, and a `null` tenant id models "no tenant".
 ///
 /// ### See Also
 /// - [TenantResolver]
@@ -147,11 +147,11 @@ final class FixedTenantResolver implements TenantResolver {
   final String? _tenantId;
 
   /// {@template jetleaf_fixed_tenant_resolver_constructor}
-  /// Creates a resolver pinned to [tenantId].
+  /// Creates a resolver pinned to `tenantId`.
   ///
   /// ### Parameters
-  /// - [tenantId]: the tenant to return on every call, or `null` to model "no
-  ///   tenant". Stored as given.
+  /// - `tenantId`: the tenant to return on every call, or `null` to model "no
+  ///   tenant". Stored as given and exposed through [getTenantId].
   /// {@endtemplate}
   const FixedTenantResolver(this._tenantId);
 

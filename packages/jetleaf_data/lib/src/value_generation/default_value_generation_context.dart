@@ -20,6 +20,7 @@ import '../driver/client/database_client.dart';
 import '../mapping/column_metadata.dart';
 import '../mapping/entity_metadata.dart';
 import './value_generator.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_default_value_generation_context}
 /// Concrete [ValueGenerationContext] handed to a [ValueGenerator] by the
@@ -54,6 +55,7 @@ import './value_generator.dart';
 /// - [ValueGenerator]
 /// - [GenerationEvent]
 /// {@endtemplate}
+@internal
 final class DefaultValueGenerationContext with EqualsAndHashCode implements ValueGenerationContext {
   /// {@template jetleaf_default_value_generation_context_class}
   /// Reflective [Class] handle for [DefaultValueGenerationContext].
@@ -64,8 +66,7 @@ final class DefaultValueGenerationContext with EqualsAndHashCode implements Valu
   /// generic APIs - rather than instantiated, and it carries no per-instance
   /// state.
   /// {@endtemplate}
-  static final Class<DefaultValueGenerationContext> CLASS =
-      Class<DefaultValueGenerationContext>(null, PackageNames.DATA);
+  static final Class<DefaultValueGenerationContext> CLASS = Class<DefaultValueGenerationContext>(null, PackageNames.DATA);
 
   /// {@template jetleaf_default_value_generation_context_field_metadata}
   /// Mapping metadata of the entity being persisted.

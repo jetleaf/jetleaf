@@ -73,7 +73,7 @@ abstract class AbstractPageRequest extends Pageable {
   final int _pageSize;
 
   /// {@template paging_abstract_page_request_constructor}
-  /// Creates a paged request for [pageNumber] with [pageSize] elements per page.
+  /// Creates a paged request for [_pageNumber] with [_pageSize] elements per page.
   ///
   /// ### Parameters
   /// - [_pageNumber]: the zero-based page index; must be `0` or greater.

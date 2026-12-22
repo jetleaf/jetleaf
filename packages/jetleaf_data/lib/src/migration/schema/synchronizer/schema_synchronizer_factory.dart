@@ -34,7 +34,7 @@ import './schema_synchronizer.dart';
 /// without changing the context.
 ///
 /// When no factory pod is registered the context uses
-/// [DefaultSchemaSynchronizerFactory].
+/// `DefaultSchemaSynchronizerFactory`.
 ///
 /// ### Contract and invariants
 /// - [create] returns a synchronizer already bound to the supplied
@@ -52,8 +52,8 @@ import './schema_synchronizer.dart';
 ///
 /// ### See Also
 /// - [SchemaSynchronizer]
-/// - [DefaultSchemaSynchronizerFactory]
-/// - [AutoSchemaSynchronizer]
+/// - `DefaultSchemaSynchronizerFactory`
+/// - `AutoSchemaSynchronizer`
 /// - [DdlAutoMode]
 /// {@endtemplate}
 abstract interface class SchemaSynchronizerFactory {
@@ -64,11 +64,11 @@ abstract interface class SchemaSynchronizerFactory {
   /// [Type] with the package that declares it. The repository context passes
   /// it to the application context's `containsType` and `get` lookups to find
   /// a registered factory by type rather than by a string pod name, falling
-  /// back to [DefaultSchemaSynchronizerFactory] when the lookup fails.
+  /// back to `DefaultSchemaSynchronizerFactory` when the lookup fails.
   ///
   /// ### See Also
   /// - [SchemaSynchronizerFactory]
-  /// - [DefaultSchemaSynchronizerFactory]
+  /// - `DefaultSchemaSynchronizerFactory`
   /// {@endtemplate}
   static final Class<SchemaSynchronizerFactory> CLASS =
       Class<SchemaSynchronizerFactory>(null, PackageNames.DATA);
@@ -102,12 +102,12 @@ abstract interface class SchemaSynchronizerFactory {
   /// ### Throws
   /// Implementations may reject a call where both [client] and
   /// [connectionFactory] are null, because there is nothing to run DDL
-  /// against. [DefaultSchemaSynchronizerFactory] builds an
-  /// [AutoSchemaSynchronizer], which asserts that one of them is present.
+  /// against. `DefaultSchemaSynchronizerFactory` builds an
+  /// `AutoSchemaSynchronizer`, which asserts that one of them is present.
   ///
   /// ### See Also
   /// - [SchemaSynchronizer.synchronize]
-  /// - [AutoSchemaSynchronizer]
+  /// - `AutoSchemaSynchronizer`
   /// {@endtemplate}
   SchemaSynchronizer create({
     DatabaseClient? client,
@@ -116,66 +116,4 @@ abstract interface class SchemaSynchronizerFactory {
     EntityMetadataRegistry? metadataRegistry,
     DdlAutoMode mode = DdlAutoMode.update,
   });
-}
-
-/// {@template jetleaf_default_schema_synchronizer_factory}
-/// Default [SchemaSynchronizerFactory] that builds an [AutoSchemaSynchronizer].
-///
-/// Migration auto-configuration registers it as a pod only when the
-/// application provides no other factory, and the repository context falls
-/// back to a `const` instance when nothing is registered at all. Because it
-/// holds no state, every [create] call returns a fresh synchronizer without
-/// the factory itself needing to be rebuilt.
-///
-/// ### See Also
-/// - [SchemaSynchronizerFactory]
-/// - [AutoSchemaSynchronizer]
-/// {@endtemplate}
-final class DefaultSchemaSynchronizerFactory implements SchemaSynchronizerFactory {
-  /// {@template jetleaf_default_schema_synchronizer_factory_class}
-  /// Reflective [Class] handle for [DefaultSchemaSynchronizerFactory].
-  ///
-  /// A [Class] describes a Dart type to the pod container. Auto-configuration
-  /// and the repository context use it to recognize this factory as the
-  /// default [SchemaSynchronizerFactory] when none was registered explicitly.
-  ///
-  /// ### See Also
-  /// - [SchemaSynchronizerFactory.CLASS]
-  /// {@endtemplate}
-  static final Class<DefaultSchemaSynchronizerFactory> CLASS = Class<DefaultSchemaSynchronizerFactory>(null, PackageNames.DATA);
-  /// {@template jetleaf_default_schema_synchronizer_factory_constructor}
-  /// Creates a stateless factory.
-  ///
-  /// The factory keeps no configuration, so one shared `const` instance can
-  /// serve every repository context. Construct it directly when you need a
-  /// synchronizer outside a pod container; inside an application, let the
-  /// context resolve the registered factory instead.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const factory = DefaultSchemaSynchronizerFactory();
-  /// final synchronizer = factory.create(
-  ///   client: databaseClient,
-  ///   dialect: const PostgreSqlDialect(),
-  ///   mode: DdlAutoMode.update,
-  /// );
-  /// ```
-  /// {@endtemplate}
-  const DefaultSchemaSynchronizerFactory();
-
-  @override
-  SchemaSynchronizer create({
-    DatabaseClient? client,
-    ConnectionFactory? connectionFactory,
-    required DatabaseDialect dialect,
-    EntityMetadataRegistry? metadataRegistry,
-    DdlAutoMode mode = DdlAutoMode.update,
-  }) =>
-      AutoSchemaSynchronizer(
-        client: client,
-        connectionFactory: connectionFactory,
-        dialect: dialect,
-        metadataRegistry: metadataRegistry,
-        mode: mode,
-      );
 }

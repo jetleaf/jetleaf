@@ -17,16 +17,44 @@ import 'package:jetleaf_core/lang.dart';
 import '../../exception/migration_exception.dart';
 import './migration_resource_loader.dart';
 
-/// {@template jetleaf_composite_migration_resource_loader}
-/// [MigrationResourceLoader] that composes several loaders.
+/// {@template jetleaf_data_migration_resource_composite_migration_resource_loader}
+/// [MigrationResourceLoader] that composes several loaders into one.
 ///
-/// Listings are aggregated across every loader that supports the location,
-/// reads fall through to the next loader on failure, and writes use the first
-/// loader that supports the location. This lets a filesystem loader and an
-/// asset loader serve the same plain path.
+/// It routes each operation across its delegates in order, so a filesystem
+/// loader and an asset loader can serve the same plain path: the composite
+/// answers as long as one delegate does. Delegate order matters for reads and
+/// writes, where the first success wins.
+///
+/// ### Behavior
+/// - [supports] is `true` when any delegate supports the location.
+/// - [exists] is `true` when a supporting delegate reports the location.
+/// - [list] merges the names of every supporting delegate, removes duplicates
+///   and sorts the result.
+/// - [read] and [readBytes] try each supporting delegate in order and return
+///   the first success. When none succeeds, the last error is rethrown if it is
+///   a [MigrationException]; otherwise it is wrapped in one, with the original
+///   error attached as the cause.
+/// - [write] uses the first supporting delegate and fails with a
+///   [MigrationException] when none supports the location.
+/// - The delegate list is held by reference, so mutating it after construction
+///   changes the composite.
+///
+/// ### Example
+/// ```dart
+/// Future<List<String>> listAll(
+///   MigrationResourceLoader primary,
+///   MigrationResourceLoader fallback,
+/// ) {
+///   return CompositeMigrationResourceLoader([primary, fallback]).list('db/migration');
+/// }
+/// ```
+///
+/// ### See Also
+/// - [MigrationResourceLoader] for the contract each delegate implements.
+/// - [MigrationException] for read and write failures.
 /// {@endtemplate}
 final class CompositeMigrationResourceLoader implements MigrationResourceLoader {
-  /// {@template jetleaf_composite_migration_resource_loader_class}
+  /// {@template jetleaf_data_migration_resource_composite_migration_resource_loader_class}
   /// Reflective [Class] handle for [CompositeMigrationResourceLoader].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -40,7 +68,7 @@ final class CompositeMigrationResourceLoader implements MigrationResourceLoader 
   static final Class<CompositeMigrationResourceLoader> CLASS =
       Class<CompositeMigrationResourceLoader>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_composite_migration_resource_loader_loaders}
+  /// {@template jetleaf_data_migration_resource_composite_migration_resource_loader_loaders}
   /// The delegate loaders, kept in the order given to the constructor.
   ///
   /// Each operation consults them in order: [supports] and [exists] succeed
@@ -51,10 +79,10 @@ final class CompositeMigrationResourceLoader implements MigrationResourceLoader 
   /// {@endtemplate}
   final List<MigrationResourceLoader> _loaders;
 
-  /// {@macro jetleaf_composite_migration_resource_loader}
+  /// {@macro jetleaf_data_migration_resource_composite_migration_resource_loader}
   const CompositeMigrationResourceLoader(this._loaders);
 
-  /// {@template jetleaf_composite_migration_resource_loader_get_loaders}
+  /// {@template jetleaf_data_migration_resource_composite_migration_resource_loader_get_loaders}
   /// Returns the delegate loaders backing this composite.
   ///
   /// The returned list is the same instance passed to the constructor, not a

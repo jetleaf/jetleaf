@@ -24,7 +24,7 @@ import '../core/migration_models.dart';
 import '../core/migration_version.dart';
 import '../sql/sql_statement_splitter.dart';
 
-/// {@template jetleaf_file_migration_source}
+/// {@template jetleaf_data_migration_source_file_migration_source}
 /// A [MigrationSource] that discovers SQL migration scripts in configured
 /// resource locations.
 ///
@@ -73,7 +73,7 @@ import '../sql/sql_statement_splitter.dart';
 /// - [SqlStatementSplitter]
 /// {@endtemplate}
 final class FileMigrationSource implements MigrationSource {
-  /// {@template jetleaf_file_migration_source_class}
+  /// {@template jetleaf_data_migration_source_file_migration_source_class}
   /// Reflective [Class] handle for [FileMigrationSource].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -84,7 +84,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   static final Class<FileMigrationSource> CLASS = Class<FileMigrationSource>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_file_migration_source_locations}
+  /// {@template jetleaf_data_migration_source_file_migration_source_locations}
   /// The resource locations scanned by [resolve], in order.
   ///
   /// Each entry is passed to [MigrationResourceLoader.supports] and, when
@@ -93,7 +93,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final List<String> _locations;
 
-  /// {@template jetleaf_file_migration_source_loader}
+  /// {@template jetleaf_data_migration_source_file_migration_source_loader}
   /// The loader that lists and reads the resources under each location.
   ///
   /// It decides which locations this source can handle
@@ -105,7 +105,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final MigrationResourceLoader _loader;
 
-  /// {@template jetleaf_file_migration_source_naming_strategy}
+  /// {@template jetleaf_data_migration_source_file_migration_source_naming_strategy}
   /// Interprets file names as migration type, version and description.
   ///
   /// [resolve] asks it first whether a name is a migration
@@ -115,7 +115,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final MigrationNamingStrategy _namingStrategy;
 
-  /// {@template jetleaf_file_migration_source_splitter}
+  /// {@template jetleaf_data_migration_source_file_migration_source_splitter}
   /// Splits the content of each file into executable statements.
   ///
   /// The splitter is fed the decoded script and its output becomes the
@@ -125,7 +125,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final SqlStatementSplitter _splitter;
 
-  /// {@template jetleaf_file_migration_source_encoding}
+  /// {@template jetleaf_data_migration_source_file_migration_source_encoding}
   /// The text encoding of the scripts, as configured.
   ///
   /// It is normalized when a file is read (trimmed, lowercased, `_` turned into
@@ -135,7 +135,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final String _encoding;
 
-  /// {@template jetleaf_file_migration_source_validate_naming}
+  /// {@template jetleaf_data_migration_source_file_migration_source_validate_naming}
   /// Whether naming violations are reported as errors.
   ///
   /// When `true`, [resolve] throws a [MigrationException] for a migration-like
@@ -145,7 +145,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final bool _validateNaming;
 
-  /// {@template jetleaf_file_migration_source_suffixes}
+  /// {@template jetleaf_data_migration_source_file_migration_source_suffixes}
   /// The file suffixes treated as migration candidates during validation.
   ///
   /// The match is case-insensitive and defaults to `['.sql']`. The suffixes
@@ -154,7 +154,7 @@ final class FileMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final List<String> _suffixes;
 
-  /// {@template jetleaf_file_migration_source_constructor}
+  /// {@template jetleaf_data_migration_source_file_migration_source_constructor}
   /// Creates a file source.
   ///
   /// ### Parameters
@@ -198,7 +198,7 @@ final class FileMigrationSource implements MigrationSource {
   @override
   String getName() => 'file';
 
-  /// {@template jetleaf_file_migration_source_has_suffix}
+  /// {@template jetleaf_data_migration_source_file_migration_source_has_suffix}
   /// Returns `true` if [name] ends with one of [_suffixes].
   ///
   /// Both the name and each configured suffix are lowercased before the test,
@@ -216,7 +216,7 @@ final class FileMigrationSource implements MigrationSource {
   bool _hasSuffix(String name) =>
       _suffixes.any((suffix) => name.toLowerCase().endsWith(suffix.toLowerCase()));
 
-  /// {@template jetleaf_file_migration_source_looks_like_migration}
+  /// {@template jetleaf_data_migration_source_file_migration_source_looks_like_migration}
   /// Heuristically decides whether [name] looks like a migration file.
   ///
   /// Only the base name is considered: the path is stripped (treating `\` as a
@@ -242,7 +242,7 @@ final class FileMigrationSource implements MigrationSource {
     return RegExp(r'[0-9_]').hasMatch(base[1]);
   }
 
-  /// {@template jetleaf_file_migration_source_read}
+  /// {@template jetleaf_data_migration_source_file_migration_source_read}
   /// Reads [name] from [location] and decodes it with [_encoding].
   ///
   /// The encoding is normalized first: trimmed, lowercased, and `_` replaced by

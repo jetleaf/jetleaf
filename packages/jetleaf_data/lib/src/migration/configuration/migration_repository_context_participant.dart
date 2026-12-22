@@ -18,8 +18,9 @@ import 'package:jetleaf_core/lang.dart';
 import '../../core/context/repository_context.dart';
 import '../../core/context/repository_context_participant.dart';
 import './migration_initializer.dart';
+import 'package:meta/meta.dart';
 
-/// {@template jetleaf_migration_repository_context_participant}
+/// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_migration_repository_context_participant}
 /// Runs the migration initializer as a [RepositoryContextParticipant].
 ///
 /// The repository context calls [onRepositoryContextReady] once it is ready
@@ -36,18 +37,38 @@ import './migration_initializer.dart';
 /// - [MigrationInitializer]
 /// - [RepositoryContextParticipant]
 /// {@endtemplate}
+@internal
 final class MigrationRepositoryContextParticipant implements RepositoryContextParticipant, ApplicationContextAware {
+  /// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_class}
   /// Reflective [Class] handle for [MigrationRepositoryContextParticipant].
+  ///
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
+  /// the type in the materialized runtime registry so `Class<T>()` comparisons
+  /// and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [MigrationRepositoryContextParticipant]
+  /// {@endtemplate}
   static final Class<MigrationRepositoryContextParticipant> CLASS =
       Class<MigrationRepositoryContextParticipant>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_context}
   /// The application context injected through [setApplicationContext].
   ///
   /// It is `null` until the context is injected; [_run] returns early while it
   /// is `null`.
+  /// {@endtemplate}
   ApplicationContext? _context;
 
-  /// {@macro jetleaf_migration_repository_context_participant}
+  /// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_constructor}
+  /// Creates a stateless participant.
+  ///
+  /// The application context is injected later through [setApplicationContext],
+  /// so the constructor takes no arguments.
+  ///
+  /// ### See Also
+  /// - [MigrationRepositoryContextParticipant]
+  /// {@endtemplate}
   MigrationRepositoryContextParticipant();
 
   @override
@@ -65,6 +86,7 @@ final class MigrationRepositoryContextParticipant implements RepositoryContextPa
   @override
   Future<void> onRepositoryContextDestroy(RepositoryContext context) async {}
 
+  /// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_run}
   /// Runs the migration initializer, forcing it when [force] is set.
   ///
   /// Steps:
@@ -76,6 +98,7 @@ final class MigrationRepositoryContextParticipant implements RepositoryContextPa
   /// ### Parameters
   /// - [force]: re-run even after a completed run; `true` on hot reload,
   ///   `false` on the ready pass.
+  /// {@endtemplate}
   Future<void> _run({required bool force}) async {
     final applicationContext = _context;
     if (applicationContext == null) return;

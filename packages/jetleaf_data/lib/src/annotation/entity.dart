@@ -48,10 +48,25 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class Entity extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_entity_class}
   /// Reflective [Class] handle for [Entity].
+  ///
+  /// [Class] is Jetleaf's mirror-free type descriptor. It identifies the
+  /// annotation in the runtime registry under [PackageNames.DATA] so
+  /// `Class<T>()` comparisons and lookups resolve without mirrors.
+  /// {@endtemplate}
   static final Class<Entity> CLASS = Class<Entity>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_entity_table_name}
   /// Optional explicit table or collection name.
+  ///
+  /// When `null`, the mapping layer derives the physical name from the entity
+  /// class through its naming strategy. It is read while metadata is built and
+  /// wins over the derived name.
+  ///
+  /// ### See Also
+  /// - [Table]
+  /// {@endtemplate}
   final String? tableName;
 
   /// {@macro jetleaf_entity_annotation}
@@ -87,16 +102,33 @@ final class Entity extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class Table extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_table_class}
   /// Reflective [Class] handle for [Table].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Table> CLASS = Class<Table>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_table_name}
   /// The physical table or collection name.
+  ///
+  /// `null` lets the mapping layer derive it from the entity class name.
+  /// {@endtemplate}
   final String? name;
 
+  /// {@template jetleaf_table_catalog}
   /// Optional database catalog qualifier.
+  ///
+  /// `null` when the entity uses the connection's default catalog.
+  /// {@endtemplate}
   final String? catalog;
 
+  /// {@template jetleaf_table_schema}
   /// Optional database schema qualifier.
+  ///
+  /// `null` when the entity uses the connection's default schema.
+  /// {@endtemplate}
   final String? schema;
 
   /// {@macro jetleaf_table_annotation}
@@ -139,34 +171,72 @@ final class Table extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Column extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_column_class}
   /// Reflective [Class] handle for [Column].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Column> CLASS = Class<Column>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_column_name}
   /// Physical column or document field name.
+  ///
+  /// `null` keeps the Dart property name, or whatever the naming strategy
+  /// produces from it.
+  /// {@endtemplate}
   final String? name;
 
-  /// Whether the column permits `NULL` values.
+  /// {@template jetleaf_column_nullable}
+  /// Whether the column permits `NULL` values; defaults to `true`.
+  ///
+  /// Set it to `false` to emit a `NOT NULL` constraint when the schema is
+  /// generated.
+  /// {@endtemplate}
   final bool nullable;
 
-  /// Whether the column enforces a `UNIQUE` constraint.
+  /// {@template jetleaf_column_unique}
+  /// Whether the column enforces a `UNIQUE` constraint; defaults to `false`.
+  /// {@endtemplate}
   final bool unique;
 
+  /// {@template jetleaf_column_length}
   /// Maximum character length for variable-length string/binary columns.
+  ///
+  /// `null` lets the dialect pick its default length type.
+  /// {@endtemplate}
   final int? length;
 
-  /// Precision for numeric/decimal columns.
+  /// {@template jetleaf_column_precision}
+  /// Precision for numeric/decimal columns: the total number of significant
+  /// digits. `null` lets the dialect choose.
+  /// {@endtemplate}
   final int? precision;
 
-  /// Scale for numeric/decimal columns.
+  /// {@template jetleaf_column_scale}
+  /// Scale for numeric/decimal columns: the digits kept after the decimal
+  /// point. `null` lets the dialect choose.
+  /// {@endtemplate}
   final int? scale;
 
+  /// {@template jetleaf_column_definition}
   /// Custom DDL fragment overriding standard type mapping.
+  ///
+  /// When set, it is emitted verbatim as the column type instead of the type
+  /// the dialect would render. `null` keeps the standard mapping.
+  /// {@endtemplate}
   final String? columnDefinition;
 
-  /// Whether the column is included in `INSERT` statements.
+  /// {@template jetleaf_column_insertable}
+  /// Whether the column is included in `INSERT` statements; defaults to
+  /// `true`.
+  /// {@endtemplate}
   final bool insertable;
 
-  /// Whether the column is included in `UPDATE` statements.
+  /// {@template jetleaf_column_updatable}
+  /// Whether the column is included in `UPDATE` statements; defaults to
+  /// `true`.
+  /// {@endtemplate}
   final bool updatable;
 
   /// {@macro jetleaf_column_annotation}
@@ -224,7 +294,12 @@ final class Column extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Transient extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_transient_class}
   /// Reflective [Class] handle for [Transient].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Transient> CLASS = Class<Transient>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_transient_annotation}
@@ -268,14 +343,27 @@ final class Transient extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class AttributeOverride extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_attribute_override_class}
   /// Reflective [Class] handle for [AttributeOverride].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<AttributeOverride> CLASS = Class<AttributeOverride>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_attribute_override_name}
   /// The nested attribute to rename: a field name, a relative path or a full
   /// path from the owning entity.
+  ///
+  /// {@endtemplate}
   final String name;
 
+  /// {@template jetleaf_attribute_override_column}
   /// The column declaration applied to the expanded nested column.
+  ///
+  /// Every option of [Column] (name, nullability, length, ...) applies to the
+  /// nested column it renames.
+  /// {@endtemplate}
   final Column column;
 
   /// {@macro jetleaf_attribute_override_annotation}
@@ -310,10 +398,18 @@ final class AttributeOverride extends ReflectableAnnotation with EqualsAndHashCo
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class AttributeOverrides extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_attribute_overrides_class}
   /// Reflective [Class] handle for [AttributeOverrides].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<AttributeOverrides> CLASS = Class<AttributeOverrides>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_attribute_overrides_overrides}
   /// The grouped overrides, applied in declaration order.
+  ///
+  /// {@endtemplate}
   final List<AttributeOverride> overrides;
 
   /// {@macro jetleaf_attribute_overrides_annotation}

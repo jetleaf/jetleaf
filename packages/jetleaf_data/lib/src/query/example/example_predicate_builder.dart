@@ -73,11 +73,7 @@ final class ExamplePredicateBuilder with EqualsAndHashCode {
   /// {@endtemplate}
   static final Class<ExamplePredicateBuilder> CLASS = Class<ExamplePredicateBuilder>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_query_example_predicate_builder_constructor}
-  /// Creates a stateless builder.
-  ///
   /// {@macro jetleaf_example_predicate_builder}
-  /// {@endtemplate}
   const ExamplePredicateBuilder();
 
   /// {@template jetleaf_query_example_predicate_builder_build}

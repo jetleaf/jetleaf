@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../migration/core/migration_models.dart';
 
-/// {@template jetleaf_migration_started_event}
+/// {@template jetleaf_data_event_migration_event_migration_started_event}
 /// Published just before the migration strategy runs.
 ///
 /// Emitted by the migration initializer once the engine, sources, history
@@ -51,28 +51,37 @@ import '../migration/core/migration_models.dart';
 /// - [MigrationMode]
 /// {@endtemplate}
 class MigrationStartedEvent extends ApplicationContextEvent {
+  /// {@template jetleaf_data_event_migration_event_migration_started_event_mode}
   /// Operation about to run.
   ///
   /// The [MigrationMode] configured through `jetleaf.data.migration.mode`,
   /// such as `migrate`, `validate` or `info`. Read it to know which work the
   /// run will perform; the same mode is reported later by
   /// [MigrationCompletedEvent.result] or [MigrationFailedEvent.mode].
+  ///
+  /// ### See Also
+  /// - [MigrationMode]
+  /// - [MigrationStartedEvent]
+  /// {@endtemplate}
   final MigrationMode mode;
 
+  /// {@template jetleaf_data_event_migration_event_migration_started_event_constructor}
   /// Creates an event announcing the start of a migration run.
   ///
   /// ### Parameters
   /// - [source]: the [ApplicationContext] publishing the event.
   /// - [mode]: the [MigrationMode] that is about to run.
   ///
-  /// {@macro jetleaf_migration_started_event}
+  /// ### See Also
+  /// - [MigrationStartedEvent]
+  /// {@endtemplate}
   MigrationStartedEvent(super.source, this.mode);
 
   @override
   String getPackageName() => PackageNames.DATA;
 }
 
-/// {@template jetleaf_migration_completed_event}
+/// {@template jetleaf_data_event_migration_event_migration_completed_event}
 /// Published after the migration strategy completes successfully.
 ///
 /// Emitted by the migration initializer when `MigrationStrategy.run` returns
@@ -106,6 +115,7 @@ class MigrationStartedEvent extends ApplicationContextEvent {
 /// - [MigrationResult]
 /// {@endtemplate}
 class MigrationCompletedEvent extends ApplicationContextEvent {
+  /// {@template jetleaf_data_event_migration_event_migration_completed_event_result}
   /// Summary produced by the engine.
   ///
   /// The [MigrationResult] returned by the strategy: the mode, the history
@@ -113,22 +123,30 @@ class MigrationCompletedEvent extends ApplicationContextEvent {
   /// elapsed time and the success flag. Use [MigrationResult.getMode] to decide
   /// which of its lists are meaningful. This event is published only for a
   /// successful run; a failure is reported by [MigrationFailedEvent] instead.
+  ///
+  /// ### See Also
+  /// - [MigrationResult]
+  /// - [MigrationCompletedEvent]
+  /// {@endtemplate}
   final MigrationResult result;
 
+  /// {@template jetleaf_data_event_migration_event_migration_completed_event_constructor}
   /// Creates an event reporting a successful migration run.
   ///
   /// ### Parameters
   /// - [source]: the [ApplicationContext] publishing the event.
   /// - [result]: the [MigrationResult] produced by the strategy.
   ///
-  /// {@macro jetleaf_migration_completed_event}
+  /// ### See Also
+  /// - [MigrationCompletedEvent]
+  /// {@endtemplate}
   MigrationCompletedEvent(super.source, this.result);
 
   @override
   String getPackageName() => PackageNames.DATA;
 }
 
-/// {@template jetleaf_migration_failed_event}
+/// {@template jetleaf_data_event_migration_event_migration_failed_event}
 /// Published when the migration strategy throws.
 ///
 /// Emitted by the migration initializer from the `catch` around
@@ -161,13 +179,20 @@ class MigrationCompletedEvent extends ApplicationContextEvent {
 /// - [MigrationMode]
 /// {@endtemplate}
 class MigrationFailedEvent extends ApplicationContextEvent {
+  /// {@template jetleaf_data_event_migration_event_migration_failed_event_mode}
   /// Operation that failed.
   ///
   /// The [MigrationMode] the run was performing when the strategy threw, the
   /// same value carried by the preceding [MigrationStartedEvent]. Use it to
   /// attribute the failure to a mode such as `migrate` or `undo`.
+  ///
+  /// ### See Also
+  /// - [MigrationMode]
+  /// - [MigrationFailedEvent]
+  /// {@endtemplate}
   final MigrationMode mode;
 
+  /// {@template jetleaf_data_event_migration_event_migration_failed_event_error}
   /// Error raised by the engine.
   ///
   /// The object the strategy threw, unwrapped. It is typically a
@@ -175,8 +200,13 @@ class MigrationFailedEvent extends ApplicationContextEvent {
   /// appear here, so check `error is MigrationException` before reading
   /// migration-specific details. The initializer rethrows the same object
   /// after publishing the event.
+  ///
+  /// ### See Also
+  /// - [MigrationFailedEvent]
+  /// {@endtemplate}
   final Object error;
 
+  /// {@template jetleaf_data_event_migration_event_migration_failed_event_constructor}
   /// Creates an event reporting a failed migration run.
   ///
   /// ### Parameters
@@ -184,7 +214,9 @@ class MigrationFailedEvent extends ApplicationContextEvent {
   /// - [mode]: the [MigrationMode] that was running when the failure occurred.
   /// - [error]: the object thrown by the strategy.
   ///
-  /// {@macro jetleaf_migration_failed_event}
+  /// ### See Also
+  /// - [MigrationFailedEvent]
+  /// {@endtemplate}
   MigrationFailedEvent(super.source, this.mode, this.error);
 
   @override

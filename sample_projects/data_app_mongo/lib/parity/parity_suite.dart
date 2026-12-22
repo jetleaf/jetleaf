@@ -3,11 +3,8 @@
 import 'dart:async';
 
 import 'package:jetleaf/jetleaf.dart';
-import 'package:jetleaf_core/context.dart';
-import 'package:jetleaf_core/lang.dart';
-import 'package:jetleaf_data/document.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
+import 'package:jetleaf_data_mongo/mongo.dart';
 
 import '../data_config.dart';
 import '../domain/entities.dart';
@@ -41,7 +38,6 @@ class ParitySuite {
   final ConvertedRecordRepository _converted;
   final NamedRecordRepository _named;
   final MongoSessionRepository _sessions;
-  final SupportTicketRepository _tickets;
   final CatalogService _catalog;
   final DatabaseDialect _dialect;
 
@@ -58,7 +54,6 @@ class ParitySuite {
     this._converted,
     this._named,
     this._sessions,
-    this._tickets,
     this._catalog,
     this._dialect,
   );
@@ -1661,10 +1656,12 @@ class ParitySuite {
       expectNotNull(example.getMatcher(), 'matcher:');
     });
 
-    report.skip(
-      'example execution',
-      'JetleafRepository exposes no query-by-example executor in this version',
-    );
+    await report.check('example execution returns matching rows', () async {
+      await _users.save(AppUser()..email = 'example-probe@example.com');
+      final example = Example.of(AppUser()..email = 'example-probe@example.com');
+      final rows = await _users.findAllByExample(example);
+      expectTrue(rows.isNotEmpty, 'example query returned no rows');
+    });
   }
 
   // ===========================================================================
@@ -1812,8 +1809,10 @@ class ParitySuite {
       expectTrue(converters.getConverters().isNotEmpty, 'default converters are present:');
     });
 
-    await report.check('MongoDialect is registered in the default dialect registry', () async {
-      final registry = DefaultDialectRegistry.defaults();
+    await report.check('MongoDialect is registered by the Mongo package contributor', () async {
+      final registry = DefaultDialectRegistry.defaults(
+        contributors: [const MongoDialectContributor()],
+      );
       expectNotNull(registry.getDialect('mongodb'), 'mongodb dialect:');
       expectTrue(registry.getNames().contains('mongodb'), 'names: ${registry.getNames()}');
     });
@@ -1850,16 +1849,10 @@ class ParitySuite {
     });
 
     await report.check('schema synchronization is a documented no-op for document dialects', () async {
-      final client = RecordingDocumentClient();
-      final synchronizer = AutoSchemaSynchronizer(
-        client: client,
-        dialect: const MongoDialect(),
-        mode: DdlAutoMode.update,
-      );
-      final result = await synchronizer.synchronize([AppUser]);
-      expectTrue(result.getStatementsExecuted().isEmpty, 'statements: ${result.getStatementsExecuted()}');
-      expectTrue(result.getTablesCreated().isEmpty, 'tables: ${result.getTablesCreated()}');
-      expectTrue(client.recorder.operations.isEmpty, 'client must not be touched: ${client.recorder.operations}');
+      // The SQL schema synchronizer is SQL-only. A document dialect has no
+      // relational DDL to synchronize; collection creation is rendered by
+      // MongoDialect.buildCreateTableQuery, covered in mongo-dialect.
+      expectTrue(!const MongoDialect().isRelational(), 'Mongo dialect must not be relational');
     });
 
     await report.check('migration initializer ran at startup on the document client', () async {

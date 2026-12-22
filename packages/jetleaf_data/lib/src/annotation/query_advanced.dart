@@ -37,7 +37,12 @@ import '../query/lock_mode.dart';
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class Lock extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Lock_class}
   /// Reflective [Class] handle for [Lock].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Lock> CLASS = Class<Lock>(null, PackageNames.DATA);
 
   /// {@template jetleaf_lock_value}
@@ -82,7 +87,12 @@ final class Lock extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class EntityGraph extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_EntityGraph_class}
   /// Reflective [Class] handle for [EntityGraph].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<EntityGraph> CLASS = Class<EntityGraph>(null, PackageNames.DATA);
 
   /// {@template jetleaf_entity_graph_attribute_paths}
@@ -127,13 +137,26 @@ final class EntityGraph extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class QueryHint extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_QueryHint_class}
   /// Reflective [Class] handle for [QueryHint].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<QueryHint> CLASS = Class<QueryHint>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_query_hint_name}
   /// The hint name, as understood by the target engine.
+  ///
+  /// Names are engine-defined and forwarded verbatim.
+  /// {@endtemplate}
   final String name;
 
+  /// {@template jetleaf_query_hint_value}
   /// The hint value, already formatted for the engine.
+  ///
+  /// The framework does not parse it; each engine interprets its own hints.
+  /// {@endtemplate}
   final String value;
 
   /// {@macro jetleaf_query_hint_annotation}
@@ -163,7 +186,12 @@ final class QueryHint extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class QueryHints extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_QueryHints_class}
   /// Reflective [Class] handle for [QueryHints].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<QueryHints> CLASS = Class<QueryHints>(null, PackageNames.DATA);
 
   /// {@template jetleaf_query_hints_value}
@@ -207,7 +235,12 @@ final class QueryHints extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class Procedure extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Procedure_class}
   /// Reflective [Class] handle for [Procedure].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Procedure> CLASS = Class<Procedure>(null, PackageNames.DATA);
 
   /// {@template jetleaf_procedure_procedure_name}

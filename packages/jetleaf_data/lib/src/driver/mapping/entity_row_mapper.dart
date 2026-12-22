@@ -85,8 +85,16 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   /// {@endtemplate}
   final EntityMetadataRegistry _metadataRegistry;
 
+  /// {@template jetleaf_entity_row_mapper_discriminator_targets}
   /// Discriminator value to concrete metadata, resolved lazily from the
   /// hierarchy root and cached for this mapper.
+  ///
+  /// The map is built on first use by [_buildDiscriminatorTargets] and then
+  /// reused, so resolving a subtype costs one map lookup per row. Keys are the
+  /// discriminator values declared by entity metadata; values are the metadata
+  /// of the matching type. [_resolveDiscriminatedMetadata] reads it to pick the
+  /// concrete type for a row of a single-table hierarchy.
+  /// {@endtemplate}
   late final Map<String, EntityMetadata<dynamic>> _discriminatorTargets =
       _buildDiscriminatorTargets();
 
@@ -196,6 +204,7 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
     return entity as T;
   }
 
+  /// {@template jetleaf_entity_row_mapper_resolve_discriminated_metadata}
   /// Chooses the concrete metadata for a row of a single-table hierarchy.
   ///
   /// When the mapped entity declares a discriminator column and the row carries
@@ -203,12 +212,18 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   /// hydrates the actual subtype. Unknown values and non-hierarchy entities
   /// keep the repository's metadata.
   ///
+  /// The discriminator value is looked up first by exact lower-cased name and
+  /// then by [_normalize]d name, mirroring how ordinary columns are matched.
+  /// The mapping from value to metadata comes from [_discriminatorTargets].
+  ///
   /// ### Parameters
   /// - [exact]: row keyed by lower-cased original names.
   /// - [normalized]: row keyed by [_normalize]d names.
   ///
   /// ### Returns
-  /// The concrete metadata to hydrate with.
+  /// The concrete metadata to hydrate with; [_metadata] when there is no
+  /// discriminator column, no value in the row or no registered target.
+  /// {@endtemplate}
   EntityMetadata<dynamic> _resolveDiscriminatedMetadata(
     Map<String, Object?> exact,
     Map<String, Object?> normalized,
@@ -222,10 +237,23 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
     return _discriminatorTargets[raw.toString()] ?? _metadata;
   }
 
+  /// {@template jetleaf_entity_row_mapper_build_discriminator_targets}
   /// Builds the discriminator map from the hierarchy root and its subclasses.
   ///
+  /// It starts from [EntityMetadata.getRootEntityType], falling back to
+  /// [EntityMetadata.getEntityType], walks the runtime subclasses of that root
+  /// and asks [_metadataRegistry] for each type's metadata. Only types that
+  /// declare a discriminator value are recorded.
+  ///
   /// Resolution is best-effort: a type that is not materialized at runtime is
-  /// skipped, and the root itself is always considered.
+  /// skipped, and the root itself is always considered. Failures are swallowed
+  /// so an incomplete hierarchy still yields the targets that could be
+  /// resolved.
+  ///
+  /// ### Returns
+  /// A map from discriminator value to metadata; empty when no runtime
+  /// hierarchy is available.
+  /// {@endtemplate}
   Map<String, EntityMetadata<dynamic>> _buildDiscriminatorTargets() {
     final result = <String, EntityMetadata<dynamic>>{};
     final rootType = _metadata.getRootEntityType() ?? _metadata.getEntityType();
@@ -261,6 +289,8 @@ final class EntityRowMapper<T> with EqualsAndHashCode implements RowMapper<T> {
   ///
   /// ### Parameters
   /// - [entity]: the root entity already populated from its own columns.
+  /// - [metadata]: the descriptor of [entity]'s type, whose relationships drive
+  ///   the walk.
   /// - [normalized]: the row keyed by [_normalize]d column names.
   ///
   /// ### Behavior

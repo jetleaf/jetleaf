@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../core/migration_models.dart';
 
-/// {@template jetleaf_migration_history_repository}
+/// {@template jetleaf_data_migration_history_migration_history_repository}
 /// Persists the schema history: one row per applied, failed or baseline
 /// migration.
 ///
@@ -24,7 +24,7 @@ import '../core/migration_models.dart';
 /// applying anything, the engine reads it to decide which migrations are
 /// pending, missing, changed or failed; after applying one, it writes the row
 /// that makes the change visible on the next run. The history also backs
-/// `info`, validation and repair, and `drop` clears it for a clean restart.
+/// `info`, validation and repair, and `clean` drops it for a clean restart.
 ///
 /// Implementations are replaceable pods: one stores rows in a relational
 /// table, another stores the same rows as documents. The engine depends only
@@ -48,7 +48,7 @@ import '../core/migration_models.dart';
 /// - [MigrationState]
 /// {@endtemplate}
 abstract interface class MigrationHistoryRepository {
-  /// {@template jetleaf_migration_history_repository_class}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_class}
   /// Reflective [Class] handle for [MigrationHistoryRepository].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -56,10 +56,13 @@ abstract interface class MigrationHistoryRepository {
   /// comparisons work without mirrors. The handle identifies the contract, not
   /// a particular implementation, when the container resolves a history
   /// repository.
+  ///
+  /// It is registered under [PackageNames.DATA], so a resolver can find the
+  /// contract without importing a concrete implementation.
   /// {@endtemplate}
   static final Class<MigrationHistoryRepository> CLASS = Class<MigrationHistoryRepository>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_history_repository_ensure_initialized}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_ensure_initialized}
   /// Creates the history table or collection if it does not exist.
   ///
   /// Called once at startup, before the engine reads or writes history, so
@@ -77,7 +80,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<void> ensureInitialized();
 
-  /// {@template jetleaf_migration_history_repository_exists}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_exists}
   /// Reports whether the history store already exists.
   ///
   /// It is a cheap probe used to decide whether initialization is needed and
@@ -94,7 +97,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<bool> exists();
 
-  /// {@template jetleaf_migration_history_repository_find_all}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_find_all}
   /// Returns every history row, ordered by installation time.
   ///
   /// The engine loads the whole history once per run and builds a lookup by
@@ -112,7 +115,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<List<AppliedMigration>> findAll();
 
-  /// {@template jetleaf_migration_history_repository_record_applied}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_record_applied}
   /// Inserts a history row for a migration that succeeded.
   ///
   /// The engine calls it after a migration commits, so the next run treats the
@@ -133,7 +136,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<void> recordApplied(AppliedMigration migration);
 
-  /// {@template jetleaf_migration_history_repository_record_failed}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_record_failed}
   /// Inserts a history row for a migration that failed.
   ///
   /// The row carries a failed marker so the failure survives a restart, and
@@ -150,7 +153,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<void> recordFailed(AppliedMigration migration);
 
-  /// {@template jetleaf_migration_history_repository_remove}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_remove}
   /// Removes the history row identified by [version].
   ///
   /// Repair uses it to clear a failed row so the migration can run again, and
@@ -165,7 +168,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<void> remove(String version);
 
-  /// {@template jetleaf_migration_history_repository_update_checksum}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_update_checksum}
   /// Replaces the checksum recorded on an existing row.
   ///
   /// Used by repair to realign the history with the current migration content
@@ -181,7 +184,7 @@ abstract interface class MigrationHistoryRepository {
   /// {@endtemplate}
   Future<void> updateChecksum(String version, String checksum);
 
-  /// {@template jetleaf_migration_history_repository_drop}
+  /// {@template jetleaf_data_migration_history_migration_history_repository_drop}
   /// Removes the history table or collection entirely.
   ///
   /// Destructive: every recorded row is lost, so the next run treats the

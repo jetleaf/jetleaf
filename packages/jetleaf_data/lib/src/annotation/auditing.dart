@@ -45,7 +45,12 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class CreatedBy extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_CreatedBy_class}
   /// Reflective [Class] handle for [CreatedBy].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<CreatedBy> CLASS = Class<CreatedBy>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_created_by_annotation}
@@ -95,7 +100,12 @@ final class CreatedBy extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class CreatedDate extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_CreatedDate_class}
   /// Reflective [Class] handle for [CreatedDate].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<CreatedDate> CLASS = Class<CreatedDate>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_created_date_annotation}
@@ -134,7 +144,12 @@ final class CreatedDate extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class LastModifiedBy extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_LastModifiedBy_class}
   /// Reflective [Class] handle for [LastModifiedBy].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<LastModifiedBy> CLASS = Class<LastModifiedBy>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_last_modified_by_annotation}
@@ -184,7 +199,12 @@ final class LastModifiedBy extends ReflectableAnnotation with EqualsAndHashCode 
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class LastModifiedDate extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_LastModifiedDate_class}
   /// Reflective [Class] handle for [LastModifiedDate].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<LastModifiedDate> CLASS = Class<LastModifiedDate>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_last_modified_date_annotation}
@@ -233,7 +253,12 @@ final class LastModifiedDate extends ReflectableAnnotation with EqualsAndHashCod
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class DataVersion extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_DataVersion_class}
   /// Reflective [Class] handle for [DataVersion].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<DataVersion> CLASS = Class<DataVersion>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_data_version_annotation}

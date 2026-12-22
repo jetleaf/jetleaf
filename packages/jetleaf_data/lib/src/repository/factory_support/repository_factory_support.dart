@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/context.dart';
+import 'package:meta/meta.dart';
 
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/registry/default_dialect_registry.dart';
@@ -211,7 +212,7 @@ final class RepositoryFactorySupport with EqualsAndHashCode {
   /// zero-configuration option.
   ///
   /// ### Returns
-  /// The [SqliteDialect] registered under `sqlite`.
+  /// The `SqliteDialect` registered under `sqlite`.
   ///
   /// ### Notes
   /// This is a fallback, not a recommendation. If your driver is PostgreSQL

@@ -8,7 +8,6 @@ import './query/parameter_binder_test.dart' as binder_tests;
 import './dialect/postgres_dialect_test.dart' as postgres_tests;
 import './dialect/mysql_dialect_test.dart' as mysql_tests;
 import './dialect/sqlite_dialect_test.dart' as sqlite_tests;
-import './dialect/mongo_dialect_test.dart' as mongo_tests;
 import './dialect/dialect_registry_test.dart' as registry_tests;
 import './mapping/entity_metadata_test.dart' as mapping_tests;
 import './repository/simple_jetleaf_repository_test.dart' as repository_tests;
@@ -25,7 +24,6 @@ void main() {
     postgres_tests.main();
     mysql_tests.main();
     sqlite_tests.main();
-    mongo_tests.main();
     registry_tests.main();
     mapping_tests.main();
     repository_tests.main();

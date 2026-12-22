@@ -40,7 +40,7 @@ import './context/persistence_context.dart';
 /// ```
 ///
 /// ### See Also
-/// - [UnitOfWork]
+/// - `UnitOfWork`
 /// {@endtemplate}
 final class PersistenceContextHolder {
   /// {@template jetleaf_persistence_context_holder_class}

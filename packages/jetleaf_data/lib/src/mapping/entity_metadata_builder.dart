@@ -26,7 +26,7 @@ import '../annotation/soft_delete.dart';
 import '../annotation/id.dart';
 import '../annotation/index.dart';
 import '../annotation/relationships.dart';
-import '../annotation/mongo.dart';
+import '../annotation/document.dart';
 import '../annotation/spatial.dart';
 import '../annotation/value_generation.dart';
 import '../exception/mapping_exception.dart';
@@ -885,11 +885,24 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
     return null;
   }
 
+  /// {@template jetleaf_entity_metadata_builder_inheritance_root}
   /// Returns the nearest ancestor (or [entityClass] itself) that declares
   /// `@Inheritance` and is an `@Entity`.
   ///
   /// Subclasses of that root share its hierarchy strategy. Returns `null` when
   /// no inheritance root is declared.
+  ///
+  /// ### Parameters
+  /// - [entityClass]: the class whose hierarchy is scanned.
+  ///
+  /// ### Returns
+  /// The most derived class that both carries `@Inheritance` and is an
+  /// `@Entity`, or `null` when none qualifies.
+  ///
+  /// ### Behavior
+  /// The walk continues past a match up to `Object`, so the last matching
+  /// ancestor encountered (the least derived) overwrites earlier ones.
+  /// {@endtemplate}
   Class? _inheritanceRoot<T>(Class<T> entityClass) {
     Class? root;
     Class? current = entityClass;
@@ -1253,11 +1266,25 @@ final class EntityMetadataBuilder with EqualsAndHashCode {
     return args.isEmpty ? null : args.first;
   }
 
+  /// {@template jetleaf_entity_metadata_builder_generic_arguments}
   /// Returns the generic type arguments of [field]'s declared type.
   ///
   /// The reflective link keeps them in declaration order, so `Map<K, V>`
   /// yields `[K, V]` and `List<E>` yields `[E]`. An empty list means the type
   /// is not generic or its arguments could not be resolved.
+  ///
+  /// ### Parameters
+  /// - [field]: the field whose declared type is inspected.
+  ///
+  /// ### Returns
+  /// The resolved type arguments, or a const empty list when the declaration
+  /// is not a [FieldDeclaration], the link is missing, or any reflection step
+  /// fails.
+  ///
+  /// ### See Also
+  /// - [_genericTarget]
+  /// - [_buildRelationship]
+  /// {@endtemplate}
   List<Type> _genericArguments(Field field) {
     try {
       final link = (field.getDeclaration() as FieldDeclaration).getLinkDeclaration();

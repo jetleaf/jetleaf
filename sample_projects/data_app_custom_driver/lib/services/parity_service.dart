@@ -312,14 +312,10 @@ class ParityService {
     } else {
       _report.expect(saved.lines.every((line) => line.id != null), '@OneToMany cascade persists lines');
     }
-    if ((loaded?.tags ?? const []).isEmpty) {
-      _report.gap(
-        '@ElementCollection values are not hydrated by a plain findById (lazy collection)',
-        observed: loaded?.tags,
-      );
-    } else {
-      _report.expectEqual(loaded?.tags, ['tag-one', 'tag-two'], '@ElementCollection round-trips');
-    }
+    final owner = loaded!;
+    _report.expectEqual(owner.tags, const <String>[], '@ElementCollection stays lazy on findById');
+    await _users.fetchCollections([owner], paths: ['tags']);
+    _report.expectEqual(owner.tags, ['tag-one', 'tag-two'], '@ElementCollection round-trips');
     final profileCount = (await _profiles.findAll()).length;
     if (profileCount == 0) {
       _report.gap('a cascaded @OneToOne target never reaches its own table', observed: profileCount);

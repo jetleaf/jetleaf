@@ -15,7 +15,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import './abstract_migration_engine.dart';
 
-/// {@template jetleaf_default_migration_engine}
+/// {@template jetleaf_data_migration_engine_default_migration_engine_type}
 /// The concrete migration engine supplied by `DefaultMigrationEngineFactory`.
 ///
 /// It adds no behavior of its own: the lifecycle (resolve, validate, lock,
@@ -26,13 +26,16 @@ import './abstract_migration_engine.dart';
 /// Normally you get one from the factory rather than constructing it directly.
 /// {@endtemplate}
 final class DefaultMigrationEngine extends AbstractMigrationEngine {
+  /// {@template jetleaf_data_migration_engine_default_migration_engine_class}
   /// Reflective [Class] handle for [DefaultMigrationEngine].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultMigrationEngine> CLASS = Class<DefaultMigrationEngine>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_engine_default_migration_engine_constructor}
   /// Creates the engine, forwarding every collaborator to
   /// [AbstractMigrationEngine].
   ///
@@ -43,7 +46,12 @@ final class DefaultMigrationEngine extends AbstractMigrationEngine {
   ///   [entityTypeProvider], [versionSupport]: optional, with the base class
   ///   defaults.
   ///
-  /// {@macro jetleaf_default_migration_engine}
+  /// {@macro jetleaf_data_migration_engine_default_migration_engine_type}
+  ///
+  /// ### See Also
+  /// - [AbstractMigrationEngine] for the lifecycle it inherits.
+  /// - `DefaultMigrationEngineFactory` for the usual way to obtain one.
+  /// {@endtemplate}
   DefaultMigrationEngine({
     required super.client,
     required super.dialect,

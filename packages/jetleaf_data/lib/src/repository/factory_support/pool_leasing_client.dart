@@ -27,6 +27,7 @@ part of "repository_factory_support.dart";
 /// - [ConnectionPool] and [PooledConnection].
 /// - [RepositoryFactorySupport.getEffectiveClient], which creates it.
 /// {@endtemplate}
+@internal
 final class PoolLeasingDatabaseClient extends DatabaseClient {
   /// {@template jetleaf_pool_leasing_client_pool}
   /// The pool connections are leased from.
@@ -38,11 +39,15 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
   /// {@endtemplate}
   final ConnectionFactory _pool;
 
+  /// {@template jetleaf_pool_leasing_client_transaction_lease}
   /// The lease held for the duration of an explicit transaction, or `null`.
   ///
   /// While set, every operation reuses this connection and its `close` is
   /// deferred to commit/rollback, so the transaction sees one physical
-  /// connection.
+  /// connection. [beginTransaction] acquires it, and [commitTransaction],
+  /// [rollbackTransaction] and [resetTransactionState] release it in a
+  /// `finally`.
+  /// {@endtemplate}
   PooledConnection? _transactionLease;
 
   /// {@template jetleaf_pool_leasing_client_constructor}

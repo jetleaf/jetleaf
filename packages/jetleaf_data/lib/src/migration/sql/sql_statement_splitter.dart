@@ -13,7 +13,7 @@ import 'package:jetleaf_core/lang.dart';
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-/// {@template jetleaf_sql_statement_splitter}
+/// {@template jetleaf_data_migration_sql_sql_statement_splitter}
 /// Splits a SQL script into executable statements.
 ///
 /// The splitter scans the script one character at a time, tracking whether it
@@ -25,10 +25,10 @@ import 'package:jetleaf_core/lang.dart';
 /// semicolon is not part of the returned text; comments before a statement are
 /// kept as written and stay attached to it.
 ///
-/// It is stateless, so one `const` instance can be shared. [SqlInitRunner]
-/// uses it to turn the contents of `schema.sql` and `data.sql` into statements
-/// for the database client, and the file migration source uses it for
-/// migration scripts.
+/// It is stateless, so one `const` instance can be shared. The file migration
+/// source uses it to turn migration scripts into statements, and an
+/// engine-provided SQL init runner uses it for `schema.sql` and `data.sql`.
+/// See [FileMigrationSource] for the in-package caller.
 ///
 /// ### Example
 /// ```dart
@@ -38,10 +38,10 @@ import 'package:jetleaf_core/lang.dart';
 /// ```
 ///
 /// ### See Also
-/// - [SqlInitRunner]
+/// - [FileMigrationSource]
 /// {@endtemplate}
 final class SqlStatementSplitter {
-  /// {@template sql_statement_splitter_class}
+  /// {@template jetleaf_data_migration_sql_sql_statement_splitter_class_handle}
   /// Reflective [Class] handle for [SqlStatementSplitter].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
@@ -52,16 +52,10 @@ final class SqlStatementSplitter {
   /// type.
   /// {@endtemplate}
   static final Class<SqlStatementSplitter> CLASS = Class<SqlStatementSplitter>(null, PackageNames.DATA);
-  /// {@template sql_statement_splitter_constructor}
-  /// Creates a stateless splitter.
-  ///
-  /// The splitter keeps no configuration or mutable state between calls, so a
-  /// single `const` instance can be shared; the constructor is `const` for
-  /// that reason.
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_migration_sql_sql_statement_splitter}
   const SqlStatementSplitter();
 
-  /// {@template sql_statement_splitter_split}
+  /// {@template jetleaf_data_migration_sql_sql_statement_splitter_split}
   /// Splits [script] into statements.
   ///
   /// ### Parameters
@@ -223,7 +217,7 @@ final class SqlStatementSplitter {
     return statements;
   }
 
-  /// {@template sql_statement_splitter_read_dollar_tag}
+  /// {@template jetleaf_data_migration_sql_sql_statement_splitter_read_dollar_tag}
   /// Reads the dollar-quote tag starting at [index] in [script].
   ///
   /// A tag is `$`, an optional identifier of letters, digits and underscores,
@@ -245,19 +239,19 @@ final class SqlStatementSplitter {
   }
 }
 
-/// {@template sql_statement_splitter_state}
+/// {@template jetleaf_data_migration_sql_sql_statement_splitter_state}
 /// Scanner states used while splitting a script.
 ///
 /// Each value names the region the scanner is currently inside, and transitions
-/// back to `normal` happen on the matching closing delimiter:
-/// - `normal`: ordinary SQL code, where delimiters start regions and `;` ends a
+/// back to [normal] happen on the matching closing delimiter:
+/// - [normal]: ordinary SQL code, where delimiters start regions and `;` ends a
 ///   statement.
-/// - `singleQuote`: a single-quoted string literal.
-/// - `doubleQuote`: a double-quoted identifier.
-/// - `backtick`: a backtick-quoted identifier.
-/// - `lineComment`: a `--` line comment.
-/// - `blockComment`: a `/* ... */` block comment.
-/// - `dollarQuote`: a `$tag$ ... $tag$` dollar-quoted body.
+/// - [singleQuote]: a single-quoted string literal.
+/// - [doubleQuote]: a double-quoted identifier.
+/// - [backtick]: a backtick-quoted identifier.
+/// - [lineComment]: a `--` line comment.
+/// - [blockComment]: a `/* ... */` block comment.
+/// - [dollarQuote]: a `$tag$ ... $tag$` dollar-quoted body.
 ///
 /// It is private to the splitter and exists only to make the scanner loop in
 /// [SqlStatementSplitter.split] readable.

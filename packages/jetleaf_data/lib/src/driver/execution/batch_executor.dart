@@ -236,12 +236,7 @@ final class DefaultBatchExecutor implements BatchExecutor {
   /// {@endtemplate}
   int _affectedRows = 0;
 
-  /// {@template jetleaf_default_batch_executor_constructor}
-  /// Creates an executor bound to [client].
-  ///
-  /// ### Parameters
-  /// - [client]: the SQL-capable client used to run each queued statement.
-  /// {@endtemplate}
+  /// {@macro jetleaf_default_batch_executor}
   DefaultBatchExecutor(this._client);
 
   @override

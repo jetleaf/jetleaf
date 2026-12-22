@@ -21,7 +21,6 @@ import '../../annotation/id.dart';
 import '../../annotation/relationships.dart';
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/base/document_dialect.dart';
-import '../../dialect/base/sql_dialect.dart';
 import '../../driver/client/database_client.dart';
 import '../../driver/mapping/entity_row_mapper.dart';
 import '../../exception/concurrency_exception.dart';
@@ -51,6 +50,9 @@ import '../../value_generation/default_value_generation_context.dart';
 import '../../value_generation/value_generator.dart';
 import '../jetleaf_repository.dart';
 import '../marker/persistable.dart';
+
+part 'abstract_repository.dart';
+part 'abstract_crud_repository.dart';
 
 /// {@template jetleaf_simple_jetleaf_repository}
 /// The default, fully functional repository implementation.
@@ -101,10 +103,6 @@ import '../marker/persistable.dart';
 /// - [JetleafRepository] for the contract.
 /// - [RepositoryFactorySupport] for wiring.
 /// {@endtemplate}
-
-part 'abstract_repository.dart';
-part 'abstract_crud_repository.dart';
-
 @Generic(SimpleJetleafRepository)
 class SimpleJetleafRepository<T, ID> extends AbstractCrudRepository<T, ID> {
   /// {@template jetleaf_simple_jetleaf_repository_class}
@@ -169,6 +167,23 @@ class SimpleJetleafRepository<T, ID> extends AbstractCrudRepository<T, ID> {
     final criteria = _buildCriteria(QueryType.select, tree, values, sort, pageable);
     return _fetchRows(criteria);
   }
+
+  /// {@template jetleaf_simple_jetleaf_repository_execute_criteria}
+  /// Executes an already-built [criteria] and maps its rows.
+  ///
+  /// Used by higher-level repository features (such as query-by-example) that
+  /// build a [QueryCriteria] directly instead of going through a [PartTree].
+  /// The criteria already carry the metadata, predicate, values, sort, limit
+  /// and offset, so nothing is derived here; the rows are fetched and mapped
+  /// with the repository's row mapper.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the query to run.
+  ///
+  /// ### Returns
+  /// The mapped entities, in result order.
+  /// {@endtemplate}
+  Future<List<T>> executeCriteria(QueryCriteria criteria) => _fetchRows(criteria);
 
   /// {@template jetleaf_simple_jetleaf_repository_execute_query_one}
   /// Executes a derived [tree] expecting at most one row.
@@ -264,7 +279,7 @@ class SimpleJetleafRepository<T, ID> extends AbstractCrudRepository<T, ID> {
       return getActiveClient().deleteDocuments(_metadata.getTableName(), filter);
     }
 
-    final rendered = (_dialect as SqlDialect).renderQuery(criteria);
+    final rendered = _dialect.renderQuery(criteria);
     return getActiveClient().execute(
       rendered.getSql(),
       parameters: rendered.getParameters(),

@@ -42,7 +42,7 @@ import './document_type_mapper.dart';
 /// ### See Also
 /// - [DatabaseDialect]
 /// - [DocumentTypeMapper]
-/// - [SqlDialect]
+/// - `SqlDialect`
 /// {@endtemplate}
 abstract class DocumentDialect extends DatabaseDialect {
   /// {@template jetleaf_document_dialect_class}

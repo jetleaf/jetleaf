@@ -19,12 +19,6 @@ import 'package:jetleaf_core/lang.dart';
 import '../../dialect/base/database_dialect.dart';
 import '../../driver/client/database_client.dart';
 import '../../mapping/entity_metadata_registry.dart';
-import '../core/default_migration_runner.dart';
-import '../core/migration_runner.dart';
-import '../schema/generator/default_schema_generator.dart';
-import '../schema/synchronizer/schema_synchronization_participant.dart';
-import '../schema/synchronizer/schema_synchronizer_factory.dart';
-import '../schema/generator/schema_generator.dart';
 
 import '../checksum/migration_checksum.dart';
 import '../engine/migration_engine_factory.dart';
@@ -44,16 +38,9 @@ import '../resource/composite_migration_resource_loader.dart';
 import '../resource/filesystem_migration_resource_loader.dart';
 import '../checksum/fnv1a_migration_checksum.dart';
 import './migration_properties.dart';
-import '../schema/script/default_migration_script_writer.dart';
-import '../schema/diff/default_schema_differ.dart';
-import '../schema/snapshot/file_schema_snapshot_repository.dart';
-import '../schema/script/migration_script_writer.dart';
-import '../schema/diff/schema_differ.dart';
-import '../schema/snapshot/schema_snapshot_repository.dart';
-import '../sql/sql_init_properties.dart';
 import './migration_repository_context_participant.dart';
 
-/// {@template jetleaf_migration_auto_configuration}
+/// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_auto_configuration}
 /// Auto-configuration for the migration subsystem.
 ///
 /// It registers one default pod for each migration SPI: properties, naming
@@ -81,128 +68,182 @@ import './migration_repository_context_participant.dart';
 @AutoConfiguration()
 @Named(MigrationAutoConfiguration.NAME)
 final class MigrationAutoConfiguration {
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_class}
   /// Reflective [Class] handle for [MigrationAutoConfiguration].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
-  /// the type in the materialized runtime registry so `Class<T>()`
-  /// comparisons and lookups work without mirrors.
+  /// the type in the materialized runtime registry so `Class<T>()` comparisons
+  /// and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [MigrationAutoConfiguration]
+  /// {@endtemplate}
   static final Class<MigrationAutoConfiguration> CLASS = Class<MigrationAutoConfiguration>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_name}
   /// The pod name of this configuration class.
   ///
   /// Set through `@Named` so the configuration can be identified alongside the
   /// pods it declares.
+  /// {@endtemplate}
   static const String NAME = 'jetleaf.data.migration.configuration';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_properties_pod_name}
   /// Pod name of [MigrationProperties].
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
   /// replace the default.
+  /// {@endtemplate}
   static const String PROPERTIES_POD_NAME = 'jetleaf.data.migration.properties';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_naming_strategy_pod_name}
   /// Pod name of the naming strategy.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. The naming strategy maps migration file names to ids.
+  /// {@endtemplate}
   static const String NAMING_STRATEGY_POD_NAME = 'jetleaf.data.migration.namingStrategy';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_checksum_pod_name}
   /// Pod name of the checksum strategy.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. One algorithm must be kept per history table.
+  /// {@endtemplate}
   static const String CHECKSUM_POD_NAME = 'jetleaf.data.migration.checksum';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_resolver_pod_name}
   /// Pod name of the resolver.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. The resolver orders migrations and computes states.
+  /// {@endtemplate}
   static const String RESOLVER_POD_NAME = 'jetleaf.data.migration.resolver';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_resource_loader_pod_name}
   /// Pod name of the resource loader.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. The loader reads and writes migration scripts.
+  /// {@endtemplate}
   static const String RESOURCE_LOADER_POD_NAME = 'jetleaf.data.migration.resourceLoader';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_snapshot_repository_pod_name}
   /// Pod name of the schema snapshot repository.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It stores the last schema snapshot used for
+  /// generation.
+  /// {@endtemplate}
   static const String SNAPSHOT_REPOSITORY_POD_NAME = 'jetleaf.data.migration.snapshotRepository';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_schema_differ_pod_name}
   /// Pod name of the schema differ.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It compares two schema snapshots.
+  /// {@endtemplate}
   static const String SCHEMA_DIFFER_POD_NAME = 'jetleaf.data.migration.schemaDiffer';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_script_writer_pod_name}
   /// Pod name of the script writer.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It writes generated SQL to disk.
+  /// {@endtemplate}
   static const String SCRIPT_WRITER_POD_NAME = 'jetleaf.data.migration.scriptWriter';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_strategy_pod_name}
   /// Pod name of the strategy.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. The strategy dispatches on the configured mode.
+  /// {@endtemplate}
   static const String STRATEGY_POD_NAME = 'jetleaf.data.migration.strategy';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_initializer_pod_name}
   /// Pod name of the initializer.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. The initializer is the lifecycle entry point.
+  /// {@endtemplate}
   static const String INITIALIZER_POD_NAME = 'jetleaf.data.migration.initializer';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_sql_init_properties_pod_name}
   /// Pod name of the SQL init properties.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It configures `schema.sql`/`data.sql` initialization.
+  /// {@endtemplate}
   static const String SQL_INIT_PROPERTIES_POD_NAME = 'jetleaf.data.sql.init.properties';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_operations_factory_pod_name}
   /// Pod name of the operations factory.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It creates the operations handle migrations execute
+  /// with.
+  /// {@endtemplate}
   static const String OPERATIONS_FACTORY_POD_NAME = 'jetleaf.data.migration.operationsFactory';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_engine_factory_pod_name}
   /// Pod name of the engine factory.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It builds the engine from the customization.
+  /// {@endtemplate}
   static const String ENGINE_FACTORY_POD_NAME = 'jetleaf.data.migration.engineFactory';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_schema_generator_pod_name}
   /// Pod name of the schema generator.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It renders DDL from a schema diff.
+  /// {@endtemplate}
   static const String SCHEMA_GENERATOR_POD_NAME = 'jetleaf.data.schemaGenerator';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_schema_synchronizer_factory_pod_name}
   /// Pod name of the schema synchronizer factory.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
+  /// replace the default. It creates the synchronizer used by `ddl-auto`.
+  /// {@endtemplate}
   static const String SCHEMA_SYNCHRONIZER_FACTORY_POD_NAME = 'jetleaf.data.schemaSynchronizerFactory';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_context_participant_pod_name}
   /// Pod name of the migration lifecycle participant.
+  ///
+  /// The participant runs the initializer from the repository context.
+  /// {@endtemplate}
   static const String MIGRATION_CONTEXT_PARTICIPANT_POD_NAME = 'jetleaf.data.migration.repositoryContextParticipant';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_schema_sync_participant_pod_name}
   /// Pod name of the schema synchronization participant.
+  ///
+  /// The participant applies `ddl-auto` schema synchronization.
+  /// {@endtemplate}
   static const String SCHEMA_SYNC_PARTICIPANT_POD_NAME = 'jetleaf.data.schemaSynchronizationParticipant';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_runner_pod_name}
   /// Pod name of the migration runner.
   ///
   /// Resolve it by name when injecting, or register a pod with this name to
   /// replace the default.
+  /// {@endtemplate}
   static const String MIGRATION_RUNNER_POD_NAME = 'jetleaf.data.migration.runner';
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_constructor}
   /// Creates the configuration.
   ///
-  /// It holds no state: every pod is a factory method.
+  /// It holds no state: every pod is a factory method, so a single const
+  /// instance is enough.
   ///
-  /// {@macro jetleaf_migration_auto_configuration}
+  /// ### See Also
+  /// - [MigrationAutoConfiguration]
+  /// {@endtemplate}
   const MigrationAutoConfiguration();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_properties}
   /// Registers [MigrationProperties].
   ///
   /// The properties object is bound from `jetleaf.data.migration.*` and is read
@@ -211,11 +252,13 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// A properties instance with the framework defaults.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: PROPERTIES_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationProperties])
   MigrationProperties migrationProperties() => MigrationProperties();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_naming_strategy}
   /// Registers the file naming strategy.
   ///
   /// Builds a [DefaultMigrationNamingStrategy] from the configured versioned,
@@ -227,6 +270,7 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The naming strategy used to discover migration files.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: NAMING_STRATEGY_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationNamingStrategy])
@@ -238,6 +282,7 @@ final class MigrationAutoConfiguration {
     suffixes: properties.suffixes,
   );
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_checksum}
   /// Registers the checksum strategy.
   ///
   /// The default is 64-bit FNV-1a over each migration's checksum payload. It is
@@ -247,11 +292,13 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The checksum implementation used by the engine and validator.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: CHECKSUM_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationChecksum])
   MigrationChecksum migrationChecksum() => const FnV1aMigrationChecksum();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_resolver}
   /// Registers the migration resolver.
   ///
   /// The resolver turns the available migrations and the applied history into
@@ -260,19 +307,23 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The default resolver.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: RESOLVER_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationResolver])
   MigrationResolver migrationResolver() => const DefaultMigrationResolver();
 
-  /// Registers the filesystem resource loader.
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_resource_loader}
+  /// Registers the migration resource loader.
   ///
-  /// It reads and writes local directories, accepting absolute paths, relative
-  /// paths and `file:` URIs so an
-  /// asset-aware loader can handle them.
+  /// It composes a [FileSystemMigrationResourceLoader] (for local directories,
+  /// absolute and relative paths and `file:` URIs) with an
+  /// [AssetMigrationResourceLoader] (for package assets), so both kinds of
+  /// location are supported.
   ///
   /// ### Returns
   /// The loader used for migration scripts and snapshots.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: RESOURCE_LOADER_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationResourceLoader])
@@ -281,112 +332,8 @@ final class MigrationAutoConfiguration {
         AssetMigrationResourceLoader(),
       ]);
 
-  /// Registers the file-backed schema snapshot repository.
-  ///
-  /// It stores schema snapshots as a JSON file under the configured
-  /// `generateLocation`, reading and writing through the resource loader.
-  ///
-  /// ### Parameters
-  /// - [loader]: the resource loader.
-  /// - [properties]: the migration configuration supplying the location.
-  ///
-  /// ### Returns
-  /// The snapshot repository used by schema generation.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SNAPSHOT_REPOSITORY_POD_NAME)
-  @ConditionalOnMissingPod(values: [SchemaSnapshotRepository])
-  SchemaSnapshotRepository schemaSnapshotRepository(
-    MigrationResourceLoader loader,
-    MigrationProperties properties,
-  ) => FileSchemaSnapshotRepository(
-    loader: loader,
-    location: properties.generateLocation,
-  );
 
-  /// Registers the schema differ.
-  ///
-  /// It compares two schema snapshots by lowercase table, column and index
-  /// name, and orders the resulting statements so creation precedes alteration
-  /// and removal comes last.
-  ///
-  /// ### Returns
-  /// The deterministic, additive-first differ.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SCHEMA_DIFFER_POD_NAME)
-  @ConditionalOnMissingPod(values: [SchemaDiffer])
-  SchemaDiffer schemaDiffer() => const DefaultSchemaDiffer();
-
-  /// Registers the migration script writer.
-  ///
-  /// It writes generated migration SQL: it uses the dialect's DDL builders when
-  /// entity metadata is available and falls back to escaped raw SQL otherwise.
-  ///
-  /// ### Returns
-  /// The default script writer.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SCRIPT_WRITER_POD_NAME)
-  @ConditionalOnMissingPod(values: [MigrationScriptWriter])
-  MigrationScriptWriter migrationScriptWriter() => const DefaultMigrationScriptWriter();
-
-  /// Registers the default [SchemaGenerator] when a dialect and metadata
-  /// registry are available.
-  ///
-  /// It produces DDL (`CREATE TABLE`, indexes, ...) from entity metadata using
-  /// the active dialect's types, quoting and auto-increment rules.
-  ///
-  /// ### Parameters
-  /// - [dialect]: the rendering dialect.
-  /// - [metadataRegistry]: the entity metadata source.
-  ///
-  /// ### Conditions
-  /// Registered only when both a [DatabaseDialect] and an
-  /// [EntityMetadataRegistry] pod exist, and no [SchemaGenerator] is defined.
-  ///
-  /// ### Returns
-  /// A [DefaultSchemaGenerator] over the given dialect and registry.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SCHEMA_GENERATOR_POD_NAME)
-  @ConditionalOnMissingPod(values: [SchemaGenerator])
-  @ConditionalOnPod([DatabaseDialect, EntityMetadataRegistry])
-  SchemaGenerator schemaGenerator(DatabaseDialect dialect, EntityMetadataRegistry metadataRegistry) =>
-      DefaultSchemaGenerator(dialect, metadataRegistry: metadataRegistry);
-
-  /// Registers the default [MigrationRunner] when a client and dialect exist.
-  ///
-  /// The runner is the programmatic entry point for applying migrations
-  /// outside the startup lifecycle; the initializer uses it indirectly through
-  /// the engine.
-  ///
-  /// ### Parameters
-  /// - [client]: the database client the runner executes on.
-  /// - [dialect]: the rendering dialect.
-  ///
-  /// ### Conditions
-  /// Registered only when a [DatabaseClient] and a [DatabaseDialect] pod exist
-  /// and no [MigrationRunner] is defined.
-  ///
-  /// ### Returns
-  /// A [DefaultMigrationRunner] over the given client and dialect.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: MIGRATION_RUNNER_POD_NAME)
-  @ConditionalOnMissingPod(values: [MigrationRunner])
-  @ConditionalOnPod([DatabaseClient, DatabaseDialect])
-  MigrationRunner migrationRunner(DatabaseClient client, DatabaseDialect dialect) =>
-      DefaultMigrationRunner(client, dialect);
-
-  /// Registers the default [SchemaSynchronizerFactory].
-  ///
-  /// The repository context asks it for the synchronizer that applies
-  /// `ddl-auto` at startup, so replacing the pod changes automatic schema
-  /// management without touching the repository context.
-  ///
-  /// ### Returns
-  /// The default factory.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SCHEMA_SYNCHRONIZER_FACTORY_POD_NAME)
-  @ConditionalOnMissingPod(values: [SchemaSynchronizerFactory])
-  SchemaSynchronizerFactory schemaSynchronizerFactory() => const DefaultSchemaSynchronizerFactory();
-
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_operations_factory}
   /// Registers the operations factory.
   ///
   /// It produces the operations handle over the active [DatabaseClient], which
@@ -394,11 +341,13 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The client-backed operations factory.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: OPERATIONS_FACTORY_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationOperationsFactory])
   MigrationOperationsFactory migrationOperationsFactory() => const ClientMigrationOperationsFactory();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_engine_factory}
   /// Registers the engine factory.
   ///
   /// It builds the migration engine that coordinates history, locking,
@@ -406,11 +355,13 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The default engine factory.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: ENGINE_FACTORY_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationEngineFactory])
   MigrationEngineFactory migrationEngineFactory() => const DefaultMigrationEngineFactory();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_strategy}
   /// Registers the default strategy.
   ///
   /// It dispatches to the mode configured in `jetleaf.data.migration.mode`
@@ -419,37 +370,30 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The mode-dispatching strategy.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: STRATEGY_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationStrategy])
   MigrationStrategy migrationStrategy() => const DefaultMigrationStrategy();
 
-  /// Registers [SqlInitProperties].
+
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_repository_context_participant}
+  /// Registers the migration lifecycle participant.
   ///
-  /// Bound from `jetleaf.data.sql.init.*`, it controls when `schema.sql` and
-  /// `data.sql` initialization runs.
+  /// The participant runs the migration initializer when the repository
+  /// context becomes ready and on hot reload.
   ///
   /// ### Returns
-  /// The SQL init configuration.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SQL_INIT_PROPERTIES_POD_NAME)
-  @ConditionalOnMissingPod(values: [SqlInitProperties])
-  SqlInitProperties sqlInitProperties() => SqlInitProperties();
-
-  /// Registers the migration lifecycle participant.
+  /// A new participant with no state.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: MIGRATION_CONTEXT_PARTICIPANT_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationRepositoryContextParticipant])
   MigrationRepositoryContextParticipant migrationRepositoryContextParticipant() =>
       MigrationRepositoryContextParticipant();
 
-  /// Registers the schema synchronization participant.
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: SCHEMA_SYNC_PARTICIPANT_POD_NAME)
-  @ConditionalOnMissingPod(values: [SchemaSynchronizationParticipant])
-  SchemaSynchronizationParticipant schemaSynchronizationParticipant() =>
-      SchemaSynchronizationParticipant();
 
+  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_initializer}
   /// Registers the lifecycle initializer.
   ///
   /// It is the entry point of the subsystem at application startup: it resolves
@@ -458,6 +402,7 @@ final class MigrationAutoConfiguration {
   ///
   /// ### Returns
   /// The default initializer.
+  /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: INITIALIZER_POD_NAME)
   @ConditionalOnMissingPod(values: [MigrationInitializer])

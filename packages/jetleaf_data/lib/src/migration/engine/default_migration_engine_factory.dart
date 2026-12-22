@@ -21,7 +21,7 @@ import './configurable_migration_engine.dart';
 import './default_migration_engine.dart';
 import '../configuration/migration_properties.dart';
 
-/// {@template jetleaf_default_migration_engine_factory}
+/// {@template jetleaf_data_migration_engine_default_migration_engine_factory_type}
 /// The default [MigrationEngineFactory]: it builds a [DefaultMigrationEngine].
 ///
 /// It is the seam between configuration and the engine. The initializer
@@ -34,19 +34,27 @@ import '../configuration/migration_properties.dart';
 /// Register a different factory pod to build a different engine.
 /// {@endtemplate}
 final class DefaultMigrationEngineFactory implements MigrationEngineFactory {
+  /// {@template jetleaf_data_migration_engine_default_migration_engine_factory_class}
   /// Reflective [Class] handle for [DefaultMigrationEngineFactory].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultMigrationEngineFactory> CLASS = Class<DefaultMigrationEngineFactory>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_engine_default_migration_engine_factory_constructor}
   /// Creates the stateless factory.
   ///
   /// It has no configuration: everything comes from the arguments of
   /// `create`.
   ///
-  /// {@macro jetleaf_default_migration_engine_factory}
+  /// {@macro jetleaf_data_migration_engine_default_migration_engine_factory_type}
+  ///
+  /// ### See Also
+  /// - [MigrationEngineFactory] for the contract it implements.
+  /// - [DefaultMigrationEngine] for the engine it builds.
+  /// {@endtemplate}
   const DefaultMigrationEngineFactory();
 
   @override

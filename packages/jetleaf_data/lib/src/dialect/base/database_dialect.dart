@@ -153,9 +153,6 @@ final class RenderedQuery with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [_sql, _parameters, _document];
-
-  @override
-  String toString() => _sql;
 }
 
 /// {@template jetleaf_database_dialect}
@@ -168,7 +165,7 @@ final class RenderedQuery with EqualsAndHashCode {
 /// descriptors: the same instance can render statements for many connections
 /// and entities.
 ///
-/// Two families extend it: [SqlDialect] for relational engines and
+/// Two families extend it: `SqlDialect` for relational engines and
 /// [DocumentDialect] for document stores. Repository executors and schema
 /// generators depend on this contract rather than on a concrete engine, so
 /// swapping the dialect swaps the storage family.
@@ -193,7 +190,7 @@ final class RenderedQuery with EqualsAndHashCode {
 /// - Rendering methods are side-effect free; they never touch a connection.
 ///
 /// ### See Also
-/// - [SqlDialect]
+/// - `SqlDialect`
 /// - [DocumentDialect]
 /// - [DialectRegistry]
 /// - [RenderedQuery]
@@ -272,19 +269,19 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// `false` for document/key-value stores.
   ///
   /// ### Returns
-  /// The storage family of the dialect. [SqlDialect] fixes it to `true` and
+  /// The storage family of the dialect. `SqlDialect` fixes it to `true` and
   /// [DocumentDialect] to `false`. Callers use it to choose between SQL and
   /// document execution paths.
   /// {@endtemplate}
   bool isRelational();
 
   /// {@template jetleaf_database_dialect_get_type_mapper}
-  /// Returns the engine-specific type mapper ([SqlTypeMapper] or
+  /// Returns the engine-specific type mapper (`SqlTypeMapper` or
   /// [DocumentTypeMapper]).
   ///
   /// ### Returns
   /// A mapper consistent with [isRelational]: SQL dialects return a
-  /// [SqlTypeMapper], document dialects a [DocumentTypeMapper]. The static
+  /// `SqlTypeMapper`, document dialects a [DocumentTypeMapper]. The static
   /// type is [TypeMapper]; downcast when family-specific methods are needed.
   /// {@endtemplate}
   TypeMapper getTypeMapper();
@@ -304,6 +301,57 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// - [SqlDialect.escapeIdentifier]
   /// {@endtemplate}
   String escapeIdentifier(String identifier);
+
+  /// {@template jetleaf_database_dialect_get_placeholder}
+  /// Returns the bind placeholder at zero-based [index].
+  ///
+  /// Relational dialects override it for their parameter style (`?` or `$n`).
+  /// The default is a question mark, also used by document dialects that build
+  /// statements by hand.
+  ///
+  /// ### Parameters
+  /// - [index]: zero-based position of the bound value.
+  /// {@endtemplate}
+  String getPlaceholder(int index) => '?';
+
+  /// {@template jetleaf_database_dialect_supports_returning}
+  /// Reports whether the dialect supports an `INSERT ... RETURNING` clause.
+  ///
+  /// Engines differ: some return generated or inserted columns directly from
+  /// an insert, while others need a follow-up query. Executors consult this
+  /// before appending a `RETURNING` clause or falling back to reading the
+  /// generated key separately.
+  ///
+  /// ### Returns
+  /// `false` by default. Relational dialects override it per engine and return
+  /// `true` only when the engine accepts the clause.
+  ///
+  /// ### See Also
+  /// - [buildInsertQuery]
+  /// {@endtemplate}
+  bool supportsReturning() => false;
+
+  /// {@template jetleaf_database_dialect_get_qualified_table}
+  /// Returns the escaped, optionally catalog/schema-qualified table name.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity whose table is addressed.
+  /// {@endtemplate}
+  String getQualifiedTable(EntityMetadata<dynamic> metadata) {
+    final table = escapeIdentifier(metadata.getTableName());
+    final schema = metadata.getSchema();
+    final catalog = metadata.getCatalog();
+    final prefix = [
+      if (catalog != null && catalog.isNotEmpty) escapeIdentifier(catalog),
+      if (schema != null && schema.isNotEmpty) escapeIdentifier(schema),
+    ].join('.');
+    return prefix.isEmpty ? table : '$prefix.$table';
+  }
+
+  /// Alias of [getQualifiedTable].
+  ///
+  /// {@macro jetleaf_database_dialect_get_qualified_table}
+  String qualifiedTable(EntityMetadata<dynamic> metadata) => getQualifiedTable(metadata);
 
   /// {@template jetleaf_database_dialect_render_query}
   /// Renders [criteria] into an executable [RenderedQuery] containing the

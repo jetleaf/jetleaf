@@ -65,10 +65,21 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Convert extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Convert_class}
   /// Reflective [Class] handle for [Convert].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Convert> CLASS = Class<Convert>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_convert_converter}
   /// The converter implementation to use for the annotated field.
+  ///
+  /// It must implement `TypeConverter` and expose a public no-argument
+  /// constructor, because it is instantiated reflectively when the column
+  /// metadata is built.
+  /// {@endtemplate}
   final ClassType<Object> converter;
 
   /// {@macro jetleaf_convert_annotation}
@@ -93,10 +104,18 @@ final class Convert extends ReflectableAnnotation with EqualsAndHashCode {
 /// - [Enumerated]
 /// {@endtemplate}
 enum EnumType {
+  /// {@template jetleaf_enum_type_ordinal}
   /// Store the enum's zero-based declaration index.
+  ///
+  /// Reading back maps the stored integer to the constant at that position, so reordering constants changes existing rows.
+  /// {@endtemplate}
   ordinal,
 
+  /// {@template jetleaf_enum_type_name}
   /// Store the enum constant's name.
+  ///
+  /// It is resilient to reordering but breaks if a constant is renamed.
+  /// {@endtemplate}
   name,
 }
 
@@ -129,10 +148,20 @@ enum EnumType {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Enumerated extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Enumerated_class}
   /// Reflective [Class] handle for [Enumerated].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Enumerated> CLASS = Class<Enumerated>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_enumerated_value}
   /// The storage representation; [EnumType.ordinal] by default.
+  ///
+  /// The column metadata records it and the mapping layer converts the field
+  /// accordingly.
+  /// {@endtemplate}
   final EnumType value;
 
   /// {@macro jetleaf_enumerated_annotation}
@@ -158,13 +187,25 @@ final class Enumerated extends ReflectableAnnotation with EqualsAndHashCode {
 /// - [Temporal]
 /// {@endtemplate}
 enum TemporalType {
+  /// {@template jetleaf_temporal_type_date}
   /// Keep only the calendar date.
+  ///
+  /// The time of day is dropped when the value is persisted.
+  /// {@endtemplate}
   date,
 
+  /// {@template jetleaf_temporal_type_time}
   /// Keep only the time of day.
+  ///
+  /// The calendar date is dropped when the value is persisted.
+  /// {@endtemplate}
   time,
 
+  /// {@template jetleaf_temporal_type_timestamp}
   /// Keep the full date and time.
+  ///
+  /// This is the default and preserves the whole instant.
+  /// {@endtemplate}
   timestamp,
 }
 
@@ -195,10 +236,20 @@ enum TemporalType {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Temporal extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Temporal_class}
   /// Reflective [Class] handle for [Temporal].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Temporal> CLASS = Class<Temporal>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_temporal_value}
   /// The significant portion of the date-time value.
+  ///
+  /// Dialects and converters use it to pick a `DATE`, `TIME` or `TIMESTAMP`
+  /// column; it defaults to [TemporalType.timestamp].
+  /// {@endtemplate}
   final TemporalType value;
 
   /// {@macro jetleaf_temporal_annotation}
@@ -238,7 +289,12 @@ final class Temporal extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Lob extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Lob_class}
   /// Reflective [Class] handle for [Lob].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Lob> CLASS = Class<Lob>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_lob_annotation}

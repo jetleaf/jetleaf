@@ -12,27 +12,32 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_paging_library}
 /// 📄 **JetLeaf Paging, Sorting & Scrolling Library**
 ///
-/// Provides pagination, sorting, and cursor/offset scrolling abstractions:
-/// - [Pageable], [PageRequest], [AbstractPageRequest], [Unpaged]
-/// - [Page], [SimplePage], [Slice], [SlicedChunk]
-/// - [Sort], [SortOrder], [SortDirection]
-/// - [Limit], [Limiting]
-/// - [ScrollPosition], [KeysetScrollPosition], [OffsetScrollPosition],
-///   [ScrollDirection]
+/// Pagination, sorting and cursor/offset scrolling abstractions:
+/// - **Requests**: [Pageable], [PageRequest], [AbstractPageRequest] and
+///   [Unpaged] describe which slice to read.
+/// - **Results**: [Page], [SimplePage], [Slice] and [SlicedChunk] describe a
+///   returned slice and, for [Page], its totals.
+/// - **Sorting**: [Sort], [SortOrder] and [SortDirection].
+/// - **Limits**: [Limit] and [Limiting] cap a result set independently of a
+///   page request.
+/// - **Scrolling**: [ScrollPosition], [KeysetScrollPosition],
+///   [OffsetScrollPosition] and [ScrollDirection] for cursor-based reads.
 ///
 /// ### Usage Example
 /// ```dart
 /// import 'package:jetleaf_data/paging.dart';
 ///
-/// final pageRequest = PageRequest.of(
+/// final pageRequest = PageRequest(
 ///   0,
 ///   20,
 ///   Sort.by([SortOrder.desc('createdAt')]),
 /// );
 /// final page = await userRepository.findPage(pageRequest);
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/paging/abstract_page_request.dart';

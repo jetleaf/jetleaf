@@ -41,7 +41,12 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class NoRepositoryPod extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_NoRepositoryPod_class}
   /// Reflective [Class] handle for [NoRepositoryPod].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<NoRepositoryPod> CLASS = Class<NoRepositoryPod>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_no_repository_pod_annotation}
@@ -76,13 +81,27 @@ final class NoRepositoryPod extends ReflectableAnnotation with EqualsAndHashCode
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class RepositoryDefinition extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_RepositoryDefinition_class}
   /// Reflective [Class] handle for [RepositoryDefinition].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<RepositoryDefinition> CLASS = Class<RepositoryDefinition>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_repository_definition_domain_type}
   /// The domain (entity) type managed by the repository.
+  ///
+  /// The scanner uses it to resolve the entity metadata that query methods are
+  /// compiled against.
+  /// {@endtemplate}
   final Type domainType;
 
+  /// {@template jetleaf_repository_definition_id_type}
   /// The identifier type of the domain type.
+  ///
+  /// It drives the id conversion applied to query parameters and results.
+  /// {@endtemplate}
   final Type idType;
 
   /// {@macro jetleaf_repository_definition_annotation}

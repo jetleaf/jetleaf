@@ -12,13 +12,27 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_driver_library}
 /// 🔌 **JetLeaf Data Driver & Connection Pooling Library**
 ///
-/// Exposes low-level database connectivity contracts and pooling primitives:
-/// - [DatabaseClient] & [QueryResult] — dialect-agnostic SQL & document execution
-/// - [ConnectionFactory], [ConnectionPool], [ConfigurableConnectionPool],
-///   [DefaultConnectionPool], [PoolConfiguration], and [PooledConnection]
-/// - [RowMapper] & [EntityRowMapper] — reflective hydration of rows/documents
+/// Low-level database connectivity contracts and pooling primitives:
+/// - **Clients**: [DatabaseClient] with its [SqlCapableClient],
+///   [DocumentCapableClient], [TransactionCapableClient] and
+///   [CloseableClient] capabilities, plus [PooledConnection] and
+///   [QueryResult] for dialect-agnostic SQL and document execution.
+/// - **Pooling**: [ConnectionFactory], [ConnectionPool],
+///   [ConfigurableConnectionPool], [DefaultConnectionPool],
+///   [PoolConfiguration], [ConnectionPoolFactory] and
+///   [DefaultConnectionPoolFactory].
+/// - **Mapping**: [RowMapper] and [EntityRowMapper] for reflective hydration
+///   of rows and documents.
+/// - **Routing**: [ReadWriteRoutingDatabaseClient], [StatementClassifier]
+///   and [RoutingDecision] for read/write split decisions.
+/// - **Execution**: [BatchExecutor], [RowCursor], [StatementOptions],
+///   [StoredProcedureCall] and [DatabaseTemplate] for batched, cursor-based,
+///   option-carrying and stored-procedure execution.
+/// - **Templates and translation**: [DatabaseTemplate],
+///   [DatabaseExceptionTranslator] and [DriverExceptionTranslator].
 ///
 /// ### Usage Example
 /// ```dart
@@ -30,6 +44,7 @@
 /// );
 /// final conn = await pool.getConnection();
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/driver/routing/read_write_routing_database_client.dart';
@@ -47,7 +62,7 @@ export './src/driver/client/pooled_connection.dart';
 export './src/driver/client/query_result.dart';
 export './src/driver/mapping/row_mapper.dart';
 export './src/driver/execution/batch_executor.dart';
-export './src/driver/execution/driver_exception_translator.dart';
-export './src/driver/execution/row_cursor.dart';
+export './src/driver/execution/driver_exception_translator.dart' hide TranslatorRegistry;
+export './src/driver/execution/row_cursor.dart' hide MaterializedRowCursor;
 export './src/driver/execution/statement_options.dart';
 export './src/driver/execution/stored_procedure_call.dart';

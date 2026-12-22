@@ -17,6 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../paging/page.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
+import '../query/example/example.dart';
 import './crud_repository.dart';
 import './paging_and_sort_repository.dart';
 
@@ -90,6 +91,47 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
 
   @override
   Future<Page<T>> findPage(Pageable pageable) async => await getExecutor()?.findPage(pageable, this) ?? Page.empty();
+
+  /// {@template jetleaf_jetleaf_repository_find_all_by_example}
+  /// Finds every entity matching [example].
+  ///
+  /// The example carries a probe entity and an [ExampleMatcher] controlling
+  /// which properties participate and how strings are compared. Only
+  /// properties that are non-null on the probe (and not excluded by the
+  /// matcher) become predicates; the others are ignored. It returns an empty
+  /// list when no executor is attached.
+  ///
+  /// ### Parameters
+  /// - [example]: the probe and matcher.
+  ///
+  /// ### Returns
+  /// The matching entities, in the executor's result order.
+  ///
+  /// ### See Also
+  /// - [Example] and [ExampleMatcher] for building the probe.
+  /// {@endtemplate}
+  Future<List<T>> findAllByExample(Example<T> example) async =>
+      List<T>.from(await getExecutor()?.findByExample(example, this) ?? const []);
+
+  /// {@template jetleaf_jetleaf_repository_fetch_collections}
+  /// Hydrates the requested to-many relationships on [entities].
+  ///
+  /// Plain reads leave lazy collections empty. This runs the follow-up batched
+  /// queries for each path (`tags`, `lines`, `customer.orders`, ...) and fills
+  /// the collections in place. Without paths it hydrates the entity's eager
+  /// collections.
+  ///
+  /// ### Parameters
+  /// - [entities]: the already-loaded owners.
+  /// - [paths]: dotted relationship paths to load; empty means eager
+  ///   collections only.
+  ///
+  /// ### Behavior
+  /// Entities are passed to the executor as a fixed-length list. Without an
+  /// attached executor the call does nothing, so collections stay unhydrated.
+  /// {@endtemplate}
+  Future<void> fetchCollections(Iterable<T> entities, {List<String> paths = const []}) async =>
+      await getExecutor()?.fetchCollections(entities.toList(growable: false), paths, this);
 
   /// {@template jetleaf_jetleaf_repository_flush}
   /// Writes any pending changes to the underlying store.

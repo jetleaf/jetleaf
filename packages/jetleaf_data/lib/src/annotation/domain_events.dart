@@ -52,11 +52,13 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class DomainEvents extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_domain_events_class}
   /// Reflective [Class] handle for [DomainEvents].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DomainEvents> CLASS = Class<DomainEvents>(
     null,
     PackageNames.DATA,
@@ -95,11 +97,13 @@ final class DomainEvents extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class AfterDomainEventPublication extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_after_domain_event_publication_class}
   /// Reflective [Class] handle for [AfterDomainEventPublication].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<AfterDomainEventPublication> CLASS = Class<AfterDomainEventPublication>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_after_domain_event_publication_annotation}

@@ -21,6 +21,9 @@ import '../../exception/result_exception.dart';
 import '../../paging/page.dart';
 import '../../paging/pageable.dart';
 import '../../paging/sort.dart';
+import '../../query/example/example.dart';
+import '../../query/example/example_predicate_builder.dart';
+import '../../query/query_criteria.dart';
 
 /// {@template jetleaf_default_repository_executor}
 /// Default production implementation of [RepositoryExecutor], backed by
@@ -101,13 +104,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// {@endtemplate}
   final RepositoryFactorySupport _factory;
 
-  /// {@template jetleaf_default_repository_executor_constructor}
-  /// Creates an executor backed by [factory].
-  ///
-  /// ### Parameters
-  /// - [factory]: supplies entity metadata, simple repositories, the client and
-  ///   the dialect for every operation.
-  /// {@endtemplate}
+  /// {@macro jetleaf_default_repository_executor}
   const DefaultRepositoryExecutor(this._factory);
 
   /// {@template jetleaf_default_repository_executor_get_factory}
@@ -267,6 +264,35 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     Repository<T, ID> repository, [
     Object? value,
   ]) => _repoFor(repository).findByProperty(property, ignoreCase, value);
+
+  @override
+  Future<Iterable<T>> findByExample<T, ID>(
+    Example<T> example,
+    Repository<T, ID> repository,
+  ) async {
+    final entityType = repository.getType();
+    final metadata = _factory.getMetadataRegistry().getForType(entityType);
+    final simple = _factory.createForType(entityType);
+    final predicate = const ExamplePredicateBuilder().build(example, metadata);
+    final rows = await simple.executeCriteria(predicate.toQueryCriteria(metadata));
+    return rows.cast<T>();
+  }
+
+  @override
+  Future<void> fetchCollections<T, ID>(
+    List<T> owners,
+    List<String> paths,
+    Repository<T, ID> repository,
+  ) async {
+    if (owners.isEmpty) return;
+    final entityType = repository.getType();
+    final metadata = _factory.getMetadataRegistry().getForType(entityType);
+    final simple = _factory.createForType(entityType);
+    await simple.fetchCollectionsForCriteria(
+      QueryCriteria.select(metadata: metadata, fetchPaths: paths),
+      owners,
+    );
+  }
 
   @override
   Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) => _repoFor(repository).existsById(id);

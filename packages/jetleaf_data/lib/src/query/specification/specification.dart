@@ -206,8 +206,9 @@ abstract interface class Specification<T> {
   /// their original order.
   ///
   /// Negating an unrestricted specification yields one that matches nothing;
-  /// such a predicate has no executable [QueryCriteria] representation and
-  /// [SpecificationPredicate.toQueryCriteria] rejects it.
+  /// [SpecificationPredicate.toQueryCriteria] renders that as a `FALSE`
+  /// predicate on a mapped column, and rejects it only when the entity maps no
+  /// column.
   ///
   /// ### Returns
   /// A new specification that matches exactly the rows this one rejects.
@@ -257,8 +258,8 @@ abstract interface class Specification<T> {
   /// A [QueryCriteria] carrying this specification's predicate and values.
   ///
   /// ### Throws
-  /// [StateError] when the specification matches nothing, because the
-  /// criterion model has no dialect-independent always-false leaf.
+  /// [IllegalStateException] when the specification matches nothing and the
+  /// entity maps no column to build a `FALSE` predicate from.
   ///
   /// ### See Also
   /// - [toPredicate]

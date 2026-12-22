@@ -19,7 +19,7 @@ import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
 
-/// {@template jetleaf_default_migration_resolver}
+/// {@template jetleaf_data_migration_resolver_default_migration_resolver}
 /// Default [MigrationResolver]: applies baseline suppression, target,
 /// cherry-pick and deterministic ordering to the discovered migrations.
 ///
@@ -58,7 +58,7 @@ import '../core/migration_version.dart';
 /// - [MigrationProperties] for the configuration it honors.
 /// {@endtemplate}
 final class DefaultMigrationResolver implements MigrationResolver {
-  /// {@template jetleaf_default_migration_resolver_class_handle}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_class_handle}
   /// Reflective [Class] handle for [DefaultMigrationResolver].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -76,7 +76,7 @@ final class DefaultMigrationResolver implements MigrationResolver {
   /// {@endtemplate}
   static final Class<DefaultMigrationResolver> CLASS = Class<DefaultMigrationResolver>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_default_migration_resolver_constructor}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_constructor}
   /// Creates a stateless resolver.
   ///
   /// It holds no configuration: every option is read from the
@@ -134,7 +134,7 @@ final class DefaultMigrationResolver implements MigrationResolver {
     return resolved;
   }
 
-  /// {@template jetleaf_default_migration_resolver_baseline_version}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_baseline_version}
   /// Finds the version recorded by a baseline row, if any.
   ///
   /// The baseline is the history row written by the `baseline` mode (or an

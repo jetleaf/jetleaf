@@ -57,8 +57,9 @@ final class TenantSqlPredicate with EqualsAndHashCode {
   /// keeping them consistent.
   ///
   /// ### Parameters
-  /// - [sql]: the final SQL text.
-  /// - [parameters]: bind values for it, in placeholder order.
+  /// - `sql`: the final SQL text, returned by [getSql].
+  /// - `parameters`: bind values for it, in placeholder order, returned by
+  ///   [getParameters].
   /// {@endtemplate}
   const TenantSqlPredicate(this._sql, this._parameters);
 

@@ -67,7 +67,12 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class Lazy extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_Lazy_class}
   /// Reflective [Class] handle for [Lazy].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<Lazy> CLASS = Class<Lazy>(null, PackageNames.DATA);
 
   /// {@template jetleaf_lazy_relationship_annotation_foreign_key}

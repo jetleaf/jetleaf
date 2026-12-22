@@ -6,7 +6,7 @@ part of 'simple_jetleaf_repository.dart';
 /// It adds the persistence operations on top of [AbstractRepository]:
 /// identifier and version access, insert/update with auditing, generated-id
 /// hydration, and the delete paths. The concrete work is dialect-aware:
-/// relational statements go through [SqlDialect], while document operations go
+/// relational statements go through the [DatabaseDialect] SQL surface, while document operations go
 /// through [DocumentDialect] and the client's document methods.
 ///
 /// ### Save semantics
@@ -264,10 +264,13 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   @override
   Future<S> save<S extends T>(S entity) => _save(entity, <Object>{});
 
+  /// {@template jetleaf_data_abstract_crud_repository_save_entity}
   /// Saves [entity], cascading to associations first.
   ///
-  /// [visiting] breaks cycles: an entity already being saved higher in the
-  /// stack is returned untouched instead of being written twice.
+  /// This is the shared write path behind [save] and the cascaded saves of
+  /// related entities. It decides insert versus update, applies auditing and
+  /// generated values, then synchronizes the entity's collections and
+  /// publishes its domain events.
   ///
   /// ### Parameters
   /// - [entity]: the entity to write.
@@ -275,6 +278,17 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   ///
   /// ### Returns
   /// The written entity, with generated identifiers and cascaded links.
+  ///
+  /// ### Behavior
+  /// [visiting] breaks cycles: an entity already being saved higher in the
+  /// stack is returned untouched instead of being written twice. When a
+  /// [PersistenceContext] is active the entity is registered as pending and
+  /// returned without touching the store; the context flushes it later. An
+  /// update without an identifier throws [EntityMappingException].
+  ///
+  /// ### Throws
+  /// [EntityMappingException] when an existing entity has no identifier.
+  /// {@endtemplate}
   Future<S> _save<S extends T>(S entity, Set<Object> visiting) async {
     final id = readId(entity);
     final isNew = _isNew(entity, id);
@@ -316,6 +330,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
   }
 
+  /// {@template jetleaf_data_abstract_crud_repository_cascade_persist}
   /// Saves every association of [entity] whose cascade includes `persist` or
   /// `all`, before the owner itself is written.
   ///
@@ -326,6 +341,12 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// ### Parameters
   /// - [entity]: the owner being saved.
   /// - [visiting]: identities currently on the save stack.
+  ///
+  /// ### Behavior
+  /// To-one values are saved directly; to-many values are iterated and each
+  /// non-null child is saved. Only relationships configured with
+  /// [CascadeType.persist] or [CascadeType.all] participate.
+  /// {@endtemplate}
   Future<void> _cascadePersist(T entity, Set<Object> visiting) async {
     for (final relationship in _metadata.getRelationships()) {
       if (relationship.isElementCollection()) continue;
@@ -352,6 +373,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
   }
 
+  /// {@template jetleaf_data_abstract_crud_repository_link_cascaded_collections}
   /// Writes the owner identifier onto cascaded to-many children, then updates
   /// them.
   ///
@@ -362,6 +384,13 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// ### Parameters
   /// - [entity]: the just-written owner.
   /// - [visiting]: identities currently on the save stack.
+  ///
+  /// ### Behavior
+  /// The owner's identifier must exist: the method returns immediately when the
+  /// entity has no id column or no id value. Only to-many relationships whose
+  /// cascade includes `persist` or `all` are linked, and element collections
+  /// are skipped because they are synchronized separately.
+  /// {@endtemplate}
   Future<void> _linkCascadedCollections(T entity, Set<Object> visiting) async {
     final ownerIdColumn = _metadata.getIdColumn();
     if (ownerIdColumn == null) return;
@@ -751,7 +780,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       ?discriminatorValue,
     ];
     final sql = _dialect.buildInsertQuery(_metadata);
-    final sqlDialect = _dialect is SqlDialect ? _dialect : null;
+    final sqlDialect = _dialect.isRelational() ? _dialect : null;
     if (sqlDialect != null && sqlDialect.supportsReturning()) {
       final result = await getActiveClient().query(sql, parameters: sqlValues);
       if (idColumn != null && result.getRows().isNotEmpty) {
@@ -897,7 +926,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// - [entity]: the just-written owner.
   /// {@endtemplate}
   Future<void> _syncElementCollections(T entity) async {
-    if (_dialect is! SqlDialect) return;
+    if (!_dialect.isRelational()) return;
 
     final ownerIdColumn = _metadata.getIdColumn();
     if (ownerIdColumn == null) return;
@@ -977,7 +1006,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// - [id]: the owner identifier.
   /// {@endtemplate}
   Future<void> _deleteElementCollectionsById(ID id) async {
-    if (_dialect is! SqlDialect) return;
+    if (!_dialect.isRelational()) return;
 
     final ownerIdColumn = _metadata.getIdColumn();
     if (ownerIdColumn == null) return;
@@ -1013,7 +1042,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// - [entity]: the just-written owner.
   /// {@endtemplate}
   Future<void> _syncManyToMany(T entity) async {
-    if (_dialect is! SqlDialect) return;
+    if (!_dialect.isRelational()) return;
 
     final ownerIdColumn = _metadata.getIdColumn();
     if (ownerIdColumn == null) return;
@@ -1071,7 +1100,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// - [id]: the owner identifier.
   /// {@endtemplate}
   Future<void> _deleteManyToManyById(ID id) async {
-    if (_dialect is! SqlDialect) return;
+    if (!_dialect.isRelational()) return;
 
     final ownerIdColumn = _metadata.getIdColumn();
     if (ownerIdColumn == null) return;
@@ -1186,7 +1215,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return;
     }
 
-    final sqlDialect = _dialect as SqlDialect;
+    final sqlDialect = _dialect;
     final parameters = <Object?>[...values, ..._embeddedIdValues(id)];
     if (version != null) parameters.add(previousVersion);
 
@@ -1227,7 +1256,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// update.
   /// {@endtemplate}
   String _embeddedIdStatement(
-    SqlDialect dialect, {
+    DatabaseDialect dialect, {
     required String prefix,
     required List<String> assignments,
     ColumnMetadata? version,
@@ -1240,22 +1269,19 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
 
     final predicate = <String>[
-      for (final column in _idColumns()) '${dialect.escapeIdentifier(column.getName())} = ?',
-      if (version != null) '${dialect.escapeIdentifier(version.getName())} = ?',
+      for (final column in _idColumns())
+        '${dialect.escapeIdentifier(column.getName())} = ?',
+      if (version != null)
+        '${dialect.escapeIdentifier(version.getName())} = ?',
     ];
 
-    if (assignments.isEmpty) {
-      buffer.write(' WHERE ${predicate.join(' AND ')}');
-    } else {
-      buffer.write(' WHERE ${predicate.join(' AND ')}');
-    }
+    buffer.write(' WHERE ${predicate.join(' AND ')}');
 
-    var statement = buffer.toString();
-    if (dialect.getParameterStyle() == SqlParameterStyle.dollarNumbered) {
-      var index = 0;
-      statement = statement.replaceAllMapped(RegExp(r'\?'), (_) => '\$${++index}');
-    }
-    return statement;
+    var index = 0;
+    return buffer.toString().replaceAllMapped(
+      RegExp(r'\?'),
+      (_) => dialect.getPlaceholder(index++),
+    );
   }
 
   /// {@template jetleaf_data_abstract_crud_repository_optimistic_lock_failure}
@@ -1651,7 +1677,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return;
     }
 
-    final sqlDialect = _dialect as SqlDialect;
+    final sqlDialect = _dialect;
     final parameters = <Object?>[
       value,
       ..._embeddedIdValues(id),
@@ -1700,7 +1726,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return;
     }
 
-    final sqlDialect = _dialect as SqlDialect;
+    final sqlDialect = _dialect;
     final parameters = <Object?>[
       ..._embeddedIdValues(id),
       ?rawVersion,
@@ -1769,7 +1795,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// is the bulk form behind `deleteAll()` with no argument.
   /// {@endtemplate}
   Future<void> deleteAllRecords() async {
-    if (_dialect is SqlDialect) {
+    if (_dialect.isRelational()) {
       final dialect = _dialect;
       for (final relationship in _metadata.getRelationships()) {
         if (!relationship.isElementCollection()) continue;
@@ -1791,7 +1817,7 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return;
     }
 
-    await getActiveClient().execute('DELETE FROM ${(_dialect as SqlDialect).qualifiedTable(_metadata)}');
+    await getActiveClient().execute('DELETE FROM ${_dialect.qualifiedTable(_metadata)}');
   }
 
   /// {@template jetleaf_data_abstract_crud_repository_delete_all_by_ids}
@@ -1837,16 +1863,15 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
 
     final idColumn = _metadata.getIdColumn()!;
-    final sqlDialect = _dialect as SqlDialect;
+    final sqlDialect = _dialect;
     final qualified = sqlDialect.qualifiedTable(_metadata);
     final idRef = sqlDialect.escapeIdentifier(idColumn.getName());
     final parameters = ids.map((id) => _converters.toColumn(id, getIdColumnFieldType())).toList();
 
-    var statement = 'DELETE FROM $qualified WHERE $idRef IN (${ids.map((_) => '?').join(', ')})';
-    if (sqlDialect.getParameterStyle() == SqlParameterStyle.dollarNumbered) {
-      var index = 0;
-      statement = statement.replaceAllMapped(RegExp(r'\?'), (_) => '\$${++index}');
-    }
+    final placeholders = [
+      for (var i = 0; i < ids.length; i++) sqlDialect.getPlaceholder(i),
+    ].join(', ');
+    final statement = 'DELETE FROM $qualified WHERE $idRef IN ($placeholders)';
 
     await getActiveClient().execute(statement, parameters: parameters);
 

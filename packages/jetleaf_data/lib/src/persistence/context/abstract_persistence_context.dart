@@ -26,6 +26,7 @@ import '../collection_change.dart';
 import '../entity_state.dart';
 import '../snapshot/entity_snapshot.dart';
 import './persistence_context.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_abstract_persistence_context}
 /// Shared implementation of [ConfigurablePersistenceContext].
@@ -699,6 +700,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
 /// - [EntityState]
 /// - [EntitySnapshot]
 /// {@endtemplate}
+@internal
 final class EntityEntry with EqualsAndHashCode {
   /// {@template jetleaf_entity_entry_class}
   /// Reflective [Class] descriptor for [EntityEntry].
@@ -775,6 +777,7 @@ final class EntityEntry with EqualsAndHashCode {
 /// ### See Also
 /// - [AbstractPersistenceContext]
 /// {@endtemplate}
+@internal
 final class PendingLink with EqualsAndHashCode {
   /// {@template jetleaf_pending_link_class}
   /// Reflective [Class] descriptor for [PendingLink].

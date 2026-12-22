@@ -35,16 +35,36 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class CollectionTable extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_CollectionTable_class}
   /// Reflective [Class] handle for [CollectionTable].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<CollectionTable> CLASS = Class<CollectionTable>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_collection_table_name}
   /// The child table or collection name; `null` lets the builder derive one.
+  ///
+  /// The derived name usually combines the owning entity and the collection
+  /// property.
+  /// {@endtemplate}
   final String? name;
 
+  /// {@template jetleaf_collection_table_join_column}
   /// The column referencing the owning entity's identifier.
+  ///
+  /// Every row of the child table carries it so elements can be grouped back
+  /// under their owner.
+  /// {@endtemplate}
   final String? joinColumn;
 
+  /// {@template jetleaf_collection_table_value_column}
   /// The column storing the element value.
+  ///
+  /// `null` lets the builder derive it from the element type or the property
+  /// name.
+  /// {@endtemplate}
   final String? valueColumn;
 
   /// {@macro jetleaf_collection_table_annotation}
@@ -64,7 +84,7 @@ final class CollectionTable extends ReflectableAnnotation with EqualsAndHashCode
 /// Unlike a `@OneToMany`, the elements are not entities: they live in a child
 /// table described by [CollectionTable] (or an embedded document key), keyed by
 /// the owning entity's identifier. The metadata builder records this as a
-/// [RelationshipType.oneToMany] relationship carrying the collection table and
+/// `RelationshipType.oneToMany` relationship carrying the collection table and
 /// join column, and keeps the field accessible through the entity metadata.
 ///
 /// ### Usage Example
@@ -93,7 +113,12 @@ final class CollectionTable extends ReflectableAnnotation with EqualsAndHashCode
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class ElementCollection extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_ElementCollection_class}
   /// Reflective [Class] handle for [ElementCollection].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<ElementCollection> CLASS = Class<ElementCollection>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_element_collection_annotation}
@@ -111,7 +136,7 @@ final class ElementCollection extends ReflectableAnnotation with EqualsAndHashCo
 /// value when a child table is not wanted.
 ///
 /// [name] overrides the storage key; when omitted the field name is used. The
-/// annotation is recorded on [RelationshipMetadata] alongside
+/// annotation is recorded on `RelationshipMetadata` alongside
 /// [ElementCollection], so tooling can tell a keyed collection mapping from a
 /// plain child-table one.
 ///
@@ -126,10 +151,19 @@ final class ElementCollection extends ReflectableAnnotation with EqualsAndHashCo
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class MappedCollection extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_MappedCollection_class}
   /// Reflective [Class] handle for [MappedCollection].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<MappedCollection> CLASS = Class<MappedCollection>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_mapped_collection_name}
   /// The storage key; `null` means the field name.
+  ///
+  /// It overrides the column or document key the collection is written to.
+  /// {@endtemplate}
   final String? name;
 
   /// {@macro jetleaf_mapped_collection_annotation}

@@ -15,14 +15,14 @@
 import '../core/migration_models.dart';
 import './migration_engine.dart';
 
-/// {@template jetleaf_migration_executor_engine}
+/// {@template jetleaf_data_migration_engine_migration_executor_engine_type}
 /// Engine capability that applies pending migrations to the database.
 ///
 /// This is the write half of the migration engine hierarchy: it adds [migrate]
 /// to the read-only surface of [MigrationEngine] ([MigrationEngine.validate] and
 /// [MigrationEngine.info]). The engine resolves the configured sources against
 /// the schema history, executes what is still pending, and records each
-/// outcome. History maintenance lives on [MigrationMaintenanceEngine].
+/// outcome. History maintenance lives on `MigrationMaintenanceEngine`.
 ///
 /// ### Contract and invariants
 /// - A migration runs at most once. A successful history row suppresses it,
@@ -42,11 +42,12 @@ import './migration_engine.dart';
 ///
 /// ### See Also
 /// - [MigrationEngine]
-/// - [MigrationMaintenanceEngine]
+/// - `MigrationMaintenanceEngine`
 /// - [MigrationResult]
 /// - [AppliedMigration]
 /// {@endtemplate}
 abstract interface class MigrationExecutorEngine implements MigrationEngine {
+  /// {@template jetleaf_data_migration_engine_migration_executor_engine_migrate}
   /// Applies every pending migration and records the outcome in the schema
   /// history.
   ///
@@ -77,5 +78,16 @@ abstract interface class MigrationExecutorEngine implements MigrationEngine {
   ///   and `beforeEach`, `afterEach` and `onError` for each migration.
   /// - Releases the lock in a `finally`, so no lock is held after the future
   ///   completes.
+  ///
+  /// ### Notes
+  /// - The lock is released even when the run throws, and a failed migration
+  ///   stays recorded until `repair` removes its row.
+  /// - A dry run executes `up()` against a recording handle, so no statement
+  ///   reaches the database.
+  ///
+  /// ### See Also
+  /// - [MigrationResult] for the returned outcome.
+  /// - [MigrationMode.migrate] for the mode that dispatches to this method.
+  /// {@endtemplate}
   Future<MigrationResult> migrate();
 }

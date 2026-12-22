@@ -15,7 +15,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import './migration_lock_manager.dart';
 
-/// {@template jetleaf_noop_migration_lock_manager}
+/// {@template jetleaf_data_migration_lock_noop_migration_lock_manager}
 /// [MigrationLockManager] that never blocks, for single-instance or
 /// document-store deployments.
 ///
@@ -44,7 +44,7 @@ import './migration_lock_manager.dart';
 /// - [MigrationLockManager]
 /// {@endtemplate}
 final class NoOpMigrationLockManager implements MigrationLockManager {
-  /// {@template jetleaf_noop_migration_lock_manager_class}
+  /// {@template jetleaf_data_migration_lock_noop_migration_lock_manager_class}
   /// Reflective [Class] handle for [NoOpMigrationLockManager].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -52,7 +52,7 @@ final class NoOpMigrationLockManager implements MigrationLockManager {
   /// compare and look up types with `Class<T>()` instead of `dart:mirrors`.
   /// {@endtemplate}
   static final Class<NoOpMigrationLockManager> CLASS = Class<NoOpMigrationLockManager>(null, PackageNames.DATA);
-  /// {@template jetleaf_noop_migration_lock_manager_locked}
+  /// {@template jetleaf_data_migration_lock_noop_migration_lock_manager_locked}
   /// Whether this instance last acquired the lock without releasing it.
   ///
   /// It lives only in memory and is maintained by [acquireLock] and
@@ -62,12 +62,18 @@ final class NoOpMigrationLockManager implements MigrationLockManager {
   /// {@endtemplate}
   bool _locked = false;
 
-  /// {@template jetleaf_noop_migration_lock_manager_constructor}
+  /// {@template jetleaf_data_migration_lock_noop_migration_lock_manager_constructor}
   /// Creates a lock manager that is initially unlocked.
   ///
   /// There is nothing to configure: every instance can acquire the lock, and
   /// the only state is the local [_locked] flag. The constructor is not
   /// `const` because that flag is mutable.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final lock = NoOpMigrationLockManager();
+  /// print(lock.isLocked()); // false
+  /// ```
   /// {@endtemplate}
   NoOpMigrationLockManager();
 

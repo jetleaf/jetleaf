@@ -12,13 +12,22 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_migration_library}
 /// 🚀 **JetLeaf Schema Migration & DDL Generation Library**
 ///
-/// Provides versioned, checksum-verified database migrations and automatic
-/// schema DDL generation from `@Entity` metadata:
-/// - [Migration], [SqlMigration], [MigrationOperations], [MigrationVersion]
-/// - [MigrationRunner] & [MigrationRunResult]
-/// - [SchemaGenerator] & [SchemaGenerationResult]
+/// Versioned, checksum-verified database migrations and automatic schema DDL
+/// generation from `@Entity` metadata:
+/// - **Core model**: [Migration], [SqlMigration], [MigrationOperations],
+///   [MigrationVersion], [MigrationRunner] and [MigrationRunResult].
+/// - **Schema generation**: [SchemaGenerator] and [SchemaGenerationResult],
+///   with the schema differ, snapshots and synchronizer for comparing and
+///   applying the live schema.
+/// - **Engines**: abstract, configurable, default, executor, generation and
+///   maintenance engines plus the migration validator and engine factory.
+/// - **History and locking**: the migration history repositories and the
+///   migration lock managers that serialize concurrent runs.
+/// - **Sources and resources**: file, list, pod and composite migration
+///   sources with filesystem, asset and composite resource loaders.
 ///
 /// ### Usage Example
 /// ```dart
@@ -36,6 +45,7 @@
 /// );
 /// final result = await runner.migrate();
 /// ```
+/// {@endtemplate}
 library;
 
 export './src/migration/core/migration.dart';
@@ -58,6 +68,8 @@ export './src/migration/core/migration_runner.dart';
 export './src/migration/core/migration_version.dart';
 export './src/migration/schema/generator/schema_generator.dart';
 export './src/migration/schema/synchronizer/schema_synchronizer.dart';
+export './src/migration/platform/migration_platform.dart';
+export './src/migration/generation/migration_generator.dart';
 export './src/migration/callback/migration_callback.dart';
 export './src/migration/checksum/migration_checksum.dart';
 export './src/migration/configuration/migration_configurer.dart';
@@ -88,24 +100,14 @@ export './src/migration/lock/noop_migration_lock_manager.dart';
 export './src/migration/helpers/placeholder_replacer.dart';
 export './src/migration/source/pod_migration_source.dart';
 export './src/migration/operations/recording_migration_operations.dart';
-export './src/migration/history/sql_migration_history_repository.dart';
-export './src/migration/callback/sql_script_migration_callback.dart';
 export './src/migration/sql/sql_statement_splitter.dart';
-export './src/migration/lock/table_migration_lock_manager.dart';
 export './src/migration/configuration/migration_auto_configuration.dart';
 export './src/migration/configuration/migration_initializer.dart';
 export './src/event/migration_event.dart';
-export './src/migration/schema/script/default_migration_script_writer.dart';
-export './src/migration/schema/diff/default_schema_differ.dart';
-export './src/migration/schema/generator/default_schema_generator.dart';
 export './src/migration/schema/synchronizer/schema_synchronizer_factory.dart';
-export './src/migration/schema/migration/entity_migration_generator.dart';
-export './src/migration/schema/snapshot/file_schema_snapshot_repository.dart';
 export './src/migration/schema/snapshot/in_memory_schema_snapshot_repository.dart';
 export './src/migration/schema/script/migration_script_writer.dart';
 export './src/migration/schema/diff/schema_diff.dart';
 export './src/migration/schema/diff/schema_differ.dart';
 export './src/migration/schema/snapshot/schema_snapshot.dart';
 export './src/migration/schema/snapshot/schema_snapshot_repository.dart';
-export './src/migration/sql/sql_init_properties.dart';
-export './src/migration/sql/sql_init_runner.dart';

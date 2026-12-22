@@ -61,7 +61,7 @@ final class LazyRelationshipEmitter extends AotSubRegistrarWriter {
 
     buffer.writeln(
       "import 'package:jetleaf_data/persistence.dart' "
-      'show DefaultLazyLoader, LazyLoader, LazyReference, PersistenceContext;',
+      'show LazyLoader, LazyReference, PersistenceContext;',
     );
     buffer.writeln(
       "import 'package:jetleaf_data/repository.dart' show CrudRepository;",
@@ -160,7 +160,7 @@ final class LazyRelationshipEmitter extends AotSubRegistrarWriter {
     buffer.writeln('      owner: this,');
     buffer.writeln("      property: '$property',");
     buffer.writeln(
-      '      loader: () => const DefaultLazyLoader()'
+      '      loader: () => LazyLoader()'
       '.${relationship.isToMany() ? 'loadMany' : 'loadOne'}<$target>(',
     );
     buffer.writeln('        owner: this,');

@@ -689,9 +689,4 @@ final class Part with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [_property, _operator, _ignoreCase];
-
-  @override
-  String toString() => _ignoreCase
-      ? '$_property ${_operator.getOperatorName()} (ignoreCase)'
-      : '$_property ${_operator.getOperatorName()}';
 }

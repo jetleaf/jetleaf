@@ -189,7 +189,7 @@ abstract interface class IdentifierGenerator {
   ///   dialect for the insert.
   ///
   /// ### Returns
-  /// The id value, or a [Future] of one. The type is [Object?] because the id
+  /// The id value, or a [Future] of one. The type is `Object?` because the id
   /// column's Dart type varies (String, int, UUID and so on); the repository
   /// converts the value to the column's field type before writing it. Returning
   /// `null` leaves the id unset.

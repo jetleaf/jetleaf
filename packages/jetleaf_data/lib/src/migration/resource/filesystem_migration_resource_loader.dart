@@ -19,13 +19,45 @@ import 'package:jetleaf_core/lang.dart';
 import '../../exception/migration_exception.dart';
 import './migration_resource_loader.dart';
 
-/// {@template jetleaf_filesystem_migration_resource_loader}
+/// {@template jetleaf_data_migration_resource_filesystem_migration_resource_loader}
 /// [MigrationResourceLoader] that reads and writes local directories.
 ///
-/// Locations are ordinary paths: absolute, relative, or `file:` URIs.
+/// It is the loader for migrations stored as ordinary files. A location is a
+/// plain path or a `file:` URI, converted by [_pathOf] before any I/O, so both
+/// forms work everywhere: [supports] accepts every location, [exists] checks a
+/// directory, [list] walks it recursively and [read], [readBytes] and [write]
+/// operate on individual files under it.
+///
+/// ### Behavior
+/// - [supports] is always `true`; the loader claims every location and lets
+///   [exists] decide whether anything is there.
+/// - [exists] is `true` only for an existing directory.
+/// - [list] returns file names relative to the location, with `/` separators,
+///   sorted. Symlinked directories are not followed, and a missing directory
+///   yields an empty list rather than an error.
+/// - [read] and [readBytes] throw a [MigrationException] when the file is
+///   missing.
+/// - [write] creates the parent directory chain before writing, so a new
+///   migration can be saved under a location that does not exist yet.
+/// - Nothing is cached: every call reflects the current filesystem state.
+///
+/// ### Example
+/// ```dart
+/// final loader = FileSystemMigrationResourceLoader();
+/// if (await loader.exists('db/migration')) {
+///   for (final name in await loader.list('db/migration')) {
+///     final sql = await loader.read('db/migration', name);
+///     print('$name: ${sql.length} characters');
+///   }
+/// }
+/// ```
+///
+/// ### See Also
+/// - [MigrationResourceLoader] for the contract.
+/// - [MigrationException] for the errors raised on missing files.
 /// {@endtemplate}
 final class FileSystemMigrationResourceLoader implements MigrationResourceLoader {
-  /// {@template jetleaf_filesystem_migration_resource_loader_class}
+  /// {@template jetleaf_data_migration_resource_filesystem_migration_resource_loader_class}
   /// Reflective [Class] handle for [FileSystemMigrationResourceLoader].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -39,10 +71,10 @@ final class FileSystemMigrationResourceLoader implements MigrationResourceLoader
   static final Class<FileSystemMigrationResourceLoader> CLASS =
       Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
 
-  /// {@macro jetleaf_filesystem_migration_resource_loader}
+  /// {@macro jetleaf_data_migration_resource_filesystem_migration_resource_loader}
   const FileSystemMigrationResourceLoader();
 
-  /// {@template jetleaf_filesystem_migration_resource_loader_path_of}
+  /// {@template jetleaf_data_migration_resource_filesystem_migration_resource_loader_path_of}
   /// Converts [location] into a filesystem path.
   ///
   /// A `file:` URI is parsed and turned into an OS path with

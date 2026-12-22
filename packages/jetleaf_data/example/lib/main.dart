@@ -1,9 +1,5 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
-import 'package:jetleaf_data/mysql.dart';
-import 'package:jetleaf_data/postgres.dart';
-import 'package:jetleaf_data/sqlite.dart';
 
 @Entity()
 @Table(name: 'users')
@@ -94,29 +90,9 @@ void main() {
   }
   print('');
 
-  // 4. Render QueryCriteria across SQL & Document dialects
-  final page = PageRequest.of(0, 10, SortDirection.DESC, ['createdAt']);
-  final criteria = QueryCriteria.select(
-    metadata: metadata,
-    predicate: CompositeCriterion.and([
-      PartCriterion(Part(property: 'age', operator_: PartOperator.greaterThanEqual)),
-      PartCriterion(Part(property: 'active', operator_: PartOperator.isTrue)),
-    ]),
-    values: [21],
-    sort: page.getSort(),
-    limit: page.getPageSize(),
-    offset: page.getOffset(),
-  );
-
-  final dialects = <DatabaseDialect>[
-    const PostgreSqlDialect(),
-    const MySqlDialect(),
-    const SqliteDialect(),
-    const MongoDialect(),
-  ];
-
-  for (final dialect in dialects) {
-    final rendered = dialect.renderQuery(criteria);
-    print('[${dialect.getName()}] ${rendered.getSql()} | params=${rendered.getParameters()}');
-  }
+  // 4. SQL rendering moved to jetleaf_data_sql
+  //
+  //    import 'package:jetleaf_data_sql/postgres.dart';
+  //    final rendered = const PostgreSqlDialect().renderQuery(criteria);
+  print('SQL statement rendering now lives in package:jetleaf_data_sql.');
 }

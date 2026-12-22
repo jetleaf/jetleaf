@@ -19,6 +19,7 @@ import '../driver/client/database_client.dart';
 import '../mapping/column_metadata.dart';
 import '../mapping/entity_metadata.dart';
 import './identifier_generator.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_default_identifier_generation_context}
 /// Default [IdentifierGenerationContext] created by the repository runtime.
@@ -59,6 +60,7 @@ import './identifier_generator.dart';
 /// - [DatabaseClient]
 /// - [DatabaseDialect]
 /// {@endtemplate}
+@internal
 final class DefaultIdentifierGenerationContext with EqualsAndHashCode implements IdentifierGenerationContext {
   /// {@template jetleaf_default_identifier_generation_context_class}
   /// Reflective [Class] handle for [DefaultIdentifierGenerationContext].

@@ -10,8 +10,7 @@ part of 'proxyable_repository.dart';
 /// ### Contract and invariants
 /// - [translateJql] and [expandNamedParameters] are pure string functions; they
 ///   do not touch the database.
-/// - [dialect] must be a [SqlDialect] for [translateJql]; the cast happens
-///   inside that method, not at construction.
+/// - [dialect] supplies table and column names for [translateJql].
 /// {@endtemplate}
 abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// {@template jetleaf_data_querying_repository_metadata}
@@ -25,9 +24,8 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// {@template jetleaf_data_querying_repository_dialect}
   /// The dialect used to render table and column names.
   ///
-  /// [translateJql] requires it to be a [SqlDialect]; named parameters are
-  /// rendered with `$n` only when it declares
-  /// [SqlParameterStyle.dollarNumbered].
+  /// [translateJql] uses its table/column escaping; named parameters use its
+  /// [DatabaseDialect.getPlaceholder] style.
   /// {@endtemplate}
   final DatabaseDialect dialect;
 
@@ -71,7 +69,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// modeled, and only the first entity reference is rewritten.
   ///
   /// ### Throws
-  /// A cast error when [dialect] is not a [SqlDialect].
+  /// Nothing; the dialect contract supplies the required methods.
   ///
   /// ### Notes
   /// Because the rewrites are applied in order, a property whose name is also
@@ -80,7 +78,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
   /// and quotes.
   /// {@endtemplate}
   String translateJql(String jql) {
-    final sqlDialect = dialect as SqlDialect;
+    final sqlDialect = dialect;
     var sql = jql;
 
     final entityMatch = RegExp(
@@ -152,21 +150,19 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
     }
 
     if (alias != null) {
-      final selectMatch =
-          RegExp(r'\bSELECT\s+(DISTINCT\s+)?', caseSensitive: false)
-              .firstMatch(sql);
+      final selectMatch = RegExp(r'\bSELECT\s+(DISTINCT\s+)?', caseSensitive: false).firstMatch(sql);
       final fromIndex = sql.toLowerCase().indexOf(' from ');
       if (selectMatch != null && fromIndex > selectMatch.end) {
         final projection = metadata
-            .getSelectColumns()
-            .map((column) => dialect.escapeIdentifier(column.getName()))
-            .join(', ');
+          .getSelectColumns()
+          .map((column) => dialect.escapeIdentifier(column.getName()))
+          .join(', ');
         final before = sql.substring(0, fromIndex);
         final after = sql.substring(fromIndex);
         final selectList = before.substring(selectMatch.end).replaceAllMapped(
-              RegExp(r'(?<![\w.])' + RegExp.escape(alias) + r'(?![\w.])'),
-              (_) => projection,
-            );
+          RegExp(r'(?<![\w.])' + RegExp.escape(alias) + r'(?![\w.])'),
+          (_) => projection,
+        );
         sql = '${before.substring(0, selectMatch.end)}$selectList$after';
       }
     }
@@ -204,8 +200,6 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
     Map<String, Object?> named,
   ) {
     final parameters = <Object?>[];
-    final dollarStyle = dialect is SqlDialect &&
-        (dialect as SqlDialect).getParameterStyle() == SqlParameterStyle.dollarNumbered;
     final buffer = StringBuffer();
 
     String? quote;
@@ -268,7 +262,7 @@ abstract final class _QueryingRepository extends _DispatchingCrudRepository {
       }
 
       parameters.add(named[name]);
-      buffer.write(dollarStyle ? '\$${parameters.length}' : '?');
+      buffer.write(dialect.getPlaceholder(parameters.length - 1));
       index = match.end;
     }
 

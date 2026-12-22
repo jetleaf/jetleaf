@@ -2,7 +2,7 @@
 
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
+import 'package:jetleaf_data_mongo/mongo.dart';
 
 import 'support/recording_aggregation_executor.dart';
 import 'support/recording_document_client.dart';

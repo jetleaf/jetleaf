@@ -1,6 +1,7 @@
 // sample_projects/data_app_custom_driver/lib/services/driver_parity.dart
 
 import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data_sql/sql.dart';
 
 import '../domain/entities.dart';
 import '../support/parity_report.dart';
@@ -240,11 +241,37 @@ final class DriverParity {
 
     final mapper = _dialect.getTypeMapper();
     _report.expect(mapper is WorkshopTypeMapper, 'type mapper is app-defined', actual: mapper.runtimeType);
-    final sqlMapper = mapper;
-    _report.expectEqual(sqlMapper.getIntegerType(), 'INTEGER', 'integer type');
-    _report.expectEqual(sqlMapper.getBooleanType(), 'INTEGER', 'boolean type');
-    _report.expectEqual(sqlMapper.getDateTimeType(), 'TEXT', 'date/time type');
-    _report.expectEqual(sqlMapper.getAutoIncrementColumnType(), 'INTEGER PRIMARY KEY AUTOINCREMENT', 'auto-increment type');
+    if (mapper is! WorkshopTypeMapper) return;
+    _report.expectEqual(
+      mapper.getColumnType(ColumnMetadata(name: 'int_col', property: 'intCol', fieldType: int)),
+      'INTEGER',
+      'integer type',
+    );
+    _report.expectEqual(
+      mapper.getColumnType(ColumnMetadata(name: 'bool_col', property: 'boolCol', fieldType: bool)),
+      'INTEGER',
+      'boolean type',
+    );
+    _report.expectEqual(
+      mapper.getColumnType(ColumnMetadata(name: 'date_col', property: 'dateCol', fieldType: DateTime)),
+      'TEXT',
+      'date/time type',
+    );
+    _report.expectEqual(
+      sql.buildColumnType(
+        _metadata.get<AppUser>(),
+        ColumnMetadata(
+          name: 'id',
+          property: 'id',
+          fieldType: int,
+          isId: true,
+          isGenerated: true,
+          generationStrategy: GenerationStrategy.autoIncrement,
+        ),
+      ),
+      'INTEGER PRIMARY KEY AUTOINCREMENT',
+      'auto-increment type',
+    );
   }
 
   Future<void> _registryAndConverters() async {

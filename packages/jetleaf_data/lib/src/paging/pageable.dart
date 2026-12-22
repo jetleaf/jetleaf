@@ -39,7 +39,7 @@ import './unpaged.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final pageable = PageRequest.of(0, 20, SortDirection.asc, ['username']);
+/// final pageable = PageRequest.of(0, 20, SortDirection.ASC, ['username']);
 ///
 /// print(pageable.getPageNumber()); // 0
 /// print(pageable.getPageSize());   // 20
@@ -68,7 +68,8 @@ import './unpaged.dart';
 /// - Unpaged instances represent unlimited queries (converted via [toLimit]).
 /// - Navigation methods return new instances; unpaged instances return
 ///   themselves.
-/// - `scrollPosition` conversion uses exclusive semantics (offset - 1).  
+/// - `toScrollPosition` maps the page offset directly; page 0 yields the
+///   initial position.
 ///
 /// ### Example Behaviors
 /// | Condition            | Value               |
@@ -340,15 +341,16 @@ abstract class Pageable with EqualsAndHashCode {
   /// Converts this pagination request into an [OffsetScrollPosition].
   ///
   /// - Unpaged throws [UnsupportedOperationException].
-  /// - Paged produces an exclusive offset: `offset - 1` when the offset is
+  /// - Paged produces a position at the page's [getOffset] when it is
   ///   positive, otherwise the initial position.
   ///
-  /// The offset is exclusive because a scroll position identifies the last
-  /// element already seen, while a page offset identifies the first element
-  /// to return.
+  /// The page offset is used directly: an offset position addresses the first
+  /// element to return, which is the element the page offset points at. Page
+  /// `0` has offset `0`, so it maps to the initial position (the `-1`
+  /// sentinel) rather than a concrete zero.
   ///
   /// ### Returns
-  /// The exclusive scroll position for this page.
+  /// The scroll position for this page, or the initial position for page `0`.
   ///
   /// ### Throws
   /// [UnsupportedOperationException] when the request is unpaged.

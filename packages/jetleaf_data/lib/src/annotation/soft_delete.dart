@@ -25,7 +25,7 @@ import 'package:meta/meta_meta.dart';
 ///
 /// [column] may be either the Dart property name (`deleted`) or the physical
 /// column name (`is_deleted`) of a mapped field; the builder resolves it to the
-/// matching [ColumnMetadata].
+/// matching `ColumnMetadata`.
 ///
 /// ### Usage Example
 /// ```dart
@@ -53,16 +53,36 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType, TargetKind.field})
 final class SoftDelete extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_SoftDelete_class}
   /// Reflective [Class] handle for [SoftDelete].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<SoftDelete> CLASS = Class<SoftDelete>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_soft_delete_column}
   /// The property or column name holding the deletion flag.
+  ///
+  /// It may be the Dart property name (`deleted`) or the physical column name
+  /// (`is_deleted`); the builder resolves it to the matching column metadata.
+  /// {@endtemplate}
   final String column;
 
+  /// {@template jetleaf_soft_delete_active_value}
   /// The value that means "not deleted"; `false` by default.
+  ///
+  /// Reads keep only rows whose flag equals it, and restoring a row writes it
+  /// back. Set it for timestamp or enum based flags.
+  /// {@endtemplate}
   final Object? activeValue;
 
+  /// {@template jetleaf_soft_delete_deleted_value}
   /// The value written on deletion; `true` by default.
+  ///
+  /// A delete updates the flag column to it instead of removing the row. Set
+  /// it for timestamp or enum based flags.
+  /// {@endtemplate}
   final Object? deletedValue;
 
   /// {@macro jetleaf_soft_delete_annotation}

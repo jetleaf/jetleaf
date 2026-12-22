@@ -19,17 +19,30 @@ import 'package:jetleaf_core/lang.dart';
 import '../../exception/migration_exception.dart';
 import './migration_resource_loader.dart';
 
-/// {@template jetleaf_asset_migration_resource_loader}
+/// {@template jetleaf_data_migration_resource_asset_migration_resource_loader}
 /// Read-only [MigrationResourceLoader] that reads migrations through Jetleaf's
 /// asset model.
 ///
-/// Resolution mirrors `DefaultAssetBuilder`:
+/// Locations are plain package-relative paths (for example
+/// `resources/db/migration`). Resolution mirrors `DefaultAssetBuilder`:
 /// 1. runtime assets registered in `Runtime.getAllAssets()` via
 ///    `AssetPathResource(path)`;
-/// 2. filesystem or bundled assets via `AssetPathResource.file(path, loader)`.
+/// 2. filesystem or bundled assets via `AssetPathResource.file(path, loader)`,
+///    using the optional [AssetLoaderInterface].
 ///
-/// Locations are plain package-relative paths (for example
-/// `resources/db/migration`).
+/// ### Behavior
+/// - [supports] rejects absolute paths, `file:` URIs and Windows drive paths,
+///   which belong to a filesystem loader.
+/// - [exists] checks the resolved resource, then the registered asset paths,
+///   then the package-root directory reported by the asset loader.
+/// - [list] merges registered assets under the location with files found under
+///   the package root, and returns the names relative to the location, sorted
+///   and using `/` separators.
+/// - [read] and [readBytes] throw a [MigrationException] when the asset is
+///   missing.
+/// - [write] always throws: asset bundles are read-only.
+/// - Without an [AssetLoaderInterface] only assets already registered in
+///   `Runtime.getAllAssets()` are visible.
 ///
 /// ### Usage Example
 /// ```dart
@@ -40,9 +53,13 @@ import './migration_resource_loader.dart';
 ///   namingStrategy: const DefaultMigrationNamingStrategy(),
 /// );
 /// ```
+///
+/// ### See Also
+/// - [MigrationResourceLoader] for the contract.
+/// - [MigrationException] for missing-asset and read-only errors.
 /// {@endtemplate}
 final class AssetMigrationResourceLoader implements MigrationResourceLoader {
-  /// {@template jetleaf_asset_migration_resource_loader_class}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_class}
   /// Reflective [Class] handle for [AssetMigrationResourceLoader].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -56,7 +73,7 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
   static final Class<AssetMigrationResourceLoader> CLASS =
       Class<AssetMigrationResourceLoader>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_asset_migration_resource_loader_asset_loader}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_asset_loader}
   /// Optional loader used to locate package assets on disk.
   ///
   /// It is supplied to the constructor and never replaced. When it is `null`,
@@ -67,15 +84,15 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
   /// {@endtemplate}
   final AssetLoaderInterface? _assetLoader;
 
-  /// {@macro jetleaf_asset_migration_resource_loader}
+  /// {@macro jetleaf_data_migration_resource_asset_migration_resource_loader}
   const AssetMigrationResourceLoader([this._assetLoader]);
 
-  /// {@template jetleaf_asset_migration_resource_loader_is_absolute}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_is_absolute}
   /// Reports whether [location] names an absolute filesystem path.
   ///
   /// A leading `/` or `\`, a `file:` URI or a Windows drive prefix such as
   /// `C:\` or `C:/` counts as absolute. Such locations belong to
-  /// [FileSystemMigrationResourceLoader], so [supports] rejects them here.
+  /// `FileSystemMigrationResourceLoader`, so [supports] rejects them here.
   ///
   /// ### Parameters
   /// - [location]: the resource location to test.
@@ -92,7 +109,7 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
   @override
   bool supports(String location) => !_isAbsolute(location);
 
-  /// {@template jetleaf_asset_migration_resource_loader_normalize}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_normalize}
   /// Normalizes [path] so asset paths from different sources compare equal.
   ///
   /// It trims surrounding whitespace, strips a `file://` prefix, converts
@@ -118,7 +135,7 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
     return normalized;
   }
 
-  /// {@template jetleaf_asset_migration_resource_loader_resource}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_resource}
   /// Resolves [path] to an asset resource, preferring the runtime registry.
   ///
   /// It first tries `AssetPathResource(path)`, which covers assets registered
@@ -141,7 +158,7 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
     return AssetPathResource.file(path, _assetLoader);
   }
 
-  /// {@template jetleaf_asset_migration_resource_loader_asset}
+  /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_asset}
   /// Resolves the asset at `[location]/[name]`, failing with a
   /// [MigrationException] when it is missing.
   ///

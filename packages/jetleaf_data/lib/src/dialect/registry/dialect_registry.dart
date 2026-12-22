@@ -16,6 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/database_dialect.dart';
 import './default_dialect_registry.dart';
+import './dialect_contributor.dart';
 
 /// {@template jetleaf_dialect_registry}
 /// Registry contract for resolving [DatabaseDialect] instances by engine name
@@ -30,7 +31,8 @@ import './default_dialect_registry.dart';
 ///
 /// Two factories create the standard implementation:
 /// - [DialectRegistry] builds an empty registry.
-/// - [DialectRegistry.defaults] pre-registers the built-in engines.
+/// - [DialectRegistry.defaults] applies the supplied [DialectContributor]s
+///   (none by default).
 ///
 /// ### Contract and invariants
 /// - [supports] and [getNames] describe the same registration set: a name is
@@ -70,8 +72,8 @@ abstract interface class DialectRegistry {
   /// Shared process-wide [DefaultDialectRegistry] instance.
   ///
   /// Delegates to [DefaultDialectRegistry.instance], which is created by
-  /// [DefaultDialectRegistry.defaults] on first access and therefore already
-  /// contains the built-in dialects. Because it is a lazily initialized
+  /// [DefaultDialectRegistry.defaults] on first access. Because it is a lazily
+  /// initialized
   /// `static final`, the underlying registry is constructed once per isolate.
   ///
   /// Use it when you need the framework defaults without an application
@@ -109,8 +111,8 @@ abstract interface class DialectRegistry {
   /// no default. Register what you need through the
   /// [ConfigurableDialectRegistry] methods before resolving anything.
   ///
-  /// Use [DialectRegistry.defaults] instead when you want the built-in
-  /// engines available immediately.
+  /// Use [DialectRegistry.defaults] instead when you want a registry built
+  /// from a set of engine contributors.
   ///
   /// ### Example
   /// ```dart
@@ -125,18 +127,18 @@ abstract interface class DialectRegistry {
   factory DialectRegistry() = DefaultDialectRegistry;
 
   /// {@template dialect_registry_defaults_factory}
-  /// Creates a [DefaultDialectRegistry] pre-populated with built-in dialects.
+  /// Creates a [DefaultDialectRegistry] populated by [DialectContributor]s.
   ///
-  /// This is a redirecting factory to [DefaultDialectRegistry.defaults]. The
-  /// returned registry registers `postgresql`/`postgres`, `mysql`/`mariadb`,
-  /// `sqlite` and `mongodb`/`mongo`, each backed by its dialect's default
-  /// constructor. It has no default dialect set and no URL patterns.
+  /// This is a redirecting factory to [DefaultDialectRegistry.defaults]. Core
+  /// is engine-free, so the default contributor list is empty; engine packages
+  /// such as `jetleaf_data_sql` and `jetleaf_data_mongo` supply their own
+  /// contributors. It has no default dialect set.
   ///
   /// Each call returns an independent registry, so registering a custom
   /// dialect on one does not affect another.
   ///
   /// ### Returns
-  /// A new mutable registry containing the built-in dialect factories.
+  /// A new mutable registry containing the contributed dialect factories.
   ///
   /// ### Example
   /// ```dart
@@ -233,9 +235,10 @@ abstract interface class DialectRegistry {
   ///
   /// This is how a repository or data configuration turns a driver URL into a
   /// dialect without being told the engine. Implementations inspect the URL
-  /// text; [DefaultDialectRegistry] first consults registered URL patterns and
-  /// then falls back to built-in substrings (`postgres`, `mysql`/`mariadb`,
-  /// `sqlite`/`:memory:`/`file:`, `mongo`).
+  /// text; [DefaultDialectRegistry] consults the URL patterns registered by
+  /// [DialectContributor]s (or directly through
+  /// [ConfigurableDialectRegistry.registerUrlPattern]) in registration order.
+  /// A plain registry without patterns cannot infer a dialect.
   ///
   /// ### Parameters
   /// - [url]: the connection string, such as
@@ -245,8 +248,8 @@ abstract interface class DialectRegistry {
   /// The dialect resolved from the matched registration.
   ///
   /// ### Throws
-  /// [IllegalArgumentException] when no pattern or built-in rule matches, or
-  /// when the matched name is no longer registered.
+  /// [IllegalArgumentException] when no pattern matches, or when the matched
+  /// name is no longer registered.
   ///
   /// ### See Also
   /// - [forUrl]
@@ -332,6 +335,29 @@ abstract interface class ConfigurableDialectRegistry implements DialectRegistry 
   /// {@endtemplate}
   static final Class<ConfigurableDialectRegistry> CLASS = Class<ConfigurableDialectRegistry>(null, PackageNames.DATA);
 
+  /// {@template configurable_dialect_registry_register_contributor}
+  /// Applies [contributor] to this registry.
+  ///
+  /// This is the self-registration entry point of the dialect SPI: the
+  /// contributor registers its dialect factories, aliases and URL patterns by
+  /// calling [register], [registerDialect] and [registerUrlPattern] on this
+  /// registry. Engine packages call it from their configuration code so the
+  /// core registry does not need to know about them.
+  ///
+  /// ### Parameters
+  /// - [contributor]: the contributor to apply. Its [DialectContributor.getName]
+  ///   is an identifier; the actual registrations are made by
+  ///   [DialectContributor.contribute].
+  ///
+  /// ### Behavior
+  /// Applying the same contributor twice is allowed: names are replaced and
+  /// URL patterns are appended a second time.
+  ///
+  /// ### See Also
+  /// - [DialectContributor]
+  /// {@endtemplate}
+  void registerContributor(DialectContributor contributor);
+
   /// {@template configurable_dialect_registry_register}
   /// Registers [factory] under [name].
   ///
@@ -372,8 +398,8 @@ abstract interface class ConfigurableDialectRegistry implements DialectRegistry 
   /// {@template configurable_dialect_registry_register_url_pattern}
   /// Registers [pattern] so matching URLs resolve to [dialectName].
   ///
-  /// When [getDialectForUrl] runs, patterns are consulted before any built-in
-  /// substring rules, and the first registered match wins. [dialectName] is
+  /// When [getDialectForUrl] runs, patterns are consulted in registration
+  /// order, and the first registered match wins. [dialectName] is
   /// normalized to lower case but must already be registered when a URL
   /// matches, otherwise resolution fails.
   ///

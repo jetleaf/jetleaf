@@ -18,7 +18,7 @@ import 'package:meta/meta_meta.dart';
 /// {@template jetleaf_named_query_annotation}
 /// Declares a **reusable named query** on an entity.
 ///
-/// The query text is stored on [EntityMetadata] and can be retrieved with
+/// The query text is stored on `EntityMetadata` and can be retrieved with
 /// `EntityMetadata.getNamedQuery(name)`. Named queries keep query text next to
 /// the entity it describes and let repositories reference it by [name] instead
 /// of repeating the statement.
@@ -40,13 +40,29 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class NamedQuery extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_NamedQuery_class}
   /// Reflective [Class] handle for [NamedQuery].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<NamedQuery> CLASS = Class<NamedQuery>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_named_query_name}
   /// The unique query name, conventionally `Entity.methodName`.
+  ///
+  /// It is the key repositories use to look the query up through
+  /// `EntityMetadata.getNamedQuery(name)`, so it must be distinct within an
+  /// entity.
+  /// {@endtemplate}
   final String name;
 
+  /// {@template jetleaf_named_query_query}
   /// The query text.
+  ///
+  /// It is stored verbatim on the metadata; the repository decides how to
+  /// interpret it (JQL or native SQL) when the named query is resolved.
+  /// {@endtemplate}
   final String query;
 
   /// {@macro jetleaf_named_query_annotation}
@@ -82,10 +98,20 @@ final class NamedQuery extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class NamedQueries extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_NamedQueries_class}
   /// Reflective [Class] handle for [NamedQueries].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<NamedQueries> CLASS = Class<NamedQueries>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_named_queries_queries}
   /// The grouped named queries.
+  ///
+  /// Each entry keeps its own [NamedQuery.name], so the list is a convenient
+  /// way to declare several queries on one entity.
+  /// {@endtemplate}
   final List<NamedQuery> queries;
 
   /// {@macro jetleaf_named_queries_annotation}

@@ -12,15 +12,19 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_repository_library}
 /// 🗄 **JetLeaf Repository Contracts & Runtime Library**
 ///
-/// Provides the repository hierarchy, dynamic proxy/executor runtime, and
-/// default repository implementation:
-/// - [Repository], [CrudRepository], [ListCrudRepository],
-///   [PagingAndSortRepository], [ListPagingAndSortRepository], [JetleafRepository]
-/// - [RepositoryExecutor], [DefaultRepositoryExecutor],
-///   [RepositoryFactorySupport]
-/// - [SimpleJetleafRepository] & [ProxyableRepository]
+/// The repository hierarchy, dynamic proxy/executor runtime and default
+/// repository implementation:
+/// - **Contracts**: [Repository], [CrudRepository], [ListCrudRepository],
+///   [PagingAndSortRepository], [ListPagingAndSortRepository] and
+///   [JetleafRepository].
+/// - **Runtime**: [RepositoryExecutor], [DefaultRepositoryExecutor] and
+///   [RepositoryFactorySupport] dispatch intercepted method calls.
+/// - **Implementations**: [SimpleJetleafRepository] and [ProxyableRepository].
+/// - **Markers and helpers**: [Persistable], [Streamable], [Window],
+///   [RepositoryQueryLookupStrategy] and [GeneratedRepositoryDescriptor].
 ///
 /// ### Usage Example
 /// ```dart
@@ -32,6 +36,7 @@
 ///   Future<User?> findByEmail(String email);
 /// }
 /// ```
+/// {@endtemplate}
 library;
 
 import 'package:jetleaf_core/lang.dart';
@@ -52,7 +57,7 @@ export './src/repository/query_lookup_strategy.dart';
 export './src/repository/jetleaf_repository.dart';
 export './src/repository/paging_and_sort_repository.dart';
 export './src/repository/executor/repository_executor.dart';
-export './src/repository/factory_support/repository_factory_support.dart';
+export './src/repository/factory_support/repository_factory_support.dart' hide PoolLeasingDatabaseClient;
 export './src/repository/proxyable/proxyable_repository.dart';
 export './src/repository/core/simple_jetleaf_repository.dart';
 

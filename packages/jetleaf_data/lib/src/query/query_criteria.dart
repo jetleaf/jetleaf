@@ -211,6 +211,7 @@ final class QueryCriteria with EqualsAndHashCode {
   /// - [namedValues]: named bindings for declared queries.
   /// - [fetchPaths]: relationship paths to fetch with the result; defaults to
   ///   an empty list.
+  /// - [lockMode]: the row lock to request for a select, or `null` for none.
   ///
   /// ### Notes
   /// [values], [namedValues] and [fetchPaths] are copied into unmodifiable

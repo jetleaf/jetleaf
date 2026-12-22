@@ -12,16 +12,20 @@
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+/// {@template jetleaf_data_persistence_library}
 /// 💾 **JetLeaf Persistence Context Library**
 ///
-/// Exposes the first-level cache and unit-of-work contracts used to track
-/// entities across repository calls:
-/// - [PersistenceContext] & [ConfigurablePersistenceContext] — read and
+/// The first-level cache and unit-of-work contracts used to track entities
+/// across repository calls:
+/// - [PersistenceContext] and [ConfigurablePersistenceContext] - read and
 ///   mutate the identity map, entity states and pending work.
-/// - [AbstractPersistenceContext] & [DefaultPersistenceContext] — the shared
+/// - [AbstractPersistenceContext] and [DefaultPersistenceContext] - the shared
 ///   algorithm and its default implementation.
-/// - [EntityState] & [EntitySnapshot] — lifecycle states and dirty checking.
-/// - [PersistenceContextHolder] & [UnitOfWork] — zone binding and
+/// - [EntityState] and [EntitySnapshot] - lifecycle states and dirty checking.
+/// - [CollectionChange] - a recorded change to an entity collection.
+/// - [LazyLoader], [LazyReference] and their defaults - deferred relationship
+///   loading.
+/// - [PersistenceContextHolder] and [UnitOfWork] - zone binding and
 ///   transaction-aware execution.
 ///
 /// ### Usage Example
@@ -34,14 +38,16 @@
 ///   user?.name = 'Ada';
 /// }, userRepository.flush);
 /// ```
+/// {@endtemplate}
 library;
 
-export './src/persistence/context/abstract_persistence_context.dart';
+export './src/persistence/context/abstract_persistence_context.dart' hide EntityEntry, PendingLink;
 export './src/persistence/context/default_persistence_context.dart';
 export './src/persistence/context/persistence_context.dart';
 export './src/persistence/collection_change.dart';
 export './src/persistence/entity_state.dart';
-export './src/persistence/lazy/lazy.dart';
+export './src/persistence/lazy/lazy_loader.dart' hide DefaultLazyLoader;
+export './src/persistence/lazy/lazy_reference.dart' hide DefaultLazyReference;
 export './src/persistence/persistence_context_holder.dart';
 export './src/persistence/snapshot/entity_snapshot.dart';
 export './src/persistence/unit_of_work.dart';

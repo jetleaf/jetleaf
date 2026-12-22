@@ -15,15 +15,15 @@
 import '../core/migration_models.dart';
 import './migration_engine.dart';
 
-/// {@template jetleaf_migration_generation_engine}
+/// {@template jetleaf_data_migration_engine_migration_generation_engine_type}
 /// Engine capability that generates migrations from entity changes.
 ///
 /// Generation closes the loop between your entity definitions and the schema
-/// history: it compares [entityTypes] with the last recorded schema snapshot,
+/// history: it compares `entityTypes` with the last recorded schema snapshot,
 /// turns the difference into a migration script, applies it, and records the
 /// new snapshot. It backs the `generate` mode of the migration subsystem and
 /// is one of the three capability contracts that make up
-/// [ConfigurableMigrationEngine], beside `MigrationExecutorEngine` and
+/// `ConfigurableMigrationEngine`, beside `MigrationExecutorEngine` and
 /// `MigrationMaintenanceEngine`.
 ///
 /// The engine only generates when an entity migration generator is
@@ -45,6 +45,7 @@ import './migration_engine.dart';
 /// - [MigrationMode.generate] for the mode that dispatches to [generate].
 /// {@endtemplate}
 abstract interface class MigrationGenerationEngine implements MigrationEngine {
+  /// {@template jetleaf_data_migration_engine_migration_generation_engine_generate}
   /// Generates a migration from entity changes and applies it.
   ///
   /// The implementation resolves the current history, allocates the next
@@ -73,5 +74,10 @@ abstract interface class MigrationGenerationEngine implements MigrationEngine {
   /// The history store is initialized before generation, and the generated
   /// script is persisted only after it has been applied. In dry-run mode the
   /// statements are logged instead of executed and nothing is persisted.
+  ///
+  /// ### See Also
+  /// - [MigrationMode.generate] for the mode that dispatches to it.
+  /// - [MigrationResult.getApplied] for the row of the generated script.
+  /// {@endtemplate}
   Future<MigrationResult> generate(Iterable<Type> entityTypes);
 }

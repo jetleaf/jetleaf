@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../core/migration_models.dart';
 import '../core/migration_version.dart';
 
-/// {@template jetleaf_migration_naming_strategy}
+/// {@template jetleaf_data_migration_naming_migration_naming_strategy}
 /// Parses migration file names into versions, types, and descriptions.
 ///
 /// A migration source hands this strategy a file name; the strategy decides
@@ -46,7 +46,7 @@ import '../core/migration_version.dart';
 /// - [MigrationType]
 /// {@endtemplate}
 abstract interface class MigrationNamingStrategy {
-  /// {@template jetleaf_migration_naming_strategy_class}
+  /// {@template jetleaf_data_migration_naming_migration_naming_strategy_class}
   /// Reflective [Class] handle for [MigrationNamingStrategy].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it pairs the runtime
@@ -56,7 +56,7 @@ abstract interface class MigrationNamingStrategy {
   /// {@endtemplate}
   static final Class<MigrationNamingStrategy> CLASS = Class<MigrationNamingStrategy>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_naming_strategy_is_migration}
+  /// {@template jetleaf_data_migration_naming_migration_naming_strategy_is_migration}
   /// Returns `true` if [fileName] looks like a migration.
   ///
   /// It is the gate the migration source checks before calling the other
@@ -72,7 +72,7 @@ abstract interface class MigrationNamingStrategy {
   /// {@endtemplate}
   bool isMigration(String fileName);
 
-  /// {@template jetleaf_migration_naming_strategy_parse_type}
+  /// {@template jetleaf_data_migration_naming_migration_naming_strategy_parse_type}
   /// Parses the [MigrationType] encoded in [fileName].
   ///
   /// ### Parameters
@@ -85,7 +85,7 @@ abstract interface class MigrationNamingStrategy {
   /// {@endtemplate}
   MigrationType parseType(String fileName);
 
-  /// {@template jetleaf_migration_naming_strategy_parse_version}
+  /// {@template jetleaf_data_migration_naming_migration_naming_strategy_parse_version}
   /// Parses the [MigrationVersion] encoded in [fileName], or `null` for
   /// repeatable migrations.
   ///
@@ -101,7 +101,7 @@ abstract interface class MigrationNamingStrategy {
   /// {@endtemplate}
   MigrationVersion? parseVersion(String fileName);
 
-  /// {@template jetleaf_migration_naming_strategy_parse_description}
+  /// {@template jetleaf_data_migration_naming_migration_naming_strategy_parse_description}
   /// Parses the human-readable description encoded in [fileName].
   ///
   /// The description is stored on the history row and, for repeatable

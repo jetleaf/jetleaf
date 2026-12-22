@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
 
-/// {@template jetleaf_placeholder_replacer}
+/// {@template jetleaf_data_migration_helpers_placeholder_replacer}
 /// Substitutes `${...}` placeholders in migration scripts before they run.
 ///
 /// A migration script may refer to configuration values such as
@@ -25,7 +25,7 @@ import '../../exception/migration_exception.dart';
 /// configured prefix and suffix, resolves each key against the explicit
 /// placeholders map first, then the supplied [Environment], and finally the
 /// inline `${key:default}` fallback. The first source that yields a value wins;
-/// when none does, the script is rejected.
+/// when none does, the script is rejected with [MigrationException].
 ///
 /// Replacement can be switched off entirely, in which case [replace] returns
 /// the input unchanged. An engine builds one replacer per run from
@@ -55,41 +55,60 @@ import '../../exception/migration_exception.dart';
 ///   the `jetleaf.data.migration.placeholder-*` keys that configure this
 ///   replacer.
 /// - [Environment] for the property lookup used when a key is not explicit.
+/// - [replace]
 /// {@endtemplate}
 final class PlaceholderReplacer {
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_class}
   /// Reflective [Class] handle for [PlaceholderReplacer].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()` comparisons
   /// and lookups work without mirrors.
+  ///
+  /// It is registered under [PackageNames.DATA].
+  /// {@endtemplate}
   static final Class<PlaceholderReplacer> CLASS = Class<PlaceholderReplacer>(null, PackageNames.DATA);
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_placeholders}
   /// Explicit placeholder values, keyed by the name between the prefix and the
   /// suffix (or before the `:` of an inline default).
   ///
   /// Consulted before the environment. Empty by default and never null; the
   /// map is kept by reference, so later mutations are visible to [replace].
+  /// {@endtemplate}
   final Map<String, String> _placeholders;
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_environment}
   /// Environment consulted when a key is not in [_placeholders].
   ///
   /// Null when no environment was supplied, in which case only explicit values
   /// and inline defaults resolve. Values are read with `getProperty`.
+  /// {@endtemplate}
   final Environment? _environment;
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_replacement}
   /// Whether [replace] performs substitution at all.
   ///
   /// When false the input is returned unchanged even if it contains the
   /// prefix. Defaults to true.
+  /// {@endtemplate}
   final bool _replacement;
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_prefix}
   /// Text that opens a placeholder, `'${'` by default.
   ///
   /// Paired with [_suffix]. Both are escaped before the matching pattern is
   /// built, so they may contain regular-expression metacharacters.
+  /// {@endtemplate}
   final String _prefix;
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_suffix}
   /// Text that closes a placeholder, `'}'` by default.
   ///
   /// Paired with [_prefix].
+  /// {@endtemplate}
   final String _suffix;
 
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_constructor}
   /// Creates a replacer.
+  ///
+  /// Every argument is optional, so `const PlaceholderReplacer()` performs
+  /// substitution with the `${...}` delimiters and no values.
   ///
   /// ### Parameters
   /// - [placeholders]: explicit values, checked first. Defaults to empty.
@@ -105,7 +124,9 @@ final class PlaceholderReplacer {
   /// );
   /// ```
   ///
-  /// {@macro jetleaf_placeholder_replacer}
+  /// ### See Also
+  /// - [replace]
+  /// {@endtemplate}
   const PlaceholderReplacer({
     Map<String, String> placeholders = const {},
     Environment? environment,
@@ -118,6 +139,7 @@ final class PlaceholderReplacer {
         _prefix = prefix,
         _suffix = suffix;
 
+  /// {@template jetleaf_data_migration_helpers_placeholder_replacer_replace}
   /// Replaces every placeholder in [text].
   ///
   /// A placeholder is `prefix + key + suffix`, where `key` contains no `:` or
@@ -146,6 +168,14 @@ final class PlaceholderReplacer {
   /// The key stops at the first `}` or `:`, so a suffix inside the key ends
   /// the placeholder. Defaults may contain `:` and the suffix's own text is
   /// excluded from them.
+  ///
+  /// ### Example
+  /// ```dart
+  /// const replacer = PlaceholderReplacer(placeholders: {'schema': 'public'});
+  /// print(replacer.replace(r'CREATE SCHEMA ${schema};'));
+  /// // CREATE SCHEMA public;
+  /// ```
+  /// {@endtemplate}
   String replace(String text) {
     if (!_replacement || !text.contains(_prefix)) {
       return text;

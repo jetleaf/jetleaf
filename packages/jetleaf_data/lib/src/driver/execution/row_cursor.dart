@@ -17,6 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../client/query_result.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_row_cursor}
 /// Pull-based cursor over the rows of a database result.
@@ -133,6 +134,28 @@ abstract interface class QueryCursor implements RowCursor {
   /// - [QueryCursor]
   /// {@endtemplate}
   static final Class<QueryCursor> CLASS = Class<QueryCursor>(null, PackageNames.DATA);
+
+  /// {@template jetleaf_query_cursor_from_rows}
+  /// Creates a cursor over already-materialized [rows].
+  ///
+  /// This is the public entry point for drivers that have buffered their
+  /// result set and want to expose it through the cursor contract without
+  /// depending on the internal materialized implementation. It returns a
+  /// [MaterializedRowCursor.fromRows], so the list is wrapped in an
+  /// unmodifiable view and the cursor stops yielding once exhausted.
+  ///
+  /// ### Parameters
+  /// - [rows]: the buffered result rows.
+  ///
+  /// ### Returns
+  /// A closed-on-exhaustion cursor over [rows].
+  ///
+  /// ### See Also
+  /// - [RowCursor.nextRow]
+  /// - [MaterializedRowCursor]
+  /// {@endtemplate}
+  static QueryCursor fromRows(List<Map<String, Object?>> rows) =>
+      MaterializedRowCursor.fromRows(rows);
 }
 
 /// {@template jetleaf_abstract_row_cursor}
@@ -224,6 +247,7 @@ abstract class AbstractRowCursor implements QueryCursor {
 /// - [QueryCursor]
 /// - [QueryResult]
 /// {@endtemplate}
+@internal
 final class MaterializedRowCursor extends AbstractRowCursor {
   /// {@template jetleaf_materialized_row_cursor_class}
   /// Reflective [Class] handle for [MaterializedRowCursor].

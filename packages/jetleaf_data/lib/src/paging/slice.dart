@@ -45,12 +45,12 @@ import './sort.dart';
 /// final nextPageable = slice.nextPageable();
 /// final previousPageable = slice.previousOrFirstPageable();
 ///
-/// final ids = slice.slice((user) => user.id).getContent(); // mapping elements
+/// final ids = slice.map((user) => user.id).getContent(); // mapping elements
 /// ```
 ///
 /// ### Design Notes
 /// - [Slice] is intended for service or repository layers returning paginated results.
-/// - Supports **element transformation** via [slice].  
+/// - Supports **element transformation** via [map].
 /// - Navigation methods return new [Pageable] instances pointing to appropriate slices.
 /// - Equality and hash code are typically implemented in concrete subclasses.
 /// {@endtemplate}

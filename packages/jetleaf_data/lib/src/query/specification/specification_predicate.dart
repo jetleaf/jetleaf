@@ -31,9 +31,10 @@ import '../query_criteria.dart';
 ///
 /// It also models the two logical extremes:
 /// - **match all** - no criterion and no values; every row matches.
-/// - **match none** - a predicate that rejects every row. The criterion model
-///   has no dialect-independent always-false leaf, so this state is carried as
-///   a flag and [toQueryCriteria] refuses to render it.
+/// - **match none** - a predicate that rejects every row. It is carried as a
+///   flag because the criterion model has no always-false leaf;
+///   [toQueryCriteria] renders it as an `IS NULL AND IS NOT NULL` predicate on
+///   a mapped column, and refuses only when the entity maps no column.
 ///
 /// Instances are immutable: the value list is copied into an unmodifiable
 /// collection at construction.
@@ -125,9 +126,10 @@ final class SpecificationPredicate with EqualsAndHashCode {
   /// {@template jetleaf_query_specification_predicate_match_none}
   /// Creates a predicate that matches no row.
   ///
-  /// The state is carried as a flag because no portable always-false leaf
-  /// exists in the criterion model. [toQueryCriteria] rejects it rather than
-  /// emitting a dialect-specific contradiction.
+  /// The state is carried as a flag because no always-false leaf exists in the
+  /// criterion model. [toQueryCriteria] renders it as an
+  /// `IS NULL AND IS NOT NULL` predicate on a mapped column, and refuses only
+  /// when the entity maps no column.
   ///
   /// ### Returns
   /// The empty predicate.
@@ -240,8 +242,10 @@ final class SpecificationPredicate with EqualsAndHashCode {
   /// A new predicate.
   ///
   /// ### Throws
-  /// [StateError] when the values do not line up with the criterion's parts,
-  /// which means the predicate was built by hand with inconsistent inputs.
+  /// [IllegalStateException] when the values do not line up with the
+  /// criterion's parts, which means the predicate was built by hand with
+  /// inconsistent inputs; [UnsupportedOperationException] when a leaf operator
+  /// has no logical complement in the criterion model.
   /// {@endtemplate}
   SpecificationPredicate negate() {
     if (isMatchAll()) return SpecificationPredicate.matchNone();
@@ -285,7 +289,8 @@ final class SpecificationPredicate with EqualsAndHashCode {
   /// which every dialect renders as false.
   ///
   /// ### Throws
-  /// [StateError] when [isMatchNone] is true and the entity maps no column.
+  /// [IllegalStateException] when [isMatchNone] is true and the entity maps no
+  /// column.
   /// {@endtemplate}
   QueryCriteria toQueryCriteria(
     EntityMetadata<dynamic> metadata, {
@@ -548,8 +553,8 @@ final class _ValueCursor {
   /// The next value.
   ///
   /// ### Throws
-  /// [StateError] when the source is exhausted, which means the criterion
-  /// expects more values than were supplied.
+  /// [IllegalStateException] when the source is exhausted, which means the
+  /// criterion expects more values than were supplied.
   /// {@endtemplate}
   Object? take() {
     if (_index >= _source.length) {

@@ -1,6 +1,6 @@
 // sample_projects/data_app_mysql/lib/parity/configuration_checks.dart
 
-import 'package:jetleaf_data/mysql.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
 
 import '../data_config.dart';
 import '../domain/entities.dart';

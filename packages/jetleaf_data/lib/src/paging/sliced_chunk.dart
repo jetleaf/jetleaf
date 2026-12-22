@@ -32,7 +32,7 @@ import './sort.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final pageRequest = PageRequest.of(0, 10, SortDirection.asc, ['name']);
+/// final pageRequest = PageRequest.of(0, 10, SortDirection.ASC, ['name']);
 /// final chunk = SlicedChunk(usersStream, pageRequest);
 ///
 /// print(chunk.getNumber());           // 0
@@ -169,14 +169,14 @@ abstract class SlicedChunk<T> extends Slice<T> {
 /// Minimal [SlicedChunk] for callers that know their content and whether more
 /// data exists, without a dataset-wide count.
 ///
-/// A [Page] needs a total element count to answer [Page.getTotalPages] and
-/// [SlicedChunk.hasNext]; a slice only needs to know whether the next page
-/// exists. Repository query methods returning a slice use this when they fetch
+/// A full page needs a dataset-wide total to compute its total page count; a
+/// slice only needs to know whether another page exists, which [Slice.hasNext]
+/// reports. Repository query methods returning a slice use this when they fetch
 /// one extra row to detect that next page.
 ///
 /// ### See Also
 /// - [SlicedChunk]
-/// - [SimplePage]
+/// - [Slice]
 /// {@endtemplate}
 final class SimpleSlice<T> extends SlicedChunk<T> {
   /// {@template paging_simple_slice_has_next}
@@ -184,14 +184,7 @@ final class SimpleSlice<T> extends SlicedChunk<T> {
   /// {@endtemplate}
   final bool _hasNext;
 
-  /// {@template paging_simple_slice_constructor}
-  /// Creates a slice from [source] content and [pageable] metadata.
-  ///
-  /// ### Parameters
-  /// - [source]: the elements of this slice.
-  /// - [pageable]: the request that produced them.
-  /// - [hasNext]: whether a following slice exists.
-  /// {@endtemplate}
+  /// {@macro paging_simple_slice}
   SimpleSlice(super.source, super._pageable, {required bool hasNext})
       : _hasNext = hasNext;
 

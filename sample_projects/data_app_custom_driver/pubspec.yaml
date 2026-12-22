@@ -11,6 +11,7 @@ dependencies:
   jetleaf: any
   jetleaf_core: any
   jetleaf_data: any
+  jetleaf_data_sql: any
   sqlite3: ^2.4.0
 
 dev_dependencies:

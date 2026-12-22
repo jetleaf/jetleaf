@@ -2,7 +2,7 @@
 
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mysql.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
 
 import '../domain/repositories.dart';
 import '../services/user_service.dart';

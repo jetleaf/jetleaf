@@ -152,7 +152,7 @@ abstract class PagingAndSortRepository<T, ID> extends Repository<T, ID> {
 /// @Repository()
 /// abstract class UserRepository extends ListPagingAndSortRepository<User, String> {}
 ///
-/// final ordered = await userRepository.findAllSorted(Sort.asc('name')); // List<User>
+/// final ordered = await userRepository.findAllSorted(Sort.by([SortOrder.asc('name')])); // List<User>
 /// ```
 ///
 /// ### Type parameters

@@ -36,7 +36,12 @@ import 'package:meta/meta_meta.dart';
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PrePersist extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PrePersist_class}
   /// Reflective [Class] handle for [PrePersist].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PrePersist> CLASS = Class<PrePersist>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_pre_persist_annotation}
@@ -62,7 +67,12 @@ final class PrePersist extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PostPersist extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PostPersist_class}
   /// Reflective [Class] handle for [PostPersist].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PostPersist> CLASS = Class<PostPersist>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_post_persist_annotation}
@@ -88,7 +98,12 @@ final class PostPersist extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PreUpdate extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PreUpdate_class}
   /// Reflective [Class] handle for [PreUpdate].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PreUpdate> CLASS = Class<PreUpdate>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_pre_update_annotation}
@@ -110,7 +125,12 @@ final class PreUpdate extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PostUpdate extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PostUpdate_class}
   /// Reflective [Class] handle for [PostUpdate].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PostUpdate> CLASS = Class<PostUpdate>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_post_update_annotation}
@@ -132,7 +152,12 @@ final class PostUpdate extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PreRemove extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PreRemove_class}
   /// Reflective [Class] handle for [PreRemove].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PreRemove> CLASS = Class<PreRemove>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_pre_remove_annotation}
@@ -154,7 +179,12 @@ final class PreRemove extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PostRemove extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PostRemove_class}
   /// Reflective [Class] handle for [PostRemove].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PostRemove> CLASS = Class<PostRemove>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_post_remove_annotation}
@@ -179,7 +209,12 @@ final class PostRemove extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.method})
 final class PostLoad extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_PostLoad_class}
   /// Reflective [Class] handle for [PostLoad].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<PostLoad> CLASS = Class<PostLoad>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_post_load_annotation}
@@ -225,10 +260,20 @@ final class PostLoad extends ReflectableAnnotation with EqualsAndHashCode {
 /// {@endtemplate}
 @Target({TargetKind.classType})
 final class EntityListeners extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_EntityListeners_class}
   /// Reflective [Class] handle for [EntityListeners].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<EntityListeners> CLASS = Class<EntityListeners>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_entity_listeners_listeners}
   /// The listener classes, in invocation order.
+  ///
+  /// Each class is instantiated reflectively, so it needs a public no-argument
+  /// constructor, and its lifecycle methods run for the matching entity event.
+  /// {@endtemplate}
   final List<ClassType<Object>> listeners;
 
   /// {@macro jetleaf_entity_listeners_annotation}

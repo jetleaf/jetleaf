@@ -27,7 +27,7 @@ import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../helpers/migration_version_support.dart';
 
-/// {@template jetleaf_migration_engine}
+/// {@template jetleaf_data_migration_engine_migration_engine_type}
 /// Root contract of the migration engine hierarchy.
 ///
 /// It exposes the read-only collaborators a migration run needs and the two
@@ -38,25 +38,43 @@ import '../helpers/migration_version_support.dart';
 /// contract a caller needs; the initializer works with the fully capable
 /// `ConfigurableMigrationEngine`.
 ///
+/// The getters are the engine's wiring made visible: the client and dialect the
+/// statements run on, the history store and lock that serialize runs, the
+/// sources migrations come from, and the resolver, checksum, callbacks,
+/// properties, operations factory and version helper that shape a run. Services
+/// such as the strategy and the maintenance operations read them instead of
+/// holding their own copies.
+///
 /// ### Contract and invariants
 /// - The collaborators returned by the getters are the ones the engine was
 ///   built with and do not change for its lifetime.
 /// - [validate] and [info] only read: they initialize and inspect the history
 ///   but never write rows.
 /// - Every mutating operation is declared on a sub-contract, not here.
+/// - Implementations may be used by more than one service at a time, so the
+///   getters must be safe to call concurrently.
 ///
 /// ### See Also
 /// - `ConfigurableMigrationEngine` for the composed contract.
 /// - [MigrationProperties] for the configuration the getters expose.
+/// - [MigrationResult] for the value [validate] and [info] return.
 /// {@endtemplate}
 abstract interface class MigrationEngine {
+  /// {@template jetleaf_data_migration_engine_migration_engine_class}
   /// Reflective [Class] handle for [MigrationEngine].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// The value is a `static final`, created once per isolate and shared by
+  /// every implementation of the contract. Use it to register or look up the
+  /// engine type in the pod container instead of relying on runtime type
+  /// reflection.
+  /// {@endtemplate}
   static final Class<MigrationEngine> CLASS = Class<MigrationEngine>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_client}
   /// The low-level client every statement of a run executes against.
   ///
   /// It is the same [DatabaseClient] the initializer resolved from the
@@ -66,8 +84,14 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The client backing this engine.
+  ///
+  /// ### See Also
+  /// - [getOperationsFactory], which receives this client.
+  /// - [getDialect] for the component that renders the statements it executes.
+  /// {@endtemplate}
   DatabaseClient getClient();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_dialect}
   /// The dialect that renders SQL, DDL and document queries for the connected
   /// database.
   ///
@@ -77,8 +101,14 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The dialect backing this engine.
+  ///
+  /// ### See Also
+  /// - [getClient] for the connection the dialect targets.
+  /// - [getOperationsFactory] for the component that consumes it.
+  /// {@endtemplate}
   DatabaseDialect getDialect();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_history_repository}
   /// The store of schema history: one row per applied, failed or baseline
   /// migration.
   ///
@@ -88,8 +118,15 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The history repository backing this engine.
+  ///
+  /// ### See Also
+  /// - [getLockManager] for the lock that serializes access to it.
+  /// - [MigrationMode.repair] and [MigrationMode.clean] for the operations
+  ///   that modify it.
+  /// {@endtemplate}
   MigrationHistoryRepository getHistoryRepository();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_lock_manager}
   /// The lock that serializes runs across application instances.
   ///
   /// The engine acquires it before applying or maintaining anything and
@@ -99,8 +136,19 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured lock manager.
+  ///
+  /// ### Notes
+  /// A no-op lock succeeds immediately and protects nothing. Configure a
+  /// database-backed lock when several instances share one schema.
+  ///
+  /// ### See Also
+  /// - [getHistoryRepository] for the store the lock guards.
+  /// - [MigrationProperties.lockRetryCount] for how often acquisition is
+  ///   retried.
+  /// {@endtemplate}
   MigrationLockManager getLockManager();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_sources}
   /// Where the available migrations come from.
   ///
   /// Each [MigrationSource] resolves its own set (files, Dart classes,
@@ -109,8 +157,18 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The sources in resolution order, possibly empty.
+  ///
+  /// ### Notes
+  /// An empty list means nothing can be migrated, validated against or
+  /// generated from. Duplicate identities across sources are rejected when the
+  /// engine resolves them, not when this list is read.
+  ///
+  /// ### See Also
+  /// - [getResolver] for the component that filters the resolved set.
+  /// {@endtemplate}
   List<MigrationSource> getSources();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_resolver}
   /// The component that orders, filters and reconciles available migrations
   /// against the history.
   ///
@@ -120,8 +178,14 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured resolver.
+  ///
+  /// ### See Also
+  /// - [getSources] for where the available list comes from.
+  /// - [getChecksumStrategy] for the fingerprints repeatable semantics use.
+  /// {@endtemplate}
   MigrationResolver getResolver();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_checksum_strategy}
   /// The algorithm that fingerprints migrations for history integrity.
   ///
   /// The engine computes a checksum when it records a migration, and
@@ -131,8 +195,17 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured checksum strategy.
+  ///
+  /// ### Notes
+  /// Repeatable migrations are exempt from the comparison during validation:
+  /// they are expected to change and are re-applied when their checksum does.
+  ///
+  /// ### See Also
+  /// - [getResolver] for the component that consumes repeatable checksums.
+  /// {@endtemplate}
   MigrationChecksum getChecksumStrategy();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_callbacks}
   /// The lifecycle hooks fired around a run and around each migration.
   ///
   /// The engine sorts them by [MigrationCallback.getOrder] and awaits them one
@@ -141,8 +214,17 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured callbacks in their original order, possibly empty.
+  ///
+  /// ### Notes
+  /// The list is not sorted here; sorting happens per run, so callers see the
+  /// order they were configured with.
+  ///
+  /// ### See Also
+  /// - [MigrationCallback] for the hook contract.
+  /// {@endtemplate}
   List<MigrationCallback> getCallbacks();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_properties}
   /// The configuration that drives this engine.
   ///
   /// It carries the mode, target and cherry-pick filters, validation toggles,
@@ -152,8 +234,14 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The active properties object.
+  ///
+  /// ### See Also
+  /// - [getMode] for the one property that selects the operation.
+  /// - [MigrationProperties] for every setting it carries.
+  /// {@endtemplate}
   MigrationProperties getProperties();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_operations_factory}
   /// The factory that creates the operations handle migrations execute with.
   ///
   /// It is called once per run with the client and placeholder replacer, and
@@ -162,8 +250,14 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured operations factory.
+  ///
+  /// ### See Also
+  /// - [getClient] for the client it receives.
+  /// - [getProperties] for the placeholder settings used to build the handle.
+  /// {@endtemplate}
   MigrationOperationsFactory getOperationsFactory();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_version_support}
   /// The version arithmetic shared by the engine's services.
   ///
   /// It computes the baseline version, the highest applied and available
@@ -172,8 +266,13 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The version helper used by this engine.
+  ///
+  /// ### See Also
+  /// - `MigrationVersion` for the parsed version value it works with.
+  /// {@endtemplate}
   MigrationVersionSupport getVersionSupport();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_get_mode}
   /// The operation configured for the next run.
   ///
   /// It is read from [MigrationProperties.mode] and dispatched by the strategy
@@ -182,8 +281,13 @@ abstract interface class MigrationEngine {
   ///
   /// ### Returns
   /// The configured [MigrationMode].
+  ///
+  /// ### See Also
+  /// - [MigrationMode] for every operation value.
+  /// {@endtemplate}
   MigrationMode getMode();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_validate}
   /// Checks the schema history against the supplied migrations without
   /// applying anything.
   ///
@@ -199,8 +303,13 @@ abstract interface class MigrationEngine {
   ///
   /// ### Throws
   /// `MigrationException` listing every inconsistency found.
+  ///
+  /// ### See Also
+  /// - [info] for the same state view without the exception.
+  /// {@endtemplate}
   Future<MigrationResult> validate();
 
+  /// {@template jetleaf_data_migration_engine_migration_engine_info}
   /// Reports the current state of every known migration without changing
   /// anything.
   ///
@@ -213,5 +322,9 @@ abstract interface class MigrationEngine {
   /// ### Returns
   /// A [MigrationResult] with mode `info` and the state views sorted by
   /// version in [MigrationResult.getInfos].
+  ///
+  /// ### See Also
+  /// - [validate] for the same state view as an error check.
+  /// {@endtemplate}
   Future<MigrationResult> info();
 }

@@ -1,6 +1,11 @@
 // test/dialect/mongo/mongo_annotations_test.dart
+//
+// The engine-agnostic MongoDB annotations (`@Document`, `@DBField`,
+// `@Indexed`, ...) stay in jetleaf_data because the mapping layer consumes
+// them. Engine-specific markers such as `@DBRef` and `@Tailable` live in
+// jetleaf_data_mongo and are covered by that package's tests.
 
-import 'package:jetleaf_data/src/annotation/mongo.dart' as mongo;
+import 'package:jetleaf_data/annotation.dart' as mongo;
 import 'package:test/test.dart';
 
 void main() {
@@ -50,16 +55,6 @@ void main() {
     test('has value equality', () {
       expect(const mongo.DBField('a'), const mongo.DBField('a'));
       expect(const mongo.DBField('a'), isNot(const mongo.DBField('b')));
-    });
-  });
-
-  group('DBRef', () {
-    test('is a const marker with value equality', () {
-      const annotation = mongo.DBRef();
-
-      expect(annotation.annotationType, mongo.DBRef);
-      expect(mongo.DBRef.CLASS, isNotNull);
-      expect(annotation, const mongo.DBRef());
     });
   });
 
@@ -162,13 +157,4 @@ void main() {
     });
   });
 
-  group('Tailable', () {
-    test('is a const marker with value equality', () {
-      const annotation = mongo.Tailable();
-
-      expect(annotation.annotationType, mongo.Tailable);
-      expect(mongo.Tailable.CLASS, isNotNull);
-      expect(annotation, const mongo.Tailable());
-    });
-  });
 }

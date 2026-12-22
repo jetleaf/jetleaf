@@ -41,8 +41,7 @@ final class PooledConnectionTransactionResource implements TransactionResource {
   /// framework uses it when it registers or compares transaction resources,
   /// so every resource type exposes one shared instance.
   /// {@endtemplate}
-  static final Class<PooledConnectionTransactionResource> CLASS =
-      Class<PooledConnectionTransactionResource>(null, PackageNames.DATA);
+  static final Class<PooledConnectionTransactionResource> CLASS = Class<PooledConnectionTransactionResource>(null, PackageNames.DATA);
 
   /// {@template jetleaf_pooled_connection_transaction_resource_connection}
   /// The leased connection every operation is forwarded to.

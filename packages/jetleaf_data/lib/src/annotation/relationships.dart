@@ -26,13 +26,26 @@ import 'package:meta/meta_meta.dart';
 /// | [remove] | Deleting the owning entity also deletes associated child entities |
 /// {@endtemplate}
 enum CascadeType {
+  /// {@template jetleaf_cascade_type_all}
   /// Propagates all persistence operations.
+  ///
+  /// It acts as a wildcard: [RelationshipAnnotation.hasCascade] answers `true`
+  /// for any operation when it is present.
+  /// {@endtemplate}
   all,
 
+  /// {@template jetleaf_cascade_type_persist}
   /// Propagates `save`/`insert` operations.
+  ///
+  /// Persisting the owning entity also persists its associated targets.
+  /// {@endtemplate}
   persist,
 
+  /// {@template jetleaf_cascade_type_remove}
   /// Propagates `delete` operations.
+  ///
+  /// Removing the owning entity also removes its associated targets.
+  /// {@endtemplate}
   remove,
 }
 
@@ -45,10 +58,18 @@ enum CascadeType {
 /// | [eager] | Loads the association immediately alongside the owning entity |
 /// {@endtemplate}
 enum FetchType {
+  /// {@template jetleaf_fetch_type_lazy}
   /// Resolves the association lazily on demand.
+  ///
+  /// The associated data is loaded only when it is explicitly requested.
+  /// {@endtemplate}
   lazy,
 
+  /// {@template jetleaf_fetch_type_eager}
   /// Resolves the association eagerly with the owning entity.
+  ///
+  /// The associated data is loaded in the same round trip as the owner.
+  /// {@endtemplate}
   eager,
 }
 
@@ -67,21 +88,45 @@ enum FetchType {
 /// - [ManyToMany]
 /// {@endtemplate}
 abstract class RelationshipAnnotation extends ReflectableAnnotation with EqualsAndHashCode {
+  /// {@template jetleaf_relationship_target_entity}
   /// The target entity [ClassType]. When omitted, the field's declared type
   /// (or generic element type for collections) is used.
+  ///
+  /// Declaring it explicitly is useful when the field is typed loosely, such as
+  /// a base interface or a `Object?`.
+  /// {@endtemplate}
   final ClassType<dynamic>? targetEntity;
 
+  /// {@template jetleaf_relationship_mapped_by}
   /// The property name on the inverse side of the relationship that owns the
   /// foreign key mapping.
+  ///
+  /// It is set on the inverse side of a bidirectional association and left
+  /// `null` on the owning side.
+  /// {@endtemplate}
   final String? mappedBy;
 
+  /// {@template jetleaf_relationship_cascade}
   /// Cascade operations propagated to the target entity.
+  ///
+  /// Empty by default; see [CascadeType] for the available operations.
+  /// {@endtemplate}
   final List<CascadeType> cascade;
 
+  /// {@template jetleaf_relationship_fetch}
   /// Fetch strategy for loading the association.
+  ///
+  /// Subclasses pick a default: [OneToMany] and [ManyToMany] default to
+  /// [FetchType.lazy], [ManyToOne] to [FetchType.eager].
+  /// {@endtemplate}
   final FetchType fetch;
 
+  /// {@template jetleaf_relationship_join_column}
   /// Physical join column name on the owning table.
+  ///
+  /// `null` lets the mapping layer derive the column from the owning entity and
+  /// the target's identifier.
+  /// {@endtemplate}
   final String? joinColumn;
 
   /// {@macro jetleaf_relationship_annotation}
@@ -129,10 +174,19 @@ abstract class RelationshipAnnotation extends ReflectableAnnotation with EqualsA
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class OneToOne extends RelationshipAnnotation {
+  /// {@template jetleaf_OneToOne_class}
   /// Reflective [Class] handle for [OneToOne].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<OneToOne> CLASS = Class<OneToOne>(null, PackageNames.DATA);
 
-  /// Whether the association may be `null`.
+  /// {@template jetleaf_one_to_one_optional}
+  /// Whether the association may be `null`; defaults to `true`.
+  ///
+  /// Set it to `false` when the owning entity always references a target.
+  /// {@endtemplate}
   final bool optional;
 
   /// {@macro jetleaf_one_to_one_annotation}
@@ -181,14 +235,21 @@ final class OneToOne extends RelationshipAnnotation {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class OneToMany extends RelationshipAnnotation {
+  /// {@template jetleaf_OneToMany_class}
   /// Reflective [Class] handle for [OneToMany].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<OneToMany> CLASS = Class<OneToMany>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_one_to_many_orphan_removal}
   /// Whether elements removed from the collection are deleted.
   ///
   /// When `true`, an element that disappears from the owning collection is
   /// scheduled for removal instead of only having its foreign key cleared.
   /// Defaults to `false`.
+  /// {@endtemplate}
   final bool orphanRemoval;
 
   /// {@macro jetleaf_one_to_many_annotation}
@@ -237,10 +298,19 @@ final class OneToMany extends RelationshipAnnotation {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class ManyToOne extends RelationshipAnnotation {
+  /// {@template jetleaf_ManyToOne_class}
   /// Reflective [Class] handle for [ManyToOne].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<ManyToOne> CLASS = Class<ManyToOne>(null, PackageNames.DATA);
 
-  /// Whether the association may be `null`.
+  /// {@template jetleaf_many_to_one_optional}
+  /// Whether the association may be `null`; defaults to `true`.
+  ///
+  /// Set it to `false` when the child always belongs to a parent.
+  /// {@endtemplate}
   final bool optional;
 
   /// {@macro jetleaf_many_to_one_annotation}
@@ -292,20 +362,36 @@ final class ManyToOne extends RelationshipAnnotation {
 /// {@endtemplate}
 @Target({TargetKind.field})
 final class ManyToMany extends RelationshipAnnotation {
+  /// {@template jetleaf_ManyToMany_class}
   /// Reflective [Class] handle for [ManyToMany].
+  ///
+  /// It identifies the annotation in the runtime registry under
+  /// [PackageNames.DATA] for mirror-free `Class<T>()` lookups.
+  /// {@endtemplate}
   static final Class<ManyToMany> CLASS = Class<ManyToMany>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_many_to_many_join_table}
   /// Name of the intermediate join table.
+  ///
+  /// `null` lets the mapping layer derive it from the two participating
+  /// entities.
+  /// {@endtemplate}
   final String? joinTable;
 
+  /// {@template jetleaf_many_to_many_inverse_join_column}
   /// Foreign key column in the join table referencing the target entity.
+  ///
+  /// It complements [joinColumn], which references the owning entity.
+  /// {@endtemplate}
   final String? inverseJoinColumn;
 
+  /// {@template jetleaf_many_to_many_orphan_removal}
   /// Whether elements removed from the collection are deleted.
   ///
   /// When `true`, an element that disappears from the owning collection is
   /// scheduled for removal instead of only having its join row cleared.
   /// Defaults to `false`.
+  /// {@endtemplate}
   final bool orphanRemoval;
 
   /// {@macro jetleaf_many_to_many_annotation}

@@ -7,6 +7,7 @@
 import 'package:jetleaf_core/context.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data_mongo/mongo.dart';
 import 'package:meta/meta_meta.dart';
 
 // =============================================================================
@@ -440,7 +441,7 @@ class MongoSession {
 final class TicketOpenedEvent extends ApplicationEvent {
   final String subject;
 
-  TicketOpenedEvent(Object source, this.subject) : super(source);
+  TicketOpenedEvent(super.source, this.subject);
 
   @override
   String getPackageName() => 'data_app_mongo';

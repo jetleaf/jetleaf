@@ -66,8 +66,9 @@ enum TransactionOutcome {
 /// callbacks are invoked in registration order by the transaction machinery.
 ///
 /// ### Ordering
-/// For a successful transaction: [beforeCommit], [afterCommit], then
-/// [afterCompletion] with [TransactionOutcome.committed]. On failure:
+/// For a successful transaction: [beforeCommit], [beforeCompletion],
+/// [afterCommit], then [afterCompletion] with [TransactionOutcome.committed].
+/// On failure:
 /// [beforeCompletion], then [afterCompletion] with
 /// [TransactionOutcome.rolledBack] (or [TransactionOutcome.unknown] when the
 /// outcome cannot be determined). [suspend] and [resume] fire when an outer
@@ -190,13 +191,7 @@ abstract interface class TransactionSynchronization {
 /// - [TransactionSynchronization]
 /// {@endtemplate}
 abstract class AbstractTransactionSynchronization implements TransactionSynchronization {
-  /// {@template jetleaf_abstract_transaction_synchronization_constructor}
-  /// Creates a no-op synchronization base.
-  ///
-  /// The constructor is `const` and takes no arguments, so a subclass can be a
-  /// compile-time constant when it holds no mutable state. All hooks are
-  /// inherited from this class as no-ops until a subclass overrides them.
-  /// {@endtemplate}
+  /// {@macro jetleaf_abstract_transaction_synchronization}
   const AbstractTransactionSynchronization();
 
   @override

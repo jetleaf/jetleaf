@@ -31,6 +31,8 @@ workspace:
   - packages/jtl
   - packages/jetson
   - packages/jetleaf_data
+  - packages/jetleaf_data_sql
+  - packages/jetleaf_data_mongo
   - packages/jetleaf_resource
   - packages/jetleaf_retry
   - packages/jetleaf_scheduling

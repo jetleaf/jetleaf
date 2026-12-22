@@ -140,7 +140,7 @@ class User {
       expect(source, contains("import 'package:fixture_app/user.dart';"));
       expect(source, contains("import 'package:fixture_app/order.dart';"));
       expect(source, contains("import 'package:fixture_app/profile.dart';"));
-      expect(source, contains('not** a transparent Hibernate-style proxy'));
+      expect(source, contains('not** a transparent lazy proxy'));
 
       final manifest = File(
         p.join(fixture.path, '.jetleaf/proxy/lazy_manifest.json'),

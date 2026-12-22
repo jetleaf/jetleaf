@@ -17,7 +17,7 @@ import '../../driver/client/database_client.dart';
 import './migration_history_repository.dart';
 import '../core/migration_models.dart';
 
-/// {@template jetleaf_document_migration_history_repository}
+/// {@template jetleaf_data_migration_history_document_migration_history_repository}
 /// History repository that stores migration rows as documents in one
 /// collection.
 ///
@@ -51,7 +51,7 @@ import '../core/migration_models.dart';
 /// - [MigrationType]
 /// {@endtemplate}
 final class DocumentMigrationHistoryRepository implements MigrationHistoryRepository {
-  /// {@template jetleaf_document_migration_history_repository_class}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_class}
   /// Reflective [Class] handle for [DocumentMigrationHistoryRepository].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -64,7 +64,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
   /// {@endtemplate}
   static final Class<DocumentMigrationHistoryRepository> CLASS = Class<DocumentMigrationHistoryRepository>(null, PackageNames.DATA);
   
-  /// {@template jetleaf_document_migration_history_repository_client}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_client}
   /// The document-store client used for every read and write of the history.
   ///
   /// It is supplied to the constructor and never replaced. Each operation
@@ -75,7 +75,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
   /// {@endtemplate}
   final DatabaseClient _client;
 
-  /// {@template jetleaf_document_migration_history_repository_collection_name}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_collection_name}
   /// The collection that holds the history documents.
   ///
   /// It is the raw, unescaped name given to the constructor and defaults to
@@ -84,7 +84,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
   /// {@endtemplate}
   final String _collectionName;
 
-  /// {@template jetleaf_document_migration_history_repository_constructor}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_constructor}
   /// Creates a document-backed history repository.
   ///
   /// The constructor only stores its arguments; it does not contact the
@@ -113,7 +113,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
   })  : _client = client,
         _collectionName = collectionName;
 
-  /// {@template jetleaf_document_migration_history_repository_get_collection_name}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_get_collection_name}
   /// Returns the name of the collection that holds the history documents.
   ///
   /// The name is returned exactly as configured: it is not escaped or
@@ -156,7 +156,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
     return rows;
   }
 
-  /// {@template jetleaf_document_migration_history_repository_from_document}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_from_document}
   /// Rebuilds an [AppliedMigration] from a stored history document.
   ///
   /// The document is read defensively because it may have been written by an
@@ -215,7 +215,7 @@ final class DocumentMigrationHistoryRepository implements MigrationHistoryReposi
     );
   }
 
-  /// {@template jetleaf_document_migration_history_repository_to_document}
+  /// {@template jetleaf_data_migration_history_document_migration_history_repository_to_document}
   /// Converts [migration] into the document written to the history collection.
   ///
   /// The document uses the same field names as the SQL history table so both

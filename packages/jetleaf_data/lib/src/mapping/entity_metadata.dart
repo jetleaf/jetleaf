@@ -699,6 +699,9 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// - [embeddedIdProperty]: the Dart property holding an `@EmbeddedId`
   ///   composite key, or `null`.
   /// - [inheritanceStrategy]: the `@Inheritance` strategy, or `null`.
+  /// - [discriminatorColumn]: the discriminator column name, or `null`.
+  /// - [discriminatorValue]: the value stored for this entity type, or `null`.
+  /// - [rootEntityType]: the hierarchy root type, or `null`.
   /// - [mappedSuperclasses]: simple names of contributing mapped superclasses;
   ///   copied to an unmodifiable list.
   /// - [namedQueries]: named query strings keyed by name; copied to an
@@ -1398,21 +1401,6 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     return buffer.toString();
   }
 
-  /// {@template jetleaf_entity_metadata_new_instance}
-  /// Instantiates a new entity using its default zero-argument constructor.
-  ///
-  /// Row mappers call it to create the empty instance they then populate with
-  /// [writeAttribute]. Because it relies on a no-argument constructor, an
-  /// entity without one cannot be hydrated; the failure surfaces from the
-  /// reflective [Class.newInstance] call.
-  ///
-  /// ### Returns
-  /// A fresh instance of [T].
-  ///
-  /// ### See Also
-  /// - [writeAttribute]
-  /// - [getEntityClass]
-  /// {@endtemplate}
   /// {@template jetleaf_entity_metadata_create_slice}
   /// Builds a [Slice] whose element type is this metadata's entity type.
   ///
@@ -1465,6 +1453,21 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     }
   }
 
+  /// {@template jetleaf_entity_metadata_new_instance}
+  /// Instantiates a new entity using its default zero-argument constructor.
+  ///
+  /// Row mappers call it to create the empty instance they then populate with
+  /// [writeAttribute]. Because it relies on a no-argument constructor, an
+  /// entity without one cannot be hydrated; the failure surfaces from the
+  /// reflective [Class.newInstance] call.
+  ///
+  /// ### Returns
+  /// A fresh instance of [T].
+  ///
+  /// ### See Also
+  /// - [writeAttribute]
+  /// - [getEntityClass]
+  /// {@endtemplate}
   T newInstance() => _entityClass.newInstance();
 
   /// {@template jetleaf_entity_metadata_read_attribute}

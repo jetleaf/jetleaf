@@ -18,37 +18,42 @@ import 'package:jetleaf_core/lang.dart';
 import '../../driver/client/query_result.dart';
 import '../core/migration.dart';
 
-/// {@template jetleaf_recording_migration_operations}
+/// {@template jetleaf_data_migration_operations_recording_migration_operations}
 /// [MigrationOperations] that records statements instead of executing them.
 ///
-/// The engine uses it for a dry run (`jetleaf.data.migration.dry-run`): it
-/// runs each pending migration's `up` against this recorder so the statements
-/// can be inspected or written to `dryRunOutput`, without touching a database.
+/// It exists for a dry run (`jetleaf.data.migration.dry-run` set to `true` on
+/// `MigrationProperties`): the engine runs each pending migration's `up`
+/// against this recorder so the statements can be inspected or written to
+/// `dryRunOutput`, without touching a database. Because every method completes
+/// successfully, a migration runs to its end even though nothing executes.
 ///
 /// Each call appends the statement, or a short marker for a document
 /// operation, to an internal log and, when a [Log] was supplied, writes it with
-/// an `[dry-run]` prefix. Read operations return empty results, so a migration
-/// runs to completion: [query] returns [QueryResult.empty], `findDocuments`
-/// returns an empty list, and the document writes return their input or `0`.
+/// an `[dry-run]` prefix. Read operations return empty results: [query] returns
+/// [QueryResult.empty], `findDocuments` returns an empty list, `insertDocument`
+/// returns the document it was given and the document mutations return `0`.
 ///
 /// ### Contract and invariants
-/// - Nothing reaches a database: the recorder has no client.
-/// - Statements are kept in call order.
+/// - Nothing reaches a database: the recorder holds no client and opens no
+///   connection.
+/// - Statements are kept in call order, and every call appends exactly one
+///   entry.
 /// - [getStatements] returns a snapshot; statements recorded after the call
 ///   are not visible in an earlier snapshot.
 ///
 /// ### Notes
 /// - Document operations are recorded as markers such as
-///   `insertDocument <collection>`, not as full statements.
+///   `insertDocument <collection>`, not as full statements, because they
+///   carry no SQL text.
 /// - Undo and baseline migrations are skipped by the engine before a migration
 ///   is invoked, so they never appear in the log.
 ///
 /// ### See Also
-/// - [MigrationOperations] for the contract.
-/// - `ClientMigrationOperations` for the real executor.
+/// - [MigrationOperations] for the contract it implements.
+/// - [ClientMigrationOperations] for the executor that talks to a database.
 /// {@endtemplate}
 final class RecordingMigrationOperations implements MigrationOperations {
-  /// {@template jetleaf_recording_migration_operations_class_handle}
+  /// {@template jetleaf_data_migration_operations_recording_migration_operations_class_handle}
   /// Reflective [Class] handle for [RecordingMigrationOperations].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -65,29 +70,32 @@ final class RecordingMigrationOperations implements MigrationOperations {
   /// {@endtemplate}
   static final Class<RecordingMigrationOperations> CLASS = Class<RecordingMigrationOperations>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_recording_migration_operations_logger}
+  /// {@template jetleaf_data_migration_operations_recording_migration_operations_logger}
   /// Optional logger that receives each recorded statement.
   ///
   /// It is an optional constructor argument and defaults to `null`. When
   /// `null`, recording still happens and nothing is written. When present,
   /// each call emits one `info` line prefixed with `[dry-run]`; document
-  /// operations also include the filter or update payload in that line.
+  /// operations also include the filter, update or document payload in that
+  /// line, and SQL calls log the statement text only.
   /// {@endtemplate}
   final Log? _logger;
 
-  /// {@template jetleaf_recording_migration_operations_statements}
+  /// {@template jetleaf_data_migration_operations_recording_migration_operations_statements}
   /// The statements recorded so far, in call order.
   ///
   /// It starts empty and grows with every SQL or document call. Entries are
   /// raw SQL for SQL calls and short markers for document calls. It is mutable
-  /// internally and exposed only as a snapshot through [getStatements].
+  /// internally and exposed only as an unmodifiable snapshot through
+  /// [getStatements], so callers cannot alter the recorder's log.
   /// {@endtemplate}
   final List<String> _statements = [];
 
-  /// {@template jetleaf_recording_migration_operations_constructor}
+  /// {@template jetleaf_data_migration_operations_recording_migration_operations_constructor}
   /// Creates a recorder, optionally logging each statement.
   ///
-  /// The recorder starts with no statements and never touches a database.
+  /// The recorder starts with no statements and never touches a database; it
+  /// only holds the optional [logger].
   ///
   /// ### Parameters
   /// - [logger]: receives one `[dry-run]` line per statement; omit it for
@@ -105,7 +113,7 @@ final class RecordingMigrationOperations implements MigrationOperations {
   /// {@endtemplate}
   RecordingMigrationOperations([this._logger]);
 
-  /// {@template jetleaf_recording_migration_operations_get_statements}
+  /// {@template jetleaf_data_migration_operations_recording_migration_operations_get_statements}
   /// Returns every recorded SQL statement.
   ///
   /// It is called after a migration ran to inspect what would have executed,

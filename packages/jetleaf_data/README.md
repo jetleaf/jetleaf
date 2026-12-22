@@ -13,7 +13,7 @@ Jetleaf persistence layer.
 
 - **Declarative repositories** — derive queries from method names (`findByEmail`, `findByAgeGreaterThanEqualAndActiveTrue`, …)
 - **CRUD, paging and sorting** — with a typed `PageRequest` / `Sort` API
-- **Dialect-agnostic SQL** — PostgreSQL, MySQL/MariaDB, SQLite and MongoDB, plus a registry for custom dialects
+- **Dialect-agnostic SQL** — PostgreSQL, MySQL/MariaDB and SQLite, plus a registry for custom dialects (MongoDB lives in `jetleaf_data_mongo`)
 - **Declared queries** — `@Query` with native SQL or lightweight JQL, and `@Modifying` updates
 - **Transactions** — `@Transactional` with propagation and isolation, bound to a Dart zone
 - **Auditing & optimistic locking** — `@CreatedDate`, `@LastModifiedDate`, `@Version`
@@ -170,7 +170,8 @@ queries for joins, functions or complex projections.
 | `PostgreSqlDialect` | `$1, $2…` | `"users"` | `BIGSERIAL` | ✅ |
 | `MySqlDialect` | `?` | `` `users` `` | `BIGINT AUTO_INCREMENT` | — |
 | `SqliteDialect` | `?` | `"users"` | `INTEGER PRIMARY KEY AUTOINCREMENT` | ✅ |
-| `MongoDialect` | — (BSON) | — | — | — |
+
+`MongoDialect` (BSON documents) is provided by `jetleaf_data_mongo`.
 
 Register your own dialect when you need one:
 
@@ -247,7 +248,7 @@ await runner.migrate([
 - Pending migrations run in version order, each inside a transaction
 - Checksum drift aborts the run with `MigrationException`
 - Duplicate versions abort before anything is applied
-- MongoDB is supported through the document client contract
+- MongoDB is supported through the document client contract in `jetleaf_data_mongo`
 
 ### 7. Auditing and optimistic locking
 

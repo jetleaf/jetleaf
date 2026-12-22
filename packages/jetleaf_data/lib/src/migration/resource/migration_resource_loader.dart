@@ -18,7 +18,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/migration_exception.dart';
 
-/// {@template jetleaf_migration_resource_loader}
+/// {@template jetleaf_data_migration_resource_migration_resource_loader}
 /// A pluggable source of migration resources: SQL scripts, callbacks and
 /// snapshots that the migration engine reads, applies and records.
 ///
@@ -63,7 +63,7 @@ import '../../exception/migration_exception.dart';
 /// - [MigrationException]
 /// {@endtemplate}
 abstract interface class MigrationResourceLoader {
-  /// {@template jetleaf_migration_resource_loader_class}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_class}
   /// Reflective [Class] handle for [MigrationResourceLoader], scoped to the
   /// [PackageNames.DATA] package.
   ///
@@ -73,7 +73,7 @@ abstract interface class MigrationResourceLoader {
   /// {@endtemplate}
   static final Class<MigrationResourceLoader> CLASS = Class<MigrationResourceLoader>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_resource_loader_supports}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_supports}
   /// Reports whether this loader can handle [location].
   ///
   /// A location is the string that names where migration resources live: an
@@ -98,7 +98,7 @@ abstract interface class MigrationResourceLoader {
   /// {@endtemplate}
   bool supports(String location);
 
-  /// {@template jetleaf_migration_resource_loader_exists}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_exists}
   /// Checks whether [location] is supported and actually present.
   ///
   /// The default implementation only asks [supports], so it assumes any
@@ -123,7 +123,7 @@ abstract interface class MigrationResourceLoader {
   /// {@endtemplate}
   Future<bool> exists(String location) async => supports(location);
 
-  /// {@template jetleaf_migration_resource_loader_list}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_list}
   /// Enumerates the resource names stored under [location].
   ///
   /// Names are relative to [location] and use `/` as the separator on every
@@ -143,7 +143,7 @@ abstract interface class MigrationResourceLoader {
   /// {@endtemplate}
   Future<List<String>> list(String location);
 
-  /// {@template jetleaf_migration_resource_loader_read_bytes}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_read_bytes}
   /// Reads [name] under [location] as raw bytes.
   ///
   /// The default implementation UTF-8 encodes [read], so loaders that already
@@ -164,7 +164,7 @@ abstract interface class MigrationResourceLoader {
   Future<List<int>> readBytes(String location, String name) async =>
       utf8.encode(await read(location, name));
 
-  /// {@template jetleaf_migration_resource_loader_read}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_read}
   /// Reads [name] under [location] as text.
   ///
   /// This is the primitive the other read operations build on: [readBytes]
@@ -188,7 +188,7 @@ abstract interface class MigrationResourceLoader {
   /// {@endtemplate}
   Future<String> read(String location, String name);
 
-  /// {@template jetleaf_migration_resource_loader_write}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_write}
   /// Writes [content] as [name] under [location], when the location is
   /// writable.
   ///
@@ -214,7 +214,7 @@ abstract interface class MigrationResourceLoader {
   }
 }
 
-/// {@template jetleaf_abstract_migration_resource_loader}
+/// {@template jetleaf_data_migration_resource_migration_resource_loader_abstract_migration_resource_loader}
 /// A [MigrationResourceLoader] base that keeps the optional members at their
 /// defaults, so a concrete loader only implements [MigrationResourceLoader.supports],
 /// [MigrationResourceLoader.list] and [MigrationResourceLoader.read].
@@ -231,7 +231,7 @@ abstract interface class MigrationResourceLoader {
 /// - [MigrationException]
 /// {@endtemplate}
 abstract class AbstractMigrationResourceLoader implements MigrationResourceLoader {
-  /// {@template jetleaf_abstract_migration_resource_loader_class}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_abstract_migration_resource_loader_class}
   /// Reflective [Class] handle for [AbstractMigrationResourceLoader],
   /// scoped to the [PackageNames.DATA] package.
   ///
@@ -240,7 +240,7 @@ abstract class AbstractMigrationResourceLoader implements MigrationResourceLoade
   /// without relying on `dart:mirrors`.
   /// {@endtemplate}
   static final Class<AbstractMigrationResourceLoader> CLASS = Class<AbstractMigrationResourceLoader>(null, PackageNames.DATA);
-  /// {@template jetleaf_abstract_migration_resource_loader_constructor}
+  /// {@template jetleaf_data_migration_resource_migration_resource_loader_abstract_migration_resource_loader_constructor}
   /// Creates a stateless loader base.
   ///
   /// The constructor takes no arguments; any configuration belongs to the

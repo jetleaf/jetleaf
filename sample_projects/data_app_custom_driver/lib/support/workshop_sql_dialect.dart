@@ -1,7 +1,7 @@
 // sample_projects/data_app_custom_driver/lib/support/workshop_sql_dialect.dart
 
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/sql.dart';
+import 'package:jetleaf_data_sql/sql.dart';
 
 /// An application-defined [DatabaseDialect].
 ///

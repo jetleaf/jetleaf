@@ -554,7 +554,7 @@ class EventRecord {
 
 class EventRecordCreated extends ApplicationEvent {
   final String name;
-  EventRecordCreated(EventRecord source, this.name) : super(source);
+  EventRecordCreated(super.source, this.name);
 
   @override
   String getPackageName() => 'data_app_mysql';
@@ -587,11 +587,7 @@ class MongoNote {
   @GeoSpatialIndexed()
   String? location;
 
-  @DBRef()
   String? authorId;
-
-  @Tailable()
-  Stream<MongoNote> tail() => const Stream.empty();
 
   MongoNote();
 }

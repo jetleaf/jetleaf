@@ -15,18 +15,34 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/database_dialect.dart';
+import './dialect_contributor.dart';
 import './dialect_registry.dart';
-import '../mongo/mongo_dialect.dart';
-import '../mysql/mysql_dialect.dart';
-import '../postgres/postgres_dialect.dart';
-import '../sqlite/sqlite_dialect.dart';
+
+/// {@template default_dialect_registry_built_in_dialect_contributors}
+/// The [DialectContributor]s shipped by `jetleaf_data` itself.
+///
+/// Core is engine-free, so this list is empty. Engine packages contribute
+/// their dialects through [DataConfigurer]s or by passing their contributors
+/// to [DefaultDialectRegistry.defaults]. It is the default value of the
+/// `contributors` parameter of that factory, so a caller who supplies nothing
+/// gets a registry with no dialects and no URL patterns.
+///
+/// ### See Also
+/// - [DialectContributor]
+/// - [DefaultDialectRegistry.defaults]
+/// {@endtemplate}
+const List<DialectContributor> _BUILT_IN_DIALECT_CONTRIBUTORS = <DialectContributor>[];
 
 /// {@template jetleaf_default_dialect_registry}
 /// Default synchronized implementation of [ConfigurableDialectRegistry].
 ///
-/// Built-in dialects (`postgresql`, `mysql`, `mariadb`, `sqlite`, `mongodb`)
-/// are pre-registered when constructed via [DefaultDialectRegistry.defaults] or
-/// accessed through [DefaultDialectRegistry.instance].
+/// Core is engine-free, so nothing is pre-registered by
+/// [DefaultDialectRegistry.defaults] or [DefaultDialectRegistry.instance]
+/// unless contributors are supplied. [DefaultDialectRegistry.defaults] asks a
+/// list of [DialectContributor]s to register their dialects and URL patterns,
+/// so an engine package can supply its own contributor without touching this
+/// class. For example, `jetleaf_data_sql` and `jetleaf_data_mongo` provide the
+/// SQL and document contributors.
 ///
 /// The registry keeps a map of lower-case names to dialect factories, an
 /// ordered list of URL patterns and an optional default name. Every access to
@@ -37,14 +53,16 @@ import '../sqlite/sqlite_dialect.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final registry = DialectRegistry.defaults();
-/// final dialect = registry.forUrl('jdbc:postgresql://localhost:5432/app');
+/// final registry = DefaultDialectRegistry.defaults(
+///   contributors: [MongoDialectContributor()],
+/// );
+/// final dialect = registry.forUrl('mongodb://localhost:27017/app');
 /// ```
 ///
 /// ### Contract and invariants
 /// - A lookup by name constructs a new dialect from the stored factory.
-/// - URL resolution tries registered patterns in insertion order, then the
-///   built-in substring rules.
+/// - URL resolution tries registered patterns in insertion order; a registry
+///   without patterns cannot infer a dialect from a URL.
 /// - The default dialect is honoured only while its name is registered.
 /// - [clear] removes factories but leaves URL patterns and the default name.
 ///
@@ -71,8 +89,8 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
   /// {@template default_dialect_registry_instance}
   /// Process-wide shared default registry instance.
   ///
-  /// Initialized lazily on first access by [DefaultDialectRegistry.defaults],
-  /// so it contains the built-in dialects. It is a single mutable object per
+  /// Initialized lazily on first access by [DefaultDialectRegistry.defaults].
+  /// It is a single mutable object per
   /// isolate: registrations made through it are visible to every component
   /// that uses it, including [DialectRegistry.instance]. Prefer a private
   /// [DefaultDialectRegistry] in tests to avoid cross-test leakage.
@@ -108,13 +126,13 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
   final Map<String, DatabaseDialect Function()> _factories = {};
 
   /// {@template default_dialect_registry_url_patterns}
-  /// Ordered URL matchers consulted by [getDialectForUrl] before the built-in
-  /// heuristics.
+  /// Ordered URL matchers consulted by [getDialectForUrl].
   ///
   /// Each entry pairs a [RegExp] with a lower-case dialect name, added by
-  /// [registerUrlPattern]. The list is scanned in insertion order and the
-  /// first matching pattern wins. It is guarded by `synchronized` on the list
-  /// itself and is not cleared by [clear].
+  /// [registerUrlPattern] (usually from a [DialectContributor]). The list is
+  /// scanned in insertion order and the first matching pattern wins. It is
+  /// guarded by `synchronized` on the list itself and is not cleared by
+  /// [clear].
   /// {@endtemplate}
   final List<MapEntry<RegExp, String>> _urlPatterns = [];
 
@@ -132,7 +150,7 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
   ///
   /// The new instance has no dialect factories, no URL patterns and no
   /// default dialect. Use [DefaultDialectRegistry.defaults] (or [instance])
-  /// when the built-in engines should be available.
+  /// when engine contributors should be applied.
   ///
   /// ### Example
   /// ```dart
@@ -146,45 +164,48 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
   DefaultDialectRegistry();
 
   /// {@template default_dialect_registry_defaults}
-  /// Creates a [DefaultDialectRegistry] with the built-in dialect factories
-  /// registered.
+  /// Creates a [DefaultDialectRegistry] populated by [contributors].
   ///
-  /// The registered names are:
+  /// Each contributor is applied through [registerContributor], which lets it
+  /// register dialect names, aliases and URL patterns. Core is engine-free, so
+  /// the default [contributors] list is empty; engine packages pass their own
+  /// contributors, for example `SqlDialectContributor` from
+  /// `jetleaf_data_sql` or `MongoDialectContributor` from `jetleaf_data_mongo`.
   ///
-  /// | Name | Dialect |
-  /// | --- | --- |
-  /// | `postgresql`, `postgres` | [PostgreSqlDialect] |
-  /// | `mysql`, `mariadb` | [MySqlDialect] |
-  /// | `sqlite` | [SqliteDialect] |
-  /// | `mongodb`, `mongo` | [MongoDialect] |
+  /// No default dialect is configured. Each call creates an independent
+  /// registry, so registrations on one do not affect another.
   ///
-  /// No default dialect and no URL patterns are configured. Each call creates
-  /// an independent registry, so registrations on one do not affect another.
+  /// ### Parameters
+  /// - [contributors]: the contributors to apply, in order. Pass an empty
+  ///   iterable to build a registry with no dialects and no URL patterns.
   ///
   /// ### Returns
-  /// A new mutable registry holding the built-in factories.
+  /// A new mutable registry holding the contributed factories.
   ///
   /// ### Example
   /// ```dart
-  /// final registry = DefaultDialectRegistry.defaults();
-  /// print(registry.supports('mariadb')); // true
+  /// final registry = DefaultDialectRegistry.defaults(
+  ///   contributors: [MongoDialectContributor()],
+  /// );
+  /// print(registry.supports('mongo')); // true
   /// ```
   ///
   /// ### See Also
   /// - [DefaultDialectRegistry]
   /// - [instance]
   /// {@endtemplate}
-  factory DefaultDialectRegistry.defaults() {
+  factory DefaultDialectRegistry.defaults({
+    Iterable<DialectContributor> contributors = _BUILT_IN_DIALECT_CONTRIBUTORS,
+  }) {
     final registry = DefaultDialectRegistry();
-    registry.register('postgresql', PostgreSqlDialect.new);
-    registry.register('postgres', PostgreSqlDialect.new);
-    registry.register('mysql', MySqlDialect.new);
-    registry.register('mariadb', MySqlDialect.new);
-    registry.register('sqlite', SqliteDialect.new);
-    registry.register('mongodb', MongoDialect.new);
-    registry.register('mongo', MongoDialect.new);
+    for (final contributor in contributors) {
+      registry.registerContributor(contributor);
+    }
     return registry;
   }
+
+  @override
+  void registerContributor(DialectContributor contributor) => contributor.contribute(this);
 
   @override
   void registerDialect(DatabaseDialect dialect, {
@@ -259,8 +280,6 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
 
   @override
   DatabaseDialect getDialectForUrl(String url) {
-    final lower = url.toLowerCase();
-
     final custom = synchronized(_urlPatterns, () {
       for (final entry in _urlPatterns) {
         if (entry.key.hasMatch(url)) return entry.value;
@@ -269,19 +288,6 @@ final class DefaultDialectRegistry with EqualsAndHashCode implements Configurabl
     });
     if (custom != null) {
       return getDialect(custom);
-    }
-
-    if (lower.contains('postgres')) {
-      return getDialect('postgresql');
-    }
-    if (lower.contains('mysql') || lower.contains('mariadb')) {
-      return getDialect('mysql');
-    }
-    if (lower.contains('sqlite') || lower.contains(':memory:') || lower.startsWith('file:')) {
-      return getDialect('sqlite');
-    }
-    if (lower.contains('mongo')) {
-      return getDialect('mongodb');
     }
 
     throw IllegalArgumentException('Cannot infer a dialect from url "$url". Register one with DialectRegistry.register()');

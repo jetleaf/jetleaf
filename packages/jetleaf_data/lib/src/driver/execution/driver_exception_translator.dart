@@ -16,6 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../../exception/data_access_exception.dart';
 import '../template/database_exception_translator.dart';
+import 'package:meta/meta.dart';
 
 /// {@template jetleaf_driver_exception_translator}
 /// Driver-level extension of [DatabaseExceptionTranslator].
@@ -93,6 +94,7 @@ abstract interface class DriverExceptionTranslator implements DatabaseExceptionT
 /// - [DriverExceptionTranslator]
 /// - [DatabaseExceptionTranslator]
 /// {@endtemplate}
+@internal
 final class TranslatorRegistry with EqualsAndHashCode {
   /// {@template jetleaf_translator_registry_class}
   /// Reflective [Class] handle for [TranslatorRegistry].

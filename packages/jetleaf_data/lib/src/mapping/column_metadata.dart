@@ -276,10 +276,12 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   final bool _isEmbeddedId;
 
+  /// {@template jetleaf_data_column_metadata_field_is_spatial}
   /// Whether this column is a spatial geometry type.
   ///
   /// Set by `@Spatial` or inferred from a geometry field type. Read through
   /// [isSpatial] by the SQL type mappers.
+  /// {@endtemplate}
   final bool _isSpatial;
 
   /// {@template jetleaf_data_column_metadata_constructor}
@@ -320,6 +322,7 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// | `temporalType` | `null` | Significant portion from `@Temporal`. |
   /// | `isLob` | `false` | Large-object column. |
   /// | `isEmbeddedId` | `false` | Column of an `@EmbeddedId` key. |
+  /// | `isSpatial` | `false` | Spatial geometry column. |
   ///
   /// ### Example
   /// ```dart
@@ -665,7 +668,17 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@endtemplate}
   bool isEmbeddedId() => _isEmbeddedId;
 
+  /// {@template jetleaf_data_column_metadata_is_spatial}
   /// Returns whether this column stores a spatial geometry.
+  ///
+  /// ### Returns
+  /// `true` when the column was mapped from `@Spatial` or a geometry field
+  /// type; otherwise `false`. SQL type mappers use it to pick a spatial column
+  /// type.
+  ///
+  /// ### See Also
+  /// - [ColumnMetadata]
+  /// {@endtemplate}
   bool isSpatial() => _isSpatial;
 
   /// {@template jetleaf_data_column_metadata_is_database_generated}

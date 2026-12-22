@@ -27,7 +27,7 @@ import './sort.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final unpaged = Unpaged.sorted(Sort.asc("username"));
+/// final unpaged = Unpaged.sorted(Sort.by([SortOrder.asc("username")]));
 ///
 /// print(unpaged.isPaged()); // false
 /// print(unpaged.getSort()); // Sort([SortOrder(property=username, ...)])
@@ -60,7 +60,7 @@ final class Unpaged extends Pageable {
   ///
   /// ### Example
   /// ```dart
-  /// final unpagedSorted = Unpaged.sorted(Sort.asc('id'));
+  /// final unpagedSorted = Unpaged.sorted(Sort.by([SortOrder.asc('id')]));
   /// ```
   /// {@endtemplate}
   static Pageable sorted(Sort sort) => sort.isSorted() ? Unpaged(sort) : UNSORTED;

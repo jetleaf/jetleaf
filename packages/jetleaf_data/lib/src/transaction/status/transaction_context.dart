@@ -96,6 +96,7 @@ final class TransactionContext with EqualsAndHashCode {
   /// cleanup.
   /// {@endtemplate}
   TransactionResource? _resource;
+
   /// {@template jetleaf_transaction_context_rollback_only_field}
   /// Whether some participant requested a rollback of the whole transaction.
   ///
@@ -104,6 +105,7 @@ final class TransactionContext with EqualsAndHashCode {
   /// the physical transaction.
   /// {@endtemplate}
   bool _rollbackOnly = false;
+
   /// {@template jetleaf_transaction_context_savepoints_field}
   /// Stack of active savepoint names, outermost first.
   ///
@@ -112,6 +114,7 @@ final class TransactionContext with EqualsAndHashCode {
   /// the database savepoints themselves live on the resource.
   /// {@endtemplate}
   final List<String> _savepoints = [];
+
   /// {@template jetleaf_transaction_context_synchronizations_field}
   /// Registered completion callbacks, in registration order.
   ///
@@ -120,6 +123,7 @@ final class TransactionContext with EqualsAndHashCode {
   /// after-completion and suspension.
   /// {@endtemplate}
   final List<TransactionSynchronization> _synchronizations = [];
+  
   /// {@template jetleaf_transaction_context_synchronization_active_field}
   /// Whether new completion callbacks may currently be registered.
   ///

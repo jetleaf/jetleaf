@@ -1,0 +1,36 @@
+name: jetleaf_data_sql
+description: SQL support for JetLeaf Data — SQL dialects, DDL/DML rendering, type mapping and SQL migrations.
+version: 1.0.0
+
+homepage: https://jetleaf.hapnium.com
+repository: https://github.com/jetleaf/jetleaf
+issue_tracker: https://github.com/jetleaf/jetleaf/issues
+documentation: https://jetleaf.hapnium.com/docs/data
+
+topics:
+  - data
+  - database
+  - sql
+  - jetleaf
+
+keywords:
+  - jetleaf
+  - data
+  - sql
+  - postgres
+  - mysql
+  - sqlite
+
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  jetleaf_core: any
+  jetleaf_data: any
+  meta: ^1.18.0
+
+dev_dependencies:
+  test: ^1.29.0
+  lints: ^6.0.0
