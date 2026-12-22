@@ -43,7 +43,6 @@ workspace:
   - example
   - builder/server
   - sample_projects/ultimate
-  - sample_projects/data_proxy_app
   - sample_projects/data_app
   - sample_projects/data_app_postgres
   - sample_projects/data_app_mysql

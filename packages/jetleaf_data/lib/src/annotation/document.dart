@@ -351,4 +351,3 @@ final class GeoSpatialIndexed extends ReflectableAnnotation with EqualsAndHashCo
   @override
   List<Object?> equalizedProperties() => const [];
 }
-
