@@ -122,8 +122,8 @@ Future<void> main(List<String> args) async {
 ```
 
 The rest of this page shows the configuration, service and controller pieces
-that the scan picks up. Every later snippet is one file of that same
-application.
+that the scan picks up. Each snippet is one file of a Jetleaf application; the
+two surfaces are alternatives, so enable the one you need.
 
 ## Configuration
 

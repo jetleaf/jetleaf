@@ -19,6 +19,7 @@ import '../driver/client/database_client.dart';
 import '../driver/client/query_result.dart';
 import '../driver/execution/row_cursor.dart';
 import '../driver/execution/statement_options.dart';
+import '../driver/execution/tailable_query_client.dart';
 import './tenant_context.dart';
 import './tenant_resolver.dart';
 
@@ -167,7 +168,7 @@ abstract interface class SqlTenantPredicateRenderer {
 /// - [TenantResolver]
 /// - [SqlTenantPredicateRenderer]
 /// {@endtemplate}
-final class TenantAwareDatabaseClient extends DatabaseClient {
+final class TenantAwareDatabaseClient extends DatabaseClient implements TailableQueryClient {
   /// {@template jetleaf_tenant_aware_database_client_class}
   /// Reflective [Class] handle for [TenantAwareDatabaseClient].
   /// {@endtemplate}
@@ -485,6 +486,28 @@ final class TenantAwareDatabaseClient extends DatabaseClient {
       limit: limit,
       skip: skip,
       options: options,
+    );
+  }
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) async* {
+    final tenant = await _resolveTenant();
+    final delegate = _delegate;
+    if (delegate is! TailableQueryClient) {
+      throw UnsupportedOperationException(
+        '${delegate.runtimeType} does not support tailable cursors.',
+      );
+    }
+    yield* (delegate as TailableQueryClient).tailDocuments(
+      collection,
+      tenant == null ? filter : _withTenant(filter, tenant),
+      awaitData: awaitData,
+      maxAwaitTimeMS: maxAwaitTimeMS,
     );
   }
 

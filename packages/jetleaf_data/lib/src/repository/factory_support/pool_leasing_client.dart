@@ -21,6 +21,11 @@ part of "repository_factory_support.dart";
 /// loses the connection underneath it. Inside a transaction they reuse the
 /// transaction's lease instead of taking another one.
 ///
+/// [tailDocuments] is forwarded to a leased connection that implements
+/// [TailableQueryClient] and holds the lease until the stream is cancelled or
+/// completes; a lease without that capability is reported with
+/// [UnsupportedOperationException].
+///
 /// ### Limitations
 /// - Outside a transaction each operation gets its own connection. A
 ///   transaction pins one lease across its calls, but a caller that needs
@@ -38,7 +43,7 @@ part of "repository_factory_support.dart";
 /// - [ConnectionPool] and [PooledConnection].
 /// - [RepositoryFactorySupport.getEffectiveClient], which creates it.
 /// {@endtemplate}
-final class PoolLeasingDatabaseClient extends DatabaseClient {
+final class PoolLeasingDatabaseClient extends DatabaseClient implements TailableQueryClient {
   /// {@template jetleaf_pool_leasing_client_pool}
   /// The pool connections are leased from.
   ///
@@ -223,6 +228,37 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
       options: options,
     ),
   );
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) async* {
+    final active = _transactionLease;
+    if (active != null) {
+      yield* active.tailDocuments(
+        collection,
+        filter,
+        awaitData: awaitData,
+        maxAwaitTimeMS: maxAwaitTimeMS,
+      );
+      return;
+    }
+
+    final lease = await _pool.getConnection();
+    try {
+      yield* lease.tailDocuments(
+        collection,
+        filter,
+        awaitData: awaitData,
+        maxAwaitTimeMS: maxAwaitTimeMS,
+      );
+    } finally {
+      await lease.close();
+    }
+  }
 
   @override
   Future<void> beginTransaction() async {

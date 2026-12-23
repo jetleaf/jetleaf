@@ -568,14 +568,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     }
 
     final expected = _expectedColumns(metadata, dialect);
-    final liveColumns = {
-      for (final entry in inspected.entries)
-        entry.key: SchemaColumn(
-          name: entry.key,
-          type: entry.value.type ?? expected[entry.key]?.getType() ?? '',
-          nullable: entry.value.nullable ?? expected[entry.key]?.isNullable() ?? true,
-        ),
-    };
+    final liveColumns = _liveColumnsFor(inspected, expected);
     final liveIndexes = await _inspectExistingIndexes(client, dialect, metadata);
     final diff = const DefaultSchemaDiffer().diff(
       SchemaSnapshot(tables: {
@@ -632,9 +625,23 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
 
         case SchemaChangeKind.dropIndex:
           if (!destructive) continue;
-          final indexName = change.getPreviousIndex()!.getName();
-          final index = metadata.getIndexes().where((candidate) => candidate.getName() == indexName).firstOrNull;
-          if (index == null) continue;
+          final previous = change.getPreviousIndex()!;
+          // The live snapshot carries index names but not their definitions, so
+          // a same-named index is reported as changed. Keep it: only an index
+          // that the metadata no longer declares is removed.
+          if (metadata.getIndexes().any(
+            (candidate) => candidate.getName().toLowerCase() == previous.getName().toLowerCase(),
+          )) {
+            continue;
+          }
+          final index = metadata.getIndexes()
+                  .where((candidate) => candidate.getName() == previous.getName())
+                  .firstOrNull ??
+              EntityIndex(
+                name: previous.getName(),
+                columnList: previous.getColumnList(),
+                unique: previous.isUnique(),
+              );
           final dropSql = dialect.buildDropIndexQuery(metadata, index);
           await client.execute(dropSql);
           statements.add(dropSql);
@@ -691,24 +698,31 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     final column = _columnByName(metadata, expected.getName());
     if (column == null) return;
 
+    final liveType = _normalizeType(live.getType());
+    final expectedType = _normalizeType(expected.getType());
+    final typeChanged = liveType.isNotEmpty && expectedType.isNotEmpty && liveType != expectedType;
+    final nullableChanged = live.isNullable() != expected.isNullable();
+    if (!typeChanged && !nullableChanged) return;
+
     if (!dialect.supportsAlterColumn()) {
       _logger.warn(
-        'Column ${metadata.getTableName()}.${column.getName()} differs from its mapping, '
+        'Column ${metadata.getTableName()}.${column.getName()} differs from its mapping '
+        '(${typeChanged ? 'type ${live.getType()} -> ${expected.getType()}' : ''}'
+        '${typeChanged && nullableChanged ? ', ' : ''}'
+        '${nullableChanged ? 'nullability ${live.isNullable()} -> ${expected.isNullable()}' : ''}), '
         'but ${dialect.getName()} does not support ALTER COLUMN.',
       );
       return;
     }
 
-    final liveType = _normalizeType(live.getType());
-    final expectedType = _normalizeType(expected.getType());
-    if (liveType.isNotEmpty && expectedType.isNotEmpty && liveType != expectedType) {
+    if (typeChanged) {
       final alterSql = dialect.buildAlterColumnTypeQuery(metadata, column, expected.getType());
       await client.execute(alterSql);
       columnsAdded.add('${metadata.getTableName()}.${column.getName()}');
       statements.add(alterSql);
     }
 
-    if (live.isNullable() != expected.isNullable()) {
+    if (nullableChanged) {
       final alterSql = dialect.buildAlterColumnNullabilityQuery(
         metadata,
         column,
@@ -746,14 +760,7 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     }
 
     final expected = _expectedColumns(metadata, dialect);
-    final liveColumns = {
-      for (final entry in inspected.entries)
-        entry.key: SchemaColumn(
-          name: entry.key,
-          type: entry.value.type ?? expected[entry.key]?.getType() ?? '',
-          nullable: entry.value.nullable ?? expected[entry.key]?.isNullable() ?? true,
-        ),
-    };
+    final liveColumns = _liveColumnsFor(inspected, expected);
     final liveIndexes = await _inspectExistingIndexes(client, dialect, metadata);
     final diff = const DefaultSchemaDiffer().diff(
       SchemaSnapshot(tables: {
@@ -807,6 +814,38 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     }
   }
 
+  /// {@template jetleaf_auto_schema_synchronizer_live_columns_for}
+  /// Turns inspected live columns into snapshot columns for diffing.
+  ///
+  /// Name, type and nullability come from the engine when it reported them.
+  /// Unknown values fall back to the expected column so an engine that only
+  /// lists names does not produce false alterations. Uniqueness, primary-key
+  /// membership and default values are not reported by the inspection
+  /// queries, so they are taken from the expected column as well; the diff
+  /// therefore detects missing tables/columns and reported type or
+  /// nullability changes, but not a changed constraint.
+  ///
+  /// ### Parameters
+  /// - [inspected]: rows returned by `_inspectLiveColumns`.
+  /// - [expected]: the mapped columns, keyed by lowercase name.
+  ///
+  /// ### Returns
+  /// Snapshot columns keyed by lowercase name.
+  /// {@endtemplate}
+  Map<String, SchemaColumn> _liveColumnsFor(
+    Map<String, ({String? type, bool? nullable})> inspected,
+    Map<String, SchemaColumn> expected,
+  ) => {
+    for (final entry in inspected.entries)
+      entry.key: SchemaColumn(
+        name: entry.key,
+        type: entry.value.type ?? expected[entry.key]?.getType() ?? '',
+        nullable: entry.value.nullable ?? expected[entry.key]?.isNullable() ?? true,
+        unique: expected[entry.key]?.isUnique() ?? false,
+        primaryKey: expected[entry.key]?.isPrimaryKey() ?? false,
+      ),
+  };
+
   /// {@template jetleaf_auto_schema_synchronizer_expected_snapshot}
   /// Builds the snapshot the entity metadata expects for its table.
   ///
@@ -850,7 +889,13 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
       } on Object {
         type = '';
       }
-      columns[column.getName().toLowerCase()] = SchemaColumn.fromMetadata(column, type);
+      columns[column.getName().toLowerCase()] = SchemaColumn(
+        name: column.getName(),
+        type: type,
+        nullable: column.isId() ? false : column.isNullable(),
+        unique: column.isUnique(),
+        primaryKey: column.isId(),
+      );
     }
     return columns;
   }
@@ -873,7 +918,8 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   ///
   /// Parenthesized sizes are removed, surrounding whitespace is trimmed and
   /// case is folded. Common engine spellings are mapped to one name:
-  /// `character varying`/`varchar` to `varchar`, `int`/`int4` to `integer`,
+  /// `character varying`/`varchar`/`text` to `text`, `numeric`/`decimal` to
+  /// `numeric`, `int`/`int4` to `integer`,
   /// `int8` to `bigint`, `int2` to `smallint`, `bool` to `boolean`,
   /// `timestamp without time zone`/`datetime` to `timestamp`, and
   /// `double precision`/`float8` to `double`.
@@ -888,7 +934,8 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
         .replaceAll('unsigned', '')
         .trim();
     return switch (base) {
-      'character varying' || 'varying character' || 'varchar' => 'varchar',
+      'character varying' || 'varying character' || 'varchar' || 'text' || 'clob' => 'text',
+      'numeric' || 'decimal' => 'numeric',
       'int' || 'int4' || 'integer' || 'serial' => 'integer',
       'int8' || 'bigint' || 'bigserial' => 'bigint',
       'int2' || 'smallint' => 'smallint',
@@ -897,7 +944,6 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
       'timestamp with time zone' || 'timestamptz' => 'timestamptz',
       'double precision' || 'float8' => 'double',
       'real' || 'float4' => 'real',
-      'text' => 'text',
       _ => base,
     };
   }
@@ -1001,6 +1047,15 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
         if (nullable == null && rawNotNull != null) {
           if (rawNotNull is num) nullable = rawNotNull == 0;
           if (rawNotNull is bool) nullable = !rawNotNull;
+        }
+
+        // SQLite reports `notnull = 0` for `INTEGER PRIMARY KEY`, which is the
+        // rowid alias and cannot actually hold null. A primary-key flag wins
+        // over the reported nullability.
+        final rawPrimaryKey = row['pk'] ?? row['PK'];
+        if ((rawPrimaryKey is num && rawPrimaryKey != 0) ||
+            (rawPrimaryKey is bool && rawPrimaryKey)) {
+          nullable = false;
         }
 
         columns[name.toString().toLowerCase()] = (type: type, nullable: nullable);

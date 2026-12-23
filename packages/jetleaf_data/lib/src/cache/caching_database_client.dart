@@ -19,6 +19,7 @@ import '../driver/client/database_client.dart';
 import '../driver/client/query_result.dart';
 import '../driver/execution/row_cursor.dart';
 import '../driver/execution/statement_options.dart';
+import '../driver/execution/tailable_query_client.dart';
 import './repository_cache.dart';
 import './transactional_cache_support.dart';
 
@@ -69,7 +70,7 @@ import './transactional_cache_support.dart';
 /// - [DatabaseClient]
 /// - [RepositoryCache]
 /// {@endtemplate}
-final class CachingDatabaseClient extends DatabaseClient {
+final class CachingDatabaseClient extends DatabaseClient implements TailableQueryClient {
   /// {@template jetleaf_caching_database_client_class}
   /// Reflective [Class] handle for [CachingDatabaseClient].
   /// {@endtemplate}
@@ -615,6 +616,27 @@ final class CachingDatabaseClient extends DatabaseClient {
       );
     }
     return findDocuments(collection, filter, sort: sort, limit: limit, skip: skip);
+  }
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) {
+    final delegate = _delegate;
+    if (delegate is! TailableQueryClient) {
+      throw UnsupportedOperationException(
+        '${delegate.runtimeType} does not support tailable cursors.',
+      );
+    }
+    return (delegate as TailableQueryClient).tailDocuments(
+      collection,
+      filter,
+      awaitData: awaitData,
+      maxAwaitTimeMS: maxAwaitTimeMS,
+    );
   }
 
   @override

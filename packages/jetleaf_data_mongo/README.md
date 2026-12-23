@@ -142,9 +142,10 @@ document annotations:
 defined here.
 
 `@DBRef` stores the target identifier in a reference column (`<snake_case
-property>_id` by default) and rebuilds an identifier-only stub on read.
-`MongoReferenceResolver` resolves the full target lazily through the persistence
-layer.
+property>_id` by default) and rebuilds an identifier-only stub on read. An eager
+reference is then completed by the repository through
+`DocumentReferenceResolver`; a lazy one is resolved by `MongoReferenceResolver`
+through the persistence layer when its accessor runs.
 
 ### Builders
 

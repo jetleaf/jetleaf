@@ -90,9 +90,9 @@ final class StatementOptions with EqualsAndHashCode {
   /// {@template jetleaf_statement_options_hints}
   /// Engine-specific hints, keyed by name.
   ///
-  /// Backing store for [getHints]. The map is copied into an unmodifiable view
-  /// at construction so a caller cannot change options after they are handed to
-  /// a client.
+  /// Backing store for [getHints]. The constructor keeps the given map (a
+  /// `const` default when none is supplied), and [getHints] returns an
+  /// unmodifiable view, so callers cannot mutate it through the getter.
   /// {@endtemplate}
   final Map<String, Object?> _hints;
 

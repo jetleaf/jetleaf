@@ -20,6 +20,7 @@ import 'package:jetleaf_core/logging.dart';
 import '../../annotation/transactional.dart';
 import '../execution/row_cursor.dart';
 import '../execution/statement_options.dart';
+import '../execution/tailable_query_client.dart';
 import './database_client.dart';
 import './query_result.dart';
 
@@ -66,7 +67,7 @@ typedef CloseablePooledConnection = FutureOr<void> Function(PooledConnection con
 /// - [DatabaseClient]
 /// - `ConnectionPool`
 /// {@endtemplate}
-final class PooledConnection extends DatabaseClient {
+final class PooledConnection extends DatabaseClient implements TailableQueryClient {
   /// {@template jetleaf_pooled_connection_class}
   /// Reflective [Class] handle for [PooledConnection].
   ///
@@ -325,6 +326,28 @@ final class PooledConnection extends DatabaseClient {
       limit: limit,
       skip: skip,
       options: options,
+    );
+  }
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) {
+    _checkOpen();
+    final delegate = _delegate;
+    if (delegate is! TailableQueryClient) {
+      throw UnsupportedOperationException(
+        '${delegate.runtimeType} does not support tailable cursors.',
+      );
+    }
+    return (delegate as TailableQueryClient).tailDocuments(
+      collection,
+      filter,
+      awaitData: awaitData,
+      maxAwaitTimeMS: maxAwaitTimeMS,
     );
   }
 

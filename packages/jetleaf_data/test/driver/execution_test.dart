@@ -133,6 +133,19 @@ void main() {
       );
       expect(client.statements, isEmpty);
     });
+
+    test('findDocumentsWithOptions rejects hints it cannot apply', () async {
+      final client = _FakeClient();
+
+      expect(
+        () => client.findDocumentsWithOptions(
+          'users',
+          {},
+          options: const StatementOptions(hints: {'hint': 'idx_email'}),
+        ),
+        throwsA(isA<UnsupportedOperationException>()),
+      );
+    });
   });
 
   group('StatementOptions', () {
@@ -164,6 +177,15 @@ void main() {
       expect(changed.getFetchSize(), 20);
       expect(changed.getMaxRows(), 5);
       expect(options.getFetchSize(), 10);
+    });
+
+    test('carries engine hints', () {
+      const options = StatementOptions(hints: {'hint': 'idx_email', 'maxTimeMS': '50'});
+
+      expect(options.hasHints(), isTrue);
+      expect(options.getHints(), {'hint': 'idx_email', 'maxTimeMS': '50'});
+      expect(options, const StatementOptions(hints: {'hint': 'idx_email', 'maxTimeMS': '50'}));
+      expect(StatementOptions.defaults.hasHints(), isFalse);
     });
 
     test('DatabaseClient option methods delegate to query and execute', () async {

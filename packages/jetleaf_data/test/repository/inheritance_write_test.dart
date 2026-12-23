@@ -105,6 +105,24 @@ void main() {
       expect(deletes[0].sql, isNot(contains('"version"')));
     });
 
+    test('a derived delete selects owners and fans out across the hierarchy', () async {
+      final client = FakeDatabaseClient(defaultRows: [
+        {'id': 'pet-1'},
+      ]);
+      final repo = dogRepo(client);
+
+      final deleted = await repo.executeQueryDelete(
+        PartTree.parse('deleteByName', metadata: dogs),
+        ['Rex'],
+      );
+
+      expect(deleted, 1);
+      final deletes = client.recorded.where((s) => s.sql.startsWith('DELETE')).toList();
+      expect(deletes, hasLength(2));
+      expect(deletes[0].sql, contains('"joined_dogs"'));
+      expect(deletes[1].sql, contains('"joined_pets"'));
+    });
+
     test('root deleteAllRecords empties every hierarchy table', () async {
       final client = FakeDatabaseClient();
       final repo = SimpleJetleafRepository<TestJoinedPet, String>(

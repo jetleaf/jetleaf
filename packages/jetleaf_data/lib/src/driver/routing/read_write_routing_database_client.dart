@@ -19,6 +19,7 @@ import '../client/database_client.dart';
 import '../client/query_result.dart';
 import '../execution/row_cursor.dart';
 import '../execution/statement_options.dart';
+import '../execution/tailable_query_client.dart';
 import './statement_classifier.dart';
 
 /// {@template jetleaf_replica_selection}
@@ -121,7 +122,7 @@ enum ReplicaSelection {
 /// - [StatementClassifier]
 /// - [ReplicaSelection]
 /// {@endtemplate}
-final class ReadWriteRoutingDatabaseClient extends DatabaseClient {
+final class ReadWriteRoutingDatabaseClient extends DatabaseClient implements TailableQueryClient {
   /// {@template jetleaf_read_write_routing_database_client_class}
   /// Reflective [Class] handle for [ReadWriteRoutingDatabaseClient].
   ///
@@ -385,6 +386,27 @@ final class ReadWriteRoutingDatabaseClient extends DatabaseClient {
     skip: skip,
     options: options,
   );
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) {
+    final client = _readClient();
+    if (client is! TailableQueryClient) {
+      throw UnsupportedOperationException(
+        '${client.runtimeType} does not support tailable cursors.',
+      );
+    }
+    return (client as TailableQueryClient).tailDocuments(
+      collection,
+      filter,
+      awaitData: awaitData,
+      maxAwaitTimeMS: maxAwaitTimeMS,
+    );
+  }
 
   @override
   Future<int?> getLastInsertId() => _writeClient.getLastInsertId();

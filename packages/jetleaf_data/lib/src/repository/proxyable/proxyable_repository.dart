@@ -355,7 +355,7 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       candidate.getDirectAnnotation<Procedure>() != null ||
       candidate.getDirectAnnotation<QueryHint>() != null ||
       candidate.getDirectAnnotation<QueryHints>() != null ||
-      candidate.getAllDirectAnnotations().any((annotation) => annotation is TailableQuery);
+      candidate.getAllDirectAnnotations().any(_isTailableAnnotation);
 
     if (interesting(method)) return method;
 
@@ -426,9 +426,30 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     final method = queryMethod?.getMethod();
     if (method == null) return null;
     for (final annotation in method.getAllDirectAnnotations()) {
-      if (annotation is TailableQuery) return annotation as TailableQuery;
+      try {
+        final instance = annotation.getInstance<Object>();
+        if (instance is TailableQuery) return instance;
+      } on Object {
+        // An annotation whose constructor cannot be materialized is not a
+        // tailable marker for this call.
+      }
     }
     return null;
+  }
+
+  /// {@template jetleaf_proxyable_repository_is_tailable_annotation}
+  /// Whether [annotation] materializes to a [TailableQuery].
+  ///
+  /// Reflection hands back an annotation wrapper, not the annotation instance,
+  /// so the marker interface can only be tested after [Annotation.getInstance].
+  /// A constructor that cannot be materialized is treated as not tailable.
+  /// {@endtemplate}
+  bool _isTailableAnnotation(Annotation annotation) {
+    try {
+      return annotation.getInstance<Object>() is TailableQuery;
+    } on Object {
+      return false;
+    }
   }
 
   /// {@template jetleaf_proxyable_repository_stream_tailable}
@@ -1064,6 +1085,16 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
       tree,
       methodName: queryMethod.getName(),
     );
+
+    // Count, exists and delete execute through the simple repository, whose
+    // statement is built without the criteria hints. Reject them instead of
+    // running as if the hint had been applied.
+    if (_queryHints(queryMethod).isNotEmpty && (tree.isCount() || tree.isExists() || tree.isDelete())) {
+      throw UnsupportedOperationException(
+        'Query hints are not supported on derived count, exists or delete methods; '
+        'apply them to a select method instead.',
+      );
+    }
 
     if (tree.isCount()) {
       return simple.executeQueryCount(tree, bound.getPositional());

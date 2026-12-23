@@ -715,9 +715,11 @@ class ParitySuite {
       expectDeepEquals(_lastOf(mark, 'find')!.filter, {'user_id': 'u-1'}, 'filter:');
     });
 
-    await report.check('Stream return kind materializes documents', () async {
+    await report.check('@Tailable Stream return kind uses the tailable cursor', () async {
+      final mark = _mark();
       final rows = await _sessions.findByTitle('Hello').toList();
       expectTrue(rows.isNotEmpty, 'expected at least one streamed session');
+      expectNotNull(_lastOf(mark, 'tail'), 'tailable cursor path:');
     });
 
     await report.check('@DBRef stores the target id and hydrates an identifier stub', () async {
@@ -725,17 +727,20 @@ class ParitySuite {
       final session = await _sessions.save(MongoSession()
         ..userId = 'u-ref'
         ..token = 'tok-ref'
-        ..owner = owner);
+        ..owner = owner
+        ..eagerOwner = owner);
 
       final stored = _client.collections['mongo_sessions']!
           .firstWhere((document) => document['_id'] == session.id);
       expectEquals(stored['owner_id'], owner.id, 'stored reference id:');
+      expectEquals(stored['eager_owner_id'], owner.id, 'stored eager reference id:');
       expectTrue(!stored.containsKey('owner'), 'the reference must not embed the target document');
 
       final loaded = await _sessions.findById(session.id!);
       expectNotNull(loaded?.owner, 'hydrated reference:');
       expectEquals(loaded!.owner!.id, owner.id, 'stub identifier:');
-      expectTrue(loaded.owner!.email != 'ref-owner@example.com', 'stub must not carry the full target');
+      expectTrue(loaded.owner!.email != 'ref-owner@example.com', 'lazy stub must not carry the full target');
+      expectEquals(loaded.eagerOwner?.email, 'ref-owner@example.com', 'eager reference is fully resolved:');
     });
 
     await report.check('MongoReferenceResolver lazily loads the referenced target', () async {

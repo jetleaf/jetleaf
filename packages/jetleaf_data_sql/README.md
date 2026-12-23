@@ -402,9 +402,11 @@ print(result.getApplied());
   criteria still cannot span those tables and throws
   `UnsupportedOperationException`; use the repository methods for that case. A
   table-per-class subclass delete remains a single table.
-- **Index creation is repeated on existing tables.** If the dialect lacks
-  `CREATE INDEX IF NOT EXISTS`, a repeated synchronization can fail at the
-  driver.
+- **A changed index definition is not rebuilt.** `update` creates an index that
+  is missing by name; it does not drop and recreate one whose columns or
+  uniqueness changed, because that drop is destructive. `update-drop` removes
+  only indexes the metadata no longer declares. Use a migration to change an
+  existing index definition.
 - **Generated `ADD COLUMN` statements are not always safe.** Adding a `NOT NULL`
   column without a default fails on a table with rows. Review generated scripts
   before applying them.

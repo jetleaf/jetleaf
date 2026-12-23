@@ -24,6 +24,7 @@ import '../../driver/client/pooled_connection.dart';
 import '../../driver/client/query_result.dart';
 import '../../driver/execution/row_cursor.dart';
 import '../../driver/execution/statement_options.dart';
+import '../../driver/execution/tailable_query_client.dart';
 import '../../exception/mapping_exception.dart';
 import '../../mapping/auditor_aware.dart';
 import '../../mapping/default_entity_metadata_registry.dart';

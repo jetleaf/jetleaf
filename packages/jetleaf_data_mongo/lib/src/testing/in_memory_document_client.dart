@@ -674,7 +674,11 @@ final class _InMemoryDocumentCursor extends AbstractRowCursor {
 
   @override
   Future<Map<String, Object?>?> nextRow() async {
-    if (isClosed() || !_rows.moveNext()) return null;
+    if (isClosed()) return null;
+    if (!_rows.moveNext()) {
+      await close();
+      return null;
+    }
     _position++;
     return _rows.current;
   }

@@ -95,7 +95,11 @@ final class _SqliteRowCursor extends AbstractRowCursor {
 
   @override
   Future<Map<String, Object?>?> nextRow() async {
-    if (isClosed() || !_cursor.moveNext()) return null;
+    if (isClosed()) return null;
+    if (!_cursor.moveNext()) {
+      await close();
+      return null;
+    }
     final row = _cursor.current;
     return {
       for (final column in _cursor.columnNames) column: row[column],

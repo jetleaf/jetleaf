@@ -395,8 +395,9 @@ metadata with the live schema, driven by `DdlAutoMode` from
 | Mode | Behavior |
 | --- | --- |
 | `none` | Does nothing; migrations or an external tool own the schema. |
-| `validate` | Checks that tables and columns exist, changes nothing, throws on a mismatch. |
-| `update` | Creates missing tables and adds missing columns; never alters, renames or drops. This is the default. |
+| `validate` | Checks that tables and columns exist and that reported types and nullability match, changes nothing, throws on a mismatch. |
+| `update` | Creates missing tables, adds columns and alters changed columns or indexes; never drops. This is the default. |
+| `update-drop` | Like `update`, then drops removed indexes, columns and tables. Destructive. |
 | `create` | Drops and recreates the entity tables on startup. |
 | `createDrop` | Like `create`, then drops the tables on shutdown. |
 | `generate` | Emits versioned migrations from the difference to the last snapshot and applies them through the migration engine. |

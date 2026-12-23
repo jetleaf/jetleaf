@@ -117,7 +117,8 @@ abstract class SupportTicketRepository extends JetleafRepository<SupportTicket, 
 abstract class MongoSessionRepository extends JetleafRepository<MongoSession, String> {
   Future<List<MongoSession>> findByUserId(String userId);
 
-  /// Tailable-cursor marker; the annotation is metadata only.
+  /// Tailable-cursor stream: the proxy routes it to the client's tailable
+  /// cursor instead of a finite find.
   @Tailable()
   Stream<MongoSession> findByTitle(String title);
 

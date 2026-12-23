@@ -122,8 +122,11 @@ enum DdlAutoMode {
   ///
   /// ### Notes
   /// - Parsed from `update-drop` and `updatedrop`.
+  /// - Synchronization receives the entity types that still exist, so a table
+  ///   whose entity type was deleted from the model is not discovered and is
+  ///   not dropped. Use [createDrop] or a migration for that table.
   /// - Element-collection and many-to-many join tables of a removed entity are
-  ///   not dropped automatically; use [createDrop] or a migration for those.
+  ///   not dropped automatically either; use [createDrop] or a migration.
   /// {@endtemplate}
   updateDrop,
 
@@ -273,11 +276,12 @@ abstract interface class SchemaSynchronizer {
   /// Synchronizes the schema for [entityTypes].
   ///
   /// What runs depends on [getMode]: [DdlAutoMode.validate] only checks,
-  /// [DdlAutoMode.update] creates missing tables and columns,
-  /// [DdlAutoMode.create] and [DdlAutoMode.createDrop] recreate tables, and
-  /// [DdlAutoMode.none] and [DdlAutoMode.generate] do nothing. The order of
-  /// [entityTypes] is preserved, so a table that depends on another should be
-  /// listed after it.
+  /// [DdlAutoMode.update] creates missing tables, adds columns and alters
+  /// changed ones, [DdlAutoMode.updateDrop] additionally drops removed
+  /// indexes, columns and tables, [DdlAutoMode.create] and
+  /// [DdlAutoMode.createDrop] recreate tables, and [DdlAutoMode.none] and
+  /// [DdlAutoMode.generate] do nothing. The order of [entityTypes] is
+  /// preserved, so a table that depends on another should be listed after it.
   ///
   /// ### Parameters
   /// - [entityTypes]: the entity classes whose tables should exist. An empty
@@ -467,8 +471,8 @@ final class SchemaSynchronizationResult with EqualsAndHashCode {
   /// Returns the table names dropped during synchronization.
   ///
   /// ### Returns
-  /// An unmodifiable list, empty unless [DdlAutoMode.create] or
-  /// [DdlAutoMode.createDrop] ran.
+  /// An unmodifiable list, empty unless [DdlAutoMode.create],
+  /// [DdlAutoMode.createDrop] or a destructive [DdlAutoMode.updateDrop] ran.
   /// {@endtemplate}
   List<String> getTablesDropped() => _tablesDropped;
 

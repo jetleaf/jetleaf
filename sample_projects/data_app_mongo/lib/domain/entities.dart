@@ -424,6 +424,9 @@ class MongoSession {
   @DBRef()
   AppUser? owner;
 
+  @DBRef(lazy: false)
+  AppUser? eagerOwner;
+
   @Lazy()
   @ManyToOne(targetEntity: ClassType<AppUser>())
   AppUser? lastEditor;
