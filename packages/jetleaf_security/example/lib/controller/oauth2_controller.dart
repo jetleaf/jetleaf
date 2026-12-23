@@ -83,9 +83,7 @@ class OAuth2Controller {
   }
 
   @GetMapping(path: '/api/oauth2/resource')
-  Future<Map<String, Object?>> resource(
-    @RequestHeader(value: 'Authorization') String authorization,
-  ) async {
+  Future<Map<String, Object?>> resource(@RequestHeader(value: 'Authorization') String authorization) async {
     final token = authorization.startsWith('Bearer ')
         ? authorization.substring(7)
         : authorization;
@@ -94,12 +92,12 @@ class OAuth2Controller {
   }
 
   Map<String, Object?> _describe(Authentication authentication) => {
-        'name': authentication.name,
-        'provider': authentication is OAuth2AuthenticationToken
-            ? authentication.authorizedClientRegistrationId
-            : 'jwt',
-        'authorities': authentication.authorities
-            .map((authority) => authority.authority)
-            .toList(),
-      };
+    'name': authentication.name,
+    'provider': authentication is OAuth2AuthenticationToken
+        ? authentication.authorizedClientRegistrationId
+        : 'jwt',
+    'authorities': authentication.authorities
+        .map((authority) => authority.authority)
+        .toList(),
+  };
 }

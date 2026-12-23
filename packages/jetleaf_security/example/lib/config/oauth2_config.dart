@@ -24,48 +24,56 @@ final class OAuth2Config {
   /// A static JWKS holding the demo HMAC key, so no network is needed.
   @Pod(value: JWKS)
   JwkSetSource jwkSetSource() => StaticJwkSetSource({
-        KEY_ID: Jwk.fromJson({
-          'kty': 'oct',
-          'kid': KEY_ID,
-          'use': 'sig',
-          'alg': 'HS256',
-          'k': JwtBase64Url.encode(JwtSecretKey.fromString(IDP_SECRET).bytes),
-        }),
-      });
+    KEY_ID: Jwk.fromJson({
+      'kty': 'oct',
+      'kid': KEY_ID,
+      'use': 'sig',
+      'alg': 'HS256',
+      'k': JwtBase64Url.encode(JwtSecretKey.fromString(IDP_SECRET).bytes),
+    }),
+  });
 
   /// Emits locally-signed ID tokens and resource-server tokens.
   @Pod(value: TOKEN_ENCODER)
   JwtEncoder idTokenEncoder() => DartJwtEncoder(
-        signingKey: JwtSecretKey.fromString(IDP_SECRET),
-        algorithm: JwsAlgorithms.hs256,
-        issuer: IDP_ISSUER,
-      );
+    signingKey: JwtSecretKey.fromString(IDP_SECRET),
+    algorithm: JwsAlgorithms.hs256,
+    issuer: IDP_ISSUER,
+  );
 
+  // The demo identity provider signs ID tokens with HS256, so both verifiers
+  // opt into the HMAC family; their default allowlist is asymmetric only.
   @Pod(value: GOOGLE)
   GoogleOAuth2Provider googleProvider(JwkSetSource jwks) => GoogleOAuth2Provider(
-        clientId: GOOGLE_CLIENT,
-        jwkSetSource: jwks,
-      );
+    clientId: GOOGLE_CLIENT,
+    jwkSetSource: jwks,
+    allowedAlgorithms: JwsAlgorithms.hmac,
+  );
 
   @Pod(value: APPLE)
   AppleOAuth2Provider appleProvider(JwkSetSource jwks) => AppleOAuth2Provider(
-        clientId: APPLE_CLIENT,
-        jwkSetSource: jwks,
-      );
+    clientId: APPLE_CLIENT,
+    jwkSetSource: jwks,
+    allowedAlgorithms: JwsAlgorithms.hmac,
+  );
 
   @Pod(value: GITHUB)
   GitHubOAuth2Provider githubProvider() => GitHubOAuth2Provider();
 
   @Pod(value: RESOURCE_SERVER)
   OAuth2ResourceServer resourceServer(JwkSetSource jwks) => OAuth2ResourceServer(
-        jwtDecoder: DartJwtDecoder.withJwkSet(
-          jwks,
-          validator: JwtValidator(
-            expectedIssuer: IDP_ISSUER,
-            expectedAudience: SecurityAudience.resourceApi,
-          ),
-        ),
-      );
+    jwtDecoder: DartJwtDecoder.withJwkSet(
+      jwks,
+      validator: JwtValidator(
+        expectedIssuer: IDP_ISSUER,
+        expectedAudience: SecurityAudience.resourceApi,
+      ),
+      // The demo identity provider signs with the HS256 HMAC key above.
+      // The decoder defaults to the asymmetric allowlist, so the demo must
+      // opt into HMAC explicitly.
+      allowedAlgorithms: JwsAlgorithms.hmac,
+    ),
+  );
 }
 
 /// Audience used by the resource-server demo endpoint.

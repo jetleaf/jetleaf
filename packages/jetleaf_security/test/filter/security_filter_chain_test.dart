@@ -26,6 +26,10 @@ void main() {
               (s) => s.sessionCreationPolicy(SessionCreationPolicy.stateless),
             )
             ..authenticationManager(authManager)
+            ..exceptionHandling(
+              (exceptions) => exceptions
+                  .authenticationEntryPoint(const BearerAuthenticationEntryPoint()),
+            )
             ..authorizeHttpRequests((auth) {
               auth.requestMatchers(['/health', '/api/auth/**']).permitAll();
               auth.requestMatcher('/api/admin/**').hasRole('ADMIN');
@@ -123,4 +127,107 @@ void main() {
       );
     });
   });
+
+  group('SecurityFilterChain dispatch semantics', () {
+    test('runs when registered directly, without a proxy', () async {
+      final counter = _CountingFilter();
+      final chain = SecurityFilterChain(filters: [counter]);
+
+      await chain.doFilter(
+        MockServerHttpRequest(path: '/api/orders'),
+        MockServerHttpResponse(),
+        RecordingFilterChain(),
+      );
+
+      expect(counter.count, 1);
+    });
+
+    test('the first matching directly registered chain wins exclusively', () async {
+      final first = _CountingFilter();
+      final second = _CountingFilter();
+      final firstChain = SecurityFilterChain(filters: [first], order: 0);
+      final secondChain = SecurityFilterChain(filters: [second], order: 1);
+      final request = MockServerHttpRequest(path: '/api/orders');
+
+      await firstChain.doFilter(request, MockServerHttpResponse(), RecordingFilterChain());
+      await secondChain.doFilter(request, MockServerHttpResponse(), RecordingFilterChain());
+
+      expect(first.count, 1);
+      expect(second.count, 0);
+    });
+
+    test('keeps registration order for filters with equal order', () {
+      final first = _CountingFilter();
+      final second = _CountingFilter();
+
+      final forward = SecurityFilterChain(filters: [first, second]).filters;
+      expect(forward[0], same(first));
+      expect(forward[1], same(second));
+
+      final reversed = SecurityFilterChain(filters: [second, first]).filters;
+      expect(reversed[0], same(second));
+      expect(reversed[1], same(first));
+    });
+
+    test('a nested dispatch does not re-enter the running chain', () async {
+      final reentrant = _ReentrantFilter();
+      final chain = SecurityFilterChain(filters: [reentrant]);
+      reentrant.owner = chain;
+      final request = MockServerHttpRequest(path: '/api/orders');
+
+      await chain.doFilter(request, MockServerHttpResponse(), RecordingFilterChain());
+
+      expect(reentrant.count, 1);
+    });
+
+    test('removes the once-per-request marker after completion', () async {
+      final chain = SecurityFilterChain(filters: [_CountingFilter()]);
+      final request = MockServerHttpRequest(path: '/api/orders');
+
+      await chain.doFilter(request, MockServerHttpResponse(), RecordingFilterChain());
+
+      expect(
+        request.getAttributeNames().where((name) => name.contains('.ran.')),
+        isEmpty,
+      );
+    });
+  });
+}
+
+final class _CountingFilter extends SecurityFilter {
+  int count = 0;
+
+  @override
+  int get order => 0;
+
+  @override
+  Future<void> doFilter(
+    ServerHttpRequest request,
+    ServerHttpResponse response,
+    FilterChain chain,
+  ) async {
+    count++;
+    await chain.next(request, response);
+  }
+}
+
+final class _ReentrantFilter extends SecurityFilter {
+  SecurityFilterChain? owner;
+  int count = 0;
+
+  @override
+  int get order => 0;
+
+  @override
+  Future<void> doFilter(
+    ServerHttpRequest request,
+    ServerHttpResponse response,
+    FilterChain chain,
+  ) async {
+    count++;
+    if (count == 1) {
+      await owner!.doFilter(request, response, chain);
+    }
+    await chain.next(request, response);
+  }
 }

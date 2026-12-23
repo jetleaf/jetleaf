@@ -58,6 +58,23 @@ Follow the style of `libraries/jetleaf_core/lib/src/pod/`:
 - Keep extension points public when users or engines are expected to implement
   them: `DataConfigurer`, `DialectContributor`, `RepositoryContextParticipant`,
   `MigrationPlatform`, repository contracts, mapping contracts.
+- Static fields and variables use `SCREAMING_CAPS` (upper snake case), whether
+  they are `const`, `final` or mutable: `static const String FILTER_CHAIN = ...`,
+  `static final Map<String, Pod> PODS = ...`. This applies to every static
+  member of a class, mixin or extension. Instance fields keep `lowerCamelCase`.
+- Prefer method-style accessors over getters and setters, and do not name them
+  with a `get`/`set` prefix: write `Security obtainSecurity()` and
+  `void updateSecurity(Security value)` rather than `Security get security`,
+  `getSecurity()` or `setSecurity(...)`. Choose a verb that describes the
+  operation: `obtain`, `resolve`, `read`, `fetch`, `update`, `replace`.
+  Keep a getter or setter only when it overrides a property declared by an
+  implemented contract you do not own (a Dart core or dependency interface) or
+  when Dart syntax requires a property. When a property is kept for contract
+  compatibility, say so in its documentation.
+- Use Jetleaf's vocabulary: `Pod`, `pod`, `Pods`, `pods`, `POD`, `PODS`. Never
+  use `bean`, `Bean`, `beans`, `Beans`, `BEANS` or `BEAN` in identifiers,
+  comments, examples or documentation. This includes the security expression
+  syntax, which addresses container-managed objects with `@pod` references.
 
 ## 5. Exceptions
 

@@ -296,7 +296,7 @@ abstract class AotSubRegistrarWriter {
   ///
   /// Only the first character is lowercased; the rest of the string is left
   /// untouched. Used for default pod names and method-invoker identifiers,
-  /// where a class such as `UserService` becomes the bean name `userService`.
+  /// where a class such as `UserService` becomes the pod name `userService`.
   ///
   /// ### Parameters
   /// - [input]: the identifier to convert; an empty string is returned as is.

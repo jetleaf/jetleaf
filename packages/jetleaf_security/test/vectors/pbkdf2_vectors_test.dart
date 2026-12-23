@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/crypto.dart';
 import 'package:test/test.dart';
 
 /// Cross-checks the package's PBKDF2 implementation against an independent
@@ -38,6 +38,19 @@ List<int> _int32BE(int value) => [
       value & 0xff,
     ];
 
+Uint8List _hex(String value) {
+  final bytes = Uint8List(value.length ~/ 2);
+  for (var i = 0; i < bytes.length; i++) {
+    bytes[i] = int.parse(value.substring(i * 2, i * 2 + 2), radix: 16);
+  }
+  return bytes;
+}
+
+String _b64(Uint8List bytes) => base64.encode(bytes).replaceAll('=', '');
+
+String _modular(int iterations, Uint8List salt, Uint8List hash) =>
+    '\$pbkdf2-sha256\$$iterations\$${_b64(salt)}\$${_b64(hash)}';
+
 void main() {
   group('PBKDF2 cross-check', () {
     test('matches an independent HMAC-SHA256 derivation', () {
@@ -66,6 +79,53 @@ void main() {
             parts[4].length + (4 - parts[4].length % 4) % 4, '=')),
         equals(expected),
       );
+    });
+  });
+
+  group('PBKDF2 NIST vectors (HMAC-SHA256)', () {
+    test('c=1, dkLen=32', () {
+      final encoder = Pbkdf2PasswordEncoder(iterations: 1, maxIterations: 1);
+      final stored = _modular(
+        1,
+        Uint8List.fromList(utf8.encode('salt')),
+        _hex('120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b'),
+      );
+
+      expect(encoder.matches('password', stored), isTrue);
+      expect(encoder.matches('wrong', stored), isFalse);
+    });
+
+    test('c=2, dkLen=32', () {
+      final encoder = Pbkdf2PasswordEncoder(iterations: 2);
+      final stored = _modular(
+        2,
+        Uint8List.fromList(utf8.encode('salt')),
+        _hex('ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43'),
+      );
+
+      expect(encoder.matches('password', stored), isTrue);
+    });
+
+    test('c=4096, dkLen=32', () {
+      final encoder = Pbkdf2PasswordEncoder(iterations: 4096);
+      final stored = _modular(
+        4096,
+        Uint8List.fromList(utf8.encode('salt')),
+        _hex('c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a'),
+      );
+
+      expect(encoder.matches('password', stored), isTrue);
+    });
+
+    test('c=4096, dkLen=40', () {
+      final encoder = Pbkdf2PasswordEncoder(iterations: 4096);
+      final stored = _modular(
+        4096,
+        Uint8List.fromList(utf8.encode('saltSALTsaltSALTsaltSALTsaltSALTsalt')),
+        _hex('348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c4e2a1fb8dd53e1c635518c7dac47e9'),
+      );
+
+      expect(encoder.matches('passwordPASSWORDpassword', stored), isTrue);
     });
   });
 }

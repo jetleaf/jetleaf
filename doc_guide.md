@@ -140,6 +140,9 @@ Future<void> deleteInBatch(Iterable<T> entities) => deleteAllInBatch(entities);
 - Define jargon on first use.
 - Do not compare Jetleaf with Spring, JPA or other frameworks in Jetleaf docs.
   Describe Jetleaf on its own terms.
+- Use Jetleaf's vocabulary: `Pod`, `pod`, `Pods`, `pods` (and `POD`/`PODS` for
+  constants). Never write `bean` in any casing, including in examples or when
+  describing the security expression syntax - it uses `@pod` references.
 
 ## 8. Member kinds
 

@@ -62,5 +62,30 @@ void main() {
         throwsA(isA<BadCredentialsException>()),
       );
     });
+
+    test('the HMAC factory only accepts the algorithm it issues', () async {
+      final longSecret = List<String>.filled(64, 'a').join();
+      final provider = JwtTokenProvider.hmac(secret: longSecret);
+      final hs384 = DartJwtEncoder(
+        signingKey: JwtSecretKey.fromString(longSecret),
+        algorithm: JwsAlgorithms.hs384,
+      ).encode(JwtClaimsSet({'sub': 'alice', 'type': 'access'}));
+
+      expect(
+        () => provider.verifyToken(hs384),
+        throwsA(isA<AuthenticationException>()),
+      );
+    });
+
+    test('an undersized HMAC secret is rejected', () {
+      expect(
+        () => JwtCrypto.signHmac(
+          JwsAlgorithms.hs512,
+          List<int>.filled(32, 1),
+          const [1, 2, 3],
+        ),
+        throwsA(isA<Error>()),
+      );
+    });
   });
 }

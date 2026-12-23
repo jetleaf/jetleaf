@@ -1,3 +1,4 @@
+import 'package:jetleaf_core/utils.dart' show ParserException;
 import 'package:jetleaf_security/jetleaf_security.dart';
 import 'package:test/test.dart';
 
@@ -79,6 +80,45 @@ void main() {
         parser.evaluate("principal.organizationId == 'acme'", context),
         isTrue,
       );
+    });
+
+    test('missing identity and argument cannot grant through null equality', () {
+      const context = SecurityExpressionContext();
+
+      expect(parser.evaluate('#userId == authentication.name', context), isFalse);
+      expect(parser.evaluate('#userId != authentication.name', context), isFalse);
+    });
+
+    test('a satisfied left operand is not evaluated on the right', () {
+      expect(
+        parser.evaluate('permitAll() or unknownFn()', SecurityExpressionContext()),
+        isTrue,
+      );
+    });
+
+    test('an unknown bare identifier is rejected', () {
+      expect(
+        () => parser.evaluate("admin == 'admin'", SecurityExpressionContext()),
+        throwsA(isA<ParserException>()),
+      );
+    });
+
+    test('nested argument paths and evaluated function arguments work together', () {
+      final context = SecurityExpressionContext(
+        authentication: authenticated('alice'),
+        arguments: {
+          'user': {'role': 'USER'},
+        },
+      );
+
+      expect(parser.evaluate("hasRole(#user.role)", context), isTrue);
+    });
+
+    test('unary not binds tighter than equality', () {
+      const context = SecurityExpressionContext(arguments: {'flag': false});
+
+      // (!false) == 0 is false; !(false == 0) would be true.
+      expect(parser.evaluate('!#flag == 0', context), isFalse);
     });
   });
 }

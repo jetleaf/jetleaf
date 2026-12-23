@@ -1,5 +1,5 @@
 import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/crypto.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -30,6 +30,68 @@ void main() {
       const hostile = r'$pbkdf2-sha256$999999999$c29tZXNhbHQ$YWJj';
 
       expect(encoder.matches('password', hostile), isFalse);
+    });
+
+    test('hostile PBKDF2 hash segment length is rejected before derivation', () {
+      final encoder = Pbkdf2PasswordEncoder(
+        iterations: 1000,
+        maxIterations: 1000,
+      );
+      final hostile = '\$pbkdf2-sha256\$1000\$c29tZXNhbHQ\$${'A' * 200000}';
+      final stopwatch = Stopwatch()..start();
+
+      expect(encoder.matches('password', hostile), isFalse);
+      stopwatch.stop();
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('async verification uses the same Argon2 configuration as sync', () async {
+      final strong = Argon2idPasswordEncoder(
+        memoryKiB: 2048,
+        iterations: 1,
+        parallelism: 1,
+      );
+      final hash = strong.encode('secret');
+      final bounded = Argon2idPasswordEncoder(
+        memoryKiB: 256,
+        iterations: 1,
+        parallelism: 1,
+        maxMemoryKiB: 1024,
+      );
+
+      expect(bounded.matches('secret', hash), isFalse);
+      expect(await bounded.matchesAsync('secret', hash), isFalse);
+    });
+
+    test('async verification uses the same PBKDF2 configuration as sync', () async {
+      final strong = Pbkdf2PasswordEncoder(iterations: 5000);
+      final hash = strong.encode('secret');
+      final bounded = Pbkdf2PasswordEncoder(
+        iterations: 1000,
+        maxIterations: 2000,
+      );
+
+      expect(bounded.matches('secret', hash), isFalse);
+      expect(await bounded.matchesAsync('secret', hash), isFalse);
+    });
+
+    test('raising Argon2 hashLength keeps older shorter hashes verifiable', () {
+      final old = Argon2idPasswordEncoder(
+        hashLength: 16,
+        memoryKiB: 256,
+        iterations: 1,
+        parallelism: 1,
+      );
+      final hash = old.encode('secret');
+      final raised = Argon2idPasswordEncoder(
+        hashLength: 64,
+        memoryKiB: 256,
+        iterations: 1,
+        parallelism: 1,
+      );
+
+      expect(raised.matches('secret', hash), isTrue);
+      expect(raised.upgradeEncoding(hash), isTrue);
     });
 
     test('async hashing agrees with synchronous hashing', () async {

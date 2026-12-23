@@ -58,6 +58,13 @@
 /// - [SecurityExpressionPropertyResolver] — custom dotted-path resolution.
 /// - [SecurityExpressionPropertyResolvers] — resolver registry.
 ///
+/// ### 🗂️ Domain-object ACLs
+/// - [Acl] — access control list for one object, with optional parent inheritance.
+/// - [AclService] — application-facing read/write operations over an [AclRepository].
+/// - [AclAdminService] — grant/revoke intent above [AclService].
+/// - [AclPermissionEvaluator] — bridges ACLs into the `hasPermission` expression.
+/// - [AclCache], [AclAuditor] — caching and audit seams for ACL decisions.
+///
 /// ### 🧩 Method security
 /// - [MethodAuthorizationContext] — arguments and return value for method rules.
 /// - [PreAuthorizeAuthorizationManager] — evaluates `@PreAuthorize`.
@@ -104,22 +111,34 @@
 /// ```
 library;
 
-export './src/authorization/access_denied_handler.dart';
-export './src/authorization/authenticated_authorization_manager.dart';
-export './src/authorization/authentication_entry_point.dart';
-export './src/authorization/authority_authorization_manager.dart';
-export './src/authorization/authorization_decision.dart';
-export './src/authorization/authorization_manager.dart';
-export './src/authorization/authorization_managers.dart';
+export './src/authorization/entry_point/access_denied_handler.dart';
+export './src/authorization/acl/acl.dart';
+export './src/authorization/acl/acl_admin_service.dart';
+export './src/authorization/acl/acl_audit.dart';
+export './src/authorization/acl/acl_authorization_check.dart';
+export './src/authorization/acl/acl_cache.dart';
+export './src/authorization/acl/acl_entry.dart';
+export './src/authorization/acl/acl_permission_evaluator.dart';
+export './src/authorization/acl/acl_repository.dart';
+export './src/authorization/acl/acl_service.dart';
+export './src/authorization/acl/object_identity.dart';
+export './src/authorization/acl/permission.dart';
+export './src/authorization/acl/sid.dart';
+export './src/authorization/managers/authenticated_authorization_manager.dart';
+export './src/authorization/entry_point/authentication_entry_point.dart';
+export './src/authorization/managers/authority_authorization_manager.dart';
+export './src/authorization/managers/authorization_decision.dart';
+export './src/authorization/managers/authorization_manager.dart';
+export './src/authorization/managers/authorization_managers.dart';
 export './src/authorization/expression/property_resolver.dart';
 export './src/authorization/expression/security_expression_handler.dart';
-export './src/authorization/expression_authorization_manager.dart';
-export './src/authorization/expression_parser.dart';
+export './src/authorization/expression/expression_authorization_manager.dart';
+export './src/authorization/expression/expression_parser.dart';
 export './src/authorization/method/enablement_aware_method_security_metadata_source.dart';
 export './src/authorization/method/method_authorization.dart';
 export './src/authorization/method/method_security_interceptors.dart';
 export './src/authorization/method/method_security_metadata_source.dart';
-export './src/authorization/method_security_interceptor.dart';
-export './src/authorization/request_matcher_delegating_authorization_manager.dart';
-export './src/authorization/role_hierarchy.dart';
-export './src/authorization/typedefs.dart';
+export './src/authorization/method/method_security_interceptor.dart';
+export './src/authorization/managers/request_matcher_delegating_authorization_manager.dart';
+export './src/authorization/managers/role_hierarchy.dart';
+export './src/authorization/managers/typedefs.dart';

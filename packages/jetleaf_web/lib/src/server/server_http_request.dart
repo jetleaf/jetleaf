@@ -22,6 +22,46 @@ import '../http/http_session.dart';
 import '../path/path_pattern.dart';
 import './handler_method.dart';
 
+/// {@template client_address_aware}
+/// Capability interface for a [ServerHttpRequest] whose transport can expose
+/// the network address of the direct peer.
+///
+/// Rate limiting, auditing and abuse detection need an identity the client
+/// cannot choose. [ServerHttpRequest] deliberately has no such member because
+/// not every transport or test double can provide one; a request type opts in
+/// by implementing this interface instead. Consumers check
+/// `request is ClientAddressAware` and fall back to a conservative default
+/// when the capability is absent.
+///
+/// ### Contract and invariants
+/// - The returned value comes from the transport's connection metadata, never
+///   from a request header such as `Origin` or `X-Forwarded-For`.
+/// - The value is an IP literal (IPv4 or IPv6) without a port, or `null` when
+///   the transport exposes no connection information.
+/// - Implementations do not consult mutable per-request headers.
+///
+/// ### Example
+/// ```dart
+/// final key = request is ClientAddressAware
+///     ? request.getClientAddress() ?? 'unknown'
+///     : 'unknown';
+/// ```
+/// {@endtemplate}
+abstract interface class ClientAddressAware {
+  /// {@template client_address_aware.get_client_address}
+  /// Returns the IP address of the direct peer that opened the connection.
+  ///
+  /// This is the socket's remote address, not the `Origin` header and not a
+  /// forwarded value. Combine it with a trusted-proxy policy before honouring
+  /// `X-Forwarded-For`.
+  ///
+  /// ### Returns
+  /// The peer address as an IP literal, or `null` when connection information
+  /// is unavailable.
+  /// {@endtemplate}
+  String? getClientAddress();
+}
+
 /// {@template jetleaf_server_http_request}
 /// An abstract interface representing an **HTTP request on the server side**. 
 /// 

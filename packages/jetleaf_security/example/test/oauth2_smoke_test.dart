@@ -30,6 +30,7 @@ void main() {
           expectedIssuer: OAuth2Config.IDP_ISSUER,
           expectedAudience: SecurityAudience.resourceApi,
         ),
+        allowedAlgorithms: JwsAlgorithms.hmac,
       ),
     );
     final token = encoder.encode(

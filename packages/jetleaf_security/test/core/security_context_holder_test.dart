@@ -24,14 +24,24 @@ void main() {
   });
 
   group('SecurityContextHolder', () {
-    test('getContext outside a zone returns a fresh empty context', () {
+    test('getContext outside a zone returns a detached empty context', () {
       final first = SecurityContextHolder.getContext();
-      first.authentication = auth('alice');
+      expect(first.authentication, isNull);
 
       final second = SecurityContextHolder.getContext();
 
       expect(second.authentication, isNull);
       expect(identical(first, second), isFalse);
+    });
+
+    test('mutating the detached context throws instead of silently losing the value', () {
+      final detached = SecurityContextHolder.getContext();
+
+      expect(
+        () => detached.authentication = auth('alice'),
+        throwsA(isA<IllegalStateException>()),
+      );
+      expect(detached.authentication, isNull);
     });
 
     test('concurrent zones do not share authentication', () async {
@@ -59,11 +69,31 @@ void main() {
       }, SecurityContext(auth('outer')));
     });
 
+    test('nested runWithContext without a context inherits the outer binding', () async {
+      await SecurityContextHolder.runWithContext(() async {
+        final outer = SecurityContextHolder.getContext();
+
+        await SecurityContextHolder.runWithContext(() async {
+          expect(identical(SecurityContextHolder.getContext(), outer), isTrue);
+          SecurityContextHolder.getContext().authentication = auth('inner');
+        });
+
+        expect(SecurityContextHolder.getContext().authentication?.name, 'inner');
+      }, SecurityContext(auth('outer')));
+    });
+
     test('setContext outside a bound zone throws', () {
       expect(
         () => SecurityContextHolder.setContext(SecurityContext(auth('alice'))),
         throwsA(isA<IllegalStateException>()),
       );
+    });
+
+    test('setContext replaces the authentication of the bound context', () async {
+      await SecurityContextHolder.runWithContext(() async {
+        SecurityContextHolder.setContext(SecurityContext(auth('alice')));
+        expect(SecurityContextHolder.getContext().authentication?.name, 'alice');
+      });
     });
   });
 }

@@ -62,17 +62,18 @@
 /// ```
 library;
 
-export './src/core/authentication.dart';
-export './src/core/authentication_trust_resolver.dart';
-export './src/core/exceptions.dart';
-export './src/core/granted_authority.dart';
-export './src/core/http_session_security_context_repository.dart';
-export './src/core/in_memory_user_details_manager.dart';
-export './src/core/null_security_context_repository.dart';
-export './src/core/security_context.dart';
-export './src/core/security_context_holder.dart';
-export './src/core/security_context_repository.dart';
-export './src/core/simple_granted_authority.dart';
-export './src/core/user_details.dart';
-export './src/core/user_details_service.dart';
-export './src/core/typedefs.dart';
+export './src/core/identity/authentication.dart';
+export './src/core/identity/authentication_trust_resolver.dart';
+export './src/core/shared/exceptions.dart';
+export './src/core/shared/security_request.dart';
+export './src/core/identity/granted_authority.dart';
+export './src/core/session/http_session_security_context_repository.dart';
+export './src/core/user/in_memory_user_details_manager.dart';
+export './src/core/session/null_security_context_repository.dart';
+export './src/core/identity/security_context.dart';
+export './src/core/identity/security_context_holder.dart';
+export './src/core/session/security_context_repository.dart';
+export './src/core/identity/simple_granted_authority.dart';
+export './src/core/user/user_details.dart';
+export './src/core/user/user_details_service.dart';
+export './src/core/shared/typedefs.dart';

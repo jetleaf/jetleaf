@@ -11,17 +11,16 @@ final class TokenService {
     required String subject,
     required List<String> roles,
     required String organizationId,
-  }) =>
-      {
-        'access_token': _provider.generateAccessToken(
-          subject: subject,
-          roles: roles,
-          additionalClaims: {'organizationId': organizationId},
-        ),
-        'refresh_token': _provider.generateRefreshToken(subject: subject),
-        'token_type': 'Bearer',
-        'subject': subject,
-      };
+  }) => {
+    'access_token': _provider.generateAccessToken(
+      subject: subject,
+      roles: roles,
+      additionalClaims: {'organizationId': organizationId},
+    ),
+    'refresh_token': _provider.generateRefreshToken(subject: subject),
+    'token_type': 'Bearer',
+    'subject': subject,
+  };
 
   /// Verifies a refresh token and issues a fresh access token.
   Future<Map<String, Object?>> refresh(String refreshToken) async {

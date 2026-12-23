@@ -24,9 +24,7 @@ final class ApiKeyAuthenticationFilter extends SecurityFilter {
   ) async {
     final key = request.getHeaders().getFirst('X-Api-Key');
     if (key != null && key.isNotEmpty) {
-      final result = await authenticationManager.authenticate(
-        ApiKeyAuthenticationToken.unauthenticated(key, details: request.getOrigin()),
-      );
+      final result = await authenticationManager.authenticate(ApiKeyAuthenticationToken.unauthenticated(key, details: request.getOrigin()));
       SecurityContextHolder.getContext().authentication = result;
     }
     await chain.next(request, response);

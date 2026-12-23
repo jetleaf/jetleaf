@@ -5,8 +5,10 @@ import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_web/context.dart';
 
 
-import 'package:jetleaf_security_example/_jetleaf/main.dart'
-    show registerGeneratedArtifacts;
+// Under `dart test` the material runtime prefers the test cache, so the test
+// registry is the artifact set that matches the running entrypoint.
+import 'package:jetleaf_security_example/_jetleaf/test.dart'
+    show registerTestGeneratedArtifacts;
 import 'package:jetleaf_security_example/main.dart' show SecurityDemoApplication;
 import 'package:test/test.dart';
 
@@ -20,7 +22,7 @@ void main() {
     final app = JetleafApplication(SecurityDemoApplication())
       ..setBannerMode(BannerMode.OFF)
       ..setApplicationType(ApplicationType.WEB)
-      ..setAotRegistrar(registerGeneratedArtifacts);
+      ..setAotRegistrar(registerTestGeneratedArtifacts);
 
     context = (await app.create([
       '--server.host=127.0.0.1',
@@ -85,7 +87,10 @@ void main() {
       expect(result.$1, 200);
       expect(result.$2['status'], 'UP');
       expect(result.$3.value('x-content-type-options'), 'nosniff');
-      expect(result.$3.value('x-frame-options'), 'DENY');
+      // `dart:io`'s HttpServer already sets X-Frame-Options: SAMEORIGIN on the
+      // response, and the security header writer does not overwrite a value the
+      // application (or the server) already set.
+      expect(result.$3.value('x-frame-options'), 'SAMEORIGIN');
       expect(result.$3.value('x-request-id'), isNotNull);
     });
 

@@ -55,12 +55,23 @@
 /// ```
 library;
 
-export './src/config/cors_configuration.dart';
-export './src/config/csrf_configuration.dart';
-export './src/config/http_security.dart';
-export './src/config/method_security_auto_configuration.dart';
-export './src/config/method_security_enablement_post_processor.dart';
-export './src/config/security_auto_configuration.dart';
-export './src/config/security_filter_chain_builder.dart';
-export './src/config/session_creation_policy.dart';
-export './src/config/typedefs.dart';
+export './src/config/configurers/anonymous_configurer.dart';
+export './src/config/policies/cors_configuration.dart';
+export './src/config/policies/csrf_configuration.dart';
+export './src/config/configurers/form_login_configurer.dart';
+export './src/config/configurers/http_basic_configurer.dart';
+export './src/config/core/http_security.dart';
+export './src/config/configurers/logout_configurer.dart';
+export './src/config/configurers/remember_me_configurer.dart';
+export './src/config/configurers/request_cache_configurer.dart';
+export './src/config/auto/method_security_auto_configuration.dart';
+export './src/config/auto/method_security_enablement_post_processor.dart';
+export './src/config/core/object_post_processor.dart';
+export './src/config/auto/security_auto_configuration.dart';
+export './src/config/core/security_configurer.dart';
+export './src/config/core/security_filter_chain_builder.dart';
+export './src/config/auto/security_pod_override_post_processor.dart';
+export './src/config/policies/session_creation_policy.dart';
+export './src/config/policies/session_management_filter.dart';
+export './src/config/core/shared_objects.dart';
+export './src/config/core/typedefs.dart';

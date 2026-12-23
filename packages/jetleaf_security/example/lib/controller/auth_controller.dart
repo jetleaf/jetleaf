@@ -36,8 +36,7 @@ class AuthController {
   @PostMapping(path: '/api/auth/refresh')
   Future<Map<String, Object?>> refresh(
     @RequestParam(value: 'token') String token,
-  ) =>
-      tokenService.refresh(token);
+  ) => tokenService.refresh(token);
 
   @GetMapping(path: '/api/auth/me')
   Future<Map<String, Object?>> me() async {
@@ -46,15 +45,13 @@ class AuthController {
       'name': authentication?.name,
       'authenticated': authentication?.isAuthenticated ?? false,
       'authorities': authentication?.authorities
-              .map((authority) => authority.authority)
-              .toList() ??
-          const [],
+        .map((authority) => authority.authority)
+        .toList() ?? const [],
     };
   }
 
-  static String _organizationFor(String username) =>
-      switch (username) {
-        'bob' => 'beta',
-        _ => 'acme',
-      };
+  static String _organizationFor(String username) => switch (username) {
+    'bob' => 'beta',
+    _ => 'acme',
+  };
 }

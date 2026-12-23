@@ -1,6 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/security_annotations.dart';
+import './method_security_discovery.dart';
 
 /// {@template method_security_metadata_source}
 /// Discovers the security attributes that apply to a method and its class.
@@ -58,17 +59,26 @@ abstract interface class MethodSecurityMetadataSource {
 }
 
 /// {@template pre_post_annotation_security_metadata_source}
-/// Reads `PreAuthorize`, `PostAuthorize`, `Secured`, and `RolesAllowed` from
-/// both the method and its declaring class via Jetleaf reflection.
+/// Reads `PreAuthorize`, `PostAuthorize`, `PreFilter`, `PostFilter`,
+/// `Secured`, `RolesAllowed` and `AuthorizeReturnObject` from the method and
+/// its declaring class via Jetleaf reflection.
 ///
-/// Class-level attributes are collected first and method-level attributes are
-/// appended after them, giving method declarations precedence. Only annotations
-/// that are actually present are included; missing ones are skipped.
+/// ### Resolution order
+/// For each annotation type, the method is consulted first: its direct
+/// annotations, meta-annotations, overridden methods and implemented interface
+/// methods. Only when the method declares nothing for that type is the
+/// declaring class consulted, including its superclasses and interfaces. A
+/// method-level annotation therefore overrides a class-level annotation of the
+/// same type instead of being combined with it.
 ///
 /// ### Contract and invariants
 /// - The returned list contains only non-`null` annotation instances.
 /// - Each supported annotation type is read at most once per declaration.
-/// - Reflection reads use the AOT metadata emitted by `jl build`.
+/// - Results are cached per declaring class and [Method], and invalidated when
+///   the reflection runtime registers new declarations. [Method] equality does
+///   not include the declaring class, so the class is part of the cache key:
+///   two same-named, same-signature methods on different classes must never
+///   share attributes.
 ///
 /// ### Example
 /// ```dart
@@ -79,49 +89,108 @@ abstract interface class MethodSecurityMetadataSource {
 /// ### See also
 /// - [MethodSecurityMetadataSource]
 /// {@endtemplate}
-final class PrePostAnnotationSecurityMetadataSource implements MethodSecurityMetadataSource {
+final class PrePostAnnotationSecurityMetadataSource
+    implements MethodSecurityMetadataSource {
   /// {@macro pre_post_annotation_security_metadata_source}
   const PrePostAnnotationSecurityMetadataSource();
 
-  /// {@template pre_post_annotation_security_metadata_source_get_attributes}
-  /// Collects the supported annotations declared on the class and method.
+  /// Cached attributes per declaring class and method.
   ///
-  /// Class-level attributes are added first in the order `PreAuthorize`,
-  /// `PostAuthorize`, `Secured`, `RolesAllowed`; method-level attributes follow
-  /// in the same order.
+  /// Reflective metadata is immutable once built, so the cache is safe to share
+  /// between instances. The declaring class is part of the key because [Method]
+  /// equality ignores it: a method named `audit` on two controllers compares
+  /// equal, and keying by the method alone would leak one controller's
+  /// attributes to the other. The cache is cleared whenever
+  /// [MaterializedLibrary] reports a new registration version, which happens
+  /// when a runtime registers declarations after a lookup.
+  static final Map<Class, Map<Method, List<Object>>> _cache = {};
+  static int _cacheVersion = MaterializedLibrary.registrationVersion;
+
+  /// {@template pre_post_annotation_security_metadata_source_get_attributes}
+  /// Collects the supported annotations for [method], method first and class
+  /// second, per annotation type.
   ///
   /// ### Parameters
   /// - [method]: the reflected method to inspect.
   ///
   /// ### Returns
-  /// The ordered attributes applying to [method], possibly empty.
+  /// An unmodifiable ordered list of attributes; possibly empty.
   /// {@endtemplate}
   @override
   List<Object> getAttributes(Method method) {
-    final attributes = <Object>[];
-    final declaration = method.getDeclaringClass();
-
-    _add(attributes, declaration.getDirectAnnotation<PreAuthorize>());
-    _add(attributes, declaration.getDirectAnnotation<PostAuthorize>());
-    _add(attributes, declaration.getDirectAnnotation<Secured>());
-    _add(attributes, declaration.getDirectAnnotation<RolesAllowed>());
-
-    _add(attributes, method.getDirectAnnotation<PreAuthorize>());
-    _add(attributes, method.getDirectAnnotation<PostAuthorize>());
-    _add(attributes, method.getDirectAnnotation<Secured>());
-    _add(attributes, method.getDirectAnnotation<RolesAllowed>());
-
-    return attributes;
+    final version = MaterializedLibrary.registrationVersion;
+    if (version != _cacheVersion) {
+      _cache.clear();
+      _cacheVersion = version;
+    }
+    final declaringClass = method.getDeclaringClass();
+    return _cache
+        .putIfAbsent(declaringClass, () => {})
+        .putIfAbsent(method, () => _collect(method));
   }
 
-  /// {@template pre_post_annotation_security_metadata_source_add}
-  /// Appends [annotation] to [attributes] when it is present.
+  /// Builds the ordered attribute list for [method].
+  static List<Object> _collect(Method method) {
+    final attributes = <Object>[];
+    final declaringClass = method.getDeclaringClass();
+
+    void add<A>() {
+      final methodLevel = _findOnMethod<A>(method);
+      if (methodLevel != null) {
+        attributes.add(methodLevel);
+        return;
+      }
+      final classLevel = MethodSecurityDiscovery.findOnClass<A>(declaringClass);
+      if (classLevel != null) attributes.add(classLevel);
+    }
+
+    add<PreAuthorize>();
+    add<PostAuthorize>();
+    add<PreFilter>();
+    add<PostFilter>();
+    add<Secured>();
+    add<RolesAllowed>();
+    add<AuthorizeReturnObject>();
+
+    return List<Object>.unmodifiable(attributes);
+  }
+
+  /// Finds [A] on [method], then on overridden and interface declarations.
   ///
-  /// ### Parameters
-  /// - [attributes]: the accumulating attribute list.
-  /// - [annotation]: a discovered annotation, or `null` when absent.
-  /// {@endtemplate}
-  static void _add(List<Object> attributes, Object? annotation) {
-    if (annotation != null) attributes.add(annotation);
+  /// The superclass chain is walked directly instead of through
+  /// [Method.getOverriddenMethod] because that lookup can return the method
+  /// itself as its own override, which would stop the walk before reaching the
+  /// real declaration.
+  static A? _findOnMethod<A>(Method method) {
+    final direct = MethodSecurityDiscovery.findOnSource<A>(method);
+    if (direct != null) return direct;
+
+    final visited = <Type>{};
+    Class? superClass = method.getDeclaringClass().getSuperClass();
+    while (superClass != null && visited.add(superClass.getType())) {
+      final superMethod = superClass.getMethod(method.getName());
+      if (superMethod != null) {
+        final found = MethodSecurityDiscovery.findOnSource<A>(superMethod);
+        if (found != null) return found;
+      }
+      superClass = superClass.getSuperClass();
+    }
+
+    for (final interface in method.getDeclaringClass().getAllInterfaces()) {
+      if (!visited.add(interface.getType())) continue;
+      final interfaceMethod = interface.getMethod(method.getName());
+      if (interfaceMethod == null) continue;
+      final found = MethodSecurityDiscovery.findOnSource<A>(interfaceMethod);
+      if (found != null) return found;
+    }
+
+    for (final mixin in method.getDeclaringClass().getAllMixins()) {
+      if (!visited.add(mixin.getType())) continue;
+      final mixinMethod = mixin.getMethod(method.getName());
+      if (mixinMethod == null) continue;
+      final found = MethodSecurityDiscovery.findOnSource<A>(mixinMethod);
+      if (found != null) return found;
+    }
+    return null;
   }
 }

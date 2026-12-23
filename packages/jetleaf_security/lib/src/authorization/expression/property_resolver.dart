@@ -110,26 +110,36 @@ abstract final class SecurityExpressionPropertyResolvers {
   /// Resolves [property] on [target].
   ///
   /// A `null` [target] resolves to `null`. [Map] targets are indexed by the
-  /// property name. Custom resolvers are then tried until one returns a value
-  /// other than [notResolved]. If all defer, a reflected field of the same
-  /// name is read when available.
+  /// property name, and a key that is absent defers. Custom resolvers are then
+  /// tried until one returns a value other than [notResolved]. If all defer, a
+  /// reflected field of the same name is read when available.
+  ///
+  /// A resolved property whose value is `null` is returned as `null`; only a
+  /// property that cannot be found at all yields [notResolved]. Callers can
+  /// therefore tell "the property exists and is null" from "there is no such
+  /// property", which matters for fail-closed authorization.
   ///
   /// ### Parameters
   /// - [target]: the object to inspect; may be `null`.
   /// - [property]: the property name to resolve.
   ///
   /// ### Returns
-  /// The property value, or `null` when the target is `null` or the property
-  /// cannot be found.
+  /// The property value (possibly `null`), `null` when the target is `null`,
+  /// or [notResolved] when no map key, resolver, or reflected field matches.
   ///
   /// ### Example
   /// ```dart
   /// final value = SecurityExpressionPropertyResolvers.resolve(user, 'name');
+  /// if (identical(value, SecurityExpressionPropertyResolvers.notResolved)) {
+  ///   // no such property
+  /// }
   /// ```
   /// {@endtemplate}
   static Object? resolve(Object? target, String property) {
     if (target == null) return null;
-    if (target is Map) return target[property];
+    if (target is Map) {
+      return target.containsKey(property) ? target[property] : notResolved;
+    }
 
     for (final resolver in _resolvers) {
       final value = resolver.resolve(target, property);
@@ -137,6 +147,6 @@ abstract final class SecurityExpressionPropertyResolvers {
     }
 
     final field = target.getClass().getField(property);
-    return field?.getValue(target);
+    return field == null ? notResolved : field.getValue(target);
   }
 }

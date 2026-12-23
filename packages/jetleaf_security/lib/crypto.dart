@@ -20,6 +20,10 @@
 /// - [Argon2idPasswordEncoder] — memory-hard Argon2id hashing with bounded parameters.
 /// - [BCryptPasswordEncoder] — BCrypt hashing with a configurable cost factor.
 /// - [Pbkdf2PasswordEncoder] — PBKDF2-HMAC-SHA256 hashing with bounded iterations.
+/// - [SCryptPasswordEncoder] — scrypt key derivation.
+/// - [Sha256PasswordEncoder], [Md5PasswordEncoder], [LdapShaPasswordEncoder],
+///   [NoOpPasswordEncoder] — legacy formats kept for verification and
+///   migration; they are unsafe for new credentials.
 ///
 /// ### 🔄 Migration Support
 /// - [DelegatingPasswordEncoder] — routes each stored hash to its matching encoder by id.
@@ -47,9 +51,14 @@
 /// ```
 library;
 
-export './src/crypto/argon2id_password_encoder.dart';
-export './src/crypto/bcrypt_password_encoder.dart';
-export './src/crypto/delegating_password_encoder.dart';
-export './src/crypto/password_encoder.dart';
-export './src/crypto/password_encoder_factories.dart';
-export './src/crypto/pbkdf2_password_encoder.dart';
+export './src/crypto/encoder/argon2id_password_encoder.dart';
+export './src/crypto/encoder/bcrypt_password_encoder.dart';
+export './src/crypto/encoder/delegating_password_encoder.dart';
+export './src/crypto/encoder/ldap_sha_password_encoder.dart';
+export './src/crypto/encoder/md5_password_encoder.dart';
+export './src/crypto/encoder/noop_password_encoder.dart';
+export './src/crypto/core/password_encoder.dart';
+export './src/crypto/core/password_encoder_factories.dart';
+export './src/crypto/encoder/pbkdf2_password_encoder.dart';
+export './src/crypto/encoder/scrypt_password_encoder.dart';
+export './src/crypto/encoder/sha256_password_encoder.dart';

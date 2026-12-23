@@ -1,11 +1,12 @@
-import '../../core/typedefs.dart';
+import '../../core/shared/typedefs.dart';
 import 'package:jetleaf_core/intercept.dart';
 
-import '../../core/authentication.dart';
-import '../authorization_decision.dart';
-import '../authorization_manager.dart';
-import '../expression_parser.dart';
-import '../role_hierarchy.dart';
+import '../../core/identity/authentication.dart';
+import '../managers/authorization_decision.dart';
+import '../managers/authorization_manager.dart';
+import '../expression/expression_parser.dart';
+import '../managers/role_hierarchy.dart';
+import './method_security_expression_handler.dart';
 
 /// {@template method_authorization_context}
 /// Context passed to method authorization managers.
@@ -51,6 +52,24 @@ final class MethodAuthorizationContext {
     this.arguments = const {},
     this.returnObject,
   });
+
+  /// The object the method was invoked on, when an invocation is available.
+  ///
+  /// Expressions reach it as the `target` root; it is `null` for manual checks
+  /// that do not carry an invocation.
+  Object? get target => invocation?.getTarget();
+
+  /// Arguments plus the invocation roots merged in without overriding a
+  /// caller-supplied argument of the same name.
+  Map<String, Object?> get expressionArguments {
+    final target = this.target;
+    if (target == null) return arguments;
+    return {
+      'target': target,
+      'this': target,
+      ...arguments,
+    };
+  }
 }
 
 /// {@template pre_authorize_authorization_manager}
@@ -67,7 +86,7 @@ final class MethodAuthorizationContext {
 /// - No return object is supplied; `returnObject.*` is not meaningful here.
 /// - A configured [RoleHierarchy] is forwarded to the expression context, so
 ///   `hasRole` and `hasAnyRole` see implied authorities.
-/// - Malformed expressions propagate a [FormatException].
+/// - Malformed expressions propagate a `ParserException`.
 ///
 /// ### Example
 /// ```dart
@@ -83,6 +102,7 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
 
   final SecurityExpressionParser _parser;
   final RoleHierarchy? _roleHierarchy;
+  final PermissionEvaluator _permissionEvaluator;
 
   /// {@macro pre_authorize_authorization_manager}
   ///
@@ -92,10 +112,15 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
   /// - [expression]: the `@PreAuthorize` expression text.
   /// - [parser]: parser instance; defaults to a const [SecurityExpressionParser].
   /// - [roleHierarchy]: optional rules for expanding implied authorities.
+  /// - [permissionEvaluator]: strategy behind `hasPermission(...)`; defaults to
+  ///   [DenyAllPermissionEvaluator].
   PreAuthorizeAuthorizationManager(this.expression, {
     SecurityExpressionParser parser = const SecurityExpressionParser(),
     RoleHierarchy? roleHierarchy,
-  })  : _parser = parser, _roleHierarchy = roleHierarchy;
+    PermissionEvaluator permissionEvaluator = const DenyAllPermissionEvaluator(),
+  })  : _parser = parser,
+        _roleHierarchy = roleHierarchy,
+        _permissionEvaluator = permissionEvaluator;
 
   /// {@template pre_authorize_authorization_manager_check}
   /// Evaluates the pre-authorization expression.
@@ -113,7 +138,7 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
   /// A granted [AuthorizationDecision] when the expression evaluates to `true`.
   ///
   /// ### Throws
-  /// [FormatException] if the expression is malformed.
+  /// `ParserException` if the expression is malformed.
   /// {@endtemplate}
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, MethodAuthorizationContext context) {
@@ -121,8 +146,9 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
       expression,
       SecurityExpressionContext(
         authentication: authentication(),
-        arguments: context.arguments,
+        arguments: context.expressionArguments,
         roleHierarchy: _roleHierarchy,
+        permissionEvaluator: _permissionEvaluator,
       ),
     );
     return AuthorizationDecision(granted);
@@ -142,7 +168,7 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
 /// - A `null` return object is exposed as `null`; paths through it resolve to
 ///   `null` rather than throwing.
 /// - A configured [RoleHierarchy] is forwarded to the expression context.
-/// - Malformed expressions propagate a [FormatException].
+/// - Malformed expressions propagate a `ParserException`.
 ///
 /// ### Example
 /// ```dart
@@ -158,6 +184,7 @@ final class PostAuthorizeAuthorizationManager implements AuthorizationManager<Me
 
   final SecurityExpressionParser _parser;
   final RoleHierarchy? _roleHierarchy;
+  final PermissionEvaluator _permissionEvaluator;
 
   /// {@macro post_authorize_authorization_manager}
   ///
@@ -167,10 +194,15 @@ final class PostAuthorizeAuthorizationManager implements AuthorizationManager<Me
   /// - [expression]: the `@PostAuthorize` expression text.
   /// - [parser]: parser instance; defaults to a const [SecurityExpressionParser].
   /// - [roleHierarchy]: optional rules for expanding implied authorities.
+  /// - [permissionEvaluator]: strategy behind `hasPermission(...)`; defaults to
+  ///   [DenyAllPermissionEvaluator].
   PostAuthorizeAuthorizationManager(this.expression, {
     SecurityExpressionParser parser = const SecurityExpressionParser(),
     RoleHierarchy? roleHierarchy,
-  })  : _parser = parser, _roleHierarchy = roleHierarchy;
+    PermissionEvaluator permissionEvaluator = const DenyAllPermissionEvaluator(),
+  })  : _parser = parser,
+        _roleHierarchy = roleHierarchy,
+        _permissionEvaluator = permissionEvaluator;
 
   /// {@template post_authorize_authorization_manager_check}
   /// Evaluates the post-authorization expression against the returned value.
@@ -187,7 +219,7 @@ final class PostAuthorizeAuthorizationManager implements AuthorizationManager<Me
   /// A granted [AuthorizationDecision] when the expression evaluates to `true`.
   ///
   /// ### Throws
-  /// [FormatException] if the expression is malformed.
+  /// `ParserException` if the expression is malformed.
   /// {@endtemplate}
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, MethodAuthorizationContext context) {
@@ -195,9 +227,10 @@ final class PostAuthorizeAuthorizationManager implements AuthorizationManager<Me
       expression,
       SecurityExpressionContext(
         authentication: authentication(),
-        arguments: context.arguments,
+        arguments: context.expressionArguments,
         returnObject: context.returnObject,
         roleHierarchy: _roleHierarchy,
+        permissionEvaluator: _permissionEvaluator,
       ),
     );
     return AuthorizationDecision(granted);
@@ -340,4 +373,75 @@ final class Jsr250AuthorizationManager
       }),
     );
   }
+}
+/// {@template method_security_expression_authorization_manager}
+/// Enforces an expression through a [MethodSecurityExpressionHandler].
+///
+/// Unlike [PreAuthorizeAuthorizationManager] and
+/// [PostAuthorizeAuthorizationManager], which always build their context from
+/// a [SecurityExpressionParser], this manager delegates evaluation to the
+/// configured handler. A custom handler therefore changes what every
+/// expression-backed method rule does, including `@PreAuthorize`,
+/// `@PostAuthorize` and `@AuthorizeReturnObject`.
+///
+/// ### Contract and invariants
+/// - The expression is stored verbatim and never concatenated with user data.
+/// - The handler receives the bound arguments, the return object when present,
+///   the role hierarchy and the permission evaluator.
+/// - A handler that throws propagates the error; a `false` result denies.
+///
+/// ### Example
+/// ```dart
+/// final manager = MethodSecurityExpressionAuthorizationManager(
+///   "hasPermission(#doc, 'read')",
+///   MethodSecurityExpressionHandler.defaultHandler,
+/// );
+/// final decision = manager.check(() => authentication, context);
+/// ```
+/// {@endtemplate}
+final class MethodSecurityExpressionAuthorizationManager
+    implements AuthorizationManager<MethodAuthorizationContext> {
+  /// Expression source.
+  final String expression;
+
+  /// Handler that evaluates [expression].
+  final MethodSecurityExpressionHandler handler;
+
+  /// Optional hierarchy forwarded to the handler.
+  final RoleHierarchy? roleHierarchy;
+
+  /// Permission strategy forwarded to the handler.
+  final PermissionEvaluator permissionEvaluator;
+
+  /// {@macro method_security_expression_authorization_manager}
+  ///
+  /// ### Parameters
+  /// - [expression]: the rule text.
+  /// - [handler]: evaluation strategy.
+  /// - [roleHierarchy]: optional implied-authority rules.
+  /// - [permissionEvaluator]: strategy behind `hasPermission(...)`.
+  const MethodSecurityExpressionAuthorizationManager(
+    this.expression,
+    this.handler, {
+    this.roleHierarchy,
+    this.permissionEvaluator = const DenyAllPermissionEvaluator(),
+  });
+
+  @override
+  AuthorizationDecision check(
+    AuthenticationSupplier authentication,
+    MethodAuthorizationContext context,
+  ) => AuthorizationDecision(
+    handler.evaluate(
+      expression,
+      MethodSecurityExpressionContext(
+        authentication: authentication(),
+        arguments: context.expressionArguments,
+        returnObject: context.returnObject,
+        roleHierarchy: roleHierarchy,
+        permissionEvaluator: permissionEvaluator,
+        target: context.target,
+      ),
+    ),
+  );
 }

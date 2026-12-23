@@ -20,6 +20,19 @@
 ///
 /// ### 🛡️ Resource Server
 /// - [OAuth2ResourceServer] — verifies bearer JWTs and maps scopes to authorities.
+/// - [OpaqueTokenIntrospector], [DefaultOpaqueTokenIntrospector] and
+///   [OAuth2TokenIntrospection] — RFC 7662 introspection for opaque tokens.
+/// - [OpaqueTokenAuthenticationToken], [OpaqueTokenAuthenticationProvider] —
+///   authentication built from an introspection answer.
+///
+/// ### 🧾 Client
+/// - [OAuth2ClientRegistration] and [OAuth2AuthorizedClient] — client identity
+///   and an authorized session.
+/// - [OAuth2AuthorizationRequest], [PkceCode] and
+///   [OAuth2AccessTokenResponseClient] — the authorization-code flow.
+/// - [OAuth2TokenResponse], [OAuth2TokenRevocationClient] and
+///   [OAuth2IdTokenValidator] — token parsing, revocation and ID-token checks.
+/// - [OAuth2AuthorizationException] — typed failure from the client.
 ///
 /// ### 🧩 Provider Verifiers
 /// - [AppleOAuth2Provider] — verifies Apple OIDC ID tokens against Apple's JWKS.
@@ -46,10 +59,20 @@
 /// ```
 library;
 
-export './src/oauth2/oauth2_authentication_token.dart';
-export './src/oauth2/oauth2_resource_server.dart';
-export './src/oauth2/oauth2_user.dart';
-export './src/oauth2/oidc_id_token.dart';
+export './src/oauth2/client/oauth2_access_token_response_client.dart';
+export './src/oauth2/client/oauth2_authorization_exception.dart';
+export './src/oauth2/client/oauth2_authorization_request.dart';
+export './src/oauth2/client/oauth2_authorized_client.dart';
+export './src/oauth2/client/oauth2_client_registration.dart';
+export './src/oauth2/client/oauth2_id_token_validator.dart';
+export './src/oauth2/client/oauth2_token_response.dart';
+export './src/oauth2/client/oauth2_token_revocation.dart';
+export './src/oauth2/client/opaque_token_introspector.dart';
+export './src/oauth2/client/pkce.dart';
+export './src/oauth2/core/oauth2_authentication_token.dart';
+export './src/oauth2/core/oauth2_resource_server.dart';
+export './src/oauth2/core/oauth2_user.dart';
+export './src/oauth2/core/oidc_id_token.dart';
 export './src/oauth2/providers/apple_oauth2_provider.dart';
 export './src/oauth2/providers/github_oauth2_provider.dart';
 export './src/oauth2/providers/google_oauth2_provider.dart';

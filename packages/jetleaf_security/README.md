@@ -16,14 +16,14 @@
 
 ## Features
 
-- **Authentication** — `ProviderManager`, `DaoAuthenticationProvider`, `InMemoryUserDetailsManager`, `SecurityUser`, bearer-token conversion, and `AuthenticationEventPublisher` events.
-- **Authorization** — `HttpSecurity` with a fluent `authorizeHttpRequests` DSL, `AuthorizationManager<T>`, role hierarchy, and `@PreAuthorize` / `@PostAuthorize` / `@Secured` / `@RolesAllowed` method guards.
-- **Filter chain** — `FilterChainProxy` selects the first matching `SecurityFilterChain`; chains are ordered with `order(int)` and scoped with `securityMatcher(RequestMatcher)`.
-- **JWT and JWK** — `JwtTokenProvider` issues access and refresh tokens; `DartJwtDecoder`, `JwtValidator`, `JWKSet`-style lookup, and `OAuth2ResourceServer` verify external tokens.
-- **Password hashing** — delegating encoder with `{id}` prefixes; Argon2id, BCrypt and PBKDF2 encoders, plus async variants.
+- **Authentication** — `ProviderManager`, `DaoAuthenticationProvider`, `InMemoryUserDetailsManager`, `SecurityUser`, bearer/basic/form converters, form login, HTTP Basic, logout, remember-me, and `AuthenticationEventPublisher` events.
+- **Authorization** — `HttpSecurity` with a fluent `authorizeHttpRequests` DSL, typed `AuthorizationManager<T>` decisions (grant, deny, or abstain), role hierarchy, and `@PreAuthorize` / `@PostAuthorize` / `@Secured` / `@RolesAllowed` / `@PreFilter` / `@PostFilter` / `@AuthorizeReturnObject` method guards.
+- **Filter chain** — `FilterChainProxy` validates the request target with a firewall, selects the first matching `SecurityFilterChain`, and denies unmatched requests by default; chains are ordered with `order(int)` and scoped with `securityMatcher(RequestMatcher)`.
+- **JWT and JWK** — `JwtTokenProvider` issues access and refresh tokens; `DartJwtDecoder`, a composable `OAuth2TokenValidator` chain, `JwkSet`/`JwkSource` lookup, JWE support, and `OAuth2ResourceServer` verify external tokens.
+- **Password hashing** — delegating encoder with `{id}` prefixes; Argon2id, BCrypt, PBKDF2, SCrypt, SHA-256, MD5, LDAP SHA and no-op encoders, each with async variants.
 - **Sessions** — `SessionCreationPolicy` (`always`, `ifRequired`, `never`, `stateless`), context repositories, and session-fixation protection (`ChangeSessionIdAuthenticationStrategy`).
-- **Protection filters** — CORS, CSRF, security headers, and token-bucket rate limiting.
-- **OAuth2 / OIDC** — resource-server bearer verification and provider verifiers for Google, Apple, and GitHub.
+- **Protection filters** — CORS, CSRF (cookie or session repository, XOR-masked tokens), security headers (HSTS, CSP with a per-request nonce), and bounded token-bucket rate limiting.
+- **OAuth2 / OIDC** — resource-server bearer verification, opaque-token introspection, an OAuth2 client engine, and provider verifiers for Google, Apple, and GitHub.
 - **Security context** — `SecurityContextHolder` with zone-scoped `runWithContext`.
 
 ## Installation
@@ -32,7 +32,7 @@
 dependencies:
   jetleaf_core: ^2.1.0
   jetleaf_web: ^2.1.2
-  jetleaf_security: ^1.0.2
+  jetleaf_security: ^1.0.3
 
 dev_dependencies:
   jetleaf_tools: ^1.1.3
@@ -190,13 +190,13 @@ if (encoder.upgradeEncoding(hash)) {
 }
 ```
 
-Hashes carry their algorithm id (for example `{argon2id}`), so stored passwords can be migrated gradually. The Argon2id, BCrypt and PBKDF2 encoders also expose `encodeAsync` and `matchesAsync`, which run the derivation off the main isolate.
+Hashes carry their algorithm id (for example `{argon2id}`), so stored passwords can be migrated gradually. Every encoder exposes `encodeAsync` and `matchesAsync`: Argon2id, BCrypt, PBKDF2 and SCrypt run the derivation in an isolate, while the cheap encoders simply delegate to their synchronous form.
 
 ## Core Concepts
 
 ### Filter chains
 
-`HttpSecurity` builds an immutable `SecurityFilterChain`. Filters are added in a fixed order; `addFilterBefore(filter, Type)` and `addFilterAfter(filter, Type)` position custom filters relative to built-ins. CSRF, exception translation, context binding, and the authorization gate are always part of a chain; CORS, headers, and rate limiting are added only when configured.
+`HttpSecurity` builds an immutable `SecurityFilterChain`. Filters are added in a fixed order; `addFilterBefore(filter, Type)` and `addFilterAfter(filter, Type)` position custom filters relative to built-ins. CSRF, exception translation, context binding, and the authorization gate are always part of a chain; CORS, headers, rate limiting, and the authentication/login/logout/remember-me filters are added only when configured. `FilterChainProxy` runs a request firewall before chain matching and denies a request that matches no chain.
 
 ### Authorization rules
 
@@ -212,19 +212,22 @@ Hashes carry their algorithm id (for example `{argon2id}`), so stored passwords 
 })
 ```
 
-Terminals are `permitAll()`, `denyAll()`, `authenticated()`, `hasRole()`, `hasAnyRole()`, `hasAuthority()`, `hasAnyAuthority()`, and `access(...)`. `hasRole` prepends `ROLE_`; `hasAuthority` uses the value verbatim.
+Terminals are `permitAll()`, `denyAll()`, `authenticated()`, `hasRole()`, `hasAnyRole()`, `hasAuthority()`, `hasAnyAuthority()`, and `access(...)`. `hasRole` prepends `ROLE_`; `hasAuthority` uses the value verbatim. Rules are typed managers, so a role name is never spliced into an expression. The first matching rule wins, and a request that matches none is denied unless the filter is constructed with `defaultPermit: true`; that flag requires a terminal `anyRequest()` rule, which must be the last rule.
 
 ### Method security
 
-`@PreAuthorize` and `@PostAuthorize` are enabled by `@EnableMethodSecurity()`; `@Secured` and `@RolesAllowed` require `securedEnabled: true` and `jsr250Enabled: true`. The expression grammar supports `hasRole`, `hasAnyRole`, `hasAuthority`, `isAuthenticated`, `#methodParameter`, `principal.*`, `authentication.*`, and `returnObject.*`.
+`@PreAuthorize` and `@PostAuthorize` are enabled by `@EnableMethodSecurity()`; `@Secured` and `@RolesAllowed` require `securedEnabled: true` and `jsr250Enabled: true`. `@PreFilter`/`@PostFilter` additionally require `filterEnabled: true`, and `@AuthorizeReturnObject` requires `authorizeReturnObjectEnabled: true`. Annotations are resolved from the method, an inherited or interface method, the declaring class and its supertypes, and meta-annotations, with a method-level declaration winning over a class-level one. The expression grammar supports `hasRole`, `hasAnyRole`, `hasAuthority`, `hasPermission(target, permission)`, `isAuthenticated`, `#methodParameter`, `principal.*`, `authentication.*`, `returnObject.*`, `in`, `matches`, `between`, the ternary operator, `@bean` references, `T(Type)` references, and selection/projection on collections.
 
 ### Security context
 
 ```dart
+import 'package:jetleaf_security/authentication.dart';
 import 'package:jetleaf_security/core.dart';
 
 await SecurityContextHolder.runWithContext(() async {
-  SecurityContextHolder.setContext(context);
+  final token = UsernamePasswordAuthenticationToken.authenticated(principal: 'alice');
+  SecurityContextHolder.setContext(SecurityContext(token));
+
   final auth = SecurityContextHolder.getContext().authentication;
   if (auth == null || !auth.isAuthenticated) {
     throw InsufficientAuthenticationException();
@@ -232,6 +235,8 @@ await SecurityContextHolder.runWithContext(() async {
   print('Welcome, ${auth.name}');
 });
 ```
+
+Outside a `runWithContext` scope, `getContext()` returns a read-only empty context and `setContext` throws `IllegalStateException`; nested scopes inherit the outer binding unless an explicit context is passed.
 
 `SecurityContextHolderFilter` loads, binds, saves, and clears the context for each request.
 
@@ -255,6 +260,54 @@ SecurityFilterChain apiChain(AuthenticationManager manager) => (HttpSecurity()
       ..authenticationManager(manager)
       ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
     .build();
+```
+
+### Form login, logout, remember-me and resource server
+
+Every configurer is a DSL method on `HttpSecurity`. Configure with a callback; the configurer methods themselves return `void`, so call them inside a block:
+
+```dart
+@Pod()
+SecurityFilterChain appChain(AuthenticationManager manager) => (HttpSecurity()
+      ..securityMatcher(PathPatternMatcher('/**'))
+      ..authenticationManager(manager)
+      ..formLogin((form) {
+        form.loginPage('/login');
+        form.loginProcessingUrl('/login');
+        form.defaultSuccessUrl('/home');
+        form.permitAll();
+      })
+      ..httpBasic((basic) => basic.realm('orders'))
+      ..logout((logout) {
+        logout.logoutUrl('/logout');
+        logout.logoutSuccessUrl('/login');
+        logout.deleteCookies(['JSESSIONID']);
+      })
+      ..rememberMe((remember) {
+        remember.key('a-long-random-remember-me-key');
+        remember.tokenValidity(const Duration(days: 14));
+      })
+      ..requestCache((cache) => cache.requestCache(HttpSessionRequestCache()))
+      ..anonymous((anonymous) => anonymous.key('anonymous-key'))
+      ..authorizeHttpRequests((auth) {
+        auth.requestMatchers(['/login', '/assets/**']).permitAll();
+        auth.anyRequest().authenticated();
+      }))
+    .build();
+```
+
+For bearer tokens, configure the resource server on the same chain. `jwkSetUri` verifies signed JWTs against a remote key set; `opaqueToken` verifies opaque tokens by introspection:
+
+```dart
+..oauth2ResourceServer((rs) {
+  rs.jwkSetUri(
+    Uri.parse('https://issuer.example.com/jwks'),
+    issuer: 'https://issuer.example.com',
+    audience: 'orders-api',
+  );
+  // Or, for opaque tokens:
+  // rs.opaqueToken(introspector);
+})
 ```
 
 ### Verify tokens from an external issuer
@@ -329,12 +382,12 @@ An `ADMIN` then satisfies rules that require `MODERATOR` or `USER`.
 
 | Policy | Context storage | Behaviour |
 |:---|:---|:---|
-| `stateless` | `NullSecurityContextRepository` | Never reads or writes a session |
+| `stateless` | `NullSecurityContextRepository` | Never reads or writes a session; an inbound session cookie is ignored |
 | `never` | `HttpSessionSecurityContextRepository` (no creation) | Reads an existing session only |
-| `ifRequired` | `HttpSessionSecurityContextRepository` | Creates a session when the context changes |
-| `always` | `HttpSessionSecurityContextRepository` | Always creates a session |
+| `ifRequired` | `HttpSessionSecurityContextRepository` | Creates a session when the context is saved |
+| `always` | `HttpSessionSecurityContextRepository` | Adds a session-creation filter so a session always exists |
 
-Stateful policies apply session-fixation protection on login: attributes move to a fresh session, the old one is invalidated, and a new `JSESSIONID` cookie is emitted.
+On successful authentication in a stateful policy, `ChangeSessionIdAuthenticationStrategy` runs. It invalidates the old session, asks the transport for a fresh one, and restores the attributes when the identifier actually changed. When the transport cannot issue a new identifier, it expires the `JSESSIONID` cookie instead of claiming the id was rotated.
 
 ### Authentication events
 
@@ -385,7 +438,10 @@ For a custom credential shape, implement `AuthenticationProvider`, define `suppo
 - **Stateless chains lose sessions.** Under `SessionCreationPolicy.stateless` the context repository is `NullSecurityContextRepository`; switch to `ifRequired` or `always` if you need session-backed authentication.
 - **CSRF is on by default.** A bearer-token API should call `csrf((csrf) => csrf.disable())`; a cookie-authenticated browser app should keep CSRF and send the token header.
 - **Missing AOT registrar.** When `dart run` binds no port or pod lookups fail, the generated registrar is missing; use `jl dev` + `jl run`, or pass `registerGeneratedArtifacts` in the entrypoint.
-- **JWT validation is strict.** A mismatch in issuer, audience, expiry, or clock skew fails verification; align `JwtValidator` with the issuer.
+- **JWT validation is strict.** A mismatch in issuer, audience, expiry, or clock skew fails verification; align `JwtValidator` with the issuer. A token is never accepted only because its signature is valid.
+- **HSTS is HTTPS-only.** `Strict-Transport-Security` is written only when the request URI scheme is `https`. Behind a TLS-terminating proxy that sees `http`, terminate TLS in the server or expose the original scheme.
+- **Opaque tokens need an introspector.** `opaqueToken(...)` only works when you supply an `OpaqueTokenIntrospector`; otherwise the resource server configurer is a no-op.
+- **Unknown requests are denied.** With no matching chain `FilterChainProxy` returns 403; add a fallback `AnyRequestMatcher` chain if you want different handling.
 
 ## Testing
 
@@ -394,7 +450,7 @@ dart analyze
 dart test
 ```
 
-The suite covers known-answer vectors for Argon2id, BCrypt, PBKDF2, and RFC 7515 JWS, JWT clock-skew and algorithm-confusion cases, JWKS handling, filter-chain behaviour, and proxy-generation gates. The example application under `example/` runs an end-to-end web server with three security chains.
+The suite covers known-answer vectors for Argon2id, BCrypt, PBKDF2, and RFC 7515 JWS, JWT clock-skew and algorithm-confusion cases, JWKS handling, filter-chain behaviour, and method-security interception. Interception is tested with constructed invocation contexts; there is no generated-proxy integration test yet. The example application under `example/` runs an end-to-end web server with multiple security chains.
 
 ## Resources
 

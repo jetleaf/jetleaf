@@ -11,8 +11,7 @@ final class ApiKeyAuthenticationProvider implements AuthenticationProvider {
   final Map<String, String> _clients;
 
   @override
-  bool supports(Authentication authentication) =>
-      authentication is ApiKeyAuthenticationToken;
+  bool supports(Authentication authentication) => authentication is ApiKeyAuthenticationToken;
 
   @override
   Future<Authentication?> authenticate(Authentication authentication) async {

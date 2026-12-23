@@ -1,30 +1,35 @@
-import '../../core/exceptions.dart';
-import '../../core/simple_granted_authority.dart';
-import '../../jwt/jwk_set_source.dart';
-import '../../jwt/jwt_decoder.dart';
-import '../../jwt/jwt_validator.dart';
-import '../oauth2_authentication_token.dart';
-import '../oauth2_user.dart';
-import '../oidc_id_token.dart';
+import '../../core/shared/exceptions.dart';
+import '../../core/identity/simple_granted_authority.dart';
+import '../../jwt/keys/jwk_set_source.dart';
+import '../../jwt/codec/jwt_decoder.dart';
+import '../../jwt/token/jwt_validator.dart';
+import '../core/oauth2_authentication_token.dart';
+import '../core/oauth2_user.dart';
+import '../core/oidc_id_token.dart';
 
 /// {@template google_oauth2_provider}
 /// OIDC ID-token verifier and [OAuth2AuthenticationToken] builder for Google's
 /// identity provider (`https://accounts.google.com`).
 ///
 /// The provider configures a [DartJwtDecoder] with Google's public JWKS. The
-/// audience is checked against [clientId], and the issuer is enforced by a
-/// custom validator that compares the full OIDC issuer URI rather than a bare
-/// hostname. Signature, algorithm, key filtering, issuer, audience, and
-/// timestamp checks therefore all run before a user is constructed.
+/// issuer is pinned to the full OIDC issuer URI (a bare hostname is not a valid
+/// issuer), and the audience is checked against [clientId]. Signature,
+/// algorithm, key filtering, issuer, audience, expiry, nonce and `azp` checks
+/// therefore all run before a user is constructed.
 ///
-/// - **Client checks:** when present, `azp` must equal [clientId], and a nonce
-///   supplied to [authenticateIdToken] must match the token's `nonce`.
+/// - **Nonce:** when the token carries a `nonce`, it must match the value
+///   supplied to [authenticateIdToken]; a token with a nonce is rejected when
+///   the caller supplies none, and a token without one is rejected when the
+///   caller expects one.
+/// - **Authorized party:** `azp`, when present, must equal [clientId]; when the
+///   token has more than one audience, `azp` is required.
 /// - **Fail-closed:** a missing subject becomes an empty id, and any token
 ///   check failure surfaces as an [AuthenticationException].
 ///
 /// ### See also
 /// - [RemoteJwkSetSource] — the default key source.
 /// - [OidcIdToken] — the verified token exposed on the result.
+/// - [OidcIdTokenValidator] — the nonce and `azp` policy.
 ///
 /// ### Example
 /// ```dart
@@ -35,7 +40,10 @@ import '../oidc_id_token.dart';
 /// );
 /// ```
 /// {@endtemplate}
-class GoogleOAuth2Provider {
+class GoogleOAuth2Provider implements OidcIdTokenVerifier {
+  /// Google's OIDC issuer identifier.
+  static const String issuer = 'https://accounts.google.com';
+
   /// Google's public JWKS URI.
   static final Uri defaultJwksUri = Uri.parse('https://www.googleapis.com/oauth2/v3/certs');
 
@@ -44,45 +52,36 @@ class GoogleOAuth2Provider {
 
   final JwtDecoder _decoder;
 
+  final OidcIdTokenValidator _idTokenValidator;
+
   /// {@macro google_oauth2_provider}
   ///
   /// ### Parameters
   /// - [clientId] — the expected audience for incoming ID tokens.
   /// - [jwkSetSource] — optional custom key source; defaults to Google's public
   ///   JWKS endpoint.
+  /// - [allowedAlgorithms] — optional signature allowlist; defaults to the
+  ///   asymmetric families, so an HMAC token is never accepted.
+  /// - [idTokenValidator] — optional nonce and `azp` policy; defaults to
+  ///   [DefaultOidcIdTokenValidator] in its raw-nonce mode.
   GoogleOAuth2Provider({
     required this.clientId,
     JwkSetSource? jwkSetSource,
-  }) : _decoder = DartJwtDecoder.withJwkSet(
-        jwkSetSource ?? RemoteJwkSetSource(defaultJwksUri),
-        validator: JwtValidator(
-          expectedAudience: clientId,
-          // Bare hostnames are not valid OIDC issuers.
-          customValidator: (claims) => claims.issuer == 'https://accounts.google.com',
+    Set<String>? allowedAlgorithms,
+    OidcIdTokenValidator? idTokenValidator,
+  })  : _decoder = DartJwtDecoder.withJwkSet(
+          jwkSetSource ?? RemoteJwkSetSource(defaultJwksUri),
+          allowedAlgorithms: allowedAlgorithms,
+          validator: JwtValidator(
+            expectedIssuer: issuer,
+            expectedAudience: clientId,
+            requireIssuer: true,
+            requireAudience: true,
+          ),
         ),
-      );
+        _idTokenValidator = idTokenValidator ?? const DefaultOidcIdTokenValidator();
 
-  /// {@template google_oauth2_provider.authenticate_id_token}
-  /// Verifies a Google OIDC ID token and builds an authenticated principal.
-  ///
-  /// After the decoder validates the token, the optional nonce and the `azp`
-  /// claim (when present) are compared with [clientId]. The user's display name
-  /// prefers the `name` claim, then `email`, then the subject. A successful
-  /// result carries `ROLE_USER`.
-  ///
-  /// ### Parameters
-  /// - [idTokenString] — the compact ID token from the client.
-  /// - [details] — optional request context.
-  /// - [expectedNonce] — nonce stored at authorization-request time; a
-  ///   mismatch rejects the token.
-  ///
-  /// ### Returns
-  /// An authenticated [OAuth2AuthenticationToken] for provider `'google'`.
-  ///
-  /// ### Throws
-  /// [BadCredentialsException] on nonce or `azp` mismatch;
-  /// [AuthenticationException] for signature, claim, or validation failures.
-  /// {@endtemplate}
+  @override
   Future<OAuth2AuthenticationToken> authenticateIdToken(String idTokenString, {
     Object? details,
     String? expectedNonce,
@@ -90,13 +89,15 @@ class GoogleOAuth2Provider {
     final claims = await _decoder.decode(idTokenString);
     final idToken = OidcIdToken(tokenValue: idTokenString, claims: claims);
 
-    if (expectedNonce != null && idToken.nonce != expectedNonce) {
-      throw BadCredentialsException('OIDC nonce mismatch');
+    final result = _idTokenValidator.validate(
+      idToken,
+      expectedNonce: expectedNonce,
+      expectedAuthorizedParty: clientId,
+    );
+    if (result.hasErrors) {
+      throw BadCredentialsException(result.errors.first.description);
     }
-    final azp = claims.getClaim<String>('azp');
-    if (azp != null && azp != clientId) {
-      throw BadCredentialsException('OIDC azp does not match client id');
-    }
+
     final user = OAuth2User(
       id: claims.subject ?? '',
       name: idToken.fullName ?? idToken.email ?? claims.subject ?? '',

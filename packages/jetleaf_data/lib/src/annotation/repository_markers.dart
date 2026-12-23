@@ -17,7 +17,7 @@ import 'package:meta/meta_meta.dart';
 
 /// {@template jetleaf_no_repository_pod_annotation}
 /// Marks a repository base interface as a **support type** that must not be
-/// instantiated as a repository bean.
+/// instantiated as a repository pod.
 ///
 /// Repository scanning creates a proxy for every interface that extends a
 /// repository contract. Base interfaces such as a shared `BaseRepository`

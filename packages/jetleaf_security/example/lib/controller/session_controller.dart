@@ -11,9 +11,8 @@ class SessionController {
       'name': authentication?.name,
       'authenticated': authentication?.isAuthenticated ?? false,
       'authorities': authentication?.authorities
-              .map((authority) => authority.authority)
-              .toList() ??
-          const [],
+        .map((authority) => authority.authority)
+        .toList() ?? const [],
     };
   }
 }
