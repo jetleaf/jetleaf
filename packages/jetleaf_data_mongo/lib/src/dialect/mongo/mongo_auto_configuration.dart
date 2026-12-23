@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,11 +16,13 @@ import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 import 'package:jetleaf_data/driver.dart';
-import 'package:jetleaf_data/jetleaf_data.dart' show DataPackageNames;
+import 'package:jetleaf_data/jetleaf_data.dart' show DataConfigurer, DataPackageNames, DialectContributor;
 import 'package:jetleaf_data/migration.dart';
 
+import '../../configuration/mongo_data_configurer.dart';
 import '../../migration/mongo_migration_platform.dart';
 import './mongo_dialect.dart';
+import './mongo_dialect_contributor.dart';
 import './mongo_template.dart';
 
 /// {@template jetleaf_mongo_auto_configuration}
@@ -79,7 +81,7 @@ final class MongoAutoConfiguration {
   /// {@template jetleaf_mongo_auto_configuration_class}
   /// Reflective [Class] handle for [MongoAutoConfiguration].
   ///
-  /// [Class] is JetLeaf's mirror-free type descriptor; the pod registry uses
+  /// [Class] is Jetleaf's mirror-free type descriptor; the pod registry uses
   /// it to identify this configuration without mirrors.
   /// {@endtemplate}
   static final Class<MongoAutoConfiguration> CLASS = Class<MongoAutoConfiguration>(null, PackageNames.DATA);
@@ -102,6 +104,39 @@ final class MongoAutoConfiguration {
   /// resolve that pod by name instead of by type.
   /// {@endtemplate}
   static const String MONGO_MIGRATION_PLATFORM_POD_NAME = "jetleaf.data.mongoMigrationPlatform";
+
+  /// {@template jetleaf_mongo_auto_configuration_dialect_contributor_pod_name}
+  /// The pod name for the MongoDB [DialectContributor].
+  ///
+  /// The generic dialect-contributor configurer in `jetleaf_data` collects
+  /// every contributor pod and applies it to the application's
+  /// `ConfigurableDialectRegistry`.
+  /// {@endtemplate}
+  static const String MONGO_DIALECT_CONTRIBUTOR_POD_NAME = "jetleaf.data.mongoDialectContributor";
+
+  /// {@template jetleaf_mongo_auto_configuration_mongo_dialect_contributor}
+  /// Registers the MongoDB [DialectContributor] as a pod.
+  ///
+  /// The contributor registers the `mongodb` dialect, its `mongo` alias and
+  /// the MongoDB URL pattern. Exposing it as a pod lets the engine-neutral
+  /// `DialectContributorConfigurer` in `jetleaf_data` apply it without this
+  /// package depending on the data configuration class.
+  ///
+  /// ### Returns
+  /// A `const` [MongoDialectContributor]; it keeps no per-instance state.
+  ///
+  /// ### Behavior
+  /// Skipped when the application already defines a
+  /// [MongoDialectContributor]. The pod is named
+  /// [MONGO_DIALECT_CONTRIBUTOR_POD_NAME].
+  ///
+  /// ### See Also
+  /// - [MongoDialectContributor]
+  /// {@endtemplate}
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: MONGO_DIALECT_CONTRIBUTOR_POD_NAME)
+  @ConditionalOnMissingPod(values: [MongoDialectContributor])
+  DialectContributor mongoDialectContributor() => const MongoDialectContributor();
 
   /// {@template jetleaf_mongo_auto_configuration_mongo_template}
   /// Registers a [MongoTemplate] when the MongoDB dialect and a client exist.
@@ -143,4 +178,23 @@ final class MongoAutoConfiguration {
   @Pod(value: MONGO_MIGRATION_PLATFORM_POD_NAME)
   @ConditionalOnPod([MongoDialect])
   MongoMigrationPlatform mongoMigrationPlatform() => const MongoMigrationPlatform();
+
+  /// {@template jetleaf_mongo_auto_configuration_data_configurer}
+  /// Registers the MongoDB [DataConfigurer] when a MongoDB dialect is active.
+  ///
+  /// The configurer installs the document-reference converter, so `@DBRef`
+  /// properties are stored as identifiers and rebuilt on read. It is
+  /// conditional on [MongoDialect] so applications that do not target MongoDB
+  /// never load it.
+  ///
+  /// ### Returns
+  /// A `const` [MongoDataConfigurer]; it keeps no per-instance state.
+  ///
+  /// ### See Also
+  /// - [MongoDataConfigurer]
+  /// {@endtemplate}
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod()
+  @ConditionalOnPod([MongoDialect])
+  DataConfigurer mongoDataConfigurer() => const MongoDataConfigurer();
 }

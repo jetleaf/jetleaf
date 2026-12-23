@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_data_postgres_driver/src/postgres_auto_configuration.dart.PostgresAutoConfiguration

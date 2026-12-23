@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -143,6 +143,11 @@ abstract interface class UnitOfWork {
   /// ### Throws
   /// Rethrows whatever [body] or [flush] throws, after rolling back.
   ///
+  /// ### Behavior
+  /// A rollback also clears the bound context: after a failure no half-written
+  /// entries, foreign keys or acknowledged collection snapshots remain, and
+  /// the caller can start a fresh unit of work.
+  ///
   /// ### See Also
   /// - [runAndFlush]
   /// {@endtemplate}
@@ -240,6 +245,10 @@ final class DefaultUnitOfWork with EqualsAndHashCode implements UnitOfWork {
       await transactionManager.commit(status);
       return result;
     } on Object {
+      // A rolled-back transaction cannot keep the in-memory work: entries are
+      // half-written (foreign keys, generated ids, acknowledged snapshots), so
+      // the context is discarded rather than left in a mixed state.
+      _context.clear();
       await transactionManager.rollback(status);
       rethrow;
     }

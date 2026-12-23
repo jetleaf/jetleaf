@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ abstract interface class RowCursor {
   /// {@template jetleaf_row_cursor_class}
   /// Reflective [Class] handle for [RowCursor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the cursor contract to the container
   /// and reflection utilities.
   ///
@@ -91,6 +91,14 @@ abstract interface class RowCursor {
   /// rows already consumed by [nextRow] are skipped. It completes normally
   /// when the cursor is exhausted or closed, and forwards any error raised by
   /// [nextRow].
+  ///
+  /// ### Behavior
+  /// The stream owns the cursor while it is listened to: one row is pulled for
+  /// each element the consumer is ready for, so a slow consumer does not
+  /// buffer the whole result. When the subscription ends - on exhaustion, on
+  /// an error or because the consumer cancels - [close] runs, releasing the
+  /// underlying result set. Implementations that already close in their own
+  /// `finally` block may call [close] again; it is idempotent.
   ///
   /// ### Returns
   /// A stream of the remaining rows, in result order.
@@ -126,7 +134,7 @@ abstract interface class QueryCursor implements RowCursor {
   /// {@template jetleaf_query_cursor_class}
   /// Reflective [Class] handle for [QueryCursor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the query-cursor contract to the
   /// container and reflection utilities.
   ///
@@ -205,12 +213,18 @@ abstract class AbstractRowCursor implements QueryCursor {
 
   @override
   Stream<Map<String, Object?>> rows() async* {
-    while (true) {
-      final row = await nextRow();
-      if (row == null) {
-        return;
+    try {
+      while (true) {
+        final row = await nextRow();
+        if (row == null) {
+          return;
+        }
+        yield row;
       }
-      yield row;
+    } finally {
+      // Runs on exhaustion, on error and when the subscription is cancelled,
+      // so a live result set is always released. close() is idempotent.
+      await close();
     }
   }
 
@@ -252,7 +266,7 @@ final class MaterializedRowCursor extends AbstractRowCursor {
   /// {@template jetleaf_materialized_row_cursor_class}
   /// Reflective [Class] handle for [MaterializedRowCursor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the cursor to the container and
   /// reflection utilities.
   /// {@endtemplate}

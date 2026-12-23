@@ -175,8 +175,11 @@ int hashCode(Object current) {
   final props = current.equalizedProperties();
   if (props.isEmpty) return current.runtimeType.hashCode;
 
+  // Equality is defined solely by [props]; the runtime type must not take part
+  // in the hash or two equal values (e.g. `Class<Object>` and `Class<T>` over
+  // the same declaration) would land in different hash buckets.
   final visited = HashSet<Object>.identity();
-  int hash = current.runtimeType.hashCode;
+  int hash = 0;
   for (final prop in props) {
     hash = _combineHash(hash, _deepHashCode(prop, visited));
   }
@@ -223,8 +226,12 @@ int _deepHashCode(Object? obj, [HashSet<Object>? visited]) {
   try {
     // EqualsAndHashCode: compute from equalizedProperties rather than calling public hashCode (prevents recursion).
     if (obj is EqualsAndHashCode) {
-      int h = obj.runtimeType.hashCode;
       final props = obj.equalizedProperties();
+      if (props.isEmpty) return obj.runtimeType.hashCode;
+
+      // Mirror [equals]: the runtime type is only relevant when there are no
+      // properties to compare.
+      int h = 0;
       for (final p in props) {
         h = _combineHash(h, _deepHashCode(p, visited));
       }

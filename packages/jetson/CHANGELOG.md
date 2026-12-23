@@ -1,3 +1,14 @@
+## [2.1.2] - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the serialization and mapping guide was rewritten and condensed.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0` (compatible with `2.3.0`).
+- Updated the smoke test for the current mapper API.
+
 ## [2.1.1]
 
 ### Fixed

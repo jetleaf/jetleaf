@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -26,9 +26,9 @@ import '../mysql/mysql_dialect.dart';
 /// - `SqlDialectContributor`
 /// - [MySqlDialect]
 /// {@endtemplate}
-final class MySqlDialectContributor implements DialectContributor {
+final class SqlMySqlDialectContributor implements DialectContributor {
   /// {@macro jetleaf_sql_mysql_dialect_contributor}
-  const MySqlDialectContributor();
+  const SqlMySqlDialectContributor();
 
   @override
   String getName() => 'mysql';

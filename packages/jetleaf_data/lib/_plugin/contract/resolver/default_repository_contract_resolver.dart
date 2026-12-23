@@ -500,15 +500,7 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       if (member.isStatic || _isObjectMember(name)) continue;
 
       final model = _methodModel(member, entityType);
-      final signature = [
-        entry.key.name,
-        model.returnType.displayName,
-        for (final parameter in model.parameters) ...[
-          '${parameter.isNamed ? 'named ' : ''}${parameter.type.displayName}'
-        ],
-      ].join('|');
-
-      methods.putIfAbsent(signature, () => model);
+      methods.putIfAbsent(_methodSignature(model), () => model);
     }
 
     final result = methods.values.toList()
@@ -546,6 +538,19 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       parameters: _parameterModels(member.formalParameters),
     );
   }
+
+  /// Stable signature of a resolved [method] model.
+  ///
+  /// It pairs the name with the return type and the parameter types (marking
+  /// named parameters), so two fragments that inherit the same method are
+  /// recognized as one and a same-name different-signature member is a real
+  /// conflict.
+  String _methodSignature(RepositoryMethodModel method) => [
+        method.name,
+        method.returnType.displayName,
+        for (final parameter in method.parameters)
+          '${parameter.isNamed ? 'named ' : ''}${parameter.type.displayName}',
+      ].join('|');
 
   /// Describes the DTO projection returned by [member], if any.
   ///
@@ -786,23 +791,25 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
   /// - is declared in the same package as the contract (or in a file-based
   ///   library during tests);
   /// - is not a framework library (`dart:`, `jetleaf_core`, `jetleaf_data`,
-  ///   `meta`, ...);
-  /// - contributes at least one public instance method.
+  ///   `meta`, ...).
   ///
-  /// Methods are deduplicated by name and return type so a fragment that
-  /// inherits from another fragment does not produce the same delegation
-  /// twice. Fragments are sorted by identity for deterministic output.
+  /// Candidates are ordered most-derived first, so an inherited fragment
+  /// method is owned once by the fragment that can actually implement it, and
+  /// ties are broken by identity for deterministic output. A fragment that
+  /// contributes no unclaimed method is dropped: its more-derived descendant
+  /// already covers it.
+  ///
+  /// Each kept fragment records the fragments it inherits from and its
+  /// conventional implementation type name.
   List<RepositoryFragmentModel> _collectFragments(
     InterfaceElement element,
     List<InterfaceType> matchedRoots,
     TypeSystem typeSystem,
     DartType entityType,
   ) {
-    final fragments = <RepositoryFragmentModel>[];
-    final seen = <String>{};
-    final claimedMethods = <String>{};
     final contractPackage = _packageNameOf(element.library.uri);
 
+    final candidates = <InterfaceType>[];
     for (final supertype in element.allSupertypes) {
       final candidate = supertype.element;
       final uri = candidate.library.uri.toString();
@@ -811,6 +818,26 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
       if (matchedRoots.any((root) => typeSystem.isSubtypeOf(supertype, root))) {
         continue;
       }
+      candidates.add(supertype);
+    }
+
+    candidates.sort((a, b) {
+      if (identical(a.element, b.element)) return 0;
+      if (typeSystem.isSubtypeOf(a, b)) return -1;
+      if (typeSystem.isSubtypeOf(b, a)) return 1;
+      return SymbolId.of(a.element)
+          .toString()
+          .compareTo(SymbolId.of(b.element).toString());
+    });
+
+    final fragments = <RepositoryFragmentModel>[];
+    final seen = <String>{};
+    final claimedMethods = <String>{};
+
+    for (final supertype in candidates) {
+      final candidate = supertype.element;
+      final id = SymbolId.of(candidate);
+      if (!seen.add(id.toString())) continue;
 
       final methods = <RepositoryMethodModel>[];
       for (final entry in candidate.interfaceMembers.entries) {
@@ -821,25 +848,42 @@ final class DefaultRepositoryContractResolver implements RepositoryContractResol
         if (member.isStatic || _isObjectMember(name)) continue;
 
         final model = _methodModel(member, entityType);
-        final signature = '${entry.key.name}|${model.returnType.displayName}';
-        if (!claimedMethods.add(signature)) continue;
+        if (!claimedMethods.add(_methodSignature(model))) continue;
         methods.add(model);
       }
 
       if (methods.isEmpty) continue;
-      if (!seen.add(SymbolId.of(candidate).toString())) continue;
+
       fragments.add(
         RepositoryFragmentModel(
-          contract: SymbolId.of(candidate),
+          contract: id,
           methods: methods,
+          inheritedFrom: _fragmentAncestors(supertype, candidates, typeSystem),
+          implementationName: '${candidate.name}Impl',
         ),
       );
     }
 
-    fragments.sort(
-      (a, b) => a.contract.toString().compareTo(b.contract.toString()),
-    );
     return fragments;
+  }
+
+  /// Returns the identities of the fragments [fragment] inherits from.
+  ///
+  /// A candidate is an ancestor when [fragment] is a subtype of it and the two
+  /// denote different declarations. The result is sorted so the model does not
+  /// depend on analyzer iteration order.
+  List<SymbolId> _fragmentAncestors(
+    InterfaceType fragment,
+    List<InterfaceType> candidates,
+    TypeSystem typeSystem,
+  ) {
+    final ancestors = <SymbolId>[
+      for (final other in candidates)
+        if (!identical(other.element, fragment.element) &&
+            typeSystem.isSubtypeOf(fragment, other))
+          SymbolId.of(other.element),
+    ]..sort((a, b) => a.toString().compareTo(b.toString()));
+    return ancestors;
   }
 
   /// Whether [uri] belongs to a framework or SDK library that never

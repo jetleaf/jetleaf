@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../driver/execution/statement_options.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../paging/sort.dart';
 import '../../query/query_criteria.dart';
@@ -167,4 +168,32 @@ abstract class DocumentDialect extends DatabaseDialect {
     Object? idValue,
     Object? versionValue,
   );
+
+  /// {@template jetleaf_document_dialect_build_find_options}
+  /// Maps the query hints of [criteria] onto document find options.
+  ///
+  /// The base implementation supports no hints: it returns
+  /// [StatementOptions.defaults] when none are present and throws
+  /// [UnsupportedOperationException] otherwise, so a hint is never dropped
+  /// silently. An engine dialect overrides it to translate the hint names it
+  /// understands; the MongoDB dialect maps `hint`, `comment` and `maxTimeMS`.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the query whose `@QueryHint` values should be applied.
+  ///
+  /// ### Returns
+  /// Options carrying hints, a timeout or a row cap for the find.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when a hint name is not supported by this
+  /// dialect.
+  /// {@endtemplate}
+  StatementOptions buildFindOptions(QueryCriteria criteria) {
+    final hints = criteria.getQueryHints();
+    if (hints.isEmpty) return StatementOptions.defaults;
+    throw UnsupportedOperationException(
+      '${getName()} does not support document query hint(s): '
+      '${hints.keys.join(', ')}.',
+    );
+  }
 }

@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_data_mongo_driver/src/mongo_auto_configuration.dart.MongoDriverAutoConfiguration

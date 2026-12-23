@@ -8,13 +8,13 @@ environment:
 resolution: workspace
 
 dependencies:
-  jetleaf: any
-  jetleaf_core: any
-  jetleaf_data: any
-  jetleaf_data_sql: any
+  jetleaf: ^2.1.5
+  jetleaf_core: ^2.3.0
+  jetleaf_data: ^2.4.0
+  jetleaf_data_sql: ^1.0.0
   sqlite3: ^2.4.0
 
 dev_dependencies:
   test: ^1.31.1
   lints: ^6.1.0
-  jetleaf_tools: any
+  jetleaf_tools: ^1.3.0

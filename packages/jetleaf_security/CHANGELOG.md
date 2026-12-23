@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.3 - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the security guide was rewritten and condensed.
+
+### Changed
+
+- **Examples**: the example authentication and OAuth2 controllers were updated to the current web API.
+- **Dependency alignment**: `jetleaf_core ^2.1.0` and `jetleaf_web ^2.1.2` (compatible with the current workspace versions).
+
 ## 1.0.2
 
 ### Changed

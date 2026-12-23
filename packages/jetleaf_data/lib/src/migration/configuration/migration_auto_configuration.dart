@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -43,11 +43,12 @@ import './migration_repository_context_participant.dart';
 /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_auto_configuration}
 /// Auto-configuration for the migration subsystem.
 ///
-/// It registers one default pod for each migration SPI: properties, naming
-/// strategy, checksum, resolver, resource loader, snapshot repository, schema
-/// differ, script writer, schema generator, synchronizer factory, migration
-/// runner, operations factory, engine factory, strategy, SQL init properties
-/// and the lifecycle initializer.
+/// It registers one default pod for each engine-neutral migration SPI: naming
+/// strategy, checksum, resolver, resource loader, operations factory, engine
+/// factory, strategy, lifecycle participant and the initializer. The
+/// configuration-properties classes ([MigrationProperties] and the SQL init
+/// properties) are registered directly as pods and bound by the
+/// configuration-property processor, so they are not declared here.
 ///
 /// Every default carries `@ConditionalOnMissingPod`, so an application
 /// customizes the subsystem in one of two ways:
@@ -87,14 +88,6 @@ final class MigrationAutoConfiguration {
   /// pods it declares.
   /// {@endtemplate}
   static const String NAME = 'jetleaf.data.migration.configuration';
-
-  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_properties_pod_name}
-  /// Pod name of [MigrationProperties].
-  ///
-  /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default.
-  /// {@endtemplate}
-  static const String PROPERTIES_POD_NAME = 'jetleaf.data.migration.properties';
 
   /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_naming_strategy_pod_name}
   /// Pod name of the naming strategy.
@@ -169,14 +162,6 @@ final class MigrationAutoConfiguration {
   /// {@endtemplate}
   static const String INITIALIZER_POD_NAME = 'jetleaf.data.migration.initializer';
 
-  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_sql_init_properties_pod_name}
-  /// Pod name of the SQL init properties.
-  ///
-  /// Resolve it by name when injecting, or register a pod with this name to
-  /// replace the default. It configures `schema.sql`/`data.sql` initialization.
-  /// {@endtemplate}
-  static const String SQL_INIT_PROPERTIES_POD_NAME = 'jetleaf.data.sql.init.properties';
-
   /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_operations_factory_pod_name}
   /// Pod name of the operations factory.
   ///
@@ -242,21 +227,6 @@ final class MigrationAutoConfiguration {
   /// - [MigrationAutoConfiguration]
   /// {@endtemplate}
   const MigrationAutoConfiguration();
-
-  /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_properties}
-  /// Registers [MigrationProperties].
-  ///
-  /// The properties object is bound from `jetleaf.data.migration.*` and is read
-  /// by almost every other pod here (naming, snapshot location, strategy mode,
-  /// and so on). It backs off when the application already defines one.
-  ///
-  /// ### Returns
-  /// A properties instance with the framework defaults.
-  /// {@endtemplate}
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: PROPERTIES_POD_NAME)
-  @ConditionalOnMissingPod(values: [MigrationProperties])
-  MigrationProperties migrationProperties() => MigrationProperties();
 
   /// {@template jetleaf_data_migration_configuration_migration_auto_configuration_migration_naming_strategy}
   /// Registers the file naming strategy.

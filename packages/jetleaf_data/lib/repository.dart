@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 /// {@template jetleaf_data_repository_library}
-/// 🗄 **JetLeaf Repository Contracts & Runtime Library**
+/// 🗄 **Jetleaf Repository Contracts & Runtime Library**
 ///
 /// The repository hierarchy, dynamic proxy/executor runtime and default
 /// repository implementation:
@@ -23,6 +23,8 @@
 /// - **Runtime**: [RepositoryExecutor], [DefaultRepositoryExecutor] and
 ///   [RepositoryFactorySupport] dispatch intercepted method calls.
 /// - **Implementations**: [SimpleJetleafRepository] and [ProxyableRepository].
+/// - **Pooling facade**: [PoolLeasingDatabaseClient], which leases one
+///   connection per operation from a `ConnectionFactory`.
 /// - **Markers and helpers**: [Persistable], [Streamable], [Window],
 ///   [RepositoryQueryLookupStrategy] and [GeneratedRepositoryDescriptor].
 ///
@@ -57,7 +59,7 @@ export './src/repository/query_lookup_strategy.dart';
 export './src/repository/jetleaf_repository.dart';
 export './src/repository/paging_and_sort_repository.dart';
 export './src/repository/executor/repository_executor.dart';
-export './src/repository/factory_support/repository_factory_support.dart' hide PoolLeasingDatabaseClient;
+export './src/repository/factory_support/repository_factory_support.dart';
 export './src/repository/proxyable/proxyable_repository.dart';
 export './src/repository/core/simple_jetleaf_repository.dart';
 
@@ -78,8 +80,8 @@ export './src/repository/core/simple_jetleaf_repository.dart';
 /// | `ID` | The type of the entity's identifier. |
 ///
 /// ### How a query runs
-/// A repository method calls [query], [queryIterable], [queryList] or
-/// [querySet]. The runtime proxy has bound the intercepted invocation in the
+/// A repository method calls [query], [queryIterable], [queryStream],
+/// [queryList] or [querySet]. The runtime proxy has bound the intercepted invocation in the
 /// current zone, and the [executor] dispatches it: it parses the method name or
 /// reads `@Query`, binds the arguments, renders the statement and maps the
 /// rows. Outside an intercepted call there is no invocation, so the executor
@@ -179,6 +181,44 @@ abstract class Repository<T, ID> {
       return [];
     }
     return activeExecutor.executeIterable<U>(this);
+  }
+
+  /// {@template jetleaf_repository_query_stream}
+  /// Executes the current repository invocation and returns its results as a
+  /// stream.
+  ///
+  /// Unlike [queryIterable], which resolves the whole result before it
+  /// completes, this returns a lazy stream: the statement is not rendered or
+  /// executed until the returned stream is listened to, and each element is
+  /// delivered as it is read. Repository methods that declare a `Stream<U>`
+  /// return type use it, so a large result can be consumed incrementally and a
+  /// cancelled subscription stops reading.
+  ///
+  /// The backing executor opens a `QueryCursor` through
+  /// `DatabaseClient.openCursor`, maps each row to the entity as it arrives and
+  /// closes the cursor when the stream completes, fails or is cancelled.
+  /// Drivers without a native cursor still work: `openCursor` materializes the
+  /// result and the cursor walks it, so the API is identical but memory use is
+  /// that of the full result set.
+  ///
+  /// ### Type parameters
+  /// - [U]: the element type. It is preserved end to end, so a `Stream<User>`
+  ///   yields `User` instances rather than `dynamic`.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of results, empty when no executor is
+  /// attached or no invocation is bound.
+  ///
+  /// ### See Also
+  /// - [queryIterable] for an eagerly resolved collection.
+  /// - `RowCursor` for the cursor contract.
+  /// {@endtemplate}
+  Stream<U> queryStream<U>() {
+    final activeExecutor = getExecutor();
+    if (activeExecutor == null) {
+      return const Stream.empty();
+    }
+    return activeExecutor.executeStream<U>(this);
   }
 
   /// {@template jetleaf_repository_query_list}

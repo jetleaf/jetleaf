@@ -1,18 +1,18 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-/// 🪶 **JetLeaf SQLite Data Support**
+/// 🪶 **Jetleaf SQLite Data Support**
 ///
 /// {@template jetleaf_data_sql_sqlite_library}
 /// The SQLite adapter: re-exports `sql.dart` plus the SQLite dialect, its type
@@ -27,7 +27,7 @@
 /// - `src/dialect/sqlite/sqlite_type_mapper.dart` - [SqliteTypeMapper], which
 ///   maps Dart values to SQLite column types.
 /// - `src/dialect/sqlite/sqlite_dialect_contributor.dart` -
-///   [SqliteDialectContributor], which registers the dialect.
+///   [SqlSqliteDialectContributor], which registers the dialect.
 ///
 /// ### Usage Example
 /// ```dart

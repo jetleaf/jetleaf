@@ -47,6 +47,22 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
   final LinkedHashMap<Type, List<_ClassReference>> _typedSubClassCache = LinkedHashMap();
   final LinkedHashMap<Type, List<MethodDeclaration>> _annotatedMethodCache = LinkedHashMap();
 
+  /// Declarations synthesized on demand from a runtime [Type].
+  ///
+  /// They are cached in [_nameCache] and [_qualifiedNameCache] like real
+  /// declarations, but they carry no source annotations or hierarchy. When
+  /// new registration metadata arrives they must be discarded so the type is
+  /// synthesized again with the richer information. Identity-based so a
+  /// declaration explicitly registered under the same name is never removed.
+  final Set<ClassDeclaration> _synthesizedDeclarations = Set<ClassDeclaration>.identity();
+
+  /// Last [MaterializedLibrary.registrationVersion] observed by this runtime.
+  ///
+  /// A type or hierarchy registration after a lookup may invalidate a
+  /// synthesized declaration or a cached miss, so the derived caches above are
+  /// dropped whenever the version changes.
+  int _observedRegistrationVersion = MaterializedLibrary.registrationVersion;
+
   void setTaggedLocation(String location) {
     _taggedLocation = location;
   }
@@ -98,6 +114,8 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
     _qualifiedNameSubClassCache.clear();
     _typedSubClassCache.clear();
     _annotatedMethodCache.clear();
+    _synthesizedDeclarations.clear();
+    _observedRegistrationVersion = MaterializedLibrary.registrationVersion;
   }
 
   @override
@@ -106,19 +124,126 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
   @override
   void provideMaxCacheSize(int cacheSize) {}
 
+  /// Drops every cache derived from declarations or type-hierarchy metadata.
+  ///
+  /// The declaration stores ([_nameCache], [_qualifiedNameCache]) are kept:
+  /// they are the source of truth and are cheap to rescan. Everything else -
+  /// resolved types, recorded misses, subclass indexes and annotated-method
+  /// indexes - can be stale after a registration.
+  void _invalidateDerivedCaches() {
+    // Drop declarations that were synthesized from bare runtime types: they
+    // predate the new hierarchy metadata and would otherwise be served from
+    // the name caches.
+    if (_synthesizedDeclarations.isNotEmpty) {
+      for (final decl in _synthesizedDeclarations) {
+        _nameCache.removeWhere((_, value) => identical(value, decl));
+        _qualifiedNameCache.removeWhere((_, value) => identical(value, decl));
+      }
+      _synthesizedDeclarations.clear();
+    }
+
+    _typeCache.clear();
+    _missingNameCache.clear();
+    _classDeclarationSubClassCache.clear();
+    _qualifiedNameSubClassCache.clear();
+    _typedSubClassCache.clear();
+    _annotatedMethodCache.clear();
+  }
+
+  /// Invalidates derived caches when [MaterializedLibrary] gained metadata.
+  ///
+  /// A declaration synthesized before `registerTypeHierarchy` has no
+  /// superclass link, and a name that missed before `registerType` stays in
+  /// the miss set forever. Both would hide a later registration, so the
+  /// version counter is checked before every lookup.
+  void _syncRegistrationVersion() {
+    final version = MaterializedLibrary.registrationVersion;
+    if (version == _observedRegistrationVersion) return;
+    _observedRegistrationVersion = version;
+    _invalidateDerivedCaches();
+  }
+
+  /// Registers [declaration] with this runtime and invalidates stale lookups.
+  ///
+  /// This is the runtime counterpart of the AOT registry: an application that
+  /// runs under plain `dart run` (without generated `_jetleaf` artifacts) can
+  /// build [ClassDeclaration]s for the types it needs and register them here.
+  /// Afterwards [Class.forType], [Class.forName] and [Class.fromQualifiedName]
+  /// resolve them as if they had been generated.
+  @override
+  void registerClassDeclaration(ClassDeclaration declaration) {
+    registerCachedDeclarations([declaration]);
+  }
+
+  @override
+  void registerClassDeclarations(Iterable<ClassDeclaration> declarations) {
+    registerCachedDeclarations(declarations.toList(growable: false));
+  }
+
+  @override
+  void registerType<T>(String name, Type type, [String? qualifiedName, TypeReifier? reifier]) {
+    MaterializedLibrary.registerType<T>(name, type, qualifiedName, reifier);
+  }
+
+  @override
+  void registerTypeHierarchy(Type type, String qualifiedName, {
+    Type? superClass,
+    List<Type> interfaces = const [],
+  }) {
+    MaterializedLibrary.registerTypeHierarchy(
+      type,
+      qualifiedName,
+      superClass: superClass,
+      interfaces: interfaces,
+    );
+  }
+
   void registerCachedDeclarations(List<ClassDeclaration> declarations) {
     if (declarations.isNotEmpty) {
       _cacheWarmed = true;
     }
     for (final decl in declarations) {
-      _nameCache[decl.getName()] = decl;
-      _qualifiedNameCache[decl.getQualifiedName()] = decl;
+      final name = decl.getName();
+      final qualifiedName = decl.getQualifiedName();
+      _nameCache[name] = decl;
+      _qualifiedNameCache[qualifiedName] = decl;
+
+      // An explicitly registered declaration supersedes any on-demand
+      // synthetic one cached under the same identity, including the extra
+      // name-cache keys the synthesizer wrote for it.
+      final superseded = _synthesizedDeclarations
+          .where((existing) => existing.getName() == name || existing.getQualifiedName() == qualifiedName)
+          .toList(growable: false);
+      for (final existing in superseded) {
+        _nameCache.removeWhere((_, value) => identical(value, existing));
+        _qualifiedNameCache.removeWhere((_, value) => identical(value, existing));
+        _synthesizedDeclarations.remove(existing);
+      }
+
+      // A previous lookup may have recorded this name as missing. The
+      // declaration just registered is authoritative now, so the miss must
+      // not short-circuit future lookups.
+      _missingNameCache.remove(name);
+      _missingNameCache.remove(qualifiedName);
+      _missingNameCache.removeWhere(
+        (key) => key == name || key.endsWith(':$name') || key.endsWith('.$name'),
+      );
+
       try {
         final type = decl.getType();
         if (type != Object && type != dynamic) {
           _typeCache[type] = decl;
         }
       } catch (_) {}
+    }
+
+    // Subclass and annotated-method indexes are derived from the full
+    // declaration set, so any registration can change them.
+    if (declarations.isNotEmpty) {
+      _classDeclarationSubClassCache.clear();
+      _qualifiedNameSubClassCache.clear();
+      _typedSubClassCache.clear();
+      _annotatedMethodCache.clear();
     }
   }
 
@@ -317,6 +442,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
     _qualifiedNameCache['dart:core.$simpleName'] = decl;
     _qualifiedNameCache[simpleName] = decl;
     _qualifiedNameCache[typeString] = decl;
+    _synthesizedDeclarations.add(decl);
     return decl;
   }
 
@@ -385,6 +511,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   @override
   bool hasClass(String name, [String? package]) {
+    _syncRegistrationVersion();
     if (!isPopulated) {
       _autoWarmFromCache();
     }
@@ -493,6 +620,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   @override
   ClassDeclaration findClassByType(Type type, [String? package]) {
+    _syncRegistrationVersion();
     if (type == Object) {
       return _typeCache[Object] ?? _synthesizeClassDeclaration(Object, 'Object');
     }
@@ -604,6 +732,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   @override
   ClassDeclaration findClassByName(String name, [String? package]) {
+    _syncRegistrationVersion();
     final cacheKey = package != null ? '$package:$name' : name;
     if (_missingNameCache.contains(cacheKey)) {
       throw ImmaterialClassException(name);
@@ -692,6 +821,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   @override
   ClassDeclaration findClassByQualifiedName(String qualifiedName) {
+    _syncRegistrationVersion();
     if (_qualifiedNameCache[qualifiedName] case final classDeclaration?) {
       return classDeclaration;
     }
@@ -777,6 +907,7 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   @override
   Iterable<ClassDeclaration> getSubClasses(ClassDeclaration classDeclaration) {
+    _syncRegistrationVersion();
     if (!isPopulated) _autoWarmFromCache();
     final key = classDeclaration.getQualifiedName();
     if (_classDeclarationSubClassCache[key] case final cached?) {

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -645,13 +645,43 @@ final class MongoDialect extends AbstractDocumentDialect {
 
       if (!isLast) {
         final relationship = current.getRelationshipByProperty(segment);
-        if (relationship == null) {
-          throw QueryDerivationException('Segment "$segment" of path "$propertyPath" is not a relationship — cannot navigate deeper');
+        if (relationship != null) {
+          keys.add(relationship.getJoinColumn() ?? _defaultJoinColumn(relationship, segment));
+          current = DefaultEntityMetadataRegistry.instance.getForType(relationship.getTargetEntity());
+          continue;
         }
 
-        keys.add(relationship.getJoinColumn() ?? _defaultJoinColumn(relationship, segment));
-        current = DefaultEntityMetadataRegistry.instance.getForType(relationship.getTargetEntity());
-        continue;
+        final referenceTarget = current.getDocumentReferenceTarget(segment);
+        if (referenceTarget != null) {
+          final column = current.getColumnByProperty(segment);
+          if (column == null) {
+            throw QueryDerivationException('Document reference "$segment" has no stored column on ${current.getSimpleName()} for path "$propertyPath"');
+          }
+          keys.add(column.getName());
+
+          // Only the target identifier is stored, so the sole navigable
+          // continuation is the identifier itself (`owner.id`).
+          final remaining = segments.sublist(i + 1).join('.');
+          String targetId = 'id';
+          try {
+            targetId = DefaultEntityMetadataRegistry.instance
+                    .getForType(referenceTarget)
+                    .getIdColumn()
+                    ?.getProperty() ??
+                'id';
+          } on Object {
+            // Unregistered target: accept the conventional `id` spelling.
+          }
+          if (remaining == targetId || remaining == 'id') {
+            return keys.join('.');
+          }
+          throw QueryDerivationException(
+            'Cannot navigate into document reference "$segment" of path "$propertyPath": '
+            'only the target identifier is stored (use "$segment.$targetId")',
+          );
+        }
+
+        throw QueryDerivationException('Segment "$segment" of path "$propertyPath" is not a relationship — cannot navigate deeper');
       }
 
       final column = current.getColumnByProperty(segment);
@@ -702,6 +732,58 @@ final class MongoDialect extends AbstractDocumentDialect {
       spec[_columnKey(order.property, metadata)] = order.direction.isDescending() ? -1 : 1;
     }
     return spec;
+  }
+
+  /// {@template mongo_dialect_build_find_options}
+  /// Translates `@QueryHint` values into MongoDB find options.
+  ///
+  /// Supported hints:
+  /// - `hint`: an index name, or a JSON object of key patterns, passed as the
+  ///   `hint` option.
+  /// - `comment`: a string attached to the operation for profiler and log
+  ///   correlation.
+  /// - `maxTimeMS`: a positive integer server-side time limit in milliseconds.
+  ///
+  /// Any other hint name throws [UnsupportedOperationException], so a typo or
+  /// an engine-specific hint cannot be silently ignored.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the query carrying the hints.
+  ///
+  /// ### Returns
+  /// [StatementOptions] whose hint map holds the three supported options and
+  /// whose timeout mirrors `maxTimeMS`.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] for an unknown hint name.
+  /// [IllegalArgumentException] when `maxTimeMS` is not a positive integer.
+  /// {@endtemplate}
+  @override
+  StatementOptions buildFindOptions(QueryCriteria criteria) {
+    final hints = criteria.getQueryHints();
+    if (hints.isEmpty) return StatementOptions.defaults;
+
+    const supported = {'hint', 'comment', 'maxTimeMS'};
+    final unsupported = hints.keys.where((name) => !supported.contains(name)).toList();
+    if (unsupported.isNotEmpty) {
+      throw UnsupportedOperationException(
+        '${getName()} does not support document query hint(s): '
+        '${unsupported.join(', ')}. Supported hints are: ${supported.join(', ')}.',
+      );
+    }
+
+    final rawMaxTime = hints['maxTimeMS'];
+    final maxTime = rawMaxTime == null ? null : int.tryParse(rawMaxTime.toString());
+    if (rawMaxTime != null && (maxTime == null || maxTime <= 0)) {
+      throw IllegalArgumentException(
+        'maxTimeMS query hint must be a positive integer, got "$rawMaxTime"',
+      );
+    }
+
+    return StatementOptions(
+      queryTimeout: maxTime == null ? null : Duration(milliseconds: maxTime),
+      hints: Map<String, Object?>.from(hints),
+    );
   }
 
   @override
@@ -773,32 +855,74 @@ final class MongoDialect extends AbstractDocumentDialect {
   @override
   String buildCreateIndexQuery(EntityMetadata<dynamic> metadata, EntityIndex index) {
     final raw = index.getColumnList().trim();
-    final spatial = index.getOptions()['spatial'] == true;
-    final keys = raw.contains(':')
-        ? MongoIndexSpecification.parseCompoundDef(raw)
-        : <String, Object?>{
-            for (final entry in raw.split(','))
-              if (entry.trim().isNotEmpty)
-                entry.trim().split(RegExp(r'\s+')).first: switch (entry.trim().split(RegExp(r'\s+')).skip(1).firstOrNull?.toLowerCase()) {
-                  'desc' => -1,
-                  'text' => 'text',
-                  '2dsphere' => '2dsphere',
-                  _ => spatial ? '2dsphere' : 1,
-                },
-          };
+    final declared = index.getOptions();
+    final spatial = declared['spatial'] == true;
+
+    final keys = <String, Object?>{};
+    if (raw.contains(':')) {
+      keys.addAll(MongoIndexSpecification.parseCompoundDef(raw));
+    } else {
+      for (final entry in raw.split(',')) {
+        if (entry.trim().isEmpty) continue;
+        final key = _indexKey(entry.trim().split(RegExp(r'\s+')), spatial: spatial);
+        keys[key.key] = key.value;
+      }
+    }
+
+    // Text weights apply only to text keys; MongoDB rejects weights for fields
+    // that are not part of the text index.
+    final textFields = [
+      for (final entry in keys.entries)
+        if (entry.value == 'text') entry.key,
+    ];
 
     final options = <String, Object?>{
       'name': index.getName(),
       if (index.isUnique()) 'unique': true,
-      for (final entry in index.getOptions().entries)
-        if (entry.key != 'weight') entry.key: entry.value,
-      if (index.getOptions()['weight'] case final weight?)
-        'weights': {for (final field in keys.keys) field: weight},
+      for (final entry in declared.entries)
+        if (entry.key != 'weight' && entry.key != 'weights' && entry.key != 'spatial')
+          entry.key: entry.value,
+      if (declared['weights'] case final Map weights)
+        'weights': <String, Object?>{
+          for (final entry in weights.entries) entry.key.toString(): entry.value,
+        }
+      else if (declared['weight'] case final weight?)
+        'weights': <String, Object?>{for (final field in textFields) field: weight},
     };
 
     return 'db.${metadata.getTableName()}.createIndex('
         '${AbstractDocumentDialect.formatDebugDocument(keys)}, '
         '${AbstractDocumentDialect.formatDebugDocument(options)})';
+  }
+
+  /// {@template mongo_dialect_index_key}
+  /// Builds one key specification entry from a column token list.
+  ///
+  /// The first token is the stored field name; an optional second token is the
+  /// direction or index kind. Recognised kinds are `desc`/`-1`, `asc`/`1`,
+  /// `text`, `2dsphere`, `2d` and `hashed`. Without a token the entry is `1`,
+  /// or `2dsphere` when the owning index declares spatial options.
+  ///
+  /// ### Parameters
+  /// - [tokens]: the whitespace-separated tokens of one comma entry.
+  /// - [spatial]: whether the index was declared with `spatial: true`.
+  ///
+  /// ### Returns
+  /// A map with the single field entry.
+  /// {@endtemplate}
+  MapEntry<String, Object?> _indexKey(List<String> tokens, {required bool spatial}) {
+    final field = tokens.first;
+    final kind = tokens.length > 1 ? tokens[1].toLowerCase() : null;
+    final value = switch (kind) {
+      'desc' || '-1' => -1,
+      'asc' || '1' => 1,
+      'text' => 'text',
+      '2dsphere' => '2dsphere',
+      '2d' => '2d',
+      'hashed' => 'hashed',
+      _ => spatial ? '2dsphere' : 1,
+    };
+    return MapEntry(field, value);
   }
 
   @override

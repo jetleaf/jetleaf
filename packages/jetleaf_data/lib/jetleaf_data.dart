@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -13,10 +13,10 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 /// {@template jetleaf_data_library}
-/// 🗄 **JetLeaf Data Library**
+/// 🗄 **Jetleaf Data Library**
 ///
 /// Repository, query derivation, entity mapping, transaction management,
-/// connection pooling and schema migration abstractions for JetLeaf
+/// connection pooling and schema migration abstractions for Jetleaf 
 /// applications.
 ///
 /// ### Exported groups
@@ -47,7 +47,7 @@
 /// - `package:jetleaf_data_sql/sql.dart` — SQL-specific dialect contracts
 /// - `package:jetleaf_data_mongo/document.dart` — Document-specific dialect contracts
 ///
-/// © 2025 Hapnium & JetLeaf Contributors
+/// © 2025 Hapnium & Jetleaf Contributors
 /// {@endtemplate}
 library;
 
@@ -94,7 +94,6 @@ export './src/event/repository_event.dart';
 // =========================================================================
 export './paging.dart';
 export './geo.dart';
-
 // =========================================================================
 // Repository contracts & runtime
 // =========================================================================
@@ -111,6 +110,7 @@ export './query.dart';
 export './mapping.dart';
 export './src/id_generation/identifier_generator.dart';
 export './persistence.dart';
+export './reactive.dart';
 export './src/value_generation/value_generator.dart';
 
 // =========================================================================
@@ -121,6 +121,7 @@ export './src/dialect/base/database_dialect.dart';
 export './src/dialect/base/type_mapper.dart';
 export './src/dialect/registry/default_dialect_registry.dart';
 export './src/dialect/registry/dialect_contributor.dart';
+export './src/dialect/registry/dialect_contributor_configurer.dart';
 export './src/dialect/registry/dialect_registry.dart';
 export './src/dialect/base/document_dialect.dart';
 export './src/dialect/base/document_type_mapper.dart';

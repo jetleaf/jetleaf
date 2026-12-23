@@ -719,6 +719,75 @@ class ParitySuite {
       final rows = await _sessions.findByTitle('Hello').toList();
       expectTrue(rows.isNotEmpty, 'expected at least one streamed session');
     });
+
+    await report.check('@DBRef stores the target id and hydrates an identifier stub', () async {
+      final owner = await _users.save(_user('ref-owner@example.com', name: 'Ref Owner'));
+      final session = await _sessions.save(MongoSession()
+        ..userId = 'u-ref'
+        ..token = 'tok-ref'
+        ..owner = owner);
+
+      final stored = _client.collections['mongo_sessions']!
+          .firstWhere((document) => document['_id'] == session.id);
+      expectEquals(stored['owner_id'], owner.id, 'stored reference id:');
+      expectTrue(!stored.containsKey('owner'), 'the reference must not embed the target document');
+
+      final loaded = await _sessions.findById(session.id!);
+      expectNotNull(loaded?.owner, 'hydrated reference:');
+      expectEquals(loaded!.owner!.id, owner.id, 'stub identifier:');
+      expectTrue(loaded.owner!.email != 'ref-owner@example.com', 'stub must not carry the full target');
+    });
+
+    await report.check('MongoReferenceResolver lazily loads the referenced target', () async {
+      final session = (await _sessions.findAll()).firstWhere((row) => row.owner != null);
+      final reference = const MongoReferenceResolver().lazy<AppUser>(
+        owner: session,
+        property: 'owner',
+        foreignKey: session.owner?.id,
+        repository: _users,
+      );
+      expectNull(reference.peek(), 'nothing is loaded before get()');
+      final resolved = await reference.get();
+      expectNotNull(resolved, 'resolved target:');
+      expectEquals(resolved!.id, session.owner!.id, 'resolved id:');
+      expectTrue(reference.isLoaded(), 'reference caches the result');
+    });
+
+    await report.check('field index annotations carry every option', () async {
+      final metadata = EntityMetadataRegistry.instance.get<MongoSession>();
+      final byName = {for (final index in metadata.getIndexes()) index.getName(): index};
+      const dialect = MongoDialect();
+
+      final token = byName['idx_session_token'];
+      expectNotNull(token, 'token index:');
+      expectTrue(token!.isUnique(), 'token unique:');
+      expectTrue(token.getOptions()['sparse'] == true, 'token sparse:');
+
+      final expiry = metadata.getIndexes().firstWhere((index) => index.getColumnList() == 'expires_at');
+      expectEquals(expiry.getOptions()['expireAfterSeconds'], 3600, 'ttl:');
+      expectTrue(expiry.getOptions()['sparse'] == true, 'ttl sparse:');
+
+      final text = metadata.getIndexes().firstWhere(
+        (index) => index.getColumnList().contains('title text') && index.getColumnList().contains('body text'),
+      );
+      expectDeepEquals(text.getOptions()['weights'], {'title': 5, 'body': 1}, 'text weights:');
+      final textQuery = dialect.buildCreateIndexQuery(metadata, text);
+      expectTrue(textQuery.contains('"weights": { "title": 5, "body": 1 }'), 'text weights only on text keys: $textQuery');
+
+      final geo = byName['idx_session_location'];
+      expectNotNull(geo, 'geo index:');
+      expectTrue(geo!.getOptions()['sparse'] == true, 'geo sparse:');
+      expectEquals(geo.getOptions()['min'], -180, 'geo min:');
+      expectEquals(geo.getOptions()['max'], 180, 'geo max:');
+      expectEquals(geo.getOptions()['bits'], 26, 'geo bits:');
+      expectTrue(dialect.buildCreateIndexQuery(metadata, geo).contains('"location": "2dsphere"'), 'geo key:');
+
+      final compound = byName['idx_session_user_started']!;
+      final compoundQuery = dialect.buildCreateIndexQuery(metadata, compound);
+      expectTrue(compoundQuery.contains('"user_id": 1'), 'compound ascending: $compoundQuery');
+      expectTrue(compoundQuery.contains('"started_at": -1'), 'compound descending: $compoundQuery');
+      expectTrue(compoundQuery.contains('"sparse": true'), 'compound sparse: $compoundQuery');
+    });
   }
 
   // ===========================================================================
@@ -1392,12 +1461,33 @@ class ParitySuite {
       expectTrue(result.every((row) => row.containsKey('_id')), 'group keys: $result');
     });
 
-    await report.check('aggregate without an executor is rejected', () async {
-      final plain = MongoTemplate(RecordingDocumentClient());
+    await report.check('aggregate can be explicitly rejected', () async {
+      final plain = MongoTemplate(
+        RecordingDocumentClient(),
+        executor: const UnsupportedMongoAggregationExecutor(),
+      );
       await expectThrows<UnsupportedOperationException>(
         () => plain.aggregate('people', MongoAggregation().limit(1)),
         'no executor:',
       );
+    });
+
+    await report.check('tail streams through a tailable-capable client', () async {
+      client.seed('logs', [
+        {'_id': 'l1', 'level': 'error'},
+        {'_id': 'l2', 'level': 'info'},
+      ]);
+      final rows = await template
+          .tail('logs', criteria: MongoCriteria().eq('level', 'error'), awaitData: true, maxAwaitTimeMS: 20)
+          .take(1)
+          .toList();
+      expectEquals(rows.length, 1, 'tailed rows:');
+      expectEquals(rows.single['_id'], 'l1', 'tailed id:');
+
+      final tail = client.recorder.ofKind('tail').last;
+      expectDeepEquals(tail.filter, {'level': 'error'}, 'tail filter:');
+      expectEquals(tail.extra.first, true, 'awaitData routed:');
+      expectEquals(tail.extra.last, 20, 'maxAwaitTimeMS routed:');
     });
 
     await report.check('template operations are recorded as document operations', () async {

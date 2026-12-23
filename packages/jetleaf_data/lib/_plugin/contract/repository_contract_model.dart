@@ -363,6 +363,10 @@ final class RepositoryMethodModel with EqualsAndHashCode {
 /// interface implemented elsewhere. The generated repository receives the
 /// fragment implementation as a constructor dependency and delegates the
 /// fragment's methods to it.
+///
+/// A fragment may itself extend other fragments. [inheritedFrom] records those
+/// interfaces so the emitter and validator can reason about the composition
+/// even though the fragment implementation already satisfies them.
 /// {@endtemplate}
 final class RepositoryFragmentModel with EqualsAndHashCode {
   /// Identity of the fragment interface.
@@ -371,15 +375,47 @@ final class RepositoryFragmentModel with EqualsAndHashCode {
   /// Methods the fragment contributes to the repository.
   final List<RepositoryMethodModel> methods;
 
+  /// Identities of the fragment interfaces this fragment inherits from.
+  ///
+  /// The list is sorted for determinism and may be empty. Inherited methods
+  /// appear once, on the most derived fragment that contributes them.
+  final List<SymbolId> inheritedFrom;
+
+  /// Name of the implementation type injected into the generated repository.
+  ///
+  /// It defaults to the `<Interface>Impl` convention and is empty when the
+  /// resolver did not record one, in which case [getImplementationName]
+  /// derives it.
+  final String implementationName;
+
   /// {@macro jetleaf_data_repository_fragment_model}
   const RepositoryFragmentModel({
     required this.contract,
     required this.methods,
+    this.inheritedFrom = const [],
+    this.implementationName = '',
   });
+
+  /// {@template jetleaf_data_repository_fragment_model_get_implementation_name}
+  /// Returns [implementationName], falling back to the `<Interface>Impl`
+  /// convention.
+  ///
+  /// The generated repository injects this type as a constructor dependency
+  /// and delegates the fragment's members to it. The interface itself cannot
+  /// be injected because the generated repository also implements it, which
+  /// would make interface-based resolution ambiguous or self-referential.
+  ///
+  /// ### Returns
+  /// The recorded implementation name, or `'${contract.name}Impl'`.
+  /// {@endtemplate}
+  String getImplementationName() => implementationName.isEmpty
+      ? '${contract.name}Impl'
+      : implementationName;
 
   /// {@macro jetleaf_data_repository_fragment_model}
   @override
-  List<Object?> equalizedProperties() => [contract, methods];
+  List<Object?> equalizedProperties() =>
+      [contract, methods, inheritedFrom, implementationName];
 }
 
 /// {@template jetleaf_data_repository_contract_model}

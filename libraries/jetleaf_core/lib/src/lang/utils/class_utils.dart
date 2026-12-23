@@ -23,6 +23,7 @@ import '../meta/class/class.dart';
 import '../meta/protection_domain/protection_domain.dart';
 import '../runtime/provider/runtime_provider.dart' show Runtime;
 import './constant.dart';
+import './lang_utils.dart';
 import './reflection_utils.dart';
 
 /// {@template class_utils}
@@ -934,29 +935,62 @@ final class ClassUtils {
   /// ```
   ///
   /// ### Returns
-  /// A [`Class`] instance if successfully resolved, otherwise `null`.
+  /// A [`Class`] instance if successfully resolved, otherwise `null`. The
+  /// returned handle keeps the most precise runtime type argument available
+  /// even though the static return type is the raw [`Class`]:
+  /// - a [ClassType] keeps its own type argument through
+  ///   [ClassType.toClass];
+  /// - a Dart [Type] is resolved with [Class.forType], which keeps [T] on the
+  ///   handle (pass an explicit type argument when you know it, for example
+  ///   `loadClass<FirebaseCredentials>(FirebaseCredentials)`);
+  /// - a class-name [String] is resolved with [Class.forName];
+  /// - any other value is resolved through [LangUtils.obtainClass], which
+  ///   keeps the value's static type [T].
+  ///
+  /// A [Class] argument is returned unchanged. A [String] that is not a known
+  /// class name yields `null`, and resolution failures are reported as `null`
+  /// rather than thrown.
   ///
   /// ### See Also
   /// - [`ClassUtils.getClass`] — Resolves from a Dart [Type].
   /// - [`ClassType`] — Type-safe wrapper used in annotation-based metadata.
   /// - [`Class.fromQualifiedName`] — Builds a [`Class`] from a qualified name.
-  static Class? loadClass(Object object) {
+  static Class? loadClass<T>(Object object) {
     try {
+      if (object is Class) {
+        return object;
+      }
+
       if (object is ClassType) {
         return object.toClass();
-      } else if (object is Type) {
-        return object.getClass();
-      } else if (object is String && ClassUtils.isClass(object)) {
-        if (object.contains('.')) {
-          return Class.fromQualifiedName(object);
-        }
-        return Class.forName(object);
       }
+
+      if (object is Type) {
+        final resolved = Class.forType<Object>(object);
+        if (T == dynamic || T == Object) {
+          return resolved;
+        }
+        return Class<T>.declared(resolved.getClassDeclaration(), ProtectionDomain.current());
+      }
+
+      if (object is String) {
+        if (!ClassUtils.isClass(object)) {
+          return null;
+        }
+
+        final Class resolved = object.contains('.')
+            ? Class.fromQualifiedName(object)
+            : Class.forName<Object>(object);
+        if (T == dynamic || T == Object) {
+          return resolved;
+        }
+        return Class<T>.declared(resolved.getClassDeclaration(), ProtectionDomain.current());
+      }
+
+      return LangUtils.obtainClass<T>(object as T);
     } catch (_) {
       return null;
     }
-
-    return null;
   }
 
   /// Checks whether the given [object] is of type `void`.

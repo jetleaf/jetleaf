@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,10 +16,13 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
+import './core/configuration/data_configurer.dart';
 import './core/configuration/transaction_manager_binder.dart';
 import './core/context/default_repository_context.dart';
 import './core/context/repository_context.dart';
 import './dialect/registry/default_dialect_registry.dart';
+import './dialect/registry/dialect_contributor.dart';
+import './dialect/registry/dialect_contributor_configurer.dart';
 import './dialect/registry/dialect_registry.dart';
 import './mapping/default_entity_metadata_registry.dart';
 import './mapping/default_type_converter_registry.dart';
@@ -30,6 +33,7 @@ import './transaction/interceptor/transactional_method_interceptor.dart';
 import './transaction/manager/platform_transaction_manager.dart';
 import './transaction/manager/data_source_transaction_manager.dart';
 import './driver/pool/connection_factory.dart';
+import './driver/pool/connection_factory_registry.dart';
 import './driver/pool/connection_pool_factory.dart';
 import './driver/execution/batch_executor.dart';
 import './driver/template/database_template.dart';
@@ -41,7 +45,7 @@ import 'driver/client/database_client.dart';
 import 'repository/factory_support/repository_factory_support.dart';
 
 /// {@template jetleaf_data_auto_configuration}
-/// Auto-configuration pod for the JetLeaf Data module.
+/// Auto-configuration pod for the Jetleaf Data module.
 ///
 /// The pod container discovers it and it registers the infrastructure that
 /// repository and transaction support need: the repository context, the
@@ -102,6 +106,12 @@ final class DataAutoConfiguration {
   /// `"jetleaf.data.dialectRegistry"`.
   /// {@endtemplate}
   static const String DIALECT_REGISTRY_POD_NAME = "jetleaf.data.dialectRegistry";
+
+  /// {@template jetleaf_data_auto_configuration_dialect_contributor_configurer_pod_name}
+  /// Pod name of the [DataConfigurer] registered by
+  /// [dialectContributorConfigurer], `"jetleaf.data.dialectContributorConfigurer"`.
+  /// {@endtemplate}
+  static const String DIALECT_CONTRIBUTOR_CONFIGURER_POD_NAME = "jetleaf.data.dialectContributorConfigurer";
 
   /// {@template jetleaf_data_auto_configuration_entity_metadata_registry_pod_name}
   /// Pod name of the [EntityMetadataRegistry] registered by
@@ -175,6 +185,12 @@ final class DataAutoConfiguration {
   /// {@endtemplate}
   static const String CONNECTION_POOL_FACTORY_POD_NAME = "jetleaf.data.connectionPoolFactory";
 
+  /// {@template jetleaf_data_auto_configuration_connection_factory_registry_pod_name}
+  /// Pod name of the [ConnectionFactoryRegistry] registered by
+  /// [connectionFactoryRegistry], `"jetleaf.data.connectionFactoryRegistry"`.
+  /// {@endtemplate}
+  static const String CONNECTION_FACTORY_REGISTRY_POD_NAME = "jetleaf.data.connectionFactoryRegistry";
+
   /// {@template jetleaf_data_auto_configuration_repository_context}
   /// Registers a [RepositoryContext] pod when none is present.
   ///
@@ -191,7 +207,13 @@ final class DataAutoConfiguration {
   RepositoryContext repositoryContext() => DefaultRepositoryContext();
 
   /// {@template jetleaf_data_auto_configuration_dialect_registry}
-  /// Registers the shared [DialectRegistry] pod when none is present.
+  /// Registers the shared [ConfigurableDialectRegistry] pod when none is
+  /// present.
+  ///
+  /// The return type is the contribution-oriented contract rather than the
+  /// read-only [DialectRegistry], so a consumer that needs to register a
+  /// dialect can inject this pod without a cast. It is still assignable to
+  /// [DialectRegistry], so read-only consumers resolve it too.
   ///
   /// ### Returns
   /// The process-wide instance from [DefaultDialectRegistry].
@@ -203,7 +225,51 @@ final class DataAutoConfiguration {
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: DIALECT_REGISTRY_POD_NAME)
   @ConditionalOnMissingPod(values: [DialectRegistry])
-  DialectRegistry dialectRegistry() => DefaultDialectRegistry.getSharedInstance();
+  ConfigurableDialectRegistry dialectRegistry() => DefaultDialectRegistry.getSharedInstance();
+
+  /// {@template jetleaf_data_auto_configuration_dialect_contributor_configurer}
+  /// Registers a [DataConfigurer] that applies every [DialectContributor] pod.
+  ///
+  /// Engine packages expose their dialects by registering a
+  /// [DialectContributor] pod; this configurer collects them and calls
+  /// [ConfigurableDialectRegistry.registerContributor] for each one. The
+  /// repository context runs every [DataConfigurer] at startup, so the
+  /// contributed dialects and URL patterns become available without the
+  /// engine importing `jetleaf_data` configuration code.
+  ///
+  /// ### Parameters
+  /// - [context]: the running application context, used to look up every
+  ///   [DialectContributor] pod by type so named and primary contributors are
+  ///   both included.
+  ///
+  /// ### Returns
+  /// A [DialectContributorConfigurer] over the resolved contributors.
+  ///
+  /// ### Behavior
+  /// Created only when at least one [DialectContributor] pod exists and no
+  /// [DialectContributorConfigurer] was defined by the application. The pod is
+  /// named [DIALECT_CONTRIBUTOR_CONFIGURER_POD_NAME].
+  ///
+  /// Contributors are resolved through
+  /// [ApplicationContext.getPodsOf] rather than by injecting a
+  /// `Map<String, DialectContributor>`: the pod factory has no bare `Map` pod,
+  /// so a map parameter would fail to resolve.
+  ///
+  /// ### See Also
+  /// - [DialectContributorConfigurer]
+  /// - [DialectContributor]
+  /// {@endtemplate}
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: DIALECT_CONTRIBUTOR_CONFIGURER_POD_NAME)
+  @ConditionalOnMissingPod(values: [DialectContributorConfigurer])
+  @ConditionalOnPod([DialectContributor])
+  Future<DataConfigurer> dialectContributorConfigurer(ApplicationContext context) async {
+    final contributors = await context.getPodsOf<DialectContributor>(
+      DialectContributor.CLASS,
+      allowEagerInit: true,
+    );
+    return DialectContributorConfigurer(contributors.values);
+  }
 
   /// {@template jetleaf_data_auto_configuration_entity_metadata_registry}
   /// Registers the shared [EntityMetadataRegistry] pod when none is present.
@@ -412,6 +478,48 @@ final class DataAutoConfiguration {
   @Pod(value: CONNECTION_POOL_FACTORY_POD_NAME)
   @ConditionalOnMissingPod(values: [ConnectionPoolFactory])
   ConnectionPoolFactory connectionPoolFactory() => const DefaultConnectionPoolFactory();
+
+  /// {@template jetleaf_data_auto_configuration_connection_factory_registry}
+  /// Registers a [ConnectionFactoryRegistry] over every
+  /// [ConnectionFactory] pod.
+  ///
+  /// Type-based injection can only deliver one [ConnectionFactory]. This pod
+  /// collects all of them, keyed by pod name, so an application with several
+  /// databases can select one explicitly while the single-factory case keeps
+  /// resolving [ConnectionFactoryRegistry.getDefault] to the only entry.
+  ///
+  /// ### Parameters
+  /// - [context]: the running application context, used to look up every
+  ///   [ConnectionFactory] pod by type.
+  ///
+  /// ### Returns
+  /// A [DefaultConnectionFactoryRegistry] over the resolved factories. No
+  /// default name is configured, so `getDefault` succeeds only while one
+  /// factory exists; mark one `@Primary`, or select by name, when several do.
+  ///
+  /// ### Behavior
+  /// Created only when at least one [ConnectionFactory] pod exists and no
+  /// [ConnectionFactoryRegistry] was defined by the application. The pod is
+  /// named [CONNECTION_FACTORY_REGISTRY_POD_NAME].
+  ///
+  /// Factories are resolved through [ApplicationContext.getPodsOf] rather than
+  /// by injecting a `Map<String, ConnectionFactory>`: the pod factory has no
+  /// bare `Map` pod, so a map parameter would fail to resolve.
+  ///
+  /// ### See Also
+  /// - [ConnectionFactoryRegistry]
+  /// {@endtemplate}
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: CONNECTION_FACTORY_REGISTRY_POD_NAME)
+  @ConditionalOnMissingPod(values: [ConnectionFactoryRegistry])
+  @ConditionalOnPod([ConnectionFactory])
+  Future<ConnectionFactoryRegistry> connectionFactoryRegistry(ApplicationContext context) async {
+    final factories = await context.getPodsOf<ConnectionFactory>(
+      ConnectionFactory.CLASS,
+      allowEagerInit: true,
+    );
+    return DefaultConnectionFactoryRegistry(factories);
+  }
 
   /// {@template jetleaf_data_auto_configuration_transaction_manager_binder}
   /// Registers the [TransactionManagerBinder] that activates the transaction

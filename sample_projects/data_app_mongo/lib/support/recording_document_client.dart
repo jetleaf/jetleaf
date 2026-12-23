@@ -2,7 +2,8 @@
 
 import 'dart:async';
 
-import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data/driver.dart' show AbstractRowCursor, QueryCursor;
+import 'package:jetleaf_data_mongo/mongo.dart';
 
 /// One operation observed by [RecordingDocumentClient].
 final class RecordedOperation {
@@ -130,7 +131,7 @@ const Set<String> _updateOperators = {
 /// validated: unknown operators, SQL-looking keys, invalid sort directions or
 /// negative limits are recorded as violations (and throw [StateError]) instead
 /// of being silently accepted.
-final class RecordingDocumentClient extends DatabaseClient {
+final class RecordingDocumentClient extends DatabaseClient implements TailableDocumentClient {
   /// The shared in-memory collections, keyed by collection name.
   final Map<String, List<Map<String, Object?>>> collections;
 
@@ -193,6 +194,51 @@ final class RecordingDocumentClient extends DatabaseClient {
 
   @override
   bool supportsDocuments() => true;
+
+  @override
+  bool supportsDocumentStreaming() => true;
+
+  @override
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) async {
+    recorder.record(RecordedOperation(
+      'document-cursor',
+      collection,
+      filter: Map<String, Object?>.from(filter),
+      sort: sort == null ? null : Map<String, Object?>.from(sort),
+      limit: limit,
+      skip: skip,
+    ));
+    _validateFilter(filter);
+    if (sort != null) _validateSort(sort);
+    if (limit != null && limit < 0) _fail('cursor $collection: negative limit $limit');
+    if (skip != null && skip < 0) _fail('cursor $collection: negative skip $skip');
+
+    Iterable<Map<String, Object?>> rows = [
+      for (final document in collections[collection] ?? <Map<String, Object?>>[])
+        if (matches(document, filter)) Map<String, Object?>.from(document),
+    ];
+    if (sort != null && sort.isNotEmpty) {
+      rows = rows.toList()
+        ..sort((left, right) {
+          for (final entry in sort.entries) {
+            final direction = entry.value == -1 ? -1 : 1;
+            final comparison = compareValues(readPath(left, entry.key), readPath(right, entry.key));
+            if (comparison != 0) return direction < 0 ? -comparison : comparison;
+          }
+          return 0;
+        });
+    }
+    if (skip != null) rows = rows.skip(skip);
+    if (limit != null) rows = rows.take(limit);
+
+    return _RecordingDocumentCursor(rows.iterator);
+  }
 
   @override
   bool supportsSavepoints() => true;
@@ -289,12 +335,64 @@ final class RecordingDocumentClient extends DatabaseClient {
   }
 
   @override
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) async {
+    recorder.record(RecordedOperation(
+      'find-options',
+      collection,
+      filter: Map<String, Object?>.from(filter),
+      sort: sort == null ? null : Map<String, Object?>.from(sort),
+      limit: limit,
+      skip: skip,
+      extra: [options.getHints()],
+    ));
+    return findDocuments(collection, filter, sort: sort, limit: limit, skip: skip);
+  }
+
+  @override
   Future<int> countDocuments(String collection, Map<String, Object?> filter) async {
     recorder.record(RecordedOperation('count', collection, filter: Map<String, Object?>.from(filter)));
     _validateFilter(filter);
     return (collections[collection] ?? <Map<String, Object?>>[])
         .where((document) => matches(document, filter))
         .length;
+  }
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) async* {
+    recorder.record(RecordedOperation(
+      'tail',
+      collection,
+      filter: Map<String, Object?>.from(filter),
+      extra: [awaitData, maxAwaitTimeMS],
+    ));
+    _validateFilter(filter);
+
+    final seen = <Object?>{};
+    while (true) {
+      final rows = [
+        for (final document in collections[collection] ?? <Map<String, Object?>>[])
+          if (!seen.contains(document['_id']) && matches(document, filter))
+            Map<String, Object?>.from(document),
+      ];
+      for (final row in rows) {
+        seen.add(row['_id']);
+        yield row;
+      }
+      if (!awaitData) return;
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
   }
 
   // ===========================================================================
@@ -695,5 +793,21 @@ final class RecordingDocumentClient extends DatabaseClient {
           break;
       }
     }
+  }
+}
+
+/// Lazy [QueryCursor] over an in-memory document iterator.
+///
+/// Rows are produced on demand as [nextRow] is called; the cursor is closed
+/// when exhausted and by the stream wrapper on cancellation or error.
+final class _RecordingDocumentCursor extends AbstractRowCursor {
+  final Iterator<Map<String, Object?>> _rows;
+
+  _RecordingDocumentCursor(this._rows);
+
+  @override
+  Future<Map<String, Object?>?> nextRow() async {
+    if (isClosed() || !_rows.moveNext()) return null;
+    return _rows.current;
   }
 }

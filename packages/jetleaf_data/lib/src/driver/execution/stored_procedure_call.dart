@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ abstract interface class StoredProcedureCall {
   /// {@template jetleaf_stored_procedure_call_class}
   /// Reflective [Class] handle for [StoredProcedureCall].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the call contract to the container
   /// and reflection utilities.
   /// {@endtemplate}
@@ -117,7 +117,7 @@ final class SimpleStoredProcedureCall with EqualsAndHashCode implements StoredPr
   /// {@template jetleaf_simple_stored_procedure_call_class}
   /// Reflective [Class] handle for [SimpleStoredProcedureCall].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the call to the container and
   /// reflection utilities.
   /// {@endtemplate}
@@ -232,7 +232,7 @@ abstract interface class ProcedureExecutor {
   /// {@template jetleaf_procedure_executor_class}
   /// Reflective [Class] handle for [ProcedureExecutor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the executor contract to the container
   /// and reflection utilities.
   /// {@endtemplate}

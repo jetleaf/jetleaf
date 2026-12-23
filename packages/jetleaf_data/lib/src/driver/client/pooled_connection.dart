@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,8 +15,11 @@
 import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_core/logging.dart';
 
 import '../../annotation/transactional.dart';
+import '../execution/row_cursor.dart';
+import '../execution/statement_options.dart';
 import './database_client.dart';
 import './query_result.dart';
 
@@ -51,9 +54,13 @@ typedef CloseablePooledConnection = FutureOr<void> Function(PooledConnection con
 /// - [close] is idempotent and never closes the delegate: it returns it to the
 ///   pool through the close callback.
 /// - A transaction left open at [close] is rolled back on a best-effort basis.
+/// - [close] only resets session state the lease actually changed, and reports
+///   a failed rollback or reset through its logger instead of swallowing it.
 /// - The capability probes ([supportsSql], [supportsDocuments],
-///   [supportsIsolationLevels], [supportsSavepoints]) and [resetTransactionState]
-///   forward without the open check.
+///   [hasTransactionSupport], [supportsStreaming],
+///   [supportsDocumentStreaming], [supportsIsolationLevels],
+///   [supportsSavepoints]) and [resetTransactionState] forward without the open
+///   check.
 ///
 /// ### See Also
 /// - [DatabaseClient]
@@ -63,7 +70,7 @@ final class PooledConnection extends DatabaseClient {
   /// {@template jetleaf_pooled_connection_class}
   /// Reflective [Class] handle for [PooledConnection].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor, carrying
+  /// [Class] is Jetleaf's runtime type descriptor, carrying
   /// [PackageNames.DATA]; it identifies the type to the container and
   /// reflection utilities and does not participate in pooling.
   /// {@endtemplate}
@@ -94,6 +101,22 @@ final class PooledConnection extends DatabaseClient {
   /// best-effort rollback is needed and passes it to the close callback.
   /// {@endtemplate}
   bool _inTransaction = false;
+  /// {@template jetleaf_pooled_connection_session_state_dirty}
+  /// Whether this lease changed session state that must be reset.
+  ///
+  /// It is set after a successful [setReadOnly] or [setIsolationLevel] and
+  /// cleared once [close] has reset the delegate. [close] uses it to avoid
+  /// calling [resetTransactionState] on a pristine lease, which would otherwise
+  /// push an unsupported read-only hint into drivers that never had one set.
+  /// {@endtemplate}
+  bool _sessionStateDirty = false;
+  /// {@template jetleaf_pooled_connection_logger}
+  /// Logger for failures while returning a lease to its pool.
+  ///
+  /// Rollback and session-reset errors are reported here instead of being
+  /// swallowed, but they never prevent the lease from being returned.
+  /// {@endtemplate}
+  final Log _logger = LogFactory.getLog('pooledConnection');
   /// {@template jetleaf_pooled_connection_closed}
   /// Whether this lease has been returned to the pool.
   ///
@@ -202,6 +225,15 @@ final class PooledConnection extends DatabaseClient {
   bool supportsDocuments() => _delegate.supportsDocuments();
 
   @override
+  bool hasTransactionSupport() => _delegate.hasTransactionSupport();
+
+  @override
+  bool supportsStreaming() => _delegate.supportsStreaming();
+
+  @override
+  bool supportsDocumentStreaming() => _delegate.supportsDocumentStreaming();
+
+  @override
   Future<bool> isValid([String validationQuery = 'SELECT 1']) {
     _checkOpen();
     return _delegate.isValid(validationQuery);
@@ -225,6 +257,78 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) {
+    _checkOpen();
+    return _delegate.queryWithOptions(sql, parameters: parameters, options: options);
+  }
+
+  @override
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) {
+    _checkOpen();
+    return _delegate.executeWithOptions(sql, parameters: parameters, options: options);
+  }
+
+  @override
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) {
+    _checkOpen();
+    return _delegate.openCursor(
+      sql,
+      parameters: parameters,
+      requireStreaming: requireStreaming,
+    );
+  }
+
+  @override
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) {
+    _checkOpen();
+    return _delegate.openDocumentCursor(
+      collection,
+      filter,
+      sort: sort,
+      limit: limit,
+      skip: skip,
+    );
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) {
+    _checkOpen();
+    return _delegate.findDocumentsWithOptions(
+      collection,
+      filter,
+      sort: sort,
+      limit: limit,
+      skip: skip,
+      options: options,
+    );
+  }
+
+  @override
   Future<void> beginTransaction() {
     _checkOpen();
     return _delegate.beginTransaction().then((_) => markTransactionStarted());
@@ -245,18 +349,20 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
-  Future<void> setReadOnly(bool readOnly) {
+  Future<void> setReadOnly(bool readOnly) async {
     _checkOpen();
-    return _delegate.setReadOnly(readOnly);
+    await _delegate.setReadOnly(readOnly);
+    _sessionStateDirty = true;
   }
 
   @override
   bool supportsIsolationLevels() => _delegate.supportsIsolationLevels();
 
   @override
-  Future<void> setIsolationLevel(Isolation isolation) {
+  Future<void> setIsolationLevel(Isolation isolation) async {
     _checkOpen();
-    return _delegate.setIsolationLevel(isolation);
+    await _delegate.setIsolationLevel(isolation);
+    _sessionStateDirty = true;
   }
 
   @override
@@ -281,7 +387,10 @@ final class PooledConnection extends DatabaseClient {
   }
 
   @override
-  Future<void> resetTransactionState() => _delegate.resetTransactionState();
+  Future<void> resetTransactionState() async {
+    await _delegate.resetTransactionState();
+    _sessionStateDirty = false;
+  }
 
   @override
   Future<Map<String, Object?>> insertDocument(String collection, Map<String, Object?> document) {
@@ -339,16 +448,29 @@ final class PooledConnection extends DatabaseClient {
     if (_inTransaction) {
       try {
         await _delegate.rollbackTransaction();
-      } on Object {
-        // Best-effort rollback before returning to pool.
+      } on Object catch (error, stackTrace) {
+        _logger.warn(
+          'Failed to roll back the transaction before returning $this to the pool: $error',
+          error: error,
+          stacktrace: stackTrace,
+        );
       }
       _inTransaction = false;
     }
 
-    try {
-      await resetTransactionState();
-    } on Object {
-      // Best-effort session reset before returning to pool.
+    // Only reset when this lease changed something. A pristine lease must not
+    // push setReadOnly(false) into a driver that rejects unsupported hints.
+    if (_sessionStateDirty) {
+      try {
+        await _delegate.resetTransactionState();
+        _sessionStateDirty = false;
+      } on Object catch (error, stackTrace) {
+        _logger.warn(
+          'Failed to reset transaction state before returning $this to the pool: $error',
+          error: error,
+          stacktrace: stackTrace,
+        );
+      }
     }
 
     _closed = true;

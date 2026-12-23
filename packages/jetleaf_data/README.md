@@ -1,42 +1,82 @@
-# 💾 Jetleaf Data — Data Access, Repositories & Mapping
+# Jetleaf Data
 
-[![pub package](https://img.shields.io/badge/version-2.1.0-blue)](https://pub.dev/packages/jetleaf_data)
-[![License: Jetleaf](https://img.shields.io/badge/license-Jetleaf-green)](#license)
-[![Dart SDK](https://img.shields.io/badge/sdk-%3E%3D3.9.0-blue)](https://dart.dev)
+[![pub package](https://img.shields.io/pub/v/jetleaf_data.svg?logo=dart&logoColor=white)](https://pub.dev/packages/jetleaf_data)
+[![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue)](https://dart.dev)
+[![license](https://img.shields.io/badge/license-BSD%202--Clause-blue)](https://github.com/jetleaf/jetleaf/blob/main/LICENSE)
 
-Enterprise data access and object-relational / document mapping for Dart — the
-Jetleaf persistence layer.
+The persistence core of Jetleaf: entity mapping, repository contracts, query
+derivation, paging, transactions, the persistence context, migrations,
+connection pooling and dialect contracts.
 
-## 📋 Overview
+## Contents
 
-`jetleaf_data` provides a complete persistence toolkit:
+- [What this package is](#what-this-package-is)
+- [Package relationship](#package-relationship)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Core concepts](#core-concepts)
+- [Examples](#examples)
+- [Caveats and limitations](#caveats-and-limitations)
+- [Testing](#testing)
+- [Resources](#resources)
+- [License](#license)
 
-- **Declarative repositories** — derive queries from method names (`findByEmail`, `findByAgeGreaterThanEqualAndActiveTrue`, …)
-- **CRUD, paging and sorting** — with a typed `PageRequest` / `Sort` API
-- **Dialect-agnostic SQL** — PostgreSQL, MySQL/MariaDB and SQLite, plus a registry for custom dialects (MongoDB lives in `jetleaf_data_mongo`)
-- **Declared queries** — `@Query` with native SQL or lightweight JQL, and `@Modifying` updates
-- **Transactions** — `@Transactional` with propagation and isolation, bound to a Dart zone
-- **Auditing & optimistic locking** — `@CreatedDate`, `@LastModifiedDate`, `@Version`
-- **Migrations** — versioned migrations with checksums, plus DDL generation from entity metadata
-- **Connection pooling** — bounded pools with checkout timeouts and idle validation
-- **Type conversion** — built-in converters and a registry for your own
+## What this package is
 
-## 🚀 Quick Start
+`jetleaf_data` supplies the engine-neutral data layer for a Jetleaf
+application. It defines how a Dart class becomes a mapped entity, how a
+repository method becomes a query, how a result becomes a page, and how work is
+grouped into a persistence context and a transaction. It also owns the
+abstract contracts that a concrete database engine implements: `DatabaseClient`,
+`DatabaseDialect`, `DocumentDialect`, connection pools and the migration
+engine.
 
-### Installation
+The package ships no concrete database driver and no concrete SQL or document
+dialect. An application supplies a `DatabaseClient` and imports one of the
+engine packages for its dialect.
+
+## Package relationship
+
+| Package | Role |
+| --- | --- |
+| `jetleaf_core` | Runtime foundation: IoC container, annotations, `Class`/type registry, logging. |
+| **`jetleaf_data`** | Engine-neutral data contracts, mapping, repositories, paging, transactions, persistence context, migration engine and pooling. |
+| `jetleaf_data_sql` | Relational SQL engine: `SqlDialect`, DDL/DML rendering, PostgreSQL, MySQL/MariaDB and SQLite dialects, SQL migration platform. Depends on `jetleaf_data`. |
+| `jetleaf_data_mongo` | Document engine: `MongoDialect`, BSON type mapper, `MongoCriteria`/`MongoUpdate`/`MongoAggregation`, `MongoTemplate`, MongoDB migration platform. Depends on `jetleaf_data`. |
+
+The dependency direction is `jetleaf_data_sql → jetleaf_data → jetleaf_core`
+and `jetleaf_data_mongo → jetleaf_data → jetleaf_core`. Neither engine package
+is imported by `jetleaf_data`. Each engine package provides a
+`jetleaf_data.dart` library that re-exports the core API, and its engine barrel
+re-exports the specific core types its public signatures use.
+
+## Installation
 
 ```yaml
 dependencies:
   jetleaf: ^2.1.2
   jetleaf_core: ^2.1.0
-  jetleaf_data: ^2.1.0
+  jetleaf_data: ^2.3.0
+  # add the engine you target:
+  jetleaf_data_sql: ^1.0.0
+  # or
+  jetleaf_data_mongo: ^1.0.0
 ```
 
-You also supply a `DatabaseClient` (your driver, or a pool built around one).
-The driver contract is dialect-agnostic, so the same repository code works
-across SQL and document backends.
+```sh
+dart pub get
+```
 
-### 1. Define an entity
+For an application that uses annotations through the AOT registry, generate the
+registry after changing entities or repositories:
+
+```sh
+dart run jetleaf_tools build
+```
+
+## Quick start
+
+### 1. Declare an entity
 
 ```dart
 import 'package:jetleaf_data/jetleaf_data.dart';
@@ -45,383 +85,576 @@ import 'package:jetleaf_data/jetleaf_data.dart';
 @Table(name: 'users')
 class User {
   @Id()
-  @GeneratedValue(strategy: GenerationStrategy.autoIncrement)
-  int? id;
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
 
-  @Column(name: 'email_address', unique: true, nullable: false, length: 320)
-  String? email;
+  @Column(name: 'email_address', nullable: false, unique: true, length: 320)
+  String email = '';
 
-  String? firstName;
-  String? lastName;
-
-  @Column(name: 'user_age')
   int? age;
-
-  @Column(name: 'is_active')
-  bool? active;
 
   @CreatedDate()
   DateTime? createdAt;
 
-  @LastModifiedDate()
-  DateTime? updatedAt;
-
-  @Version()
+  @DataVersion()
   int? version;
 
   User();
 }
 ```
 
-Entities need a no-argument constructor and exactly one `@Id` field. Run
-`jl build` so the reflection registry knows about them.
+An entity is a plain Dart class with a no-argument constructor and exactly one
+`@Id` field (or one `@EmbeddedId`).
 
-### 2. Create a repository
+### 2. Declare a repository
 
 ```dart
-final factory = RepositoryFactorySupport(
-  client: myDatabaseClient,          // or a DefaultConnectionPool
-  dialect: const PostgreSqlDialect(),
-);
-
-final users = factory.createSimple<User, int>();
+@Repository()
+abstract class UserRepository extends JetleafRepository<User, String> {
+  Future<User?> findByEmail(String email);
+  Future<List<User>> findByAgeGreaterThanEqual(int age);
+}
 ```
 
-Or construct one directly:
+The method names are parsed at call time. `findByEmail` becomes a select with an
+equality predicate, and `findByAgeGreaterThanEqual` becomes a select with a
+greater-than-or-equal predicate.
+
+### 3. Parse and inspect a derived query
 
 ```dart
-final repo = SimpleJetleafRepository<User, int>(
-  EntityMetadataRegistry.instance.get<User>(),
-  client,
-  const PostgreSqlDialect(),
-);
-```
-
-### 3. Use it
-
-```dart
-await repo.save(User()
-  ..email = 'ada@example.com'
-  ..firstName = 'Ada');
-
-final ada = await repo.findById(1);
-final all = await repo.findAll();
-
-final page = await repo.findPage(
-  PageRequest(0, 20, Sort.by([SortOrder.asc('email')])),
-);
-print(page.getContent());
-```
-
-## 📚 Key Features
-
-### 1. Derived queries
-
-Method names are parsed into a query tree and rendered for the active dialect:
-
-```dart
+final metadata = EntityMetadataRegistry.instance.get<User>();
 final tree = PartTree.parse(
-  'findByAgeGreaterThanEqualAndActiveTrue',
-  metadata: usersMetadata,
+  'findTop5ByAgeGreaterThanEqualOrderByCreatedAtDesc',
+  metadata: metadata,
 );
-final matches = await repo.queryList(tree, [36]);
+
+print(tree.getSubject().name); // find
+print(tree.getLimit());       // 5
+print(tree.getParts().length);
 ```
+
+`EntityMetadataRegistry.instance.get<User>()` reads the generated AOT registry,
+so run `dart run jetleaf_tools build` first. Without the registry, build the
+metadata with the `EntityMetadata` constructor as
+`example/lib/main.dart` does.
+
+### 4. Wire a repository to a client and dialect
+
+```dart
+Future<void> listUsers(DatabaseClient databaseClient) async {
+  final factory = RepositoryFactorySupport(
+    client: databaseClient, // a DatabaseClient supplied by your driver or a pool
+    dialect: RepositoryFactorySupport.getDefaultDialect(), // SQLite fallback
+  );
+
+  final users = factory.createSimple<User, String>();
+
+  final page = await users.findPage(
+    PageRequest(0, 20, Sort.by([SortOrder.desc('createdAt')])),
+  );
+  print(page.getContent());
+}
+```
+
+`RepositoryFactorySupport.getDefaultDialect()` returns the SQLite dialect from
+the shared registry. Pass the dialect of your actual engine when it is not
+SQLite.
+
+## Core concepts
+
+### Entities and mapping
+
+Annotations describe the mapping and carry no behavior. `EntityMetadataBuilder`
+reads them into `EntityMetadata`, which holds the table name, the identifier
+column, every `ColumnMetadata`, `RelationshipMetadata`, indexes, named queries
+and inheritance information. `EntityMetadataRegistry` caches the result per
+type.
+
+| Family | Annotations |
+| --- | --- |
+| Entity and table | `@Entity`, `@Table`, `@Column`, `@Transient` |
+| Identifier | `@Id`, `@GeneratedValue`, `@EmbeddedId`, `@IdGeneratorType` |
+| Embedded values | `@Embeddable`, `@Embedded`, `@AttributeOverride`, `@AttributeOverrides` |
+| Inheritance | `@MappedSuperclass`, `@Inheritance`, `@DiscriminatorColumn`, `@DiscriminatorValue` |
+| Relationships | `@OneToOne`, `@OneToMany`, `@ManyToOne`, `@ManyToMany`, `CascadeType`, `FetchType`, `@Lazy` |
+| Collections | `@ElementCollection`, `@CollectionTable`, `@MappedCollection` |
+| Lifecycle | `@PrePersist`, `@PostPersist`, `@PreUpdate`, `@PostUpdate`, `@PreRemove`, `@PostRemove`, `@PostLoad`, `@EntityListeners` |
+| Auditing | `@CreatedDate`, `@LastModifiedDate`, `@CreatedBy`, `@LastModifiedBy`, `@DataVersion` |
+| Conversion | `@Convert`, `@Enumerated`, `@Temporal`, `@Lob` |
+| Query | `@Query`, `@Modifying`, `@Param`, `@NamedQuery`, `@NamedQueries`, `@Lock`, `@EntityGraph`, `@QueryHint`, `@Procedure` |
+| Other | `@Index`, `@Indexes`, `@SoftDelete`, `@Spatial`, `@DomainEvents`, `@AfterDomainEventPublication`, `@Document`, `@DBField`, `@Indexed`, `@CompoundIndex`, `@TextIndexed`, `@GeoSpatialIndexed` |
+
+`GenerationStrategy` has four values: `autoIncrement` and `identity` (the
+database generates the key) and `uuid` and `snowflake` (the framework generates
+it before insert).
+
+### Repositories
+
+`Repository<T, ID>` is the root. It holds an optional `RepositoryExecutor` and
+the query entry points `query()`, `queryIterable()`, `queryStream()`,
+`queryList()` and `querySet()`. The hierarchy composes CRUD and paging:
+
+```text
+Repository<T, ID>
+  CrudRepository<T, ID>
+    ListCrudRepository<T, ID>
+  PagingAndSortRepository<T, ID>
+    ListPagingAndSortRepository<T, ID>
+      JetleafRepository<T, ID>
+```
+
+`JetleafRepository` combines list-returning CRUD with sorted and paged reads and
+adds `findAllByExample`, `fetchCollections`, `flush`, `saveAndFlush`,
+`deleteAllInBatch` and related helpers. `SimpleJetleafRepository` is the default
+implementation. `ProxyableRepository` dispatches derived and declared queries
+for interface-based repositories. `RepositoryFactorySupport` creates and caches
+them, optionally over a `ConnectionPool`.
+
+A repository method without an attached executor returns a neutral value
+(`null`, an empty iterable, an empty page) instead of throwing.
+
+### Query derivation, declared queries, examples and specifications
+
+`PartTree` parses method names into a subject, predicates and an optional order:
 
 | Feature | Example |
-| :--- | :--- |
-| Subjects | `find…`, `read…`, `get…`, `query…`, `count…`, `exists…`, `delete…`, `remove…` |
-| Distinct | `findDistinctByLastName` |
-| Limit | `findTopByLastName`, `findTop3By…`, `findFirstBy…`, `findTopOrderBy…` |
-| Nested paths | `findByAddressCity` (through `@ManyToOne` / `@OneToOne`) |
-| And / Or | `findByLastNameAndFirstName`, `findByLastNameOrActiveTrue` (And binds tighter) |
-| Comparison | `Equals`, `Is`, `Not`, `IsNot`, `Like`, `NotLike`, `StartingWith`, `EndingWith`, `Containing`, `NotContaining`, `GreaterThan[Equal]`, `LessThan[Equal]`, `Before`, `After`, `Between`, `In`, `NotIn` |
-| Boolean / Null | `True`, `False`, `IsNull`, `IsNotNull` |
-| Case-insensitive | `findByEmailIgnoreCase`, `findByEmailStartingWithIgnoreCase` |
-| Ordering | `findByLastNameOrderByCreatedAtDesc`, `…OrderByFirstNameAscLastNameDesc` |
+| --- | --- |
+| Subjects | `find`, `read`, `get`, `query`, `count`, `exists`, `delete`, `remove` |
+| Distinct and limits | `findDistinctByLastName`, `findTop3ByAge`, `findFirstByOrderByAgeDesc` |
+| Combinators | `findByLastNameAndFirstName`, `findByLastNameOrActiveTrue` |
+| Comparison | `Equals`, `Is`, `Not`, `LessThan`, `GreaterThanEqual`, `Between`, `In`, `NotIn`, `Like`, `StartingWith`, `EndingWith`, `Containing`, `Before`, `After` |
+| Boolean and null | `True`, `False`, `IsNull`, `IsNotNull` |
+| Case-insensitive text | `findByEmailIgnoreCase` |
+| Nested to-one paths | `findByAddressCity` |
+| Ordering | `findByAgeOrderByCreatedAtDesc` |
 
-### 2. Declared queries
-
-When a method name is not expressive enough, write the query:
+Declared queries use `@Query` with native SQL, JQL or a JSON document on a
+document store:
 
 ```dart
 @Query('SELECT * FROM users WHERE email_address = :email', nativeQuery: true)
-Future<User?> findByEmailNative(@Param('email') String email);
+Future<User?> findNativeByEmail(@Param('email') String email);
 
-// JQL — entity references are translated to tables and aliases.
-@Query('SELECT u FROM User u WHERE u.lastName = :name ORDER BY u.firstName')
-Future<List<User>> findOrdered(@Param('name') String name);
+@Query('SELECT u FROM User u WHERE u.email = :email')
+Future<List<User>> findJqlByEmail(@Param('email') String email);
 
-@Modifying()
-@Query('UPDATE User u SET u.active = :active WHERE u.email = :email')
-Future<int> updateActive(
-  @Param('active') bool active,
-  @Param('email') String email,
-);
+// Document store: a native JSON envelope.
+@Query('{ "filter": { "email_address": :email } }', nativeQuery: true)
+Future<User?> findDocumentByEmail(@Param('email') String email);
+
+@Modifying(clearAutomatically: true)
+@Query('UPDATE User u SET u.age = :age WHERE u.email = :email')
+Future<int> updateAge(@Param('age') int age, @Param('email') String email);
 ```
 
-JQL is intentionally small: entity names map to tables, `alias.property` maps
-to a quoted column, and bare property names map to quoted columns. Use native
-queries for joins, functions or complex projections.
+A `@NamedQuery` declared on the entity also executes: a repository method
+resolves `<EntityName>.<methodName>` first, then the bare method name, and runs
+the named query as a declared query (its text is parsed as JQL). `@Lock` adds a row lock (`FOR UPDATE` /
+`FOR SHARE` on relational engines), `@EntityGraph` contributes fetch paths, and
+`@Procedure` dispatches a stored-procedure call on relational dialects.
 
-### 3. Dialects
+Element collections and owning many-to-many join tables are synchronized when an
+entity is saved on a relational dialect, and the unit of work applies per-change
+deltas for managed collections. A document store has no collection or join
+table.
 
-| Dialect | Placeholders | Identifiers | Auto increment | `RETURNING` |
-| :--- | :--- | :--- | :--- | :--- |
-| `PostgreSqlDialect` | `$1, $2…` | `"users"` | `BIGSERIAL` | ✅ |
-| `MySqlDialect` | `?` | `` `users` `` | `BIGINT AUTO_INCREMENT` | — |
-| `SqliteDialect` | `?` | `"users"` | `INTEGER PRIMARY KEY AUTOINCREMENT` | ✅ |
+`Example.of(probe, matcher: ExampleMatcher.matching()...)` matches by the
+non-null properties of a probe instance. `Specification<T>` builds a predicate
+compositionally with `and`, `or` and `not`, and `Specification.where` /
+`allOf` / `anyOf` combine specifications.
 
-`MongoDialect` (BSON documents) is provided by `jetleaf_data_mongo`.
+### Paging and sorting
 
-Register your own dialect when you need one:
+`PageRequest(pageNumber, pageSize, [Sort])` is zero-based. `Sort.by` takes
+`SortOrder.asc` / `SortOrder.desc` entries. `Page<T>` carries content and totals,
+`Slice<T>` carries content and a has-next flag, `Unpaged` requests everything,
+`Limit` caps a result independently, and `ScrollPosition` describes keyset or
+offset scrolling.
+
+### Dialects and the registry
+
+`DatabaseDialect` is the root contract. `DocumentDialect` extends it for
+document stores, and `SqlDialect` (in `jetleaf_data_sql`) extends it for
+relational engines. `DialectRegistry` resolves a dialect by name or by URL:
 
 ```dart
-DialectRegistry.instance.register('cockroachdb', CockroachDbDialect.new);
-final dialect = DialectRegistry.instance.forUrl('jdbc:postgresql://localhost/app');
+final dialect = DialectRegistry.instance.forUrl('postgresql://localhost/app');
 ```
 
-Generate DDL straight from entity metadata:
+The URL resolves only after an engine contributor registers the matching
+pattern; the SQL and Mongo packages do that from their configuration.
 
-```dart
-final schema = SchemaGenerator(dialect);
-print(schema.generateForType(User).statements.join(';\n'));
-```
+`ConfigurableDialectRegistry` adds `register(name, factory)`,
+`registerDialect(dialect, aliases: ...)`, `registerUrlPattern(pattern, name)`
+and `setDefaultDialect(name)`.
 
-### 4. Connections and pooling
+### Drivers and connection pooling
 
-```dart
-final pool = DefaultConnectionPool(
-  clientFactory: () async => myDatabaseClient,
-  configuration: const PoolConfiguration(
-    maxConnections: 20,
-    connectionTimeout: Duration(seconds: 10),
-    validateOnCheckout: true,
-  ),
-);
-```
+`DatabaseClient` composes capability interfaces: `SqlCapableClient`,
+`DocumentCapableClient`, `TransactionCapableClient` and `CloseableClient`. A
+driver implements the capabilities its engine supports.
 
-Checkouts beyond capacity wait up to `connectionTimeout`; uncommitted
-transactions are rolled back when a lease returns to the pool; idle connections
-are validated with `SELECT 1` before re-use. Pass the pool wherever a
-`DatabaseClient` is expected.
+`DefaultConnectionPool` holds physical connections behind a `PoolConfiguration`
+(`maxConnections`, `minIdle`, `connectionTimeout`, `idleTimeout`, `maxLifetime`,
+`validateOnCheckout`, `leakDetectionThreshold`). A checkout waits up to the
+timeout when the pool is exhausted. `PooledConnection` validates an idle
+connection with `SELECT 1` when configured, and rolls back an unfinished
+transaction before it returns the lease to the pool.
 
-### 5. Transactions
+`ReadWriteRoutingDatabaseClient` and `StatementClassifier` split reads and
+writes when an application routes them to different clients.
+
+### Transactions
+
+`@Transactional` marks a method for interception. `TransactionalMethodInterceptor`
+reads it and delegates to a `PlatformTransactionManager`.
 
 ```dart
 @Transactional(
   propagation: Propagation.required,
   isolation: Isolation.readCommitted,
+  timeoutSeconds: 30,
+  readOnly: false,
 )
-Future<Order> placeOrder(Cart cart) async {
-  // repository calls here join one transaction
+Future<void> placeOrder() async { /* repository calls join one transaction */ }
+```
+
+`Propagation` values: `required`, `requiresNew`, `mandatory`, `supports`,
+`notSupported`, `never`, `nested`. `Isolation` values: `defaultIsolation`,
+`readUncommitted`, `readCommitted`, `repeatableRead`, `serializable`. The
+transaction is stored in a forked `Zone` by `ZoneTransactionHolder`.
+
+`DataSourceTransactionManager` works over a `ConnectionFactory`.
+`TransactionTemplate` runs a callback inside a transaction, and the XA
+interfaces (`XaTransactionManager`, `XaResource`) coordinate more than one
+resource; `InMemoryXaResource` is an in-memory implementation.
+
+### Persistence context and unit of work
+
+`PersistenceContext` is a zone-scoped first-level cache with an identity map.
+Each tracked entity has an `EntityState` (`pending`, `managed`, `detached`,
+`removed`) and an `EntitySnapshot` used for dirty checking. Inside a context,
+repository `save`, `delete` and `deleteById` register work instead of writing
+immediately; `findById` returns the identity-mapped instance; `flush` writes the
+pending inserts, dirty updates, removals and collection changes.
+
+`UnitOfWork` binds a context to a block of work:
+
+```dart
+final unitOfWork = UnitOfWork();
+
+await unitOfWork.run((context) async {
+  final user = await users.findById('1');
+  user?.age = 37;
+  await users.flush();
+});
+```
+
+`runInTransaction(transactionManager, body, flush)` commits only when both the
+body and the flush callback succeed, and clears the context after a rollback.
+
+### Lazy relationships
+
+`@Lazy` marks a relationship field so the build plugin generates an
+asynchronous accessor, and `LazyReference<T>` holds a deferred value with
+`get()`, `peek()`, `isLoaded()` and `clear()`. `LazyLoader` loads to-one
+relationships through the persistence context and to-many relationships with
+one batched read.
+
+This is explicit async loading, not a transparent proxy: a Dart getter cannot
+await database I/O. The `jetleaf_data` build plugin emits `load<Property>()`
+and `<property>Reference` extension methods for lazy fields.
+
+### Migrations and schema synchronization
+
+The migration engine is versioned and checksum-verified:
+
+- `Migration` is the root, and `SqlMigration(version, statements)` is the SQL
+  implementation with optional `undoStatements`.
+- `MigrationVersion.parse('V1__create_users')` reads the version prefix.
+- `MigrationRunner` is the facade, and `DefaultMigrationRunner` is the default
+  implementation.
+- `MigrationEngine` runs resolve → validate → execute, with `MigrationHistoryRepository`,
+  `MigrationLockManager`, `MigrationResolver` and `MigrationChecksum` as
+  collaborators.
+- History rows are stored under `jetleaf_schema_migrations` by default
+  (`jetleaf.data.migration.table` overrides it) with version, description,
+  checksum and `applied_at`.
+- Duplicate migration identities are rejected before anything runs. With
+  `validateOnMigrate` enabled (the default), a checksum mismatch fails
+  validation with a `MigrationException`.
+
+`MigrationProperties` binds the `jetleaf.data.migration.*` configuration keys,
+including mode, locations, baseline and out-of-order behavior.
+
+Schema synchronization is separate. `SchemaSynchronizer` compares entity
+metadata with the live schema, driven by `DdlAutoMode` from
+`jetleaf.data.ddl-auto`:
+
+| Mode | Behavior |
+| --- | --- |
+| `none` | Does nothing; migrations or an external tool own the schema. |
+| `validate` | Checks that tables and columns exist, changes nothing, throws on a mismatch. |
+| `update` | Creates missing tables and adds missing columns; never alters, renames or drops. This is the default. |
+| `create` | Drops and recreates the entity tables on startup. |
+| `createDrop` | Like `create`, then drops the tables on shutdown. |
+| `generate` | Emits versioned migrations from the difference to the last snapshot and applies them through the migration engine. |
+
+The concrete SQL and MongoDB synchronizers and history repositories live in
+`jetleaf_data_sql` and `jetleaf_data_mongo`.
+
+### Caching
+
+`RepositoryCache` stores query results per entity region.
+`DefaultRepositoryCacheManager` applies a `CacheEvictionPolicy`
+(`onInsert`, `onUpdate`, ...) and exposes `CacheStatistics` (hits, misses, puts,
+evictions). `CachingDatabaseClient(delegate: client)` decorates a client and
+serves repeated reads from the cache while forwarding writes and transaction
+control to the delegate.
+
+### Tenancy
+
+`TenantContext` stores the current tenant in a forked `Zone`:
+
+```dart
+await TenantContext.run('acme', () async {
+  final invoices = await invoiceRepository.findAll();
+});
+```
+
+`TenantResolver` resolves a tenant from a `TenantResolutionContext`;
+`FixedTenantResolver` and `HeaderTenantResolver` are the supplied
+implementations. `TenantAwareDatabaseClient` scopes document operations and
+delegates SQL predicate rendering to a `SqlTenantPredicateRenderer`.
+
+### Inheritance
+
+`@MappedSuperclass` copies fields into subclasses. `@Inheritance` selects the
+storage strategy: `singleTable`, `joined` or `tablePerClass`.
+`@DiscriminatorColumn` / `@DiscriminatorValue` name the discriminator for
+single-table hierarchies.
+
+A single-table root read projects the discriminator and the row mapper
+hydrates the concrete subtype, so a base repository sees subclass rows. Joined
+and table-per-class hierarchies use hierarchy read plans and hierarchy write
+plans on relational dialects: writes go to every owning table, reads join or
+union them, and deletes walk the tables deepest first. `jetleaf_data_sql`
+contains the SQL planning.
+
+## Examples
+
+### 1. Entity, embedded value and element collections
+
+```dart
+import 'package:jetleaf_data/jetleaf_data.dart';
+
+@Embeddable()
+class Address {
+  @Column(name: 'city') String? city;
+  @Column(name: 'zip_code') String? zip;
+  Address();
+}
+
+@Entity()
+@Table(name: 'app_users')
+@Index(columnList: 'email_address', unique: true)
+class AppUser {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(name: 'email_address', nullable: false, unique: true, length: 320)
+  String email = '';
+
+  @Embedded()
+  Address? address;
+
+  @ElementCollection()
+  @CollectionTable(name: 'user_tags', joinColumn: 'user_id', valueColumn: 'tag')
+  List<String> tags = [];
+
+  @ElementCollection()
+  @CollectionTable(name: 'user_attributes', joinColumn: 'user_id', valueColumn: 'attr_value')
+  @MappedCollection(name: 'attr_key')
+  Map<String, String> attributes = {};
+
+  AppUser();
 }
 ```
 
-`TransactionalMethodInterceptor` is auto-registered by `DataAutoConfiguration`.
-The manager is resolved at startup:
-
-1. an explicit `PlatformTransactionManager` pod, if one exists;
-2. otherwise a `DataSourceTransactionManager` built from the available `ConnectionFactory` pod;
-3. otherwise the invocation fails fast with a descriptive `TransactionSystemException`.
-
-Propagation values: `required`, `requiresNew`, `mandatory`, `supports`,
-`notSupported`, `never`. The ambient transaction lives in a forked `Zone`, so
-`requiresNew` truly suspends an outer transaction and rollback-only marks
-propagate from joined participants to the outermost owner.
+### 2. Derived, declared and paged repository methods
 
 ```dart
-final manager = DataSourceTransactionManager(connectionPool);
-```
+import 'package:jetleaf_data/jetleaf_data.dart';
 
-### 6. Migrations
+@Repository()
+abstract class AppUserRepository extends JetleafRepository<AppUser, String> {
+  Future<AppUser?> findByEmailIgnoreCase(String email);
+  Future<List<AppUser>> findByAgeBetween(int minimum, int maximum);
+  Future<Page<AppUser>> findByAgeGreaterThan(int age, Pageable pageable);
 
-```dart
-final runner = MigrationRunner(client, const PostgreSqlDialect());
+  @Query('SELECT * FROM app_users WHERE email_address = :email', nativeQuery: true)
+  Future<AppUser?> findNativeByEmail(@Param('email') String email);
 
-await runner.migrate([
-  SqlMigration(MigrationVersion.parse('V1__create_users'), [createUsersDdl]),
-  SqlMigration(MigrationVersion.parse('V2__add_index'), [addIndexDdl]),
-]);
-```
-
-- Bookkeeping table `jetleaf_schema_migrations` stores version, description, checksum and `applied_at`
-- Pending migrations run in version order, each inside a transaction
-- Checksum drift aborts the run with `MigrationException`
-- Duplicate versions abort before anything is applied
-- MongoDB is supported through the document client contract in `jetleaf_data_mongo`
-
-### 7. Auditing and optimistic locking
-
-```dart
-class User {
-  @Version() int? version;                  // incremented on every update
-  @CreatedDate() DateTime? createdAt;       // stamped on insert
-  @LastModifiedDate() DateTime? updatedAt;  // stamped on every save
+  @Modifying(clearAutomatically: true)
+  @Query('UPDATE AppUser u SET u.age = :age WHERE u.email = :email')
+  Future<int> updateAge(@Param('age') int age, @Param('email') String email);
 }
 ```
 
-A concurrent update on a stale entity throws `OptimisticLockException` when the
-versioned update affects zero rows.
-
-### 8. Type conversion
-
-Built-in conversion covers `bool` ↔ `0/1`, `DateTime` ↔ ISO-8601 / epoch
-milliseconds, `Enum` ↔ `String` (through the materialized registry) and
-`int` ↔ `double`. Add your own:
+### 3. Migrations
 
 ```dart
-TypeConverterRegistry.instance.register(EncryptedStringConverter());
-```
+import 'package:jetleaf_data/migration.dart';
 
-### 9. Dynamic and custom repositories
-
-Create a repository from an interface without writing an implementation:
-
-```dart
-final repo = RepositoryFactorySupport(client: client, dialect: dialect)
-    .createDynamic<dynamic>(TestUserRepository);
-
-await repo.findByEmail('ada@example.com');
-await repo.countByActiveTrue();
-```
-
-Dynamic proxies route through `noSuchMethod`, so use `dynamic` call sites,
-`jl build`-generated AOT proxies, or subclass `SimpleJetleafRepository` for a
-statically-typed repository.
-
-Supply your own base implementation when every repository needs shared behavior:
-
-```dart
-final repo = RepositoryFactorySupport(
-  client: client,
-  dialect: dialect,
-  baseImplementation: (metadata, client, dialect, converters) =>
-      CompanyRepository(metadata, client, dialect),
-).createSimple<User, int>();
-```
-
-## 🎯 Common Patterns
-
-### Pattern 1: Transactional service
-
-```dart
-@Service()
-class UserService {
-  final SimpleJetleafRepository<User, int> _users;
-
-  UserService(this._users);
-
-  @Transactional()
-  Future<User> register(String email) =>
-      _users.save(User()..email = email);
-}
-```
-
-Method-level interception is provided by `DataAutoConfiguration`; make sure the
-service is a pod and run `jl build`.
-
-### Pattern 2: Paginated listing
-
-```dart
-final page = await users.findPage(
-  PageRequest(2, 25, Sort.by([SortOrder.desc('createdAt')])),
+final runner = DefaultMigrationRunner(
+  databaseClient,
+  dialect,
+  platform: migrationPlatform, // SqlMigrationPlatform or MongoMigrationPlatform
 );
-final rows = page.getContent();
-final total = page.getTotalElements();
+
+final result = await runner.migrate([
+  SqlMigration(
+    MigrationVersion.parse('V1__create_users'),
+    ['CREATE TABLE users (id TEXT PRIMARY KEY, email_address TEXT NOT NULL)'],
+    undoStatements: ['DROP TABLE users'],
+  ),
+]);
+
+print(result.getApplied());
+print(result.getSkipped());
 ```
 
-### Pattern 3: Per-environment dialect
+### 4. Unit of work inside a transaction
 
 ```dart
-final dialect = DialectRegistry.instance.forUrl(environment['DATABASE_URL']!);
-final factory = RepositoryFactorySupport(client: client, dialect: dialect);
+import 'package:jetleaf_data/persistence.dart';
+
+final unitOfWork = UnitOfWork();
+
+await unitOfWork.runInTransaction(
+  transactionManager,
+  (context) async {
+    final user = await users.findById('1');
+    user?.age = 37;
+  },
+  () => users.flush(),
+);
 ```
 
-Keep repositories independent of the concrete database by injecting the
-dialect and client as pods.
-
-### Pattern 4: Schema at startup
+### 5. Matching by example
 
 ```dart
-final synchronizer = AutoSchemaSynchronizer(client: client, dialect: dialect);
-await synchronizer.synchronize([User, Order]);
+import 'package:jetleaf_data/jetleaf_data.dart';
+
+final matches = await users.findAllByExample(
+  Example.of(
+    AppUser()..email = 'ada@example.com',
+    matcher: ExampleMatcher.matching().withIgnorePaths(['id']),
+  ),
+);
 ```
 
-Use migrations for production and schema synchronization for development or
-tests.
+`Specification<T>` composes the same predicate idea with `and`, `or` and `not`
+over `DefaultSpecification` leaf factories such as `equal`, `greaterThan`,
+`between`, `isNull` and `containing`. It produces a `SpecificationPredicate`
+through `toPredicate(metadata)`; no repository method in this package consumes
+it directly, so an application renders or executes it through its own query
+path.
 
-## ⚠️ Common Issues
+## Caveats and limitations
 
-| Issue | Cause | Solution |
-| :--- | :--- | :--- |
-| `NoSuchMethodError` on a repository call | Dynamic proxy used through a statically typed interface | Use `dynamic`, generate AOT proxies with `jl build`, or subclass `SimpleJetleafRepository` |
-| Entity fields are null after loading | Missing no-argument constructor or class unknown to the registry | Add `User();` and run `jl build` (or `jl build --test`) |
-| `OptimisticLockException` on save | Stale `@Version` value | Reload the entity and retry the update |
-| `NoSuchPodDefinitionException` for a transaction manager | No transaction manager or `ConnectionFactory` pod | Declare a `PlatformTransactionManager` / `DataSourceTransactionManager` pod |
-| `@Query` method is treated as a derived query | Missing `@Query` metadata in the registry | Run `jl build` and verify the method annotation is present |
-| `@Query` with `Page` / `Slice` return fails | Not supported | Query a list and build a page from it |
-| Nested derived property does not join | Only to-one associations are supported | Model the path with `@ManyToOne` / `@OneToOne`, or write a native query |
-| Custom dialect not found | Dialect was never registered | Call `DialectRegistry.instance.register(...)` before creating the factory |
-| No database driver available | Only the driver contract ships here | Provide a `DatabaseClient` implementation (see `test/support/fake_database_client.dart` for an example) |
+- **No driver ships here.** `jetleaf_data` defines `DatabaseClient` but does not
+  implement one. Applications provide a driver, or reuse the in-memory clients
+  in the sample apps and in `jetleaf_data_mongo/testing.dart`.
+- **No concrete dialect ships here.** Use `jetleaf_data_sql` for PostgreSQL,
+  MySQL/MariaDB and SQLite, and `jetleaf_data_mongo` for MongoDB.
+- **AOT registry required for annotation-driven metadata.** `EntityMetadataRegistry`
+  reads the generated registry. Run `dart run jetleaf_tools build` (or
+  `dart run jetleaf_tools build --test`) after changing entities. Without it,
+  construct `EntityMetadata` manually.
+- **Declared queries have dialect-specific forms.** `@Query` and `@Modifying`
+  run on SQL and document dialects. On a document store, JQL is translated to a
+  filter and a native `@Query` is a JSON document: a filter, an envelope with
+  `filter`/`sort`/`limit`/`skip`, or `filter` + `update` for a modifying query.
+  The JSON must be valid, and bound values must be JSON-encodable.
+- **`@Column` wins over `@DBField`.** When a field carries both, the mapping
+  uses the `@Column` name. A field with only `@DBField` uses that name.
+- **Lazy loading is explicit.** A plain `findById` hydrates eager collections
+  and any requested fetch paths, but not lazy collections. Call
+  `fetchCollections(entities, paths: [...])` or the generated
+  `load<Property>()` accessors. `@Lazy` on a field is metadata; it does not make
+  the read lazy by itself.
+- **Cursor streaming is a driver hook with a working fallback.** `queryStream`
+  opens a cursor through `DatabaseClient.openCursor` / `openDocumentCursor`.
+  A driver with a native cursor overrides `supportsStreaming` /
+  `supportsDocumentStreaming` together with those methods; a driver without one
+  still works because the default materializes the result set and wraps it in a
+  cursor. The cursor closes on exhaustion, error and subscription cancellation.
+  `InMemoryDocumentClient` and the sample clients are reference streaming
+  implementations. To-many collection hydration is skipped while streaming,
+  because it needs every owner first.
+- **`@Procedure` is relational-only.** It dispatches `CALL <name>(...)` on SQL
+  dialects and throws `UnsupportedOperationException` for document dialects. It
+  cannot return `Page` or `Slice`.
+- **`@QueryHint` / `@QueryHints` are applied per dialect.** The hints are carried
+  on `QueryCriteria`. SQL accepts `comment`, `timeout`, `fetchSize` and
+  `maxRows`: `comment` prefixes the statement and the others become
+  `StatementOptions`. MongoDB accepts `hint`, `comment` and `maxTimeMS` as find
+  options. Any other hint name throws `UnsupportedOperationException` instead
+  of being dropped, and a modifying or count document operation rejects hints
+  it cannot apply.
+- **`@Transactional` needs the interception proxy.** The interceptor matches
+  when the pod is wrapped by the generated interception proxy. If that proxy is
+  not registered in the runtime subclass registry, the annotation has no effect
+  and the method runs without a transaction. Direct
+  `PlatformTransactionManager` use still works.
+- **Auditing applies per row.** `@CreatedDate`, `@LastModifiedDate`,
+  `@CreatedBy`, `@LastModifiedBy` and `@DataVersion` are written per entity, not
+  batched.
+- **`@Version` is not an annotation of this package.** The optimistic-lock
+  field is `@DataVersion`.
+- **XA is in-memory only here.** `InMemoryXaResource` coordinates resources in
+  process; it is not a durable distributed transaction log.
+- **Persistence context is first-level only.** It lives for one unit of work.
+  Cross-request caching is `RepositoryCache` / `CachingDatabaseClient`, which
+  must be invalidated on writes.
 
-## 📋 Best Practices
+## Testing
 
-### ✅ DO
+The package uses `dart_test.yaml` with the `vm:source` compiler because the
+default incremental kernel cache can hand a later suite a library missing a
+class when the generated test registry is large.
 
-- Annotate one `@Id` field and keep a no-argument constructor on every entity
-- Run `jl build` after changing entities, repositories or `@Query` methods
-- Use `@Transactional` at the service boundary, not on individual repository calls
-- Inject the dialect and client so the same repository works across environments
-- Version production schema changes and let checksum drift fail loudly
-- Store auditing fields and `@Version` on entities that need history or concurrency safety
-
-### ❌ DON'T
-
-- Put business logic in repository interfaces — use a service pod
-- Rely on implicit joins through collections in derived method names
-- Use native SQL in JQL syntax — set `nativeQuery: true`
-- Reuse a stale entity across transactions and expect the version to match
-- Register the same dialect twice with different implementations
-- Assume auditing writes are batched — they are applied per row
-
-## 🧪 Testing
-
-```bash
-# generate the reflection registry (required for entity tests)
+```sh
+# generate the reflection registry used by entity tests
 dart run jetleaf_tools build --test
 
+# run the suite
 dart test
+
+# run a single suite
 dart test test/smoke_test.dart
 ```
 
-The suite fakes the driver (`test/support/fake_database_client.dart`), so no
-running database is needed; SQL generation is verified statement by statement.
+The tests use `test/support/fake_database_client.dart`, so no database server is
+required. SQL is asserted statement by statement.
 
-## 📦 Dependencies
+## Resources
 
-- **`jetleaf_core`** — IoC container, annotations and exception types
-- **`meta`** — annotations
-- **`jetleaf_tools`** (dev) — `jl build` / `jl build --test` for reflection metadata
+| Resource | Link |
+| --- | --- |
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| Data documentation | [jetleaf.hapnium.com/docs/data](https://jetleaf.hapnium.com/docs/data) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
 
-## 📄 License
+Related packages: `jetleaf` (bootstrap), `jetleaf_core` (IoC),
+`jetleaf_data_sql` (relational engines), `jetleaf_data_mongo` (document engine),
+`jetson` (JSON), `jetleaf_validation`.
 
-This package is part of the Jetleaf Framework. See LICENSE in the root directory.
+## License
 
-## 🔗 Related Packages
-
-- **`jetleaf`** — Framework bootstrap and lifecycle
-- **`jetleaf_core`** — Dependency injection and pod management
-- **`jetson`** — JSON serialization
-- **`jetleaf_validation`** — Validate entity inputs before persistence
-
-## 📞 Support
-
-For issues, questions, or contributions, visit:
-
-- [GitHub Issues](https://github.com/jetleaf/jetleaf/issues)
-- [Documentation](https://jetleaf.hapnium.com/docs/data)
-- [Community Forum](https://forum.jetleaf.hapnium.com)
-
----
-
-**Created with ❤️ by [Hapnium](https://hapnium.com)**
+BSD 2-Clause License. See the repository [LICENSE](https://github.com/jetleaf/jetleaf/blob/main/LICENSE).

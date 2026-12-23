@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,7 +14,6 @@
 
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/context.dart';
-import 'package:meta/meta.dart';
 
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/registry/default_dialect_registry.dart';
@@ -23,6 +22,8 @@ import '../../driver/pool/connection_pool.dart';
 import '../../driver/client/database_client.dart';
 import '../../driver/client/pooled_connection.dart';
 import '../../driver/client/query_result.dart';
+import '../../driver/execution/row_cursor.dart';
+import '../../driver/execution/statement_options.dart';
 import '../../exception/mapping_exception.dart';
 import '../../mapping/auditor_aware.dart';
 import '../../mapping/default_entity_metadata_registry.dart';

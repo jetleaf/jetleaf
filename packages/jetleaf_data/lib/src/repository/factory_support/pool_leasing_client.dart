@@ -15,19 +15,29 @@ part of "repository_factory_support.dart";
 /// - The facade owns no connection itself; the pool does.
 /// - Errors from the leased connection propagate unchanged.
 ///
+/// ### Streaming
+/// [openCursor] and [openDocumentCursor] lease one connection and keep it until
+/// the returned cursor is closed, cancelled or exhausted, so a stream never
+/// loses the connection underneath it. Inside a transaction they reuse the
+/// transaction's lease instead of taking another one.
+///
 /// ### Limitations
-/// - Each operation gets its own connection, and the transaction methods are
-///   no-ops. A transaction cannot span several calls made through this client;
-///   lease one connection yourself when you need that.
+/// - Outside a transaction each operation gets its own connection. A
+///   transaction pins one lease across its calls, but a caller that needs
+///   several independent operations to share a connection still has to lease it
+///   from the pool directly.
 /// - It reports support for both SQL and document operations and forwards each
 ///   call to the leased connection, so the leased connection decides what
-///   actually works.
+///   actually works. The streaming probes can only inspect a lease that is
+///   already active; with none they answer optimistically.
+/// - The cursor wrapper owns the lease, so closing the cursor is required to
+///   return it when rows are pulled one at a time; [PooledConnection] is not
+///   returned by garbage collection.
 ///
 /// ### See Also
 /// - [ConnectionPool] and [PooledConnection].
 /// - [RepositoryFactorySupport.getEffectiveClient], which creates it.
 /// {@endtemplate}
-@internal
 final class PoolLeasingDatabaseClient extends DatabaseClient {
   /// {@template jetleaf_pool_leasing_client_pool}
   /// The pool connections are leased from.
@@ -94,6 +104,15 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
   bool supportsSql() => true;
 
   @override
+  bool hasTransactionSupport() => _transactionLease?.hasTransactionSupport() ?? true;
+
+  @override
+  bool supportsStreaming() => _transactionLease?.supportsStreaming() ?? true;
+
+  @override
+  bool supportsDocumentStreaming() => _transactionLease?.supportsDocumentStreaming() ?? true;
+
+  @override
   Future<QueryResult> query(String sql, {
     List<Object?> parameters = const [],
   }) => _withLease((lease) => lease.query(sql, parameters: parameters));
@@ -103,6 +122,107 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
     String sql, {
     List<Object?> parameters = const [],
   }) => _withLease((lease) => lease.execute(sql, parameters: parameters));
+
+  @override
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => _withLease(
+    (lease) => lease.queryWithOptions(sql, parameters: parameters, options: options),
+  );
+
+  @override
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => _withLease(
+    (lease) => lease.executeWithOptions(sql, parameters: parameters, options: options),
+  );
+
+  @override
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) async {
+    final active = _transactionLease;
+    if (active != null) {
+      return active.openCursor(
+        sql,
+        parameters: parameters,
+        requireStreaming: requireStreaming,
+      );
+    }
+
+    final lease = await _pool.getConnection();
+    try {
+      final cursor = await lease.openCursor(
+        sql,
+        parameters: parameters,
+        requireStreaming: requireStreaming,
+      );
+      return _LeasedCursor(cursor, lease);
+    } on Object {
+      await lease.close();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) async {
+    final active = _transactionLease;
+    if (active != null) {
+      return active.openDocumentCursor(
+        collection,
+        filter,
+        sort: sort,
+        limit: limit,
+        skip: skip,
+      );
+    }
+
+    final lease = await _pool.getConnection();
+    try {
+      final cursor = await lease.openDocumentCursor(
+        collection,
+        filter,
+        sort: sort,
+        limit: limit,
+        skip: skip,
+      );
+      return _LeasedCursor(cursor, lease);
+    } on Object {
+      await lease.close();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) => _withLease(
+    (lease) => lease.findDocumentsWithOptions(
+      collection,
+      filter,
+      sort: sort,
+      limit: limit,
+      skip: skip,
+      options: options,
+    ),
+  );
 
   @override
   Future<void> beginTransaction() async {
@@ -202,4 +322,73 @@ final class PoolLeasingDatabaseClient extends DatabaseClient {
 
   @override
   Future<int?> lastInsertId() => _withLease((lease) => lease.lastInsertId());
+}
+
+/// {@template jetleaf_leased_cursor}
+/// A [QueryCursor] that owns a [PooledConnection] lease for its lifetime.
+///
+/// [PoolLeasingDatabaseClient] opens a cursor on a freshly leased connection
+/// and wraps it in this class, so the connection stays checked out while rows
+/// are still being pulled and is returned to the pool exactly when the cursor
+/// finishes. Without the wrapper the facade would return the lease as soon as
+/// [PoolLeasingDatabaseClient.openCursor] completed, while the cursor still
+/// needed the connection.
+///
+/// ### Contract and invariants
+/// - [close] is idempotent and always closes the lease, even when closing the
+///   wrapped cursor throws.
+/// - [rows] closes both the cursor and the lease when the stream completes,
+///   errors or is cancelled, matching the [RowCursor] stream contract.
+/// - [nextRow] closes them once the wrapped cursor is exhausted, so a caller
+///   that drains the cursor without closing it does not strand the lease.
+/// - A cursor opened inside a transaction is not wrapped: it reuses the
+///   transaction's lease, which the transaction returns itself.
+///
+/// ### See Also
+/// - [PoolLeasingDatabaseClient]
+/// - [QueryCursor]
+/// {@endtemplate}
+final class _LeasedCursor implements QueryCursor {
+  /// The cursor opened on the leased connection.
+  final QueryCursor _cursor;
+
+  /// The lease that must be returned when the cursor is done.
+  final PooledConnection _lease;
+
+  /// Whether [close] already ran, so a second call is a no-op.
+  bool _closed = false;
+
+  /// Creates a cursor bound to [lease].
+  _LeasedCursor(this._cursor, this._lease);
+
+  @override
+  Future<Map<String, Object?>?> nextRow() async {
+    final row = await _cursor.nextRow();
+    if (row == null) {
+      await close();
+    }
+    return row;
+  }
+
+  @override
+  Stream<Map<String, Object?>> rows() async* {
+    try {
+      yield* _cursor.rows();
+    } finally {
+      await close();
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) {
+      return;
+    }
+    _closed = true;
+    try {
+      await _cursor.close();
+    } finally {
+      await _lease.close();
+    }
+  }
 }

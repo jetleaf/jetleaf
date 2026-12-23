@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -46,7 +46,7 @@ abstract interface class RepositoryCache {
   /// {@template jetleaf_repository_cache_class}
   /// Reflective [Class] handle for [RepositoryCache].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor; this handle carries
+  /// [Class] is Jetleaf's runtime type descriptor; this handle carries
   /// [PackageNames.DATA] so the container and reflection utilities can locate
   /// the declaration without a live instance.
   /// {@endtemplate}
@@ -140,9 +140,21 @@ abstract interface class RepositoryCache {
 /// entry. This makes it suitable as a per-request or per-repository cache
 /// where memory must stay bounded.
 ///
+/// When [ttl] is set every entry expires a fixed duration after it was written.
+/// Expiry is lazy: an expired entry is removed the next time it is accessed or
+/// when [getSize] or [getKeys] sweep the region, and the removal counts as an
+/// eviction. A non-positive [ttl] disables expiry.
+///
+/// The region also keeps its own counters (hits, misses, puts, evictions),
+/// exposed through [getHits], [getMisses], [getPuts] and [getEvictions], so a
+/// [RepositoryCacheManager] can report statistics per entity type instead of
+/// only in aggregate.
+///
 /// ### Threading
-/// Dart isolates run single-threaded, so no locking is performed. Do not share
-/// one instance across isolates without external synchronization.
+/// Dart isolates run single-threaded and every method here is synchronous, so
+/// no locking is performed: an operation cannot interleave with another one.
+/// Do not share one instance across isolates without external
+/// synchronization.
 ///
 /// ### Example
 /// ```dart
@@ -174,13 +186,42 @@ final class DefaultRepositoryCache implements RepositoryCache {
   /// {@endtemplate}
   final int? _maxEntries;
 
+  /// {@template jetleaf_default_repository_cache_ttl}
+  /// Optional time-to-live applied to every written entry.
+  ///
+  /// `null` or a non-positive duration means entries never expire. Read
+  /// through [getTtl].
+  /// {@endtemplate}
+  final Duration? _ttl;
+
+  /// {@template jetleaf_default_repository_cache_clock}
+  /// Source of the current time used to evaluate expiry.
+  ///
+  /// Defaults to [DateTime.now]; tests pass a controllable clock to exercise
+  /// [ttl] without waiting.
+  /// {@endtemplate}
+  final DateTime Function() _clock;
+
   /// {@template jetleaf_default_repository_cache_entries}
   /// Backing storage in least-to-most-recently-used order.
   ///
   /// [LinkedHashMap] preserves insertion order, so removing and reinserting a
   /// key on access turns the first key into the least recently used one.
   /// {@endtemplate}
-  final LinkedHashMap<Object, Object?> _entries = LinkedHashMap<Object, Object?>();
+  final LinkedHashMap<Object, _CacheEntry> _entries = LinkedHashMap<Object, _CacheEntry>();
+
+  /// Running count of successful lookups.
+  int _hits = 0;
+
+  /// Running count of unsuccessful lookups.
+  int _misses = 0;
+
+  /// Running count of written entries.
+  int _puts = 0;
+
+  /// Running count of removed entries, whether by LRU pressure, expiry or an
+  /// explicit eviction.
+  int _evictions = 0;
 
   /// {@template jetleaf_default_repository_cache_constructor}
   /// Creates an in-memory cache.
@@ -188,8 +229,15 @@ final class DefaultRepositoryCache implements RepositoryCache {
   /// ### Parameters
   /// - [maxEntries]: optional LRU bound. `null` (the default) or a
   ///   non-positive value leaves the cache unbounded.
+  /// - [ttl]: optional entry lifetime. `null` (the default) or a non-positive
+  ///   duration disables expiry.
+  /// - [clock]: current-time source for expiry checks. Defaults to
+  ///   [DateTime.now]; inject a fake in tests.
   /// {@endtemplate}
-  DefaultRepositoryCache({int? maxEntries}) : _maxEntries = (maxEntries != null && maxEntries > 0) ? maxEntries : null;
+  DefaultRepositoryCache({int? maxEntries, Duration? ttl, DateTime Function()? clock})
+      : _maxEntries = (maxEntries != null && maxEntries > 0) ? maxEntries : null,
+        _ttl = (ttl != null && ttl > Duration.zero) ? ttl : null,
+        _clock = clock ?? DateTime.now;
 
   /// {@template jetleaf_default_repository_cache_get_max_entries}
   /// Returns the configured LRU bound, or `null` when unbounded.
@@ -199,42 +247,165 @@ final class DefaultRepositoryCache implements RepositoryCache {
   /// {@endtemplate}
   int? getMaxEntries() => _maxEntries;
 
+  /// {@template jetleaf_default_repository_cache_get_ttl}
+  /// Returns the configured entry lifetime, or `null` when entries never
+  /// expire.
+  /// {@endtemplate}
+  Duration? getTtl() => _ttl;
+
+  /// {@template jetleaf_default_repository_cache_get_hits}
+  /// Returns the number of lookups that found a live entry.
+  /// {@endtemplate}
+  int getHits() => _hits;
+
+  /// {@template jetleaf_default_repository_cache_get_misses}
+  /// Returns the number of lookups that found nothing or an expired entry.
+  /// {@endtemplate}
+  int getMisses() => _misses;
+
+  /// {@template jetleaf_default_repository_cache_get_puts}
+  /// Returns the number of entries written.
+  /// {@endtemplate}
+  int getPuts() => _puts;
+
+  /// {@template jetleaf_default_repository_cache_get_evictions}
+  /// Returns the number of entries removed by LRU pressure, expiry or an
+  /// explicit eviction.
+  /// {@endtemplate}
+  int getEvictions() => _evictions;
+
+  /// {@template jetleaf_default_repository_cache_reset_statistics}
+  /// Resets the region counters without touching the entries.
+  /// {@endtemplate}
+  void resetStatistics() {
+    _hits = 0;
+    _misses = 0;
+    _puts = 0;
+    _evictions = 0;
+  }
+
+  /// Whether [entry] has expired at the current clock time.
+  bool _isExpired(_CacheEntry entry) {
+    final expiresAt = entry.expiresAt;
+    return expiresAt != null && !_clock().isBefore(expiresAt);
+  }
+
+  /// Removes every expired entry and counts each removal as an eviction.
+  void _purgeExpired() {
+    if (_ttl == null) {
+      return;
+    }
+
+    final now = _clock();
+    final expired = <Object>[
+      for (final entry in _entries.entries)
+        if (entry.value.expiresAt != null && !now.isBefore(entry.value.expiresAt!)) entry.key,
+    ];
+    for (final key in expired) {
+      _entries.remove(key);
+      _evictions++;
+    }
+  }
+
   @override
   Object? get(Object key) {
-    if (!_entries.containsKey(key)) {
+    final entry = _entries[key];
+    if (entry == null) {
+      _misses++;
       return null;
     }
 
-    final value = _entries.remove(key);
-    _entries[key] = value;
-    return value;
+    if (_isExpired(entry)) {
+      _entries.remove(key);
+      _evictions++;
+      _misses++;
+      return null;
+    }
+
+    _entries.remove(key);
+    _entries[key] = entry;
+    _hits++;
+    return entry.value;
   }
 
   @override
   void put(Object key, Object? value) {
-    _entries.remove(key);
-    _entries[key] = value;
+    final existing = _entries.remove(key);
+    if (existing != null && _isExpired(existing)) {
+      _evictions++;
+    }
+
+    final ttl = _ttl;
+    _entries[key] = _CacheEntry(value, ttl == null ? null : _clock().add(ttl));
+    _puts++;
 
     final max = _maxEntries;
     if (max != null) {
       while (_entries.length > max) {
         _entries.remove(_entries.keys.first);
+        _evictions++;
       }
     }
   }
 
   @override
-  Object? evict(Object key) => _entries.remove(key);
+  Object? evict(Object key) {
+    final entry = _entries.remove(key);
+    if (entry != null) {
+      _evictions++;
+    }
+    return entry?.value;
+  }
 
   @override
-  void evictAll() => _entries.clear();
+  void evictAll() {
+    _evictions += _entries.length;
+    _entries.clear();
+  }
 
   @override
-  bool contains(Object key) => _entries.containsKey(key);
+  bool contains(Object key) {
+    final entry = _entries[key];
+    if (entry == null) {
+      _misses++;
+      return false;
+    }
+
+    if (_isExpired(entry)) {
+      _entries.remove(key);
+      _evictions++;
+      _misses++;
+      return false;
+    }
+
+    return true;
+  }
 
   @override
-  int getSize() => _entries.length;
+  int getSize() {
+    _purgeExpired();
+    return _entries.length;
+  }
 
   @override
-  List<Object> getKeys() => List<Object>.of(_entries.keys);
+  List<Object> getKeys() {
+    _purgeExpired();
+    return List<Object>.of(_entries.keys);
+  }
+}
+
+/// {@template jetleaf_cache_entry}
+/// One value stored by [DefaultRepositoryCache], with its optional expiry.
+///
+/// ### See Also
+/// - [DefaultRepositoryCache]
+/// {@endtemplate}
+final class _CacheEntry {
+  /// The stored value.
+  final Object? value;
+
+  /// When the entry expires, or `null` when it never does.
+  final DateTime? expiresAt;
+
+  const _CacheEntry(this.value, this.expiresAt);
 }

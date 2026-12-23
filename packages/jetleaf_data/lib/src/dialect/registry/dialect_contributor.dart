@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ abstract interface class DialectContributor {
   /// {@template jetleaf_dialect_contributor_class}
   /// Reflective [Class] handle for [DialectContributor].
   ///
-  /// [Class] is JetLeaf's mirror-free type descriptor. The application context
+  /// [Class] is Jetleaf's mirror-free type descriptor. The application context
   /// and the generated AOT registry use this handle to find every registered
   /// contributor without importing the concrete implementation. It carries no
   /// instance and belongs to [PackageNames.DATA].

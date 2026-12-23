@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ abstract interface class MongoUpdate {
   /// {@template jetleaf_mongo_update_class}
   /// Reflective [Class] handle for [MongoUpdate].
   ///
-  /// It identifies the contract to the JetLeaf runtime under
+  /// It identifies the contract to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoUpdate> CLASS = Class<MongoUpdate>(null, PackageNames.DATA);
@@ -388,7 +388,7 @@ abstract class AbstractMongoUpdate with EqualsAndHashCode implements MongoUpdate
   /// {@template jetleaf_abstract_mongo_update_class}
   /// Reflective [Class] handle for [AbstractMongoUpdate].
   ///
-  /// It identifies the base implementation to the JetLeaf runtime under
+  /// It identifies the base implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<AbstractMongoUpdate> CLASS = Class<AbstractMongoUpdate>(null, PackageNames.DATA);
@@ -544,7 +544,7 @@ final class DefaultMongoUpdate extends AbstractMongoUpdate {
   /// {@template jetleaf_default_mongo_update_class}
   /// Reflective [Class] handle for [DefaultMongoUpdate].
   ///
-  /// It identifies the implementation to the JetLeaf runtime under
+  /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<DefaultMongoUpdate> CLASS = Class<DefaultMongoUpdate>(null, PackageNames.DATA);

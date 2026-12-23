@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ abstract interface class MongoAggregation {
   /// {@template jetleaf_mongo_aggregation_class}
   /// Reflective [Class] handle for [MongoAggregation].
   ///
-  /// It identifies the contract to the JetLeaf runtime under
+  /// It identifies the contract to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoAggregation> CLASS = Class<MongoAggregation>(null, PackageNames.DATA);
@@ -270,7 +270,7 @@ abstract class AbstractMongoAggregation with EqualsAndHashCode implements MongoA
   /// {@template jetleaf_abstract_mongo_aggregation_class}
   /// Reflective [Class] handle for [AbstractMongoAggregation].
   ///
-  /// It identifies the base implementation to the JetLeaf runtime under
+  /// It identifies the base implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<AbstractMongoAggregation> CLASS = Class<AbstractMongoAggregation>(null, PackageNames.DATA);
@@ -490,7 +490,7 @@ final class DefaultMongoAggregation extends AbstractMongoAggregation {
   /// {@template jetleaf_default_mongo_aggregation_class}
   /// Reflective [Class] handle for [DefaultMongoAggregation].
   ///
-  /// It identifies the implementation to the JetLeaf runtime under
+  /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<DefaultMongoAggregation> CLASS = Class<DefaultMongoAggregation>(null, PackageNames.DATA);

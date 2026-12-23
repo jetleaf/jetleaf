@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -225,7 +225,14 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
     final existing = _entries[entity];
     if (existing != null) {
       if (existing.state == EntityState.removed) {
-        existing.state = EntityState.managed;
+        if (existing.snapshot == null) {
+          // It was only queued for insert and never written; saving again
+          // returns it to the insert queue.
+          existing.state = EntityState.pending;
+        } else {
+          existing.state = EntityState.managed;
+          existing.requireUpdate = true;
+        }
       }
       _cascadeSave(metadata, entity);
       return;
@@ -236,6 +243,10 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
       entity: entity,
       state: isNew ? EntityState.pending : EntityState.managed,
       snapshot: isNew ? null : EntitySnapshot.capture(metadata, entity),
+      // An explicit save of an already-persisted entity is a merge: it must
+      // reach the database even when no mapped value differs from the snapshot
+      // captured here.
+      requireUpdate: !isNew,
     );
 
     final id = _idOf(metadata, entity);
@@ -333,7 +344,9 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
   @override
   List<Object> getDirtyEntities([EntityMetadata<dynamic>? metadata]) => [
     for (final entry in _entries.values)
-      if (entry.state == EntityState.managed && _matches(entry.metadata, metadata) && isDirty(entry.entity))
+      if (entry.state == EntityState.managed &&
+          _matches(entry.metadata, metadata) &&
+          (entry.requireUpdate || isDirty(entry.entity)))
         entry.entity,
   ];
 
@@ -357,40 +370,179 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
         if (!relationship.isToMany()) continue;
 
         final value = entry.metadata.readAttribute(entry.entity, relationship.getProperty());
-        if (value is! Iterable) continue;
-
-        final before = snapshot.getCollectionElements(relationship.getProperty());
-        if (before == null) continue;
-
-        final current = <Object>[
-          for (final element in value)
-            if (element != null) element as Object,
-        ];
-
-        final remaining = List<Object>.of(before);
-        final added = <Object>[];
-        for (final element in current) {
-          final index = remaining.indexWhere((candidate) => identical(candidate, element));
-          if (index < 0) {
-            added.add(element);
-          } else {
-            remaining.removeAt(index);
-          }
-        }
-
-        if (added.isEmpty && remaining.isEmpty) continue;
-
-        changes.add(CollectionChange(
-          ownerMetadata: entry.metadata,
-          owner: entry.entity,
-          relationship: relationship,
-          added: added,
-          removed: remaining,
-        ));
+        final change = _diffCollection(entry, snapshot, relationship, value);
+        if (change != null) changes.add(change);
       }
     }
 
     return changes;
+  }
+
+  /// {@template jetleaf_abstract_persistence_context_diff_collection}
+  /// Compares one live collection against its snapshot and builds the delta.
+  ///
+  /// Iterable collections are matched by identity; a `Set` ignores order while
+  /// a `List` reports a pure reorder separately. Map collections compare keys
+  /// with `==` and values with `!=`, producing added, removed and updated
+  /// entries. A collection that was captured but is now `null` or of another
+  /// shape is reported as a removal of everything captured.
+  ///
+  /// ### Parameters
+  /// - [entry]: the tracked owner entry.
+  /// - [snapshot]: the owner's snapshot.
+  /// - [relationship]: the to-many relationship being compared.
+  /// - [value]: the live collection value, possibly `null`.
+  ///
+  /// ### Returns
+  /// A populated [CollectionChange], or `null` when nothing changed.
+  /// {@endtemplate}
+  CollectionChange? _diffCollection(
+    EntityEntry entry,
+    EntitySnapshot snapshot,
+    RelationshipMetadata relationship,
+    Object? value,
+  ) {
+    final property = relationship.getProperty();
+
+    if (value is Map) {
+      final before = snapshot.getMapCollectionEntries(property);
+      final beforeElements = snapshot.getCollectionElements(property);
+      final current = [
+        for (final element in value.entries) MapEntry<Object?, Object?>(element.key, element.value),
+      ];
+      if (before == null) {
+        if (current.isEmpty && (beforeElements == null || beforeElements.isEmpty)) return null;
+        return CollectionChange(
+          ownerMetadata: entry.metadata,
+          owner: entry.entity,
+          relationship: relationship,
+          added: const [],
+          removed: beforeElements ?? const [],
+          addedEntries: current,
+        );
+      }
+
+      final remaining = List<MapEntry<Object?, Object?>>.of(before);
+      final added = <MapEntry<Object?, Object?>>[];
+      final updated = <MapEntryUpdate>[];
+      for (final element in current) {
+        final index = remaining.indexWhere((candidate) => candidate.key == element.key);
+        if (index < 0) {
+          added.add(element);
+          continue;
+        }
+        final old = remaining.removeAt(index);
+        if (element.value != old.value) {
+          updated.add(MapEntryUpdate(element.key, old.value, element.value));
+        }
+      }
+
+      if (added.isEmpty && remaining.isEmpty && updated.isEmpty) return null;
+      return CollectionChange(
+        ownerMetadata: entry.metadata,
+        owner: entry.entity,
+        relationship: relationship,
+        added: const [],
+        removed: const [],
+        addedEntries: added,
+        removedEntries: remaining,
+        updatedEntries: updated,
+      );
+    }
+
+    final before = snapshot.getCollectionElements(property);
+    final beforeEntries = snapshot.getMapCollectionEntries(property);
+    if (value is! Iterable) {
+      if ((before == null || before.isEmpty) && (beforeEntries == null || beforeEntries.isEmpty)) {
+        return null;
+      }
+      return CollectionChange(
+        ownerMetadata: entry.metadata,
+        owner: entry.entity,
+        relationship: relationship,
+        added: const [],
+        removed: before ?? const [],
+        removedEntries: beforeEntries ?? const [],
+      );
+    }
+
+    final current = <Object>[
+      for (final element in value)
+        if (element != null) element as Object,
+    ];
+    if (before == null) {
+      if (current.isEmpty && (beforeEntries == null || beforeEntries.isEmpty)) return null;
+      return CollectionChange(
+        ownerMetadata: entry.metadata,
+        owner: entry.entity,
+        relationship: relationship,
+        added: current,
+        removed: const [],
+        removedEntries: beforeEntries ?? const [],
+      );
+    }
+
+    final remaining = List<Object>.of(before);
+    final added = <Object>[];
+    for (final element in current) {
+      final index = remaining.indexWhere((candidate) => identical(candidate, element));
+      if (index < 0) {
+        added.add(element);
+      } else {
+        remaining.removeAt(index);
+      }
+    }
+
+    var reordered = false;
+    if (value is List && added.isEmpty && remaining.isEmpty && before.length == current.length) {
+      for (var i = 0; i < before.length; i++) {
+        if (!identical(before[i], current[i])) {
+          reordered = true;
+          break;
+        }
+      }
+    }
+
+    if (added.isEmpty && remaining.isEmpty && !reordered) return null;
+    return CollectionChange(
+      ownerMetadata: entry.metadata,
+      owner: entry.entity,
+      relationship: relationship,
+      added: added,
+      removed: remaining,
+      reordered: reordered,
+    );
+  }
+
+  /// {@template jetleaf_abstract_persistence_context_uses_join_table}
+  /// Whether [relationship] stores its links in a join table.
+  ///
+  /// A many-to-many association always does, even when the table and columns
+  /// are derived. A one-to-many does when it declares a join table or an inverse
+  /// join column, or when its `mappedBy` target owns one. For such a
+  /// relationship the link is a join-table row, not a foreign key on the child,
+  /// so the context must not write the child's column.
+  ///
+  /// ### Parameters
+  /// - [relationship]: the to-many association to classify.
+  ///
+  /// ### Returns
+  /// `true` when the association is join-table based.
+  /// {@endtemplate}
+  bool _usesJoinTable(RelationshipMetadata relationship) {
+    if (relationship.getType() == RelationshipType.manyToMany) return true;
+    if (relationship.getJoinTable() != null || relationship.getInverseJoinColumn() != null) {
+      return true;
+    }
+
+    final mappedBy = relationship.getMappedBy();
+    if (mappedBy == null) return false;
+    try {
+      final target = _metadataRegistry.getForType(relationship.getTargetEntity());
+      return target.getRelationshipByProperty(mappedBy)?.getJoinTable() != null;
+    } on Object {
+      return false;
+    }
   }
 
   @override
@@ -399,35 +551,79 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
 
     for (final change in changes) {
       final relationship = change.getRelationship();
+      final snapshot = _entries[change.getOwner()]?.snapshot;
+
       // Element collections live in their own table and are synchronized by
-      // the repository write path, not as managed child entities.
-      if (relationship.isElementCollection()) continue;
+      // the repository write path from the delta this change carries, not as
+      // managed child entities.
+      if (relationship.isElementCollection()) {
+        _acknowledgeCollection(change, snapshot);
+        continue;
+      }
+
       final childMetadata = _metadataRegistry.getForType(relationship.getTargetEntity());
+      final joinTable = _usesJoinTable(relationship);
 
       for (final child in change.getAdded()) {
         registerSave(childMetadata, child, isNew: _idOf(childMetadata, child) == null);
-        _scheduleLink(change.getOwnerMetadata(), change.getOwner(), relationship, childMetadata, child);
+        if (!joinTable) {
+          _scheduleLink(change.getOwnerMetadata(), change.getOwner(), relationship, childMetadata, child);
+        }
       }
 
       for (final child in change.getRemoved()) {
         if (relationship.isOrphanRemoval()) {
           registerRemoved(childMetadata, child);
-        } else {
+        } else if (!joinTable) {
           _unlink(relationship, childMetadata, child);
+          // The child's foreign key changed; track it so the flush writes the
+          // cleared column even when the child was not managed before.
+          if (_idOf(childMetadata, child) != null) {
+            registerSave(childMetadata, child, isNew: false);
+          }
         }
       }
 
-      final value = change.getOwnerMetadata().readAttribute(change.getOwner(), relationship.getProperty());
-      final snapshot = _entries[change.getOwner()]?.snapshot;
-      if (value is Iterable && snapshot != null) {
-        snapshot.refreshCollection(relationship.getProperty(), [
-          for (final element in value)
-            if (element != null) element as Object,
-        ]);
-      }
+      _acknowledgeCollection(change, snapshot);
     }
 
     return changes;
+  }
+
+  /// {@template jetleaf_abstract_persistence_context_acknowledge_collection}
+  /// Updates the owner snapshot with the live collection after a change.
+  ///
+  /// The iterable and map shapes are refreshed separately: a `Map` field
+  /// records its entries, any other collection records its element identities.
+  /// This prevents the same delta from being processed twice while leaving the
+  /// rest of the snapshot untouched.
+  ///
+  /// ### Parameters
+  /// - [change]: the processed change.
+  /// - [snapshot]: the owner's snapshot, or `null` when the owner has none.
+  /// {@endtemplate}
+  void _acknowledgeCollection(CollectionChange change, EntitySnapshot? snapshot) {
+    if (snapshot == null) return;
+
+    final property = change.getRelationship().getProperty();
+    final value = change.getOwnerMetadata().readAttribute(change.getOwner(), property);
+    if (value is Map) {
+      snapshot.refreshMapCollection(
+        property,
+        [for (final entry in value.entries) MapEntry<Object?, Object?>(entry.key, entry.value)],
+      );
+      return;
+    }
+
+    if (value is Iterable) {
+      snapshot.refreshCollection(property, [
+        for (final element in value)
+          if (element != null) element as Object,
+      ]);
+      return;
+    }
+
+    snapshot.refreshCollection(property, const []);
   }
 
   @override
@@ -436,6 +632,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
     if (entry == null) return;
 
     entry.state = EntityState.managed;
+    entry.requireUpdate = false;
     entry.snapshot = EntitySnapshot.capture(entry.metadata, entity);
 
     final id = _idOf(entry.metadata, entity);
@@ -454,6 +651,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
   void markUpdated(Object entity) {
     final entry = _entries[entity];
     if (entry == null) return;
+    entry.requireUpdate = false;
     entry.snapshot = EntitySnapshot.capture(entry.metadata, entity);
   }
 
@@ -497,7 +695,9 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
     try {
       for (final relationship in metadata.getRelationships()) {
         final cascade = relationship.getCascade();
-        if (!cascade.contains(CascadeType.persist) && !cascade.contains(CascadeType.all)) continue;
+        if (!cascade.contains(CascadeType.persist) && !cascade.contains(CascadeType.all)) {
+          continue;
+        }
         if (relationship.isElementCollection()) continue;
 
         final value = metadata.readAttribute(entity, relationship.getProperty());
@@ -545,6 +745,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
       for (final relationship in metadata.getRelationships()) {
         final cascade = relationship.getCascade();
         if (!cascade.contains(CascadeType.remove) && !cascade.contains(CascadeType.all)) continue;
+        if (relationship.isElementCollection()) continue;
 
         final value = metadata.readAttribute(entity, relationship.getProperty());
         if (value == null) continue;
@@ -617,6 +818,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
       final childRelationship = link.childMetadata.getRelationshipByProperty(mappedBy);
       if (childRelationship != null) {
         link.childMetadata.writeAttribute(link.child, mappedBy, link.parent);
+        _requireUpdate(link.child);
         return;
       }
 
@@ -627,6 +829,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
           mappedBy,
           _converters.fromColumn(parentId, column.getFieldType()),
         );
+        _requireUpdate(link.child);
         return;
       }
     }
@@ -640,6 +843,7 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
           column.getProperty(),
           _converters.fromColumn(parentId, column.getFieldType()),
         );
+        _requireUpdate(link.child);
       }
     }
   }
@@ -665,12 +869,14 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
     if (mappedBy != null) {
       if (childMetadata.getRelationshipByProperty(mappedBy) != null) {
         childMetadata.writeAttribute(child, mappedBy, null);
+        _requireUpdate(child);
         return;
       }
 
       final column = childMetadata.getColumnByProperty(mappedBy);
       if (column != null) {
         childMetadata.writeAttribute(child, column.getProperty(), null);
+        _requireUpdate(child);
         return;
       }
     }
@@ -680,8 +886,26 @@ abstract class AbstractPersistenceContext with EqualsAndHashCode implements Conf
       final column = childMetadata.getColumnByName(joinColumn);
       if (column != null) {
         childMetadata.writeAttribute(child, column.getProperty(), null);
+        _requireUpdate(child);
       }
     }
+  }
+
+  /// {@template jetleaf_abstract_persistence_context_require_update}
+  /// Marks a tracked child as needing an update on the next flush.
+  ///
+  /// A foreign-key rewrite changes a mapped column, but the child may not have
+  /// a snapshot difference if it was captured after the write. The flag makes
+  /// the flush write it regardless. Untracked children are ignored; they are
+  /// inserted or saved separately.
+  ///
+  /// ### Parameters
+  /// - [entity]: the child whose association changed.
+  /// {@endtemplate}
+  void _requireUpdate(Object entity) {
+    final entry = _entries[entity];
+    if (entry == null) return;
+    if (entry.state == EntityState.managed) entry.requireUpdate = true;
   }
 
   @override
@@ -747,6 +971,16 @@ final class EntityEntry with EqualsAndHashCode {
   /// {@endtemplate}
   EntitySnapshot? snapshot;
 
+  /// {@template jetleaf_entity_entry_require_update}
+  /// Whether the next flush must write this entry even if it looks clean.
+  ///
+  /// Set when an already-persisted entity is explicitly saved (a merge), so
+  /// the update is not skipped just because the snapshot was captured from the
+  /// same instance. Cleared by [AbstractPersistenceContext.markInserted] and
+  /// [AbstractPersistenceContext.markUpdated].
+  /// {@endtemplate}
+  bool requireUpdate;
+
   /// {@template jetleaf_entity_entry_constructor}
   /// Creates an entry for [entity].
   ///
@@ -755,16 +989,19 @@ final class EntityEntry with EqualsAndHashCode {
   /// - [entity]: the tracked instance.
   /// - [state]: initial lifecycle state.
   /// - [snapshot]: initial snapshot, or `null` for a pending insert.
+  /// - [requireUpdate]: whether the next flush must write it regardless of
+  ///   dirty checks; defaults to `false`.
   /// {@endtemplate}
   EntityEntry({
     required this.metadata,
     required this.entity,
     required this.state,
     this.snapshot,
+    this.requireUpdate = false,
   });
 
   @override
-  List<Object?> equalizedProperties() => [metadata, entity, state, snapshot];
+  List<Object?> equalizedProperties() => [metadata, entity, state, snapshot, requireUpdate];
 }
 
 /// {@template jetleaf_pending_link}

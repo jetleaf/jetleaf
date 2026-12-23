@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ final class TransactionSynchronizationManager {
   /// {@template jetleaf_transaction_synchronization_manager_class_handle}
   /// Reflective [Class] handle for [TransactionSynchronizationManager].
   ///
-  /// A [Class] descriptor is JetLeaf's runtime type token, pairing the type
+  /// A [Class] descriptor is Jetleaf's runtime type token, pairing the type
   /// with its package ([PackageNames.DATA]). It lets the framework identify
   /// this type during reflection without depending on raw Dart [Type] values.
   /// {@endtemplate}

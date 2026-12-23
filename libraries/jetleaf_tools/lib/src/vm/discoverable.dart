@@ -197,7 +197,7 @@ abstract final class Discoverable extends EntryWriter {
 }
 
 /// {@template entry_kind}
-/// Kind of a discovered JetLeaf entry.
+/// Kind of a discovered Jetleaf entry.
 ///
 /// Internal to the `jetleaf_vm` library: produced by [Discoverable],
 /// consumed by [JetleafVM].

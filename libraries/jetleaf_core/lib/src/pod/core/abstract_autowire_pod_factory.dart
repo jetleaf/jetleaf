@@ -526,7 +526,7 @@ abstract class AbstractAutowirePodFactory extends AbstractPodFactory implements 
       return pod;
     }
 
-    if (!root.design.isInfrastructure && hasPodInstantiationProcessors()) {
+    if (hasPodInstantiationProcessors()) {
       pod = await applyBeforeInstantiationProcessing(podName, root);
       if (pod != null) {
         pod = await applyAfterInitializationProcessing(pod, podName, root.type);
@@ -552,8 +552,12 @@ abstract class AbstractAutowirePodFactory extends AbstractPodFactory implements 
   Future<Object?> applyBeforeInstantiationProcessing(String podName, PodDefinition root) async {
     Object? pod;
 
-    if (!root.design.isInfrastructure && hasPodInstantiationProcessors()) {
+    if (hasPodInstantiationProcessors()) {
       for (final processor in getPodInstantiationProcessors()) {
+        if (!await processor.isApplicable(root.type, root)) {
+          continue;
+        }
+
         pod = await processor.processBeforeInstantiation(root.type, podName);
         if (pod != null) {
           return pod;
@@ -1046,8 +1050,12 @@ abstract class AbstractAutowirePodFactory extends AbstractPodFactory implements 
   Future<ObjectHolder<Object>> getEarlyPodReference(String podName, RootPodDefinition rpd, ObjectHolder<Object> pod) async {
     ObjectHolder<Object> object = pod;
 
-    if (!rpd.design.isInfrastructure && hasPodSmartInstantiationProcessors()) {
+    if (hasPodSmartInstantiationProcessors()) {
       for (final iap in getPodSmartInstantiationProcessors()) {
+        if (!await iap.isApplicable(rpd.type, rpd)) {
+          continue;
+        }
+
         object = await iap.getEarlyPodReference(object, rpd.type, podName);
       }
     }

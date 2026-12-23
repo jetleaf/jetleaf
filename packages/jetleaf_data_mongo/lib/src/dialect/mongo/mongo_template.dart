@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,10 +15,12 @@
 import 'package:jetleaf_core/lang.dart';
 
 import 'package:jetleaf_data/driver.dart';
+import './in_memory_mongo_aggregation_executor.dart';
 import './mongo_aggregation.dart';
 import './mongo_aggregation_executor.dart';
 import './mongo_criteria.dart';
 import './mongo_update.dart';
+import './tailable_document_client.dart';
 
 /// {@template jetleaf_mongo_template}
 /// High-level MongoDB operations over a [DatabaseClient].
@@ -45,8 +47,9 @@ import './mongo_update.dart';
 /// - Reads and writes go through the client's document capability; a client
 ///   whose `supportsDocuments` is `false` will throw from those methods.
 /// - Criteria are built before the call, so the template never mutates them.
-/// - [aggregate] is optional: it requires an injected
-///   [MongoAggregationExecutor].
+/// - [aggregate] runs through a [MongoAggregationExecutor]; when none is
+///   injected it uses [InMemoryMongoAggregationExecutor], which executes the
+///   pipeline in Dart over the client's documents.
 ///
 /// ### See Also
 /// - [MongoCriteria]
@@ -59,7 +62,7 @@ abstract interface class MongoTemplate {
   /// {@template jetleaf_mongo_template_class}
   /// Reflective [Class] handle for [MongoTemplate].
   ///
-  /// It identifies the contract to the JetLeaf runtime under
+  /// It identifies the contract to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoTemplate> CLASS = Class<MongoTemplate>(null, PackageNames.DATA);
@@ -84,8 +87,10 @@ abstract interface class MongoTemplate {
   /// {@template jetleaf_mongo_template_get_aggregation_executor}
   /// Returns the aggregation executor in use.
   ///
-  /// When none was injected it is an [UnsupportedMongoAggregationExecutor],
-  /// so callers can probe it before calling [aggregate].
+  /// When none was injected it is an [InMemoryMongoAggregationExecutor], so
+  /// aggregation works offline by default. A driver that cannot aggregate can
+  /// inject [UnsupportedMongoAggregationExecutor] explicitly, and callers can
+  /// probe the returned type before calling [aggregate].
   /// {@endtemplate}
   MongoAggregationExecutor getAggregationExecutor();
 
@@ -190,16 +195,56 @@ abstract interface class MongoTemplate {
   Future<List<Object?>> distinct(String collection, String field, [MongoCriteria? criteria]);
 
   /// {@template jetleaf_mongo_template_aggregate}
-  /// Runs [pipeline] against [collection] through the injected
+  /// Runs [pipeline] against [collection] through the configured
   /// [MongoAggregationExecutor].
+  ///
+  /// The default executor is [InMemoryMongoAggregationExecutor], so the call
+  /// works offline over the client's documents. Inject a driver-backed executor
+  /// for server-side aggregation, or [UnsupportedMongoAggregationExecutor] to
+  /// fail fast.
   ///
   /// ### Returns
   /// The aggregation output documents.
   ///
   /// ### Throws
-  /// [UnsupportedOperationException] when no executor was injected.
+  /// [UnsupportedOperationException] when the configured executor does not
+  /// support a stage or the executor is
+  /// [UnsupportedMongoAggregationExecutor].
   /// {@endtemplate}
   Future<List<Map<String, Object?>>> aggregate(String collection, MongoAggregation pipeline);
+
+  /// {@template jetleaf_mongo_template_tail}
+  /// Streams documents of [collection] through a tailable cursor.
+  ///
+  /// Tailable cursors stay open after the result set is exhausted and yield
+  /// documents appended later. They only work on capped collections (or, with
+  /// [awaitData], oplog-style streams), and only when the underlying client
+  /// implements [TailableDocumentClient].
+  ///
+  /// ### Parameters
+  /// - [collection]: the capped collection to tail.
+  /// - [criteria]: optional filter, built before the call.
+  /// - [awaitData]: whether the cursor blocks briefly for new data.
+  /// - [maxAwaitTimeMS]: per-poll await cap in milliseconds.
+  ///
+  /// ### Returns
+  /// A stream that stays open until the subscription is cancelled.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when the client does not implement
+  /// [TailableDocumentClient]; the message names the client type and points at
+  /// the [Tailable] annotation.
+  ///
+  /// ### See Also
+  /// - [Tailable]
+  /// - [TailableDocumentClient]
+  /// {@endtemplate}
+  Stream<Map<String, Object?>> tail(
+    String collection, {
+    MongoCriteria? criteria,
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  });
 }
 
 /// {@template jetleaf_abstract_mongo_template}
@@ -213,7 +258,7 @@ abstract class AbstractMongoTemplate with EqualsAndHashCode implements MongoTemp
   /// {@template jetleaf_abstract_mongo_template_class}
   /// Reflective [Class] handle for [AbstractMongoTemplate].
   ///
-  /// It identifies the base implementation to the JetLeaf runtime under
+  /// It identifies the base implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<AbstractMongoTemplate> CLASS = Class<AbstractMongoTemplate>(null, PackageNames.DATA);
@@ -229,7 +274,7 @@ abstract class AbstractMongoTemplate with EqualsAndHashCode implements MongoTemp
   /// {@template jetleaf_abstract_mongo_template_executor}
   /// The executor used by [aggregate].
   ///
-  /// Defaults to [UnsupportedMongoAggregationExecutor] when none is injected.
+  /// Defaults to [InMemoryMongoAggregationExecutor] when none is injected.
   /// {@endtemplate}
   final MongoAggregationExecutor _executor;
 
@@ -238,14 +283,15 @@ abstract class AbstractMongoTemplate with EqualsAndHashCode implements MongoTemp
   ///
   /// ### Parameters
   /// - [client]: the document-capable client.
-  /// - [executor]: optional aggregation strategy; when omitted, [aggregate]
-  ///   throws [UnsupportedOperationException].
+  /// - [executor]: optional aggregation strategy. When omitted,
+  ///   [InMemoryMongoAggregationExecutor] runs pipelines in Dart; inject
+  ///   [UnsupportedMongoAggregationExecutor] to reject aggregation instead.
   /// {@endtemplate}
   AbstractMongoTemplate(
     DatabaseClient client, {
     MongoAggregationExecutor? executor,
   })  : _client = client,
-        _executor = executor ?? const UnsupportedMongoAggregationExecutor();
+        _executor = executor ?? const InMemoryMongoAggregationExecutor();
 
   @override
   DatabaseClient getClient() => _client;
@@ -313,6 +359,30 @@ abstract class AbstractMongoTemplate with EqualsAndHashCode implements MongoTemp
       _executor.execute(collection, pipeline.build(), _client);
 
   @override
+  Stream<Map<String, Object?>> tail(
+    String collection, {
+    MongoCriteria? criteria,
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) {
+    final client = _client;
+    if (client is TailableDocumentClient) {
+      return (client as TailableDocumentClient).tailDocuments(
+        collection,
+        criteria?.build() ?? const <String, Object?>{},
+        awaitData: awaitData,
+        maxAwaitTimeMS: maxAwaitTimeMS,
+      );
+    }
+
+    throw UnsupportedOperationException(
+      'Tailable queries are not supported by ${client.runtimeType}: it does not '
+      'implement TailableDocumentClient. @Tailable requires a driver with '
+      'tailable-cursor support on a capped collection.',
+    );
+  }
+
+  @override
   List<Object?> equalizedProperties() => [_client, _executor];
 }
 
@@ -327,7 +397,7 @@ final class DefaultMongoTemplate extends AbstractMongoTemplate {
   /// {@template jetleaf_default_mongo_template_class}
   /// Reflective [Class] handle for [DefaultMongoTemplate].
   ///
-  /// It identifies the implementation to the JetLeaf runtime under
+  /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<DefaultMongoTemplate> CLASS = Class<DefaultMongoTemplate>(null, PackageNames.DATA);
@@ -338,9 +408,10 @@ final class DefaultMongoTemplate extends AbstractMongoTemplate {
   ///
   /// ### Parameters
   /// - [client]: the document-capable client every operation delegates to.
-  /// - [executor]: the strategy used by [aggregate]. When omitted, an
-  ///   [UnsupportedMongoAggregationExecutor] is installed and [aggregate]
-  ///   throws.
+  /// - [executor]: the strategy used by [aggregate]. When omitted,
+  ///   [InMemoryMongoAggregationExecutor] is installed and pipelines run in
+  ///   Dart; pass [UnsupportedMongoAggregationExecutor] to make [aggregate]
+  ///   throw.
   ///
   /// ### Example
   /// ```dart

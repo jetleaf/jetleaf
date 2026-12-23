@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -17,6 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import '../../annotation/transactional.dart';
 import '../client/database_client.dart';
 import '../client/query_result.dart';
+import '../execution/row_cursor.dart';
+import '../execution/statement_options.dart';
 import './statement_classifier.dart';
 
 /// {@template jetleaf_replica_selection}
@@ -123,7 +125,7 @@ final class ReadWriteRoutingDatabaseClient extends DatabaseClient {
   /// {@template jetleaf_read_write_routing_database_client_class}
   /// Reflective [Class] handle for [ReadWriteRoutingDatabaseClient].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the decorator to the container and
   /// reflection utilities.
   /// {@endtemplate}
@@ -272,6 +274,23 @@ final class ReadWriteRoutingDatabaseClient extends DatabaseClient {
     return _readClients[index];
   }
 
+  /// {@template jetleaf_read_write_routing_database_client_probe_read_client}
+  /// Returns the client that would serve a read, without consuming a turn.
+  ///
+  /// Capability probes must not disturb routing, so unlike [_readClient] this
+  /// does not advance [_readSequence]: it returns [_writeClient] inside a
+  /// transaction or without replicas, and the first replica otherwise. The
+  /// probes then describe the same client a read would usually reach while
+  /// staying side-effect free.
+  /// {@endtemplate}
+  DatabaseClient _probeReadClient() {
+    if (_inTransaction || _readClients.isEmpty) {
+      return _writeClient;
+    }
+
+    return _readClients.first;
+  }
+
   /// {@template jetleaf_read_write_routing_database_client_client_for}
   /// Returns the client that should run [sql].
   ///
@@ -294,12 +313,78 @@ final class ReadWriteRoutingDatabaseClient extends DatabaseClient {
   bool supportsDocuments() => _writeClient.supportsDocuments() || _readClients.any((client) => client.supportsDocuments());
 
   @override
+  bool hasTransactionSupport() => _writeClient.hasTransactionSupport();
+
+  @override
+  bool supportsStreaming() => _probeReadClient().supportsStreaming();
+
+  @override
+  bool supportsDocumentStreaming() => _probeReadClient().supportsDocumentStreaming();
+
+  @override
   Future<QueryResult> query(String sql, {List<Object?> parameters = const []}) =>
     _clientFor(sql).query(sql, parameters: parameters);
 
   @override
   Future<int> execute(String sql, {List<Object?> parameters = const []}) =>
     _clientFor(sql).execute(sql, parameters: parameters);
+
+  @override
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => _clientFor(sql).queryWithOptions(sql, parameters: parameters, options: options);
+
+  @override
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => _clientFor(sql).executeWithOptions(sql, parameters: parameters, options: options);
+
+  @override
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) => _clientFor(sql).openCursor(
+    sql,
+    parameters: parameters,
+    requireStreaming: requireStreaming,
+  );
+
+  @override
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) => _readClient().openDocumentCursor(
+    collection,
+    filter,
+    sort: sort,
+    limit: limit,
+    skip: skip,
+  );
+
+  @override
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) => _readClient().findDocumentsWithOptions(
+    collection,
+    filter,
+    sort: sort,
+    limit: limit,
+    skip: skip,
+    options: options,
+  );
 
   @override
   Future<int?> getLastInsertId() => _writeClient.getLastInsertId();

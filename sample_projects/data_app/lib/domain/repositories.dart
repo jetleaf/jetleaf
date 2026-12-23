@@ -91,3 +91,24 @@ abstract class SoftRecordRepository extends JetleafRepository<SoftRecord, String
 
 @Repository()
 abstract class AnimalRepository extends JetleafRepository<Animal, String> {}
+
+@Repository()
+abstract class DogRepository extends JetleafRepository<Dog, String> {
+  Future<List<Dog>> findByBreed(String breed);
+}
+
+@Repository()
+abstract class VehicleRepository extends JetleafRepository<Vehicle, String> {}
+
+@Repository()
+abstract class CarRepository extends JetleafRepository<Car, String> {
+  Future<List<Car>> findByModel(String model);
+}
+
+@Repository()
+abstract class PaymentRepository extends JetleafRepository<Payment, String> {}
+
+@Repository()
+abstract class CardPaymentRepository extends JetleafRepository<CardPayment, String> {
+  Future<List<CardPayment>> findByCardNumber(String cardNumber);
+}

@@ -20,7 +20,7 @@ import './_source_code.dart';
 import './filter_registry.dart';
 
 /// {@template jtl_template.read_object_property}
-/// Reads a [property] value from an arbitrary [target] object via JetLeaf
+/// Reads a [property] value from an arbitrary [target] object via Jetleaf 
 /// reflection.
 ///
 /// Attempts field lookup first, then falls back to a zero-argument method

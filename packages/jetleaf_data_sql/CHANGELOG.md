@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+### Inheritance query planning
+
+- **Joined inheritance** - added `InheritancePlan`. A subclass query now joins
+  the subclass table to its ancestors by identifier, projects each column from
+  the table that declares it and qualifies predicates, sorts and paging on the
+  outer query. A root query left-joins every concrete subclass and projects a
+  discriminator `CASE` so polymorphic rows hydrate the actual subtype.
+- **Table-per-class** - the `UNION ALL` source is kept, but projection,
+  predicates, sort, paging, `count`, `exists` and `findById` all operate on the
+  union for every member table.
+- **Single-table** - discriminator filtering for subclasses and unfiltered
+  polymorphic root reads are unchanged and covered by tests.
+- **Hierarchy resolution** - `SqlQueryRendering.resolveInheritanceHierarchy` is a
+  protected hook over the runtime registry; the union and column planners share
+  it, and dialects or tests can override it.
+- **Bulk deletes** - a joined hierarchy and a table-per-class root now reject
+  single-table `DELETE` with `UnsupportedOperationException`, because their rows
+  span several tables. A table-per-class subclass delete stays allowed.
+- Added joined, single-table and table-per-class planning tests.
+
+### Inheritance writes
+
+- **Explicit-column DML** - `SqlDmlSupport` gained `buildInsertQueryFor`,
+  `buildUpdateQueryFor` and `buildDeleteQueryFor` (with optional table
+  overrides) so a persistence layer can split one entity row across several
+  tables without writing SQL. Update and delete address exactly one row by id
+  (plus the version column under optimistic locking), and placeholders number
+  from 1 per statement in textual order.
+- The single-table DML methods are now thin wrappers over the explicit-column
+  entry points and keep their original output.
+
+### Documentation
+
+- README rewritten with the dialect, rendering, DML/DDL and migration guides.
+
 ## 1.0.0
 
 Initial extraction of the relational SQL layer from `jetleaf_data` into its own

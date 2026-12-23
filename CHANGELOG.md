@@ -1,3 +1,10 @@
+## [2.1.5] - 2026-12-23
+
+### Changed
+
+- **Workspace expansion**: the extracted data packages are now workspace members - `jetleaf_data_sql`, `jetleaf_data_mongo`, the PostgreSQL, MySQL, SQLite and MongoDB drivers, `jetleaf_data_supabase`, `jetleaf_data_firebase` and `jetleaf_data_firebase_driver`.
+- **Dependency alignment**: released alongside `jetleaf_core 2.3.0`, `jetleaf_data 2.4.0` and refreshed `jetleaf_*` modules. All workspace dependencies now use explicit caret constraints instead of `any`. No framework API changes.
+
 ## [2.1.4]
 
 ### Changed

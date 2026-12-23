@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ abstract interface class IdentifierGenerationContext {
   /// {@template jetleaf_identifier_generation_context_class}
   /// Reflective [Class] handle for [IdentifierGenerationContext].
   ///
-  /// [Class] is JetLeaf's mirror-free descriptor of a Dart type, carrying the
+  /// [Class] is Jetleaf's mirror-free descriptor of a Dart type, carrying the
   /// type and the package name ([PackageNames.DATA]). It lets registries and
   /// generic utilities refer to the context contract as a type rather than as an
   /// instance. The handle is stateless and shared.
@@ -168,7 +168,7 @@ abstract interface class IdentifierGenerator {
   /// {@template jetleaf_identifier_generator_class}
   /// Reflective [Class] handle for [IdentifierGenerator].
   ///
-  /// [Class] is JetLeaf's mirror-free descriptor of a Dart type, carrying the
+  /// [Class] is Jetleaf's mirror-free descriptor of a Dart type, carrying the
   /// type and the package name ([PackageNames.DATA]). The repository uses such
   /// handles to instantiate and cache generator implementations, and generic
   /// utilities use them to inspect annotations. The handle is stateless and

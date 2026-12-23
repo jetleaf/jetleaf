@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -46,7 +46,7 @@ import '../core/migration_models.dart';
 /// - [DDL_AUTO_PROPERTY] for the legacy `ddl-auto` key.
 /// {@endtemplate}
 @ConfigurationProperty(prefix: MigrationProperties.PREFIX)
-final class MigrationProperties {
+final class MigrationProperties with EqualsAndHashCode {
   /// {@template jetleaf_data_migration_configuration_migration_properties_class}
   /// Reflective [Class] handle for [MigrationProperties].
   ///
@@ -236,7 +236,7 @@ final class MigrationProperties {
   ///
   /// The description written by the baseline row.
   /// {@endtemplate}
-  String baselineDescription = '<< JetLeaf Baseline >>';
+  String baselineDescription = '<< Jetleaf Baseline >>';
 
   /// {@template jetleaf_data_migration_configuration_migration_properties_validate_on_migrate}
   /// Validate checksums, missing, and future migrations before migrating.
@@ -421,4 +421,49 @@ final class MigrationProperties {
   /// `true` only when the trimmed, lowercased value is exactly `generate`.
   /// {@endtemplate}
   bool isGenerateMode(String? ddlAuto) => ddlAuto?.trim().toLowerCase() == 'generate';
+
+  @override
+  List<Object?> equalizedProperties() => [
+    enabled,
+    mode,
+    locations,
+    table,
+    schema,
+    placeholderReplacement,
+    placeholderPrefix,
+    placeholderSuffix,
+    ignoreMigrationPatterns,
+    skipExecutingMigrations,
+    validateMigrationNaming,
+    initSqls,
+    encoding,
+    cleanOnValidationError,
+    skipDefaultCallbacks,
+    mixed,
+    dryRunOutput,
+    baselineOnMigrate,
+    baselineVersion,
+    baselineDescription,
+    validateOnMigrate,
+    outOfOrder,
+    cleanDisabled,
+    ignoreMissingMigrations,
+    ignoreFutureMigrations,
+    target,
+    cherryPick,
+    placeholders,
+    sqlMigrationPrefix,
+    repeatableSqlMigrationPrefix,
+    undoMigrationPrefix,
+    separator,
+    suffixes,
+    group,
+    lockRetryCount,
+    installedBy,
+    connectRetries,
+    failOnMissingLocations,
+    generateLocation,
+    allowDestructiveChanges,
+    dryRun,
+  ];
 }

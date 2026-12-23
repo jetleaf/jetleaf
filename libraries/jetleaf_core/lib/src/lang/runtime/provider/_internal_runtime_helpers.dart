@@ -101,6 +101,32 @@ void freezeRuntimeLibrary() => _InternalRuntime.freezeLibrary();
 void registerCachedDeclarations(List<ClassDeclaration> declarations) =>
     _InternalRuntime.registerCachedDeclarations(declarations);
 
+/// Registers [declaration] with the active runtime.
+///
+/// Convenience form of [MaterialLibrary.registerClassDeclaration] for callers
+/// that already depend on this library. Use it under plain `dart run` when no
+/// generated `_jetleaf` registry is available.
+void registerClassDeclaration(ClassDeclaration declaration) =>
+    _InternalRuntime.registerClassDeclaration(declaration);
+
+/// Registers every declaration in [declarations].
+///
+/// Convenience form of [MaterialLibrary.registerClassDeclarations].
+void registerClassDeclarations(Iterable<ClassDeclaration> declarations) =>
+    _InternalRuntime.registerClassDeclarations(declarations);
+
+/// Registers a runtime type in the active runtime's type table.
+///
+/// Convenience form of [MaterialLibrary.registerType].
+void registerType<T>(String name, Type type, [String? qualifiedName, TypeReifier? reifier]) =>
+    _InternalRuntime.registerType<T>(name, type, qualifiedName, reifier);
+
+/// Registers hierarchy metadata for a runtime type.
+///
+/// Convenience form of [MaterialLibrary.registerTypeHierarchy].
+void registerTypeHierarchy(Type type, String qualifiedName, {Type? superClass, List<Type> interfaces = const []}) =>
+    _InternalRuntime.registerTypeHierarchy(type, qualifiedName, superClass: superClass, interfaces: interfaces);
+
 /// Returns all registered [ClassDeclaration] objects from the name cache.
 List<ClassDeclaration> getCachedDeclarations() =>
     _InternalRuntime.getCachedDeclarations();

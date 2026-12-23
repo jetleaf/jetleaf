@@ -162,12 +162,12 @@ script generation). The table below lists symbols, not checks.
 | --- | --- | --- |
 | `Document` | metadata | `getCollection()` asserted; `EntityMetadataBuilder` does not read it (collection comes from `@Table`). |
 | `DBField` | metadata | Annotation value asserted; mapping ignores it, so `MongoSession.token` is stored as `token`, not `session_token` (see issue 4). |
-| `DBRef` | metadata | Marker asserted; references are stored as ordinary columns. |
-| `Indexed` | metadata | Options asserted and fed to `MongoIndexSpecification.indexed`. |
-| `CompoundIndex` | metadata | Parsed by `MongoIndexSpecification.compound`. |
-| `TextIndexed` | metadata | Weights asserted and fed to `MongoIndexSpecification.text`. |
-| `GeoSpatialIndexed` | metadata | Asserted and fed to `MongoIndexSpecification.geoSpatial`. |
-| `Tailable` | metadata | Applied to a stream-returning derived query; no cursor semantics in the recorder. |
+| `DBRef` | covered | Mapped as a reference column (`<property>_id` by default). The target id is stored and an identifier stub is rebuilt on read; `MongoReferenceResolver` provides lazy resolution through `LazyReference`/`LazyLoader`. |
+| `Indexed` | covered | Name, `unique`, `sparse` and `expireAfterSeconds` reach `EntityIndex` and `MongoDialect.buildCreateIndexQuery`. |
+| `CompoundIndex` | covered | Definition parsed into directions; `unique`, `sparse` and `expireAfterSeconds` carried into the index specification. |
+| `TextIndexed` | covered | Per-field weights are merged into one collection text index and rendered as Mongo `weights`. |
+| `GeoSpatialIndexed` | covered | `2dsphere` key plus `name`, `sparse`, `min`, `max` and `bits` options. |
+| `Tailable` | partial | Carries `awaitData`/`maxAwaitTimeMS`; `MongoTemplate.tail` routes to a `TailableDocumentClient` or throws `UnsupportedOperationException`. The repository proxy does not yet consult the annotation. |
 
 ## Document dialect and driver
 
@@ -190,7 +190,7 @@ script generation). The table below lists symbols, not checks.
 | `MongoUpdate` | covered | set/setOnInsert/unset/inc/mul/min/max/rename/currentDate/push/pushEach/addToSet/addToSetEach/pull/pullAll/popFirst/popLast/raw/build/isEmpty. |
 | `MongoAggregation` | covered | match/group/sort/limit/skip/project/unwind/lookup/addStage/build/size/isEmpty + validation. |
 | `MongoAggregationExecutor` | covered | Recording executor runs $match/$sort/$skip/$limit/$group/$project/$unwind/$lookup/$count/$addFields. |
-| `UnsupportedMongoAggregationExecutor` | covered | Template without executor rejects `aggregate`. |
+| `UnsupportedMongoAggregationExecutor` | covered | Explicitly injected executor rejects `aggregate`; the default in-memory executor runs it. |
 | `MongoTemplate` | covered | insert/find/findOne/update/delete/count/distinct/aggregate. |
 | `MongoIndexSpecification` | covered | indexed/compound/text/geoSpatial factories, render, options, `parseCompoundDef` and error cases. |
 
@@ -316,8 +316,9 @@ These are limitations or bugs observed while building this app. No
   `src/dialect/mongo/mongo_index_specification.dart` reads `Indexed`,
   `CompoundIndex`, `TextIndexed` and `GeoSpatialIndexed` in its factories.
 - **Observed**: `@Document('x')` does not name the collection (`@Table` does),
-  `@DBField` does not rename a field (`@Column` does), `@DBRef` does not store a
-  reference, and `@Indexed` does not create an index.
+  `@DBRef` now stores a reference id and hydrates a stub, and `@Indexed` now
+  feeds the index metadata. `@DBField` is read by `_buildColumn`, but `@Column`
+  still wins when both are present.
 - **Expected**: the Mongo annotations should feed the metadata the dialect uses.
 
 ### 5. `@RepositoryDefinition` contracts are not generated

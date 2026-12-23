@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -30,8 +30,8 @@ import '../sqlite/sqlite_dialect_contributor.dart';
 /// );
 /// ```
 ///
-/// It contributes, in order, [PostgresDialectContributor],
-/// [MySqlDialectContributor] and [SqliteDialectContributor].
+/// It contributes, in order, [SqlPostgresDialectContributor],
+/// [SqlMySqlDialectContributor] and [SqlSqliteDialectContributor].
 ///
 /// ### See Also
 /// - [DialectContributor]
@@ -47,8 +47,8 @@ final class SqlDialectContributor implements DialectContributor {
   @override
   void contribute(ConfigurableDialectRegistry registry) {
     DataPackageNames.register('data_sql', DataPackageNames.DATA_SQL);
-    const PostgresDialectContributor().contribute(registry);
-    const MySqlDialectContributor().contribute(registry);
-    const SqliteDialectContributor().contribute(registry);
+    const SqlPostgresDialectContributor().contribute(registry);
+    const SqlMySqlDialectContributor().contribute(registry);
+    const SqlSqliteDialectContributor().contribute(registry);
   }
 }

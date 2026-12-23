@@ -1,2 +1,3 @@
 jetleaf.enableautoconfiguration:
   -  package:jetleaf_data_sql/src/configuration/sql_migration_auto_configuration.dart.SqlMigrationAutoConfiguration
+  -  package:jetleaf_data_sql/src/configuration/sql_dialect_auto_configuration.dart.SqlDialectAutoConfiguration

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,6 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
 import './repository_cache.dart';
+import './transactional_cache_support.dart';
 
 /// {@template jetleaf_cache_eviction_policy}
 /// When a repository cache manager invalidates entries after a mutation.
@@ -126,6 +127,12 @@ enum CacheEvictionPolicy {
 /// and an opaque query key chosen by the caller (for example the normalized
 /// method name plus arguments). Two keys are equal exactly when all three
 /// components are equal.
+///
+/// [DefaultRepositoryCacheManager] normalizes the entity type to the region's
+/// qualified name before building a key, so the same entity passed as a
+/// [Type], a [Class] or an equivalent string always addresses the same
+/// entries. Components are stored by reference: pass immutable values, or the
+/// key's hash can change after it was inserted into a cache.
 ///
 /// ### Example
 /// ```dart
@@ -350,6 +357,17 @@ final class CacheStatistics with EqualsAndHashCode {
 /// repository reports the mutation ([onInsert], [onUpdate], [onDelete]) and
 /// the manager invalidates entries according to its [CacheEvictionPolicy].
 ///
+/// Entity types are normalized to a region name before they become part of a
+/// key. A [Class] contributes its qualified name, a [Type] is resolved through
+/// the runtime when possible, and anything else uses `toString()`. Passing the
+/// same entity as a type token or a string therefore cannot create two regions
+/// or two keys for one entity.
+///
+/// Implementations backed by [DefaultRepositoryCacheManager] are also
+/// transaction aware: reads and invalidations made inside a Jetleaf 
+/// transaction stay buffered until the transaction commits, and are discarded
+/// on rollback.
+///
 /// ### Contract and invariants
 /// - Every entity type gets exactly one region, created lazily by
 ///   [getRegion].
@@ -519,8 +537,17 @@ abstract interface class RepositoryCacheManager {
 /// regions.
 ///
 /// Each region is an independent LRU cache (when [maxEntriesPerRegion] is
-/// set), so a hot repository cannot evict entries belonging to a cold one.
-/// Statistics and eviction policy live on the manager, shared by all regions.
+/// set) and can carry its own TTL, so a hot repository cannot evict entries
+/// belonging to a cold one. Statistics and eviction policy live on the manager,
+/// shared by all regions, and [getRegionStatistics] exposes the counters of
+/// one region.
+///
+/// When [transactionAware] is `true` (the default), operations made inside a
+/// Jetleaf transaction are buffered per [TransactionContext] and replayed only
+/// after commit. A read-your-writes lookup inside the transaction sees the
+/// buffered value, while a lookup invalidated by an uncommitted write is a miss
+/// even though the shared region still holds the old entry. Rollback discards
+/// the buffer, leaving the shared cache untouched.
 ///
 /// ### Example
 /// ```dart
@@ -546,7 +573,7 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   static final Class<DefaultRepositoryCacheManager> CLASS = Class<DefaultRepositoryCacheManager>(null, PackageNames.DATA);
 
   /// {@template jetleaf_default_repository_cache_manager_regions_field}
-  /// One cache region per entity type, keyed by [_regionName].
+  /// One cache region per entity type, keyed by the normalized region name.
   ///
   /// Regions are created lazily by [getRegion] and dropped by [evictRegion]
   /// and [evictAll]. Each region is an independent [DefaultRepositoryCache],
@@ -567,6 +594,29 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   /// `null` leaves regions unbounded.
   /// {@endtemplate}
   final int? _maxEntriesPerRegion;
+
+  /// {@template jetleaf_default_repository_cache_manager_ttl_per_region_field}
+  /// Optional entry lifetime handed to every region created by [getRegion].
+  ///
+  /// `null` disables expiry.
+  /// {@endtemplate}
+  final Duration? _ttlPerRegion;
+
+  /// {@template jetleaf_default_repository_cache_manager_clock_field}
+  /// Current-time source shared by every region.
+  ///
+  /// Defaults to [DateTime.now]; tests inject a fake clock to exercise TTL.
+  /// {@endtemplate}
+  final DateTime Function() _clock;
+
+  /// {@template jetleaf_default_repository_cache_manager_transaction_support_field}
+  /// Buffers operations while a transaction is active.
+  ///
+  /// It is disabled when the manager is constructed with
+  /// `transactionAware: false`, in which case every operation applies
+  /// immediately.
+  /// {@endtemplate}
+  final TransactionalCacheSupport _transactionSupport;
 
   /// {@template jetleaf_default_repository_cache_manager_hits_field}
   /// Running count of [get] calls that found a value.
@@ -604,19 +654,44 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   ///   [CacheEvictionPolicy.onUpdate], the safest common choice.
   /// - [maxEntriesPerRegion]: optional LRU bound applied to each region.
   ///   `null` (the default) leaves regions unbounded.
+  /// - [ttlPerRegion]: optional entry lifetime applied to each region.
+  ///   `null` (the default) disables expiry.
+  /// - [transactionAware]: whether operations are buffered until the active
+  ///   transaction commits. Defaults to `true`.
+  /// - [clock]: current-time source for TTL. Defaults to [DateTime.now].
   /// {@endtemplate}
   DefaultRepositoryCacheManager({
     CacheEvictionPolicy evictionPolicy = CacheEvictionPolicy.onUpdate,
     int? maxEntriesPerRegion,
+    Duration? ttlPerRegion,
+    bool transactionAware = true,
+    DateTime Function()? clock,
   })  : _evictionPolicy = evictionPolicy,
-        _maxEntriesPerRegion = maxEntriesPerRegion;
+        _maxEntriesPerRegion = maxEntriesPerRegion,
+        _ttlPerRegion = ttlPerRegion,
+        _clock = clock ?? DateTime.now,
+        _transactionSupport = TransactionalCacheSupport(
+          name: 'DefaultRepositoryCacheManager',
+          enabled: transactionAware,
+        );
 
   /// {@template jetleaf_default_repository_cache_manager_region_name}
   /// Returns the region key for [entityType].
   ///
-  /// Uses `entityType.toString()`, so two distinct objects with the same string
-  /// form share one region. That is intentional for type tokens such as
-  /// `User`, and it is why callers should pass stable identities.
+  /// A [Class] contributes its qualified name, a [Type] is resolved through
+  /// the runtime when the registry knows it (falling back to
+  /// `entityType.toString()`), and any other object uses `toString()`.
+  ///
+  /// ### Parameters
+  /// - [entityType]: the entity/repository identity.
+  ///
+  /// ### Returns
+  /// The canonical region name.
+  ///
+  /// ### Notes
+  /// Two distinct objects with the same string form share one region. That is
+  /// intentional for type tokens such as `User`, and it is why callers should
+  /// pass stable identities.
   /// {@endtemplate}
   String _regionName(Object entityType) {
     if (entityType is Class) return entityType.getQualifiedName();
@@ -630,9 +705,23 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
     return entityType.toString();
   }
 
+  /// {@template jetleaf_default_repository_cache_manager_get_region_name}
+  /// Returns the canonical region name for [entityType].
+  ///
+  /// Exposed so callers can build a matching [RepositoryCacheKey] or inspect
+  /// [getRegionNames] without guessing how a type token is normalized.
+  /// {@endtemplate}
+  String getRegionName(Object entityType) => _regionName(entityType);
+
   @override
-  RepositoryCache getRegion(Object entityType) =>
-      _regions.putIfAbsent(_regionName(entityType), () => DefaultRepositoryCache(maxEntries: _maxEntriesPerRegion));
+  RepositoryCache getRegion(Object entityType) => _regions.putIfAbsent(
+        _regionName(entityType),
+        () => DefaultRepositoryCache(
+          maxEntries: _maxEntriesPerRegion,
+          ttl: _ttlPerRegion,
+          clock: _clock,
+        ),
+      );
 
   /// {@template jetleaf_default_repository_cache_manager_get_region_names}
   /// Returns the names of all regions created so far.
@@ -643,11 +732,50 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   /// {@endtemplate}
   List<String> getRegionNames() => _regions.keys.toList(growable: false);
 
+  /// {@template jetleaf_default_repository_cache_manager_get_region_statistics}
+  /// Returns the counters of the region for [entityType].
+  ///
+  /// Regions created by this manager are [DefaultRepositoryCache] instances and
+  /// report their own hits, misses, puts and evictions. A custom region
+  /// implementation that does not expose counters yields an empty snapshot.
+  ///
+  /// ### Returns
+  /// A detached [CacheStatistics] snapshot.
+  /// {@endtemplate}
+  CacheStatistics getRegionStatistics(Object entityType) {
+    final region = _regions[_regionName(entityType)];
+    if (region is DefaultRepositoryCache) {
+      return CacheStatistics(
+        hits: region.getHits(),
+        misses: region.getMisses(),
+        puts: region.getPuts(),
+        evictions: region.getEvictions(),
+      );
+    }
+    return const CacheStatistics();
+  }
+
+  /// Composes the key for one read, normalizing the entity type.
+  RepositoryCacheKey _key(Object entityType, Object id, Object queryKey) =>
+      RepositoryCacheKey(_regionName(entityType), id, queryKey);
+
   @override
   Object? get(Object entityType, Object id, Object queryKey) {
-    final region = getRegion(entityType);
-    final key = RepositoryCacheKey(entityType, id, queryKey);
+    final key = _key(entityType, id, queryKey);
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      final pending = state.resolve(key);
+      if (pending.isHit()) {
+        _hits++;
+        return pending.getValue();
+      }
+      if (pending.isMiss()) {
+        _misses++;
+        return null;
+      }
+    }
 
+    final region = getRegion(entityType);
     if (region.contains(key)) {
       _hits++;
       return region.get(key);
@@ -659,18 +787,63 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
 
   @override
   void put(Object entityType, Object id, Object queryKey, Object value) {
-    getRegion(entityType).put(RepositoryCacheKey(entityType, id, queryKey), value);
+    final key = _key(entityType, id, queryKey);
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      state.put(key, value, () {
+        getRegion(entityType).put(key, value);
+        _puts++;
+      });
+      return;
+    }
+
+    if (_transactionSupport.shouldBypassPublishing()) {
+      return;
+    }
+
+    getRegion(entityType).put(key, value);
     _puts++;
   }
 
   @override
-  bool contains(Object entityType, Object id, Object queryKey) =>
-      getRegion(entityType).contains(RepositoryCacheKey(entityType, id, queryKey));
+  bool contains(Object entityType, Object id, Object queryKey) {
+    final key = _key(entityType, id, queryKey);
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      final pending = state.resolve(key);
+      if (pending.isDecided()) {
+        return pending.isHit();
+      }
+    }
+    return getRegion(entityType).contains(key);
+  }
 
   @override
   Object? evict(Object entityType, Object id, Object queryKey) {
+    final key = _key(entityType, id, queryKey);
+    final regionName = _regionName(entityType);
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      final pending = state.resolve(key);
+      Object? previous;
+      if (pending.isHit()) {
+        previous = pending.getValue();
+      } else if (!pending.isMiss()) {
+        final region = _regions[regionName];
+        previous = (region != null && region.contains(key)) ? region.get(key) : null;
+      }
+
+      state.evict((candidate) => candidate == key, () {
+        final region = _regions[regionName];
+        if (region != null && region.contains(key)) {
+          region.evict(key);
+          _evictions++;
+        }
+      });
+      return previous;
+    }
+
     final region = getRegion(entityType);
-    final key = RepositoryCacheKey(entityType, id, queryKey);
     final existed = region.contains(key);
     final value = region.evict(key);
     if (existed) {
@@ -679,15 +852,15 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
     return value;
   }
 
-  @override
-  void evictEntity(Object entityType, Object id) {
-    final region = _regions[_regionName(entityType)];
+  /// Removes every entry of [regionName] accepted by [predicate].
+  void _evictMatching(String regionName, bool Function(RepositoryCacheKey key) predicate) {
+    final region = _regions[regionName];
     if (region == null) {
       return;
     }
 
     for (final key in region.getKeys()) {
-      if (key is RepositoryCacheKey && key.getEntityType() == entityType && key.getId() == id) {
+      if (key is RepositoryCacheKey && predicate(key)) {
         region.evict(key);
         _evictions++;
       }
@@ -695,8 +868,41 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
   }
 
   @override
+  void evictEntity(Object entityType, Object id) {
+    final regionName = _regionName(entityType);
+    bool matches(RepositoryCacheKey key) =>
+        key.getEntityType() == regionName && key.getId() == id;
+
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      state.evict(
+        (candidate) => candidate is RepositoryCacheKey && matches(candidate),
+        () => _evictMatching(regionName, matches),
+      );
+      return;
+    }
+
+    _evictMatching(regionName, matches);
+  }
+
+  @override
   void evictRegion(Object entityType) {
-    final region = _regions.remove(_regionName(entityType));
+    final regionName = _regionName(entityType);
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      state.evict(
+        (candidate) => candidate is RepositoryCacheKey && candidate.getEntityType() == regionName,
+        () => _evictRegionNow(regionName),
+      );
+      return;
+    }
+
+    _evictRegionNow(regionName);
+  }
+
+  /// Drops one region and counts its entries as evicted.
+  void _evictRegionNow(String regionName) {
+    final region = _regions.remove(regionName);
     if (region != null) {
       _evictions += region.getSize();
     }
@@ -704,6 +910,17 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
 
   @override
   void evictAll() {
+    final state = _transactionSupport.currentState;
+    if (state != null) {
+      state.evict((_) => true, _evictAllNow);
+      return;
+    }
+
+    _evictAllNow();
+  }
+
+  /// Drops every region and counts their entries as evicted.
+  void _evictAllNow() {
     for (final region in _regions.values) {
       _evictions += region.getSize();
       region.evictAll();
@@ -713,11 +930,11 @@ final class DefaultRepositoryCacheManager implements RepositoryCacheManager {
 
   @override
   CacheStatistics getStatistics() => CacheStatistics(
-    hits: _hits,
-    misses: _misses,
-    puts: _puts,
-    evictions: _evictions,
-  );
+        hits: _hits,
+        misses: _misses,
+        puts: _puts,
+        evictions: _evictions,
+      );
 
   @override
   void resetStatistics() {

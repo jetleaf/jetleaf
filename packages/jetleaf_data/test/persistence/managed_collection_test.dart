@@ -147,7 +147,13 @@ void main() {
         await repository.flush();
 
         expect(book.author, same(author));
-        expect(context.getState(book), EntityState.pending);
+        // The added child is registered during collection processing and is
+        // inserted in the same flush, so it is managed afterwards.
+        expect(context.getState(book), EntityState.managed);
+        expect(
+          client.recorded.where((statement) => statement.sql.startsWith('INSERT')),
+          hasLength(1),
+        );
       });
     });
 

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -65,7 +65,7 @@ final class DefaultIdentifierGenerationContext with EqualsAndHashCode implements
   /// {@template jetleaf_default_identifier_generation_context_class}
   /// Reflective [Class] handle for [DefaultIdentifierGenerationContext].
   ///
-  /// A [Class] is JetLeaf's mirror-free descriptor of a Dart type: it carries
+  /// A [Class] is Jetleaf's mirror-free descriptor of a Dart type: it carries
   /// the type and the package name ([PackageNames.DATA]) and supports
   /// reflective operations such as instantiation and annotation lookup. This
   /// handle lets registries and generic utilities treat the context as a type

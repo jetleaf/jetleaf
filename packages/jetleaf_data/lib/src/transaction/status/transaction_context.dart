@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../exception/transaction_exception.dart';
 import '../definition/transaction_definition.dart';
 import '../support/transaction_resource.dart';
 import '../support/transaction_synchronization.dart';
@@ -267,13 +268,79 @@ final class TransactionContext with EqualsAndHashCode {
   /// ### Notes
   /// The comparison uses the wall clock in UTC and truncates to whole
   /// seconds, so it is not a high-resolution timer and is affected by system
-  /// clock changes. The manager checks it before committing and rolls back
-  /// when it fires.
+  /// clock changes. It is a pure predicate; [checkTimeout] is the enforcing
+  /// counterpart that throws.
   /// {@endtemplate}
   bool isTimedOut() {
     final timeout = _definition.getTimeoutSeconds();
     if (timeout <= 0) return false;
     return DateTime.now().toUtc().difference(_startedAt).inSeconds >= timeout;
+  }
+
+  /// {@template jetleaf_transaction_context_get_elapsed}
+  /// Returns the time elapsed since the physical transaction started.
+  ///
+  /// Measured against [getStartedAt] with the current UTC clock, using the
+  /// same wall-clock source as [isTimedOut]. It is informational: nothing in
+  /// the transaction algorithm depends on it.
+  ///
+  /// ### Returns
+  /// The elapsed [Duration], never negative in normal operation.
+  /// {@endtemplate}
+  Duration getElapsed() => DateTime.now().toUtc().difference(_startedAt);
+
+  /// {@template jetleaf_transaction_context_get_remaining}
+  /// Returns the time left before the timeout fires, or `null` when the
+  /// transaction has no timeout.
+  ///
+  /// A transaction without a timeout (a non-positive value in
+  /// [getDefinition]) returns `null`. Once the timeout has elapsed the result
+  /// is [Duration.zero] rather than a negative duration, so callers can use it
+  /// directly as a deadline for driver-level statement timeouts.
+  ///
+  /// ### Returns
+  /// The remaining [Duration], clamped at zero, or `null` for no timeout.
+  ///
+  /// ### See Also
+  /// - [isTimedOut]
+  /// - [checkTimeout]
+  /// {@endtemplate}
+  Duration? getRemaining() {
+    final timeout = _definition.getTimeoutSeconds();
+    if (timeout <= 0) return null;
+    final remaining = Duration(seconds: timeout) - getElapsed();
+    return remaining.isNegative ? Duration.zero : remaining;
+  }
+
+  /// {@template jetleaf_transaction_context_check_timeout}
+  /// Throws when the transaction's timeout has elapsed and marks it
+  /// rollback-only.
+  ///
+  /// This is the enforcing counterpart of [isTimedOut]. It is called at every
+  /// point where the framework can still act on a timeout: when a participant
+  /// tries to join or nest in an existing transaction, before a commit, and
+  /// around statements executed through the transaction-bound client. When the
+  /// timeout has elapsed the flag from [setRollbackOnly] is set first, so an
+  /// outer boundary that later commits turns into a rollback even if the thrown
+  /// exception is swallowed, and then [TransactionTimedOutException] is thrown.
+  ///
+  /// ### Throws
+  /// [TransactionTimedOutException] when [isTimedOut] is `true`.
+  ///
+  /// ### Notes
+  /// The check is cooperative. It cannot cancel an awaited driver call that is
+  /// already in flight: without driver support there is no handle to interrupt a
+  /// statement. It runs at statement boundaries instead, so a single long
+  /// statement is only detected after it completes. To bound one statement, pass
+  /// a `StatementOptions.queryTimeout` to the driver, which may cancel it if the
+  /// driver implements it.
+  /// {@endtemplate}
+  void checkTimeout() {
+    if (!isTimedOut()) return;
+    _rollbackOnly = true;
+    final name = _definition.getName();
+    final label = name == null ? 'Transaction' : 'Transaction "$name"';
+    throw TransactionTimedOutException('$label timed out after ${_definition.getTimeoutSeconds()}s');
   }
 
   /// {@template jetleaf_transaction_context_next_savepoint_name}

@@ -37,6 +37,8 @@ final class DefaultRepositoryMethodValidator
         for (final method in fragment.methods) method.name,
     };
 
+    results.addAll(_validateFragments(model));
+
     for (final method in model.methods) {
       if (!_shouldValidate(method, fragmentNames)) continue;
 
@@ -113,8 +115,97 @@ final class DefaultRepositoryMethodValidator
     return !fragmentNames.contains(method.name);
   }
 
+  /// Validates the fragment composition of [model].
+  ///
+  /// Fragments are delegated to injected implementations, so the validator
+  /// checks what delegation assumes:
+  /// - a member is an ordinary method, getter or setter (operators cannot be
+  ///   forwarded);
+  /// - no member name is declared twice with different signatures, either by
+  ///   two fragments or by a fragment and a repository query method.
+  ///
+  /// Inherited duplicates - the same signature reached through a fragment
+  /// chain - are accepted, because one implementation satisfies both.
+  ///
+  /// ### Parameters
+  /// - [model]: the resolved contract, including its fragments and methods.
+  ///
+  /// ### Returns
+  /// One validation entry per fragment with diagnostics; empty when the
+  /// composition is unambiguous.
+  List<RepositoryMethodValidation> _validateFragments(RepositoryContractModel model) {
+    final results = <RepositoryMethodValidation>[];
+    final owners = <String, ({String fragment, RepositoryMethodModel method})>{};
+
+    for (final fragment in model.fragments) {
+      final diagnostics = <RepositoryDiagnostic>[];
+      for (final method in fragment.methods) {
+        if (method.isOperator) {
+          diagnostics.add(
+            RepositoryDiagnostic(
+              code: RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
+              severity: RepositoryDiagnosticSeverity.error,
+              message: 'Fragment member ${method.name} of '
+                  '${fragment.contract.name} is an operator; only methods, '
+                  'getters and setters can be delegated.',
+            ),
+          );
+          continue;
+        }
+
+        final key = _memberKey(method);
+        final existing = owners[key];
+        if (existing == null) {
+          owners[key] = (fragment: fragment.contract.name, method: method);
+          continue;
+        }
+        if (_signature(existing.method) == _signature(method)) continue;
+
+        diagnostics.add(
+          RepositoryDiagnostic(
+            code: RepositoryDiagnosticCodes.FRAGMENT_METHOD_CONFLICT,
+            severity: RepositoryDiagnosticSeverity.error,
+            message: 'Fragment method ${method.name} is declared with '
+                'different signatures by ${existing.fragment} and '
+                '${fragment.contract.name}; delegation would be ambiguous.',
+          ),
+        );
+      }
+
+      if (diagnostics.isNotEmpty) {
+        results.add(
+          RepositoryMethodValidation(
+            methodName: fragment.contract.name,
+            diagnostics: diagnostics,
+          ),
+        );
+      }
+    }
+
+    return results;
+  }
+
+  /// Stable signature of [method], matching the resolver and emitter.
+  String _signature(RepositoryMethodModel method) => [
+        method.name,
+        method.returnType.displayName,
+        for (final parameter in method.parameters)
+          '${parameter.isNamed ? 'named ' : ''}${parameter.type.displayName}',
+      ].join('|');
+
+  /// Distinguishes a getter from a setter with the same property name.
+  String _memberKey(RepositoryMethodModel method) {
+    if (method.isGetter) return 'get:${method.name}';
+    if (method.isSetter) return 'set:${method.name}';
+    return 'method:${method.name}';
+  }
+
   /// Whether [type] is supplied by the executor rather than bound as a
   /// predicate value.
+  ///
+  /// `Pageable` and `Sort` shape the query, and `Class` selects a dynamic
+  /// projection at runtime; none of them is a predicate parameter, so they
+  /// are excluded from the derived-query arity check.
   bool _isSpecialParameter(TypeRef type) =>
-      type.name == 'Pageable' || type.name == 'Sort';
+      type.name == 'Pageable' || type.name == 'Sort' || type.name == 'Class';
 }

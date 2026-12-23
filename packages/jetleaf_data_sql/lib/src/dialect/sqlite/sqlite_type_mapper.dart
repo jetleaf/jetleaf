@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -40,6 +40,7 @@ import '../base/sql_type_mapper.dart';
 /// | `List` / `Map` / `Set` | `TEXT` |
 /// | Unmapped types | `TEXT` |
 /// | Auto-increment `@Id` | `INTEGER PRIMARY KEY AUTOINCREMENT` |
+/// | `@DataVersion` column | `INTEGER` |
 ///
 /// ### Notes
 /// Because `bool`, `DateTime` and collections all become `TEXT` or
@@ -53,7 +54,7 @@ final class SqliteTypeMapper extends SqlTypeMapper {
   /// {@template jetleaf_sqlite_type_mapper_class}
   /// Reflective [Class] handle for [SqliteTypeMapper].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor. The handle records the
+  /// [Class] is Jetleaf's runtime type descriptor. The handle records the
   /// represented type and the `PackageNames.DATA` package marker so the pod
   /// and class-scanning infrastructure can identify and register this mapper
   /// reflectively. The mapper never reads it.
@@ -105,6 +106,12 @@ final class SqliteTypeMapper extends SqlTypeMapper {
 
   @override
   String getFloatingPointType() => 'REAL';
+
+  // The base class defaults version columns to BIGINT, which SQLite does not
+  // have as a storage class; INTEGER is the matching affinity and keeps the
+  // optimistic-lock counter comparable.
+  @override
+  String getVersionColumnType() => 'INTEGER';
 
   @override
   String getDateTimeType() => 'TEXT';

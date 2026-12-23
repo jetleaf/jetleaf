@@ -138,7 +138,7 @@ abstract final class JetleafVmPaths {
   /// **Parameters:**
   /// - [root]: project root to start searching from.
   ///
-  /// **Returns:** an absolute path. Throws [StateError] when nothing is
+  /// **Returns:** an absolute path. Throws [IllegalStateException] when nothing is
   /// found — callers must fail fast instead of booting a VM that cannot
   /// resolve `package:` imports.
   static String resolvePackagesJson(Directory root) {
@@ -152,11 +152,28 @@ abstract final class JetleafVmPaths {
       if (parent.path == dir.path) break;
       dir = parent;
     }
-    throw StateError(
+    throw IllegalStateException(
       'No .dart_tool/package_config.json found from ${root.path} upward. '
       'Run `dart pub get` in the workspace root.',
     );
   }
+}
+
+/// {@template jetleaf_tools_vm_timeout_exception}
+/// Thrown when a Jetleaf VM service operation exceeds its deadline.
+///
+/// The VM driver still catches Dart's [TimeoutException] where `Future.timeout`
+/// raises it, but every timeout it raises itself is this Jetleaf type so
+/// callers can handle framework failures uniformly.
+/// {@endtemplate}
+final class VmTimeoutException extends RuntimeException {
+  /// Creates a timeout failure with the given [message].
+  ///
+  /// {@macro jetleaf_tools_vm_timeout_exception}
+  VmTimeoutException(super.message);
+
+  @override
+  String toString() => 'VmTimeoutException: $message';
 }
 
 /// Structural signature of one class declaration.
@@ -549,7 +566,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
 
   /// Prints the startup banner (human mode) / emits it (machine mode).
   ///
-  /// Art comes from the shared [Constant.BANNER_ART] so every JetLeaf
+  /// Art comes from the shared [Constant.BANNER_ART] so every Jetleaf 
   /// tool prints the same brand.
   ///
   /// **Parameters:**
@@ -917,7 +934,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         'vm_platform_strong.dill',
       );
       if (!File(platformDill).existsSync()) {
-        throw StateError('VM platform dill not found: $platformDill');
+        throw IllegalStateException('VM platform dill not found: $platformDill');
       }
 
       // The workspace root owns `.dart_tool/package_config.json`;
@@ -947,7 +964,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
           _log('  compile: $line');
         }
 
-        throw StateError('Frontend compile failed (${compilation.errorCount} errors)');
+        throw IllegalStateException('Frontend compile failed (${compilation.errorCount} errors)');
       }
 
       live.frontend!.accept();
@@ -1013,14 +1030,14 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
           }
 
           if (line.startsWith('[jl] runtime error:') && !live.runtimeReadySignal.isCompleted) {
-            live.runtimeReadySignal.completeError(StateError(line.substring('[jl] runtime error:'.length).trim()));
+            live.runtimeReadySignal.completeError(IllegalStateException(line.substring('[jl] runtime error:'.length).trim()));
           }
 
           if (line.startsWith('[jl] control port:') && !live.commandPortReady.isCompleted) {
             final port = int.tryParse(line.substring('[jl] control port:'.length).trim());
 
             if (port == null) {
-              live.commandPortReady.completeError(StateError('Invalid control port for $key'));
+              live.commandPortReady.completeError(IllegalStateException('Invalid control port for $key'));
             } else {
               live.commandPortReady.complete(port);
             }
@@ -1052,12 +1069,12 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         // leaving `jl run` hanging until its 10 minute timeout.
         if (!live.commandPortReady.isCompleted) {
           live.commandPortReady.completeError(
-            StateError('VM for $key exited before its command server was ready ($code)'),
+            IllegalStateException('VM for $key exited before its command server was ready ($code)'),
           );
         }
         if (!live.runtimeReadySignal.isCompleted) {
           live.runtimeReadySignal.completeError(
-            StateError('VM for $key exited before the Jetleaf runtime was ready ($code)'),
+            IllegalStateException('VM for $key exited before the Jetleaf runtime was ready ($code)'),
           );
         }
 
@@ -1083,7 +1100,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       const Duration(seconds: 60),
       onTimeout: () {
         process.kill(ProcessSignal.sigkill);
-        throw TimeoutException('Timed out waiting for VM service ($key)');
+        throw VmTimeoutException('Timed out waiting for VM service ($key)');
       },
     );
   }
@@ -1095,7 +1112,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     try {
       await live.runtimeReadySignal.future.timeout(const Duration(minutes: 10));
     } on TimeoutException {
-      throw TimeoutException('Timed out warming runtime for $key');
+      throw VmTimeoutException('Timed out warming runtime for $key');
     }
 
     live.runtimeReady = true;
@@ -1107,7 +1124,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// work (runtime scans, test engines) is triggered with one evaluate
   /// and observed here: each tick re-evaluates the boolean [flag] until
   /// it reads `true`. A companion [errorFlag] (`String?`, set on
-  /// failure) short-circuits with a [StateError] carrying its content.
+  /// failure) short-circuits with a [IllegalStateException] carrying its content.
   ///
   /// **Parameters:**
   /// - [service]: debugger connection of the entry VM.
@@ -1117,12 +1134,12 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// - [flag]: boolean completion expression (e.g. `_jlRuntimeReady`).
   /// - [errorFlag]: optional `String?` failure expression.
   /// - [timeout]: overall deadline.
-  /// - [timeoutMessage]: message for the [TimeoutException].
+  /// - [timeoutMessage]: message for the [VmTimeoutException].
   /// - [progressStep]: single `run_step` label announced while waiting.
   /// - [emit]: control-channel event sink.
   ///
-  /// **Returns:** when [flag] reads true. Throws [StateError] on
-  /// reported failure, [TimeoutException] past [timeout].
+  /// **Returns:** when [flag] reads true. Throws [IllegalStateException] on
+  /// reported failure, [VmTimeoutException] past [timeout].
   Future<void> _awaitFlagTrue({
     required VmService service,
     required String isolateId,
@@ -1145,12 +1162,12 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         final failure = await service.evaluate(isolateId, rootLibId, errorFlag);
 
         if (failure is InstanceRef && failure.classRef?.name != 'Null' && (failure.valueAsString?.isNotEmpty ?? false)) {
-          throw StateError('Failed for $key: ${failure.valueAsString}');
+          throw IllegalStateException('Failed for $key: ${failure.valueAsString}');
         }
       }
 
       if (DateTime.now().isAfter(deadline)) {
-        throw TimeoutException(timeoutMessage);
+        throw VmTimeoutException(timeoutMessage);
       }
 
       if (!announced) {
@@ -1163,11 +1180,11 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   }
 
   /// Recompiles the runner stub + entry, reloads the isolate from the
-  /// fresh dill, ensures the JetLeaf runtime, then invokes user `main`.
+  /// fresh dill, ensures the Jetleaf runtime, then invokes user `main`.
   ///
-  /// Throws [StateError] on recompile failure, rejected reload, missing
+  /// Throws [IllegalStateException] on recompile failure, rejected reload, missing
   /// root library, failed ensure, or failed entry invocation. Also
-  /// throws [TimeoutException] when the ensure step (>10min) or a test
+  /// throws [VmTimeoutException] when the ensure step (>10min) or a test
   /// entry `main` (> annotation `timeoutSeconds`) hangs.
   ///
   /// **Parameters:**
@@ -1200,7 +1217,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
     final frontend = live.frontend;
     final service = live.service;
     if (frontend == null || service == null) {
-      throw StateError('VM for $key is not connected');
+      throw IllegalStateException('VM for $key is not connected');
     }
 
     emit?.call({'type': 'run_step', 'step': 'recompile:start'});
@@ -1223,7 +1240,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
 
     final dillOutput = compilation.dillOutput;
     if (dillOutput == null) {
-      throw StateError('Recompile failed (${compilation.errorCount} errors)');
+      throw IllegalStateException('Recompile failed (${compilation.errorCount} errors)');
     }
 
     frontend.accept();
@@ -1245,14 +1262,14 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       _log('reload $key isolate $id: success=${report.success}');
       
       if (report.success != true) {
-        throw StateError('Reload rejected for $key isolate $id');
+        throw IllegalStateException('Reload rejected for $key isolate $id');
       }
 
       final isolate = await service.getIsolate(id);
       _log('root lib for $key isolate $id: ${isolate.rootLib?.uri}');
       final rootLibId = isolate.rootLib?.id;
       if (rootLibId == null) {
-        throw StateError('Isolate $id has no root library');
+        throw IllegalStateException('Isolate $id has no root library');
       }
 
       // The manager warms the runtime before publishing readiness. Reloading
@@ -1263,7 +1280,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
           .evaluate(id, rootLibId, '_ensureJetleafRuntime()')
           .timeout(const Duration(seconds: 60));
         if (ensureCall is ErrorRef) {
-          throw StateError('Failed to ensure runtime: ${ensureCall.message}');
+          throw IllegalStateException('Failed to ensure runtime: ${ensureCall.message}');
         }
         await _awaitFlagTrue(
           service: service,
@@ -1294,7 +1311,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
           'args': args,
         }, timeout: Duration(seconds: record.timeoutSeconds));
         if (!passed) {
-          throw StateError('Tests failed for $key');
+          throw IllegalStateException('Tests failed for $key');
         }
         emit?.call({'type': 'run_step', 'step': 'run-tests:done'});
       } else {
@@ -1302,7 +1319,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
           'type': 'app',
           'args': args,
         }, timeout: const Duration(minutes: 10));
-        if (!ok) throw StateError('Entry main failed for $key');
+        if (!ok) throw IllegalStateException('Entry main failed for $key');
       }
     }
   }
@@ -1328,7 +1345,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         .timeout(timeout);
       final response = jsonDecode(line) as Map<String, dynamic>;
       if (response['error'] != null) {
-        throw StateError('Entry command failed for $key: ${response['error']}');
+        throw IllegalStateException('Entry command failed for $key: ${response['error']}');
       }
       return response['ok'] == true;
     } finally {
@@ -1341,7 +1358,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// error naming it). Anything else is a genuine run failure.
   ///
   /// Matches on the message text (not the error type): the 113 failure
-  /// surfaces as a thrown RPC error, not a [StateError], so a typed
+  /// surfaces as a thrown RPC error, not a [IllegalStateException], so a typed
   /// catch would miss the reboot path.
   ///
   /// **Parameters:**
@@ -1349,6 +1366,17 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   ///
   /// **Returns:** true when a reboot-and-retry applies.
   bool _isStaleEnsureError(Object e) => '$e'.contains('_ensureJetleafRuntime');
+
+  /// Records a timed-out run on [status] and forwards it to the [emit] sink.
+  ///
+  /// Shared by the [TimeoutException] and [VmTimeoutException] branches so a
+  /// timeout is reported identically whichever layer raised it.
+  void _recordRunTimeout(String key, EntryStatus status, void Function(Map<String, Object?> event)? emit, Object error) {
+    final message = 'Run timed out for $key: $error';
+    emit?.call({'type': 'run_error', 'entry': key, 'error': message});
+    _log('failed $key: $message');
+    status.lastError = message;
+  }
 
   /// `name pid=… ws://…` identity used across all VM logs.
   ///
@@ -1374,7 +1402,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
   /// become ad-hoc entries (test-kind iff under `test/` or [forTests]).
   /// Both kinds share one flow — rewrite runner stub, incremental
   /// recompile, `reloadSources` from the fresh dill, evaluate
-  /// `_ensureJetleafRuntime()` (populates the JetLeaf runtime inside the
+  /// `_ensureJetleafRuntime()` (populates the Jetleaf runtime inside the
   /// warm isolate) — then diverge: app entries evaluate the entry
   /// `main(args)` (bare `main()` retried when it takes no args), while
   /// test entries evaluate `runJetleafTests(args)`, which drives the
@@ -1422,7 +1450,8 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       emit?.call({'type': 'run_step', 'step': 'wait-boot'});
       try {
         await ongoing.future.timeout(const Duration(minutes: 5));
-      } on TimeoutException {
+      } catch (e) {
+        if (e is! TimeoutException && e is! VmTimeoutException) rethrow;
         emit?.call({
           'type': 'error',
           'error': 'Timed out waiting for $key boot',
@@ -1480,7 +1509,7 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
         await _bootEntry(key);
         final fresh = _live[key];
         if (fresh == null) {
-          throw StateError('Reboot failed for $key (${_states[key]?.lastError ?? 'unknown error'})');
+          throw IllegalStateException('Reboot failed for $key (${_states[key]?.lastError ?? 'unknown error'})');
         }
         fresh.busy = true;
         fresh.activeEmit = emit;
@@ -1493,10 +1522,9 @@ final class JetleafVM extends Discoverable implements JetleafDecorator {
       emit?.call(done);
       _log('completed $key');
     } on TimeoutException catch (e) {
-      final error = 'Run timed out for $key: $e';
-      emit?.call({'type': 'run_error', 'entry': key, 'error': error});
-      _log('failed $key: $error');
-      status.lastError = error;
+      _recordRunTimeout(key, status, emit, e);
+    } on VmTimeoutException catch (e) {
+      _recordRunTimeout(key, status, emit, e);
     } catch (e) {
       final error = e.toString();
       emit?.call({'type': 'run_error', 'entry': key, 'error': error});

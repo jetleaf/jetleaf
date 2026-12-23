@@ -36,6 +36,9 @@ abstract class InstancePerformanceTracker extends MethodPerformanceTracker imple
   final Map<String, Stopwatch> _timers = HashMap();
 
   @override
+  Future<bool> isApplicable(Class podClass, PodDefinition definition) async => true;
+
+  @override
   Future<Object?> processBeforeInstantiation(Class podClass, String name) async {
     final monitor = podClass.getDirectAnnotation<Monitor>();
 

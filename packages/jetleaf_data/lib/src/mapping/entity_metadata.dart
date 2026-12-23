@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -648,6 +648,28 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// {@endtemplate}
   final Map<String, String> _namedQueries;
 
+  /// {@template jetleaf_entity_metadata_document_references_field}
+  /// Document-reference properties mapped on the entity, keyed by Dart
+  /// property name, valued by the referenced entity type.
+  ///
+  /// A reference is a property annotated with a `DocumentReference`
+  /// implementation (for example MongoDB's `@DBRef`). Unlike an association it
+  /// is stored as a column holding the target identifier, so it appears in
+  /// [getColumns]; this map records which columns are references so dialects
+  /// can resolve identifier paths and hydrate the target.
+  /// {@endtemplate}
+  final Map<String, Type> _documentReferences;
+
+  /// {@template jetleaf_entity_metadata_lazy_document_references_field}
+  /// Document-reference properties whose target is resolved lazily.
+  ///
+  /// A property is lazy when its `DocumentReference` annotation reports
+  /// `isLazy() == true`. Reads still install an identifier stub; the set lets a
+  /// repository leave it for the generated accessor instead of resolving it
+  /// eagerly.
+  /// {@endtemplate}
+  final Set<String> _lazyDocumentReferences;
+
   /// {@template jetleaf_entity_metadata_soft_delete_column_field}
   /// The column carrying the soft-delete flag, or `null` when soft delete is
   /// disabled.
@@ -706,6 +728,11 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   ///   copied to an unmodifiable list.
   /// - [namedQueries]: named query strings keyed by name; copied to an
   ///   unmodifiable map.
+  /// - [documentReferences]: document-reference properties keyed by property
+  ///   name, valued by the referenced entity type; copied to an unmodifiable
+  ///   map.
+  /// - [lazyDocumentReferences]: reference properties resolved lazily;
+  ///   copied to an unmodifiable set.
   /// - [softDeleteColumn]: the soft-delete flag column, or `null`.
   /// - [softDeleteActiveValue]: the value meaning "not deleted".
   /// - [softDeleteDeletedValue]: the value written on soft deletion.
@@ -736,6 +763,8 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     Type? rootEntityType,
     List<String> mappedSuperclasses = const [],
     Map<String, String> namedQueries = const {},
+    Map<String, Type> documentReferences = const {},
+    Set<String> lazyDocumentReferences = const {},
     ColumnMetadata? softDeleteColumn,
     Object? softDeleteActiveValue,
     Object? softDeleteDeletedValue,
@@ -759,6 +788,8 @@ final class EntityMetadata<T> with EqualsAndHashCode {
         _rootEntityType = rootEntityType,
         _mappedSuperclasses = List.unmodifiable(mappedSuperclasses),
         _namedQueries = Map.unmodifiable(namedQueries),
+        _documentReferences = Map.unmodifiable(documentReferences),
+        _lazyDocumentReferences = Set.unmodifiable(lazyDocumentReferences),
         _softDeleteColumn = softDeleteColumn,
         _softDeleteActiveValue = softDeleteActiveValue,
         _softDeleteDeletedValue = softDeleteDeletedValue,
@@ -1018,6 +1049,57 @@ final class EntityMetadata<T> with EqualsAndHashCode {
   /// Returns the named query registered under [name], or `null`.
   /// {@endtemplate}
   String? getNamedQuery(String name) => _namedQueries[name];
+
+  /// {@template jetleaf_entity_metadata_get_document_references}
+  /// Returns the document-reference properties mapped on the entity.
+  ///
+  /// Each entry maps a Dart property to the type of the referenced entity. The
+  /// property is stored as a reference column holding the target identifier,
+  /// so a dialect can resolve `property` (and `property.id`) to that column and
+  /// a mapper can rebuild an identifier-only stub on read.
+  ///
+  /// ### Returns
+  /// An unmodifiable map; empty when the entity declares no references.
+  ///
+  /// ### See Also
+  /// - [isDocumentReference]
+  /// - [getDocumentReferenceTarget]
+  /// {@endtemplate}
+  Map<String, Type> getDocumentReferences() => _documentReferences;
+
+  /// {@template jetleaf_entity_metadata_is_document_reference}
+  /// Whether [property] is a mapped document reference.
+  ///
+  /// ### Parameters
+  /// - [property]: the Dart property name.
+  ///
+  /// ### Returns
+  /// `true` when the builder recorded a reference for [property].
+  /// {@endtemplate}
+  bool isDocumentReference(String property) => _documentReferences.containsKey(property);
+
+  /// {@template jetleaf_entity_metadata_get_document_reference_target}
+  /// Returns the referenced entity type of [property], or `null`.
+  ///
+  /// ### Parameters
+  /// - [property]: the Dart property name.
+  /// {@endtemplate}
+  Type? getDocumentReferenceTarget(String property) => _documentReferences[property];
+
+  /// {@template jetleaf_entity_metadata_is_lazy_document_reference}
+  /// Whether [property] is a document reference resolved lazily.
+  ///
+  /// A lazy reference keeps the identifier stub installed by the read and is
+  /// loaded through its generated accessor. An eager reference is resolved by
+  /// the repository after mapping.
+  ///
+  /// ### Parameters
+  /// - [property]: the Dart property name.
+  ///
+  /// ### Returns
+  /// `true` when the annotation declared `isLazy() == true`.
+  /// {@endtemplate}
+  bool isLazyDocumentReference(String property) => _lazyDocumentReferences.contains(property);
 
   /// {@template jetleaf_entity_metadata_is_soft_delete_enabled}
   /// Whether soft deletion is enabled for the entity.
@@ -1588,6 +1670,8 @@ final class EntityMetadata<T> with EqualsAndHashCode {
     _rootEntityType,
     _mappedSuperclasses,
     _namedQueries,
+    _documentReferences,
+    _lazyDocumentReferences,
     _softDeleteColumn,
     _softDeleteActiveValue,
     _softDeleteDeletedValue,

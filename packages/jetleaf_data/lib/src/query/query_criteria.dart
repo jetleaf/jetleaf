@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -197,6 +197,14 @@ final class QueryCriteria with EqualsAndHashCode {
   /// {@endtemplate}
   final LockModeType? _lockMode;
 
+  /// {@template jetleaf_query_query_criteria_query_hints_field}
+  /// Statement hints requested by `@QueryHint`/`@QueryHints`, keyed by name.
+  ///
+  /// The map is unmodifiable and was copied at construction. A dialect reads
+  /// the hints it understands; see [getQueryHints].
+  /// {@endtemplate}
+  final Map<String, Object?> _queryHints;
+
   /// {@template jetleaf_query_query_criteria_constructor}
   /// Creates a query specification.
   ///
@@ -212,10 +220,13 @@ final class QueryCriteria with EqualsAndHashCode {
   /// - [fetchPaths]: relationship paths to fetch with the result; defaults to
   ///   an empty list.
   /// - [lockMode]: the row lock to request for a select, or `null` for none.
+  /// - [queryHints]: statement hints from `@QueryHint`/`@QueryHints`; defaults
+  ///   to an empty map.
   ///
   /// ### Notes
-  /// [values], [namedValues] and [fetchPaths] are copied into unmodifiable
-  /// collections, so later changes to the inputs do not affect the criteria.
+  /// [values], [namedValues], [fetchPaths] and [queryHints] are copied into
+  /// unmodifiable collections, so later changes to the inputs do not affect the
+  /// criteria.
   ///
   /// {@macro jetleaf_query_criteria}
   /// {@endtemplate}
@@ -231,6 +242,7 @@ final class QueryCriteria with EqualsAndHashCode {
     Map<String, Object?> namedValues = const {},
     List<String> fetchPaths = const [],
     LockModeType? lockMode,
+    Map<String, Object?> queryHints = const {},
   })  : _metadata = metadata,
         _type = type,
         _predicate = predicate,
@@ -241,7 +253,8 @@ final class QueryCriteria with EqualsAndHashCode {
         _distinct = distinct,
         _namedValues = Map.unmodifiable(namedValues),
         _fetchPaths = List.unmodifiable(fetchPaths),
-        _lockMode = lockMode;
+        _lockMode = lockMode,
+        _queryHints = Map.unmodifiable(queryHints);
 
   /// {@template jetleaf_query_query_criteria_select}
   /// Creates a `SELECT` [QueryCriteria].
@@ -264,6 +277,7 @@ final class QueryCriteria with EqualsAndHashCode {
     bool distinct = false,
     List<String> fetchPaths = const [],
     LockModeType? lockMode,
+    Map<String, Object?> queryHints = const {},
   }) => QueryCriteria(
     metadata: metadata,
     type: QueryType.select,
@@ -275,6 +289,7 @@ final class QueryCriteria with EqualsAndHashCode {
     distinct: distinct,
     fetchPaths: fetchPaths,
     lockMode: lockMode,
+    queryHints: queryHints,
   );
 
   /// {@template jetleaf_query_query_criteria_count}
@@ -363,6 +378,7 @@ final class QueryCriteria with EqualsAndHashCode {
     Sort? sort,
     int? limit,
     bool distinct = false,
+    Map<String, Object?> queryHints = const {},
   }) => QueryCriteria(
     metadata: metadata,
     type: type,
@@ -372,6 +388,7 @@ final class QueryCriteria with EqualsAndHashCode {
     sort: sort ?? Sort.UNSORTED,
     limit: limit,
     distinct: distinct,
+    queryHints: queryHints,
   );
 
   /// {@template jetleaf_query_query_criteria_get_metadata}
@@ -506,6 +523,26 @@ final class QueryCriteria with EqualsAndHashCode {
   /// {@endtemplate}
   LockModeType? getLockMode() => _lockMode;
 
+  /// {@template jetleaf_query_query_criteria_get_query_hints}
+  /// Returns the statement hints requested for this query.
+  ///
+  /// The hints come from `@QueryHint`/`@QueryHints` on the repository method.
+  /// They are advisory: each dialect applies the names it knows and rejects the
+  /// rest with an [UnsupportedOperationException] instead of dropping them.
+  /// SQL dialects render them as a leading comment block and may map a timeout
+  /// hint onto `StatementOptions`; the MongoDB dialect maps `hint`, `comment`
+  /// and `maxTimeMS` onto find options.
+  ///
+  /// ### Returns
+  /// An unmodifiable map from hint name to value, empty when the method
+  /// declares none.
+  ///
+  /// ### See Also
+  /// - `QueryHint`
+  /// - `QueryHints`
+  /// {@endtemplate}
+  Map<String, Object?> getQueryHints() => _queryHints;
+
   /// {@template jetleaf_query_query_criteria_has_predicate}
   /// Returns `true` if a non-null predicate is attached.
   ///
@@ -548,6 +585,7 @@ final class QueryCriteria with EqualsAndHashCode {
     Map<String, Object?>? namedValues,
     List<String>? fetchPaths,
     LockModeType? lockMode,
+    Map<String, Object?>? queryHints,
   }) => QueryCriteria(
     metadata: _metadata,
     type: type ?? _type,
@@ -560,6 +598,7 @@ final class QueryCriteria with EqualsAndHashCode {
     namedValues: namedValues ?? _namedValues,
     fetchPaths: fetchPaths ?? _fetchPaths,
     lockMode: lockMode ?? _lockMode,
+    queryHints: queryHints ?? _queryHints,
   );
 
   @override
@@ -575,5 +614,6 @@ final class QueryCriteria with EqualsAndHashCode {
     _namedValues,
     _fetchPaths,
     _lockMode,
+    _queryHints,
   ];
 }

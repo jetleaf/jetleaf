@@ -223,65 +223,194 @@ class ZonedDateTimeToStringConverter extends CommonConverter<ZonedDateTime, Stri
   }
 }
 
-/// Converts String to Duration using Duration parsing
+/// Converts String to Duration.
 /// 
-/// Supports formats like "1:30:45.123" (hours:minutes:seconds.milliseconds)
+/// Three notations are accepted, after trimming surrounding whitespace:
+/// 
+/// | Notation | Examples | Meaning |
+/// | --- | --- | --- |
+/// | Clock | `2:30:15.500`, `30:15`, `15.5` | `[hours:]minutes:seconds[.milliseconds]` |
+/// | Suffix | `30s`, `10m`, `2h`, `1d`, `500ms` | A number followed by a unit |
+/// | ISO-8601 | `PT30S`, `PT2H`, `P1D`, `P1DT2H30M` | `P[nW][nD][T[nH][nM][nS]]` |
+/// 
+/// Suffix units are `ms`, `s`, `m`, `h` and `d` (case-insensitive) and may be
+/// fractional, for example `1.5h`. ISO-8601 supports weeks, days, hours,
+/// minutes and fractional seconds. Every form may be signed with a leading
+/// `+` or `-` (the clock form only through its numeric parts).
+/// 
+/// Invalid input raises a [ConversionFailedException], whose cause is an
+/// [IllegalArgumentException] describing the rejected value.
 /// 
 /// Example:
 /// ```dart
 /// final converter = StringToDurationConverter();
-/// final duration = converter.convert('2:30:15.500');
+/// converter.convert('2:30:15.500'); // 2h 30m 15.5s
+/// converter.convert('30s');         // 30 seconds
+/// converter.convert('PT2H');       // 2 hours
 /// ```
 class StringToDurationConverter extends CommonConverter<String, Duration> {
+  /// Matches an ISO-8601 duration with optional sign, weeks, days and a time
+  /// section.
+  static final RegExp _isoDuration = RegExp(
+    r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$',
+  );
+
+  /// Matches a number followed by a unit, such as `30s` or `1.5h`.
+  static final RegExp _suffixedDuration = RegExp(
+    r'^([+-]?\d+(?:\.\d+)?)(ms|s|m|h|d)$',
+    caseSensitive: false,
+  );
+
+  /// Matches a bare number, which the clock parser reads as seconds.
+  static final RegExp _plainSeconds = RegExp(r'^[+-]?\d+(?:\.\d+)?$');
+
   @override
   Duration convert(String input) {
     try {
-      // Parse format: [hours:]minutes:seconds[.milliseconds]
-      final parts = input.split(':');
-      if (parts.isEmpty || parts.length > 3) {
-        throw IllegalArgumentException('Invalid duration format');
-      }
-
-      int hours = 0;
-      int minutes = 0;
-      int seconds = 0;
-      int milliseconds = 0;
-
-      if (parts.length == 3) {
-        // hours:minutes:seconds[.milliseconds]
-        hours = int.parse(parts[0]);
-        minutes = int.parse(parts[1]);
-        final secondsParts = parts[2].split('.');
-        seconds = int.parse(secondsParts[0]);
-        if (secondsParts.length == 2) {
-          milliseconds = int.parse(secondsParts[1].padRight(3, '0').substring(0, 3));
-        }
-      } else if (parts.length == 2) {
-        // minutes:seconds[.milliseconds]
-        minutes = int.parse(parts[0]);
-        final secondsParts = parts[1].split('.');
-        seconds = int.parse(secondsParts[0]);
-        if (secondsParts.length == 2) {
-          milliseconds = int.parse(secondsParts[1].padRight(3, '0').substring(0, 3));
-        }
-      } else {
-        // seconds[.milliseconds]
-        final secondsParts = parts[0].split('.');
-        seconds = int.parse(secondsParts[0]);
-        if (secondsParts.length == 2) {
-          milliseconds = int.parse(secondsParts[1].padRight(3, '0').substring(0, 3));
-        }
-      }
-
-      return Duration(
-        hours: hours,
-        minutes: minutes,
-        seconds: seconds,
-        milliseconds: milliseconds,
-      );
-    } catch (e) {
-      throw ConversionFailedException(sourceType: Class<String>(), targetType: Class<Duration>(), value: input, point: e);
+      return _parse(input.trim());
+    } on ConversionFailedException {
+      rethrow;
+    } catch (error) {
+      throw ConversionFailedException(sourceType: Class<String>(), targetType: Class<Duration>(), value: input, point: error);
     }
+  }
+
+  /// Dispatches [input] to the ISO-8601, clock or suffixed parser.
+  Duration _parse(String input) {
+    if (input.isEmpty) {
+      throw IllegalArgumentException('Duration value must not be empty');
+    }
+
+    if (input.startsWith('P') || input.startsWith('+P') || input.startsWith('-P')) {
+      return _parseIso8601(input);
+    }
+
+    if (input.contains(':') || _plainSeconds.hasMatch(input)) {
+      return _parseClock(input);
+    }
+
+    return _parseSuffixed(input);
+  }
+
+  /// Parses `P[nW][nD][T[nH][nM][nS]]`.
+  Duration _parseIso8601(String input) {
+    final match = _isoDuration.firstMatch(input);
+    if (match == null) {
+      throw IllegalArgumentException('Invalid ISO-8601 duration "$input"');
+    }
+
+    final secondsText = match.group(6);
+    final hasComponent = match.group(2) != null ||
+        match.group(3) != null ||
+        match.group(4) != null ||
+        match.group(5) != null ||
+        secondsText != null;
+    if (!hasComponent) {
+      throw IllegalArgumentException('ISO-8601 duration "$input" has no components');
+    }
+
+    final hasTime = match.group(4) != null || match.group(5) != null || secondsText != null;
+    if (input.contains('T') && !hasTime) {
+      throw IllegalArgumentException('ISO-8601 duration "$input" has an empty time section');
+    }
+
+    final weeks = _component(match.group(2));
+    final days = _component(match.group(3));
+    final hours = _component(match.group(4));
+    final minutes = _component(match.group(5));
+    final seconds = secondsText == null ? 0.0 : double.parse(secondsText);
+    final microseconds = (seconds * Duration.microsecondsPerSecond).round();
+
+    final duration = Duration(
+      days: weeks * 7 + days,
+      hours: hours,
+      minutes: minutes,
+      microseconds: microseconds,
+    );
+
+    return match.group(1) == '-' ? Duration(microseconds: -duration.inMicroseconds) : duration;
+  }
+
+  /// Parses `[hours:]minutes:seconds[.milliseconds]`.
+  Duration _parseClock(String input) {
+    final parts = input.split(':');
+    if (parts.length > 3) {
+      throw IllegalArgumentException('Invalid clock duration "$input"');
+    }
+
+    int hours = 0;
+    int minutes = 0;
+    String secondsPart;
+
+    if (parts.length == 3) {
+      hours = _parseInt(parts[0], 'hours');
+      minutes = _parseInt(parts[1], 'minutes');
+      secondsPart = parts[2];
+    } else if (parts.length == 2) {
+      minutes = _parseInt(parts[0], 'minutes');
+      secondsPart = parts[1];
+    } else {
+      secondsPart = parts[0];
+    }
+
+    final secondsParts = secondsPart.split('.');
+    if (secondsParts.length > 2) {
+      throw IllegalArgumentException('Invalid seconds "$secondsPart" in duration "$input"');
+    }
+
+    final seconds = _parseInt(secondsParts[0], 'seconds');
+    int milliseconds = 0;
+    if (secondsParts.length == 2) {
+      final fraction = secondsParts[1];
+      if (fraction.isEmpty || int.tryParse(fraction) == null) {
+        throw IllegalArgumentException('Invalid milliseconds "$fraction" in duration "$input"');
+      }
+      milliseconds = int.parse(fraction.padRight(3, '0').substring(0, 3));
+    }
+
+    return Duration(
+      hours: hours,
+      minutes: minutes,
+      seconds: seconds,
+      milliseconds: milliseconds,
+    );
+  }
+
+  /// Parses a number followed by `ms`, `s`, `m`, `h` or `d`.
+  Duration _parseSuffixed(String input) {
+    final match = _suffixedDuration.firstMatch(input);
+    if (match == null) {
+      throw IllegalArgumentException(
+        'Invalid duration "$input". Use a clock value (h:mm:ss), a suffix '
+        '(30s, 10m, 2h, 1d) or ISO-8601 (PT30S).',
+      );
+    }
+
+    final value = double.parse(match.group(1)!);
+    final unit = match.group(2)!.toLowerCase();
+    final microsecondsPerUnit = switch (unit) {
+      'd' => Duration.microsecondsPerDay,
+      'h' => Duration.microsecondsPerHour,
+      'm' => Duration.microsecondsPerMinute,
+      's' => Duration.microsecondsPerSecond,
+      _ => Duration.microsecondsPerMillisecond,
+    };
+
+    return Duration(microseconds: (value * microsecondsPerUnit).round());
+  }
+
+  /// Parses a regex-captured non-negative integer, treating an absent group as
+  /// zero.
+  int _component(String? text) => text == null ? 0 : int.parse(text);
+
+  /// Parses [text] as an integer, throwing a Jetleaf exception when it is not
+  /// numeric.
+  int _parseInt(String text, String label) {
+    final value = int.tryParse(text);
+    if (value == null) {
+      throw IllegalArgumentException('Invalid $label "$text" in duration');
+    }
+    return value;
   }
 }
 

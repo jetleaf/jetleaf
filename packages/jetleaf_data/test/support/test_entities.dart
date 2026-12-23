@@ -137,3 +137,60 @@ class TestParentRow {
 
   TestParentRow();
 }
+
+// ---------------------------------------------------------------------------
+// Inheritance write fixtures
+// ---------------------------------------------------------------------------
+
+/// Joined hierarchy root: one row in `joined_pets`.
+@Entity()
+@Table(name: 'joined_pets')
+@Inheritance(strategy: InheritanceType.joined)
+class TestJoinedPet {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(name: 'pet_name')
+  String? name;
+
+  @DataVersion()
+  int? version;
+
+  TestJoinedPet();
+}
+
+/// Joined hierarchy leaf: its own columns live in `joined_dogs`.
+@Entity()
+@Table(name: 'joined_dogs')
+class TestJoinedDog extends TestJoinedPet {
+  @Column(name: 'dog_breed')
+  String? breed;
+
+  TestJoinedDog();
+}
+
+/// Table-per-class root: a complete table in `tpc_vehicles`.
+@Entity()
+@Table(name: 'tpc_vehicles')
+@Inheritance(strategy: InheritanceType.tablePerClass)
+class TestTpcVehicle {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  @Column(name: 'vehicle_label')
+  String? label;
+
+  TestTpcVehicle();
+}
+
+/// Table-per-class leaf: a complete table in `tpc_cars`.
+@Entity()
+@Table(name: 'tpc_cars')
+class TestTpcCar extends TestTpcVehicle {
+  @Column(name: 'car_model')
+  String? model;
+
+  TestTpcCar();
+}

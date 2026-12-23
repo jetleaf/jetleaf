@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -30,9 +30,9 @@ import '../postgres/postgres_dialect.dart';
 /// - `SqlDialectContributor`
 /// - [PostgreSqlDialect]
 /// {@endtemplate}
-final class PostgresDialectContributor implements DialectContributor {
+final class SqlPostgresDialectContributor implements DialectContributor {
   /// {@macro jetleaf_sql_postgres_dialect_contributor}
-  const PostgresDialectContributor();
+  const SqlPostgresDialectContributor();
 
   @override
   String getName() => 'postgresql';

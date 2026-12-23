@@ -18,6 +18,13 @@
 - The declarative data repository AOT generation (contract resolver, emitter, scanner, validators, manifest writer and data proxy writer) moved to `jetleaf_data` as `DataRepositoryExtension` under `lib/_plugin/`.
 - The `jetleaf_data` dependency.
 
+### Post-release updates
+
+- Build pipeline refinements across `AotProxyWriter`, package discovery, the runtime manifest writer and the cache-aware scanner (`CacheAwareScanner`, `_CacheableScanner`), keeping generated artifacts in sync with the workspace cache.
+- Workspace and file-loading utilities (`utils/workspace.dart`, `AbstractFileLoaderUtility`) updated for the expanded multi-package workspace.
+- VM support updated: `JetleafVm`, entry writer, reload hooks and discoverable helpers track the current AOT registry layout.
+- README rewritten and condensed.
+
 ## 1.2.0
 
 ### Added

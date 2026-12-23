@@ -109,7 +109,7 @@ abstract interface class CacheableScanner {
   ///
   /// Implementations write the binary component cache, the fingerprint file
   /// and every JSON side index, then return a summary containing
-  /// [components]. Intermediate scanners throw [UnsupportedError].
+  /// [components]. Intermediate scanners throw [UnsupportedOperationException].
   Future<CacheSummary> writeWithComponents({
     required List<ClassDeclaration> components,
     required String fingerprint,

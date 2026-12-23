@@ -1,21 +1,21 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-/// 🗃 **JetLeaf Data SQL**
+/// 🗃 **Jetleaf Data SQL**
 ///
 /// {@template jetleaf_data_sql_barrel_library}
-/// The relational SQL layer of JetLeaf Data: SQL dialect contracts, statement
+/// The relational SQL layer of Jetleaf Data: SQL dialect contracts, statement
 /// rendering, DDL/DML generation, type mapping for PostgreSQL, MySQL/MariaDB
 /// and SQLite, and the SQL migration machinery (schema snapshot/diff/script
 /// generation, schema synchronization and SQL initialization).
@@ -41,6 +41,9 @@
 ///   initialization.
 /// - `src/configuration/sql_dialect_configurer.dart` - [SqlDialectConfigurer],
 ///   which registers the SQL dialects with the data layer.
+/// - `src/configuration/sql_dialect_auto_configuration.dart` -
+///   [SqlDialectAutoConfiguration], which exposes the SQL dialect contributors
+///   as pods for the generic contributor configurer.
 /// - `src/configuration/sql_migration_auto_configuration.dart` -
 ///   [SqlMigrationAutoConfiguration], which wires the SQL migration pods.
 /// - `src/migration/sql_migration_platform.dart` - [SqlMigrationPlatform], the
@@ -69,12 +72,12 @@
 /// {@endtemplate}
 library;
 
-export './jetleaf_data.dart';
 export './sql.dart';
 export './postgres.dart';
 export './mysql.dart';
 export './sqlite.dart';
 export './migration.dart';
+
 export './src/configuration/sql_dialect_configurer.dart';
+export './src/configuration/sql_dialect_auto_configuration.dart';
 export './src/configuration/sql_migration_auto_configuration.dart';
-export './src/migration/sql_migration_platform.dart';

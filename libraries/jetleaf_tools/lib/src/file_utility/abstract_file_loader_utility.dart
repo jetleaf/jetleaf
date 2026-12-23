@@ -1,7 +1,6 @@
 // ignore_for_file: unused_element
 import 'dart:io';
 
-import 'package:jetleaf_core/lang.dart' show Constant;
 import 'package:path/path.dart' as p;
 
 import './abstract_file_locator_utility.dart';
@@ -180,7 +179,7 @@ abstract class AbstractFileLoaderUtility extends AbstractFileLocatorUtility {
 
     final pubspecFile = File(p.join(Directory.current.path, Constant.PUBSPEC_YAML_FILE_NAME));
     if (!await pubspecFile.exists()) {
-      throw Exception('pubspec.yaml not found in current directory.');
+      throw IllegalStateException('pubspec.yaml not found in current directory.');
     }
     
     final content = await pubspecFile.readAsString();
@@ -189,6 +188,6 @@ abstract class AbstractFileLoaderUtility extends AbstractFileLocatorUtility {
       currentPackageName = nameMatch.group(1)!;
       return currentPackageName!;
     }
-    throw Exception('Could not find package name in ${Constant.PUBSPEC_YAML_FILE_NAME}');
+    throw IllegalStateException('Could not find package name in ${Constant.PUBSPEC_YAML_FILE_NAME}');
   }
 }

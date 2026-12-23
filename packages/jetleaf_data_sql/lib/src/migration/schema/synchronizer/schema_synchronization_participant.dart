@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -120,9 +120,9 @@ final class SchemaSynchronizationParticipant implements RepositoryContextPartici
   /// 1. Reads `jetleaf.data.ddl-auto` and parses it with [DdlAutoMode.parse],
   ///    defaulting to [DdlAutoMode.update] when the property is absent.
   ///    [DdlAutoMode.none] and [DdlAutoMode.generate] return immediately.
-  /// 2. On hot reload, downgrades [DdlAutoMode.create] and
-  ///    [DdlAutoMode.createDrop] to [DdlAutoMode.update], logging a warning,
-  ///    because recreating tables would lose data.
+  /// 2. On hot reload, downgrades [DdlAutoMode.create], [DdlAutoMode.createDrop]
+  ///    and [DdlAutoMode.updateDrop] to [DdlAutoMode.update], logging a warning,
+  ///    because dropping or recreating objects would lose data.
   /// 3. Resolves a [ConnectionPool] or a [DatabaseClient]; returns when
   ///    neither is registered.
   /// 4. Resolves a [DatabaseDialect], or the default one from the
@@ -155,7 +155,10 @@ final class SchemaSynchronizationParticipant implements RepositoryContextPartici
       return;
     }
 
-    if (hotReload && (mode == DdlAutoMode.create || mode == DdlAutoMode.createDrop)) {
+    if (hotReload &&
+        (mode == DdlAutoMode.create ||
+            mode == DdlAutoMode.createDrop ||
+            mode == DdlAutoMode.updateDrop)) {
       _logger.warn('Refusing ${mode.name} on hot reload to avoid data loss; using update instead');
       mode = DdlAutoMode.update;
     }

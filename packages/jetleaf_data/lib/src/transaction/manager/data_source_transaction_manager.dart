@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -80,9 +80,9 @@ final class DataSourceTransactionManager extends AbstractPlatformTransactionMana
   /// {@template jetleaf_data_source_transaction_manager_class}
   /// Reflective [Class] handle for [DataSourceTransactionManager].
   ///
-  /// A [Class] descriptor identifies a type at runtime for JetLeaf's
+  /// A [Class] descriptor identifies a type at runtime for Jetleaf's
   /// reflection and dependency-injection layers. It is tagged with
-  /// `PackageNames.DATA` because the type belongs to the JetLeaf Data package.
+  /// `PackageNames.DATA` because the type belongs to the Jetleaf Data package.
   ///
   /// ### See Also
   /// - [DataSourceTransactionManager]
@@ -165,7 +165,7 @@ final class DataSourceTransactionManager extends AbstractPlatformTransactionMana
         await hook(connection);
       }
       await connection.beginTransaction();
-      context.attachResource(PooledConnectionTransactionResource(connection));
+      context.attachResource(PooledConnectionTransactionResource(connection, context: context));
     } on Object {
       try {
         await connection.close();

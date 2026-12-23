@@ -5,6 +5,7 @@ import '../../annotation/reflectable_annotations.dart';
 import '../../classes.dart';
 import '../../declaration/declaration.dart';
 import '../materialized_library.dart';
+import '../type_reifier.dart';
 import '../../commons/version.dart';
 import '../../extensions/primitives/iterable.dart';
 import '../../extensions/primitives/string.dart';
@@ -651,7 +652,37 @@ abstract final class Class<T> extends Source implements FieldAccess, QualifiedNa
   /// final user = User();
   /// Class<User>().isInstance(user); // true
   /// ```
+  ///
+  /// ### See Also
+  /// - [isExactInstance] when subtype matching must be excluded
   bool isInstance(Object? obj);
+
+  /// Checks whether [obj] has exactly this class as its runtime type.
+  ///
+  /// Unlike [isInstance], which follows assignability and therefore accepts
+  /// subclasses, this method only accepts an object whose `runtimeType` is
+  /// the type represented by this handle (or its reified original type). Use
+  /// it for identity-sensitive decisions such as cache keys, proxy
+  /// unwrapping, or deciding whether a singleton was registered for this
+  /// exact type rather than for a subtype.
+  ///
+  /// ### Parameters
+  /// - [obj]: the object to test; `null` is never an exact instance.
+  ///
+  /// ### Returns
+  /// `true` when [obj] is non-null and its runtime type equals [getType] or
+  /// [getOriginal]; otherwise `false`.
+  ///
+  /// ### Example
+  /// ```dart
+  /// class Animal {}
+  /// class Dog extends Animal {}
+  ///
+  /// Class<Animal>().isInstance(Dog());      // true  - assignable
+  /// Class<Animal>().isExactInstance(Dog()); // false - runtime type differs
+  /// Class<Dog>().isExactInstance(Dog());    // true
+  /// ```
+  bool isExactInstance(Object? obj);
 
   /// Checks whether this class represents a **record type**.
   ///
@@ -1869,11 +1900,13 @@ abstract final class Class<T> extends Source implements FieldAccess, QualifiedNa
   /// {@endtemplate}
   static Class<C> forType<C>(C type, [ProtectionDomain? domain, String? package, LinkDeclaration? link]) {
     // `type` is a Type token (e.g. `Class.forType(int)`): resolve the
-    // declaration for that Type directly — the extra `_Class` generic only
-    // exists as a carrier for the name, so the declared `T` is irrelevant.
+    // declaration for that Type and keep the caller's reified `C` on the
+    // handle. Preserving `C` is what lets `isInstance` use Dart's `is C`
+    // check, which recognises subclasses even when no hierarchy metadata was
+    // registered for the runtime type.
     if (type is Type) {
       final decl = Runtime.findClassByType(type, package);
-      return Class<Type>.declared(decl, domain ?? ProtectionDomain.current()) as Class<C>;
+      return Class<C>.declared(decl, domain ?? ProtectionDomain.current());
     }
 
     // `type` is a value instance (e.g. `Class.forType<int>(0)`): use the
@@ -1940,8 +1973,8 @@ abstract final class Class<T> extends Source implements FieldAccess, QualifiedNa
   /// Returns:
   /// - A [Class] instance for the object's type
   /// {@endtemplate}
-  static Class<Object> forObject(Object obj, [ProtectionDomain? domain, String? package, LinkDeclaration? link]) {
-    return LangUtils.obtainClass(obj, package: package, pd: domain, link: link);
+  static Class<T> forObject<T>(T obj, [ProtectionDomain? domain, String? package, LinkDeclaration? link]) {
+    return LangUtils.obtainClass<T>(obj, package: package, pd: domain, link: link);
   }
 }
 
@@ -1980,12 +2013,12 @@ extension ClassExtension on Object {
   /// - [package]: Optional package name to search with
   ///
   /// Returns:
-  /// - A [Class<Object>] instance representing the object's type
+  /// - A [Class] instance representing the object's type
   /// - Uses the current protection domain for security
   ///
   /// Equivalent to:
   /// ```dart
-  /// Class.forType<Object>(runtimeType, ProtectionDomain.current())
+  /// Class.forObject(this, ProtectionDomain.current())
   /// ```
   Class getClass([ProtectionDomain? domain, String? package]) => LangUtils.obtainClass(this, pd: domain, package: package);
 }

@@ -387,16 +387,16 @@ Future<void> runDeclaredQueryChecks(Parity parity, ParityEnv env) async {
 
     await users.findJqlByEmail('ada@example.com');
 
-    expectStatement(parity, env.client, RegExp(r'^SELECT `id`, `email_address`'), label: 'explicit columns');
-    expectStatement(parity, env.client, RegExp(r'FROM `app_users` AS u'));
-    expectStatement(parity, env.client, RegExp(r'WHERE u\..*`email_address`.* = \?'), parameters: ['ada@example.com']);
+    expectStatement(parity, env.client, RegExp(r'^SELECT `e`\.`id`, `e`\.`email_address`'), label: 'explicit columns');
+    expectStatement(parity, env.client, RegExp(r'FROM `app_users` AS `e`'));
+    expectStatement(parity, env.client, RegExp(r'WHERE `e`\.`email_address` = \?'), parameters: ['ada@example.com']);
   }, covers: ['Query(JQL)', 'JqlTranslator']);
 
   await parity.check('JQL ORDER BY is preserved', () async {
     env.client.reset();
     env.client.seed('app_users', [userRow()]);
     await users.findJqlOlderThanOrdered(10);
-    expectStatement(parity, env.client, RegExp(r'ORDER BY u\..*age.* DESC'));
+    expectStatement(parity, env.client, RegExp(r'ORDER BY `e`\.`age` DESC'));
   }, covers: ['Query(JQL) OrderBy']);
 
   await parity.check('@Modifying UPDATE executes and returns affected rows', () async {
@@ -411,7 +411,7 @@ Future<void> runDeclaredQueryChecks(Parity parity, ParityEnv env) async {
     expectStatement(
       parity,
       env.client,
-      RegExp(r'^UPDATE `app_users` AS u SET u\..*age.* = \? WHERE u\.`email_address` = \?$'),
+      RegExp(r'^UPDATE `app_users` AS `e` SET `age` = \? WHERE `e`\.`email_address` = \?$'),
       parameters: [40, 'ada@example.com'],
     );
   }, covers: ['Modifying', 'Query(JQL update)']);
@@ -432,13 +432,13 @@ Future<void> runDeclaredQueryChecks(Parity parity, ParityEnv env) async {
     env.client.reset();
     env.client.seed('app_users', [userRow()]);
     await users.findForUpdate('u-1');
-    expectStatement(parity, env.client, RegExp(r'WHERE u\..*id.* = \?'), parameters: ['u-1']);
+    expectStatement(parity, env.client, RegExp(r'WHERE `e`\.`id` = \?'), parameters: ['u-1']);
   }, covers: ['Lock', 'LockModeType.pessimisticWrite']);
 
   await parity.check('declared @EntityGraph / @QueryHints query executes', () async {
     env.client.reset();
     env.client.seed('app_users', [userRow()]);
     await users.findHinted();
-    expectStatement(parity, env.client, RegExp(r'FROM `app_users` AS u'));
+    expectStatement(parity, env.client, RegExp(r'FROM `app_users` AS `e`'));
   }, covers: ['EntityGraph', 'QueryHint', 'QueryHints']);
 }

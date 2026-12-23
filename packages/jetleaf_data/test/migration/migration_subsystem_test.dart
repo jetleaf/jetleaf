@@ -7,6 +7,7 @@
 import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
 import 'package:jetleaf_data_sql/jetleaf_data_sql.dart';
 import 'package:test/test.dart';
 
@@ -571,7 +572,7 @@ UPDATE users SET name = \$\$x;y\$\$ WHERE name = 'z';
   group('MigrationAutoConfiguration', () {
     test('exposes overridable defaults', () {
       const configuration = MigrationAutoConfiguration();
-      final properties = configuration.migrationProperties();
+      final properties = MigrationProperties();
 
       expect(properties.enabled, isTrue);
       expect(properties.mode, MigrationMode.migrate);

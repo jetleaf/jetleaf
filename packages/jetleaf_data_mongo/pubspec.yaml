@@ -25,8 +25,8 @@ environment:
   sdk: ^3.9.0
 
 dependencies:
-  jetleaf_core: any
-  jetleaf_data: any
+  jetleaf_core: ^2.3.0
+  jetleaf_data: ^2.4.0
   meta: ^1.18.0
 
 dev_dependencies:

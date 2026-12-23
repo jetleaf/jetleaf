@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -34,8 +34,12 @@ import '../migration/sql_migration_platform.dart';
 /// `jetleaf_data` keeps the migration contracts and the engine-neutral
 /// orchestration; this configuration registers the SQL implementations as pods:
 /// schema snapshot repository, schema differ, script writer, schema generator,
-/// schema synchronizer factory and participant, SQL init properties and the
-/// [SqlMigrationPlatform] that the core initializer delegates to.
+/// schema synchronizer factory and participant, the SQL dialect configurer and
+/// the [SqlMigrationPlatform] that the core initializer delegates to.
+///
+/// [SqlInitProperties] is not declared here: it is a configuration-properties
+/// class that the registry registers directly and the configuration-property
+/// processor binds from `jetleaf.data.sql.init.*`.
 ///
 /// Every pod carries `@ConditionalOnMissingPod`, so an application overrides a
 /// default by registering its own pod of the same type.
@@ -203,23 +207,6 @@ final class SqlMigrationAutoConfiguration {
   @Pod(value: MigrationAutoConfiguration.SCHEMA_SYNC_PARTICIPANT_POD_NAME)
   @ConditionalOnMissingPod(values: [SchemaSynchronizationParticipant])
   SchemaSynchronizationParticipant schemaSynchronizationParticipant() => SchemaSynchronizationParticipant();
-
-  /// {@template jetleaf_sql_migration_auto_configuration_sql_init_properties}
-  /// Registers [SqlInitProperties].
-  ///
-  /// The properties configure `schema.sql`/`data.sql` initialization. The pod
-  /// backs off when the application already defines a [SqlInitProperties].
-  ///
-  /// ### Returns
-  /// A new properties instance with the framework defaults.
-  ///
-  /// ### See Also
-  /// - [SqlMigrationPlatform]
-  /// {@endtemplate}
-  @Role(DesignRole.INFRASTRUCTURE)
-  @Pod(value: MigrationAutoConfiguration.SQL_INIT_PROPERTIES_POD_NAME)
-  @ConditionalOnMissingPod(values: [SqlInitProperties])
-  SqlInitProperties sqlInitProperties() => SqlInitProperties();
 
   /// {@template jetleaf_sql_migration_auto_configuration_sql_dialect_configurer}
   /// Registers the [SqlDialectConfigurer] that contributes the SQL dialects to

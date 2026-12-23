@@ -1,5 +1,3 @@
-import 'package:jetleaf_core/annotation.dart';
-
 import 'package:jetleaf_security/core.dart';
 import 'package:jetleaf_security/jwt.dart';
 import 'package:jetleaf_security/oauth2.dart';
@@ -11,17 +9,20 @@ import '../config/oauth2_config.dart';
 /// a local identity provider.
 @RestController()
 class OAuth2Controller {
-  @Autowired()
-  late final OAuth2ResourceServer resourceServer;
+  final OAuth2ResourceServer resourceServer;
 
-  @Autowired()
-  late final GoogleOAuth2Provider googleProvider;
+  final GoogleOAuth2Provider googleProvider;
 
-  @Autowired()
-  late final AppleOAuth2Provider appleProvider;
+  final AppleOAuth2Provider appleProvider;
 
-  @Autowired()
-  late final JwtEncoder idTokenEncoder;
+  final JwtEncoder idTokenEncoder;
+
+  const OAuth2Controller(
+    this.resourceServer,
+    this.googleProvider,
+    this.appleProvider,
+    this.idTokenEncoder,
+  );
 
   @GetMapping(path: '/api/oauth2/token')
   Future<Map<String, Object?>> token(

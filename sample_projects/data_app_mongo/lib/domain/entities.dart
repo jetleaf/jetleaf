@@ -395,7 +395,7 @@ class CustomGenerated {
 @Entity()
 @Table(name: 'mongo_sessions')
 @Document('mongo_sessions')
-@CompoundIndex(name: 'idx_session_user_started', def: "{'user_id': 1, 'started_at': -1}")
+@CompoundIndex(name: 'idx_session_user_started', def: "{'user_id': 1, 'started_at': -1}", sparse: true)
 class MongoSession {
   @Id()
   @Column(name: '_id')
@@ -405,7 +405,7 @@ class MongoSession {
   @DBField('user_id')
   String? userId;
 
-  @Indexed(unique: true)
+  @Indexed(name: 'idx_session_token', unique: true, sparse: true)
   @DBField('session_token')
   String? token;
 
@@ -418,7 +418,7 @@ class MongoSession {
   @TextIndexed()
   String? body;
 
-  @GeoSpatialIndexed()
+  @GeoSpatialIndexed(name: 'idx_session_location', sparse: true, min: -180.0, max: 180.0, bits: 26)
   Map<String, Object?>? location;
 
   @DBRef()

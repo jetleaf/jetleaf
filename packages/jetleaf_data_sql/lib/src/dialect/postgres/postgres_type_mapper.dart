@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -51,7 +51,7 @@ final class PostgresTypeMapper extends SqlTypeMapper {
   /// {@template jetleaf_postgres_type_mapper_class}
   /// Reflective [Class] handle for [PostgresTypeMapper].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor. The handle records the
+  /// [Class] is Jetleaf's runtime type descriptor. The handle records the
   /// represented type and the `PackageNames.DATA` package marker so the pod
   /// and class-scanning infrastructure can identify and register this mapper
   /// reflectively. The mapper never reads it.

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -59,7 +59,7 @@ final class ColumnMetadata with EqualsAndHashCode {
   /// {@template jetleaf_data_column_metadata_class}
   /// Reflective [Class] descriptor for [ColumnMetadata].
   ///
-  /// A [Class] is JetLeaf's runtime mirror of a Dart type: it exposes the
+  /// A [Class] is Jetleaf's runtime mirror of a Dart type: it exposes the
   /// declaration, fields, annotations and generic arguments of the type it
   /// represents. This handle is created without an explicit protection domain
   /// (the current one is used) and is tagged with [PackageNames.DATA] so the

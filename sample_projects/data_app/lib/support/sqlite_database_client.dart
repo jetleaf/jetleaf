@@ -22,6 +22,19 @@ final class SqliteDatabaseClient extends DatabaseClient {
   bool supportsSql() => true;
 
   @override
+  bool supportsStreaming() => true;
+
+  @override
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) async {
+    final statement = _database.prepare(sql);
+    return _SqliteRowCursor(statement, statement.selectCursor(parameters));
+  }
+
+  @override
   Future<QueryResult> query(String sql, {List<Object?> parameters = const []}) async {
     final result = _database.select(sql, parameters);
     return QueryResult(rows: [
@@ -67,4 +80,32 @@ final class SqliteDatabaseClient extends DatabaseClient {
 
   @override
   Future<void> close() async => _database.dispose();
+}
+
+/// Lazy [QueryCursor] over a SQLite prepared statement.
+///
+/// It steps the sqlite cursor one row per [nextRow] call instead of buffering
+/// the whole result, and disposes the statement when the cursor is closed by
+/// exhaustion, an error or a cancelled subscription.
+final class _SqliteRowCursor extends AbstractRowCursor {
+  final PreparedStatement _statement;
+  final IteratingCursor _cursor;
+
+  _SqliteRowCursor(this._statement, this._cursor);
+
+  @override
+  Future<Map<String, Object?>?> nextRow() async {
+    if (isClosed() || !_cursor.moveNext()) return null;
+    final row = _cursor.current;
+    return {
+      for (final column in _cursor.columnNames) column: row[column],
+    };
+  }
+
+  @override
+  Future<void> close() async {
+    if (isClosed()) return;
+    markClosed();
+    _statement.dispose();
+  }
 }

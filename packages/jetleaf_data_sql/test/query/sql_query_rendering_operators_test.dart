@@ -162,4 +162,51 @@ void main() {
       );
     });
   });
+
+  group('query hints', () {
+    test('a comment hint prefixes the statement', () {
+      final rendered = const PostgreSqlDialect().renderQuery(
+        QueryCriteria.select(
+          metadata: metadata,
+          queryHints: const {'comment': 'orders report'},
+        ),
+      );
+
+      expect(rendered.getSql(), startsWith('/* orders report */ SELECT'));
+    });
+
+    test('execution hints are accepted without changing the text', () {
+      final rendered = const PostgreSqlDialect().renderQuery(
+        QueryCriteria.select(
+          metadata: metadata,
+          queryHints: const {'timeout': '5000', 'fetchSize': '100', 'maxRows': '10'},
+        ),
+      );
+
+      expect(rendered.getSql(), startsWith('SELECT'));
+    });
+
+    test('a comment cannot terminate the hint comment early', () {
+      final rendered = const PostgreSqlDialect().renderQuery(
+        QueryCriteria.select(
+          metadata: metadata,
+          queryHints: const {'comment': 'a */ b'},
+        ),
+      );
+
+      expect(rendered.getSql(), startsWith('/* a * / b */ SELECT'));
+    });
+
+    test('an unsupported hint is rejected instead of dropped', () {
+      expect(
+        () => const PostgreSqlDialect().renderQuery(
+          QueryCriteria.select(
+            metadata: metadata,
+            queryHints: const {'optimizer': 'fast'},
+          ),
+        ),
+        throwsA(isA<UnsupportedOperationException>()),
+      );
+    });
+  });
 }

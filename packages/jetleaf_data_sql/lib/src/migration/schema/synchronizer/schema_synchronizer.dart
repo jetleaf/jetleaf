@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -17,6 +17,7 @@ import 'package:jetleaf_core/logging.dart';
 
 import 'package:jetleaf_data/jetleaf_data.dart';
 import '../../../dialect/base/sql_dialect.dart';
+import '../diff/default_schema_differ.dart';
 
 /// {@template jetleaf_auto_schema_synchronizer}
 /// Default [SchemaSynchronizer] that aligns `@Entity` definitions with the
@@ -349,13 +350,17 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
 
   /// {@template jetleaf_auto_schema_synchronizer_relationship_columns}
   /// Materializes the foreign-key columns of owning to-one associations as
-  /// ordinary [ColumnMetadata].
+  /// ordinary [ColumnMetadata], plus the discriminator when the table owns it.
   ///
   /// Update and validate modes work column by column, so they need the same
   /// name and type the DDL create path renders. Each entry uses the target
   /// entity's id column type and the relationship's optional flag for
   /// nullability. Entries whose name duplicates an explicitly mapped column,
   /// or whose target has no id column, are skipped.
+  ///
+  /// The discriminator is only yielded for a single-table hierarchy or a
+  /// non-hierarchical entity. Joined and table-per-class tables do not store
+  /// it: their read plans synthesize it from joins or union literals.
   ///
   /// ### Parameters
   /// - [metadata]: the entity whose associations are resolved.
@@ -364,7 +369,10 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   /// A lazy sequence of synthetic column descriptors, possibly empty.
   /// {@endtemplate}
   Iterable<ColumnMetadata> _relationshipColumns(EntityMetadata<dynamic> metadata) sync* {
-    final discriminator = metadata.getDiscriminatorColumn();
+    final strategy = metadata.getInheritanceStrategy();
+    final discriminator = strategy == null || strategy == InheritanceType.singleTable
+        ? metadata.getDiscriminatorColumn()
+        : null;
     if (discriminator != null &&
         metadata.getDiscriminatorValue() != null &&
         metadata.getColumnByName(discriminator) == null) {
@@ -430,59 +438,21 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
             await _createTableAndIndexes(client, dialect, metadata, tablesCreated, indexesCreated, statements);
 
           case DdlAutoMode.update:
-            final existingColumns = await _inspectExistingColumns(client, dialect, metadata);
-            if (existingColumns.isEmpty) {
-              await _createTableAndIndexes(client, dialect, metadata, tablesCreated, indexesCreated, statements);
-            } else {
-              for (final column in [...metadata.getColumns(), ..._relationshipColumns(metadata)]) {
-                if (!existingColumns.contains(column.getName().toLowerCase())) {
-                  final alterSql = dialect.buildAddColumnQuery(metadata, column);
-                  await client.execute(alterSql);
-                  columnsAdded.add('$tableName.${column.getName()}');
-                  statements.add(alterSql);
-                  if (_logger.getIsInfoEnabled()) {
-                    _logger.info('Added column ${column.getName()} to table $tableName');
-                  }
-                }
-              }
-
-              final existingIndexes = await _inspectExistingIndexes(client, dialect, metadata);
-              for (final index in metadata.getIndexes()) {
-                if (existingIndexes.contains(index.getName().toLowerCase())) continue;
-
-                final indexSql = dialect.buildCreateIndexQuery(metadata, index);
-                try {
-                  await client.execute(indexSql);
-                  indexesCreated.add(index.getName());
-                  statements.add(indexSql);
-                } on Object catch (error) {
-                  _logger.warn('Could not create index ${index.getName()} on $tableName: $error');
-                }
-              }
-            }
-
-          case DdlAutoMode.validate:
-            final existingColumns = await _inspectExistingColumns(
+          case DdlAutoMode.updateDrop:
+            await _synchronizeExisting(
               client,
               dialect,
               metadata,
-              rethrowOnError: true,
+              destructive: _mode == DdlAutoMode.updateDrop,
+              columnsAdded: columnsAdded,
+              indexesCreated: indexesCreated,
+              tablesDropped: tablesDropped,
+              statements: statements,
+              tablesCreated: tablesCreated,
             );
-            if (existingColumns.isEmpty) {
-              throw MigrationException('Schema validation failed: table "$tableName" does not exist');
-            }
-            for (final column in [...metadata.getColumns(), ..._relationshipColumns(metadata)]) {
-              if (!existingColumns.contains(column.getName().toLowerCase())) {
-                throw MigrationException('Schema validation failed: column "${column.getName()}" missing on table "$tableName"');
-              }
-            }
 
-            final existingIndexes = await _inspectExistingIndexes(client, dialect, metadata);
-            for (final index in metadata.getIndexes()) {
-              if (!existingIndexes.contains(index.getName().toLowerCase())) {
-                throw MigrationException('Schema validation failed: index "${index.getName()}" missing on table "$tableName"');
-              }
-            }
+          case DdlAutoMode.validate:
+            await _validateExisting(client, dialect, metadata);
         }
 
         if (_mode == DdlAutoMode.update || _mode == DdlAutoMode.create || _mode == DdlAutoMode.createDrop) {
@@ -562,6 +532,376 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     });
   }
 
+  /// {@template jetleaf_auto_schema_synchronizer_synchronize_existing}
+  /// Aligns one existing table with the entity metadata.
+  ///
+  /// The live table is inspected, turned into a [SchemaSnapshot] and diffed
+  /// against the snapshot built from [metadata] with [DefaultSchemaDiffer].
+  /// Additions and alterations are applied in the differ's order; removals are
+  /// applied only when [destructive] is `true`, which is the `update-drop`
+  /// mode. Every statement is appended to [statements] and the corresponding
+  /// name to the matching result list.
+  ///
+  /// ### Parameters
+  /// - [client], [dialect]: the connection and SQL dialect.
+  /// - [metadata]: the entity being synchronized.
+  /// - [destructive]: whether removals may run.
+  /// - [tablesCreated], [columnsAdded], [indexesCreated], [tablesDropped],
+  ///   [statements]: accumulators from the caller.
+  /// {@endtemplate}
+  Future<void> _synchronizeExisting(
+    DatabaseClient client,
+    SqlDialect dialect,
+    EntityMetadata<dynamic> metadata, {
+    required bool destructive,
+    required List<String> tablesCreated,
+    required List<String> columnsAdded,
+    required List<String> indexesCreated,
+    required List<String> tablesDropped,
+    required List<String> statements,
+  }) async {
+    final tableName = metadata.getTableName();
+    final inspected = await _inspectLiveColumns(client, dialect, metadata);
+    if (inspected.isEmpty) {
+      await _createTableAndIndexes(client, dialect, metadata, tablesCreated, indexesCreated, statements);
+      return;
+    }
+
+    final expected = _expectedColumns(metadata, dialect);
+    final liveColumns = {
+      for (final entry in inspected.entries)
+        entry.key: SchemaColumn(
+          name: entry.key,
+          type: entry.value.type ?? expected[entry.key]?.getType() ?? '',
+          nullable: entry.value.nullable ?? expected[entry.key]?.isNullable() ?? true,
+        ),
+    };
+    final liveIndexes = await _inspectExistingIndexes(client, dialect, metadata);
+    final diff = const DefaultSchemaDiffer().diff(
+      SchemaSnapshot(tables: {
+        tableName.toLowerCase(): SchemaTable(
+          name: tableName,
+          columns: liveColumns,
+          indexes: {
+            for (final name in liveIndexes) name: SchemaIndex(name: name, columnList: ''),
+          },
+        ),
+      }),
+      _expectedSnapshot(metadata, dialect),
+    );
+
+    for (final change in diff.getChanges()) {
+      switch (change.getKind()) {
+        case SchemaChangeKind.createTable:
+          await _createTableAndIndexes(client, dialect, metadata, tablesCreated, indexesCreated, statements);
+
+        case SchemaChangeKind.addColumn:
+          final column = _columnByName(metadata, change.getCurrentColumn()!.getName());
+          if (column == null) continue;
+          final alterSql = dialect.buildAddColumnQuery(metadata, column);
+          await client.execute(alterSql);
+          columnsAdded.add('$tableName.${column.getName()}');
+          statements.add(alterSql);
+          if (_logger.getIsInfoEnabled()) {
+            _logger.info('Added column ${column.getName()} to table $tableName');
+          }
+
+        case SchemaChangeKind.alterColumn:
+          await _alterColumn(
+            client,
+            dialect,
+            metadata,
+            change,
+            columnsAdded: columnsAdded,
+            statements: statements,
+          );
+
+        case SchemaChangeKind.addIndex:
+          final indexName = change.getCurrentIndex()!.getName();
+          if (liveIndexes.contains(indexName.toLowerCase())) continue;
+          final index = metadata.getIndexes().where((candidate) => candidate.getName() == indexName).firstOrNull;
+          if (index == null) continue;
+          final indexSql = dialect.buildCreateIndexQuery(metadata, index);
+          try {
+            await client.execute(indexSql);
+            indexesCreated.add(index.getName());
+            statements.add(indexSql);
+          } on Object catch (error) {
+            _logger.warn('Could not create index ${index.getName()} on $tableName: $error');
+          }
+
+        case SchemaChangeKind.dropIndex:
+          if (!destructive) continue;
+          final indexName = change.getPreviousIndex()!.getName();
+          final index = metadata.getIndexes().where((candidate) => candidate.getName() == indexName).firstOrNull;
+          if (index == null) continue;
+          final dropSql = dialect.buildDropIndexQuery(metadata, index);
+          await client.execute(dropSql);
+          statements.add(dropSql);
+
+        case SchemaChangeKind.dropColumn:
+          if (!destructive) continue;
+          final previous = change.getPreviousColumn()!;
+          final column = _columnByName(metadata, previous.getName()) ??
+              ColumnMetadata(
+                name: previous.getName(),
+                property: previous.getName(),
+                fieldType: String,
+              );
+          final dropSql = dialect.buildDropColumnQuery(metadata, column);
+          await client.execute(dropSql);
+          statements.add(dropSql);
+
+        case SchemaChangeKind.dropTable:
+          if (!destructive) continue;
+          final dropSql = dialect.buildDropTableQuery(metadata);
+          await client.execute(dropSql);
+          tablesDropped.add(tableName);
+          statements.add(dropSql);
+      }
+    }
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_alter_column}
+  /// Alters one column to match the entity metadata.
+  ///
+  /// A changed type runs [SqlDialect.buildAlterColumnTypeQuery] and a changed
+  /// nullability runs [SqlDialect.buildAlterColumnNullabilityQuery], but only
+  /// when [SqlDialect.supportsAlterColumn] is `true`; otherwise the change is
+  /// logged and skipped rather than silently claimed. SQLite, for example, does
+  /// not support `ALTER COLUMN`.
+  ///
+  /// ### Parameters
+  /// - [client], [dialect], [metadata]: execution resources.
+  /// - [change]: the alteration carrying the live and expected column.
+  /// - [columnsAdded], [statements]: accumulators; an altered column is reported
+  ///   through [columnsAdded] as `<table>.<column>` because the result has no
+  ///   separate alteration list.
+  /// {@endtemplate}
+  Future<void> _alterColumn(
+    DatabaseClient client,
+    SqlDialect dialect,
+    EntityMetadata<dynamic> metadata,
+    SchemaChange change, {
+    required List<String> columnsAdded,
+    required List<String> statements,
+  }) async {
+    final live = change.getPreviousColumn()!;
+    final expected = change.getCurrentColumn()!;
+    final column = _columnByName(metadata, expected.getName());
+    if (column == null) return;
+
+    if (!dialect.supportsAlterColumn()) {
+      _logger.warn(
+        'Column ${metadata.getTableName()}.${column.getName()} differs from its mapping, '
+        'but ${dialect.getName()} does not support ALTER COLUMN.',
+      );
+      return;
+    }
+
+    final liveType = _normalizeType(live.getType());
+    final expectedType = _normalizeType(expected.getType());
+    if (liveType.isNotEmpty && expectedType.isNotEmpty && liveType != expectedType) {
+      final alterSql = dialect.buildAlterColumnTypeQuery(metadata, column, expected.getType());
+      await client.execute(alterSql);
+      columnsAdded.add('${metadata.getTableName()}.${column.getName()}');
+      statements.add(alterSql);
+    }
+
+    if (live.isNullable() != expected.isNullable()) {
+      final alterSql = dialect.buildAlterColumnNullabilityQuery(
+        metadata,
+        column,
+        expected.isNullable(),
+      );
+      await client.execute(alterSql);
+      columnsAdded.add('${metadata.getTableName()}.${column.getName()}');
+      statements.add(alterSql);
+    }
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_validate_existing}
+  /// Checks one entity table against the live schema without changing it.
+  ///
+  /// It reports a missing table, a missing column, a column whose type or
+  /// nullability differs when the engine reported them, and a missing index.
+  /// Extra live columns, indexes and tables are ignored, so a schema managed
+  /// together with other applications still validates.
+  ///
+  /// ### Parameters
+  /// - [client], [dialect], [metadata]: the connection, dialect and entity.
+  ///
+  /// ### Throws
+  /// [MigrationException] naming the first mismatch.
+  /// {@endtemplate}
+  Future<void> _validateExisting(
+    DatabaseClient client,
+    SqlDialect dialect,
+    EntityMetadata<dynamic> metadata,
+  ) async {
+    final tableName = metadata.getTableName();
+    final inspected = await _inspectLiveColumns(client, dialect, metadata, rethrowOnError: true);
+    if (inspected.isEmpty) {
+      throw MigrationException('Schema validation failed: table "$tableName" does not exist');
+    }
+
+    final expected = _expectedColumns(metadata, dialect);
+    final liveColumns = {
+      for (final entry in inspected.entries)
+        entry.key: SchemaColumn(
+          name: entry.key,
+          type: entry.value.type ?? expected[entry.key]?.getType() ?? '',
+          nullable: entry.value.nullable ?? expected[entry.key]?.isNullable() ?? true,
+        ),
+    };
+    final liveIndexes = await _inspectExistingIndexes(client, dialect, metadata);
+    final diff = const DefaultSchemaDiffer().diff(
+      SchemaSnapshot(tables: {
+        tableName.toLowerCase(): SchemaTable(
+          name: tableName,
+          columns: liveColumns,
+          indexes: {
+            for (final name in liveIndexes) name: SchemaIndex(name: name, columnList: ''),
+          },
+        ),
+      }),
+      _expectedSnapshot(metadata, dialect),
+    );
+
+    for (final change in diff.getChanges()) {
+      switch (change.getKind()) {
+        case SchemaChangeKind.createTable:
+          throw MigrationException('Schema validation failed: table "$tableName" does not exist');
+        case SchemaChangeKind.addColumn:
+          throw MigrationException(
+            'Schema validation failed: column "${change.getCurrentColumn()!.getName()}" missing on table "$tableName"',
+          );
+        case SchemaChangeKind.alterColumn:
+          final live = change.getPreviousColumn()!;
+          final wanted = change.getCurrentColumn()!;
+          final liveType = _normalizeType(live.getType());
+          final wantedType = _normalizeType(wanted.getType());
+          if (liveType.isNotEmpty && wantedType.isNotEmpty && liveType != wantedType) {
+            throw MigrationException(
+              'Schema validation failed: column "${wanted.getName()}" on table "$tableName" has type '
+              '"${live.getType()}", expected "${wanted.getType()}"',
+            );
+          }
+          if (live.isNullable() != wanted.isNullable()) {
+            throw MigrationException(
+              'Schema validation failed: column "${wanted.getName()}" on table "$tableName" is '
+              '${live.isNullable() ? 'nullable' : 'NOT NULL'}, expected '
+              '${wanted.isNullable() ? 'nullable' : 'NOT NULL'}',
+            );
+          }
+        case SchemaChangeKind.addIndex:
+          final name = change.getCurrentIndex()!.getName();
+          if (!liveIndexes.contains(name.toLowerCase())) {
+            throw MigrationException('Schema validation failed: index "$name" missing on table "$tableName"');
+          }
+        case SchemaChangeKind.dropIndex:
+        case SchemaChangeKind.dropColumn:
+        case SchemaChangeKind.dropTable:
+          break;
+      }
+    }
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_expected_snapshot}
+  /// Builds the snapshot the entity metadata expects for its table.
+  ///
+  /// Columns include owning to-one foreign keys and the discriminator through
+  /// [_relationshipColumns]; indexes come from [EntityMetadata.getIndexes].
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity.
+  /// - [dialect]: renders column types.
+  ///
+  /// ### Returns
+  /// A one-table [SchemaSnapshot] keyed by lowercase table name.
+  /// {@endtemplate}
+  SchemaSnapshot _expectedSnapshot(EntityMetadata<dynamic> metadata, SqlDialect dialect) {
+    final tableName = metadata.getTableName();
+    return SchemaSnapshot(tables: {
+      tableName.toLowerCase(): SchemaTable(
+        name: tableName,
+        columns: _expectedColumns(metadata, dialect),
+        indexes: {
+          for (final index in metadata.getIndexes())
+            index.getName().toLowerCase(): SchemaIndex.fromMetadata(index),
+        },
+      ),
+    });
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_expected_columns}
+  /// Returns the mapped columns of [metadata], keyed by lowercase name.
+  ///
+  /// The type is rendered by [SqlDialect.getTypeMapper]. A column whose Dart
+  /// type the mapper cannot render keeps an empty type, which callers treat as
+  /// "unknown" and skip when comparing.
+  /// {@endtemplate}
+  Map<String, SchemaColumn> _expectedColumns(EntityMetadata<dynamic> metadata, SqlDialect dialect) {
+    final columns = <String, SchemaColumn>{};
+    for (final column in [...metadata.getColumns(), ..._relationshipColumns(metadata)]) {
+      String type;
+      try {
+        type = dialect.getTypeMapper().getColumnType(column);
+      } on Object {
+        type = '';
+      }
+      columns[column.getName().toLowerCase()] = SchemaColumn.fromMetadata(column, type);
+    }
+    return columns;
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_column_by_name}
+  /// Returns the mapped column named [name] (case-insensitive), including the
+  /// synthetic relationship columns, or `null`.
+  /// {@endtemplate}
+  ColumnMetadata? _columnByName(EntityMetadata<dynamic> metadata, String name) {
+    final direct = metadata.getColumnByName(name);
+    if (direct != null) return direct;
+    for (final column in _relationshipColumns(metadata)) {
+      if (column.getName().toLowerCase() == name.toLowerCase()) return column;
+    }
+    return null;
+  }
+
+  /// {@template jetleaf_auto_schema_synchronizer_normalize_type}
+  /// Reduces a rendered database type to a comparable base name.
+  ///
+  /// Parenthesized sizes are removed, surrounding whitespace is trimmed and
+  /// case is folded. Common engine spellings are mapped to one name:
+  /// `character varying`/`varchar` to `varchar`, `int`/`int4` to `integer`,
+  /// `int8` to `bigint`, `int2` to `smallint`, `bool` to `boolean`,
+  /// `timestamp without time zone`/`datetime` to `timestamp`, and
+  /// `double precision`/`float8` to `double`.
+  ///
+  /// An empty result means the engine reported no usable type, and callers
+  /// skip the comparison rather than reporting a false mismatch.
+  /// {@endtemplate}
+  String _normalizeType(String raw) {
+    final base = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'\([^)]*\)'), '')
+        .replaceAll('unsigned', '')
+        .trim();
+    return switch (base) {
+      'character varying' || 'varying character' || 'varchar' => 'varchar',
+      'int' || 'int4' || 'integer' || 'serial' => 'integer',
+      'int8' || 'bigint' || 'bigserial' => 'bigint',
+      'int2' || 'smallint' => 'smallint',
+      'bool' || 'boolean' => 'boolean',
+      'timestamp without time zone' || 'datetime' || 'timestamp' => 'timestamp',
+      'timestamp with time zone' || 'timestamptz' => 'timestamptz',
+      'double precision' || 'float8' => 'double',
+      'real' || 'float4' => 'real',
+      'text' => 'text',
+      _ => base,
+    };
+  }
+
   /// {@template jetleaf_auto_schema_synchronizer_create_table_and_indexes}
   /// Creates a table and its indexes for [metadata].
   ///
@@ -602,28 +942,32 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
     }
   }
 
-  /// {@template jetleaf_auto_schema_synchronizer_inspect_existing_columns}
-  /// Returns the lowercase names of the columns that already exist for
-  /// [metadata]'s table.
+  /// {@template jetleaf_auto_schema_synchronizer_inspect_live_columns}
+  /// Inspects the live columns of [metadata]'s table.
   ///
-  /// Runs [SqlDialect.buildInspectColumnsQuery] through [client] and reads
-  /// `column_name`, `COLUMN_NAME` or `name` from every returned row, lowercasing
-  /// each name so comparisons with metadata column names are
-  /// case-insensitive. [DdlAutoMode.update] and [DdlAutoMode.validate] use it
-  /// to detect a missing table or newly added entity fields.
+  /// Runs [SqlDialect.buildInspectColumnsQuery] through [client] and reads the
+  /// name, type and nullability each engine exposes: `column_name`/`name`,
+  /// `data_type`/`type`/`column_type`, and `is_nullable` or `notnull`. A value
+  /// the engine does not report is left `null` so the caller can skip comparing
+  /// it instead of reporting a false mismatch.
+  ///
+  /// ### Parameters
+  /// - [client]: the connection to query.
+  /// - [dialect]: renders the introspection statement.
+  /// - [metadata]: the table to inspect.
+  /// - [rethrowOnError]: whether a failing inspection throws instead of
+  ///   returning an empty map.
   ///
   /// ### Returns
-  /// The existing column names in lowercase, or an empty set when the table
-  /// does not exist.
+  /// Columns keyed by lowercase name, valued by their reported type and
+  /// nullability.
   ///
   /// ### Notes
-  /// An empty set is also returned when the query itself fails: the error is
-  /// swallowed, so callers cannot distinguish a missing table from an
-  /// inspection failure. In [DdlAutoMode.validate] both cases surface as a
-  /// "table does not exist" [MigrationException]; in [DdlAutoMode.update] both
-  /// lead to a create attempt that relies on `IF NOT EXISTS`.
+  /// An empty map is returned both for a missing table and for a swallowed
+  /// inspection failure; [DdlAutoMode.validate] treats either as "table does
+  /// not exist" and [DdlAutoMode.update] attempts an idempotent create.
   /// {@endtemplate}
-  Future<Set<String>> _inspectExistingColumns(
+  Future<Map<String, ({String? type, bool? nullable})>> _inspectLiveColumns(
     DatabaseClient client,
     SqlDialect dialect,
     EntityMetadata<dynamic> metadata, {
@@ -631,19 +975,42 @@ final class AutoSchemaSynchronizer with EqualsAndHashCode implements SchemaSynch
   }) async {
     try {
       final result = await client.query(dialect.buildInspectColumnsQuery(metadata));
-      final columns = <String>{};
+      final columns = <String, ({String? type, bool? nullable})>{};
       for (final row in result.getRows()) {
-        final name = row['column_name'] ?? row['COLUMN_NAME'] ?? row['name'];
-        if (name != null) {
-          columns.add(name.toString().toLowerCase());
+        final name = row['column_name'] ?? row['COLUMN_NAME'] ?? row['name'] ?? row['NAME'];
+        if (name == null) continue;
+
+        final rawType = row['data_type'] ?? row['DATA_TYPE'] ??
+            row['column_type'] ?? row['COLUMN_TYPE'] ??
+            row['type'] ?? row['TYPE'];
+        final type = rawType?.toString();
+
+        bool? nullable;
+        final rawNullable = row['is_nullable'] ?? row['IS_NULLABLE'] ?? row['nullable'] ?? row['NULLABLE'];
+        if (rawNullable is bool) {
+          nullable = rawNullable;
+        } else if (rawNullable is num) {
+          nullable = rawNullable != 0;
+        } else if (rawNullable != null) {
+          final text = rawNullable.toString().trim().toLowerCase();
+          if (text == 'yes' || text == 'true' || text == '1') nullable = true;
+          if (text == 'no' || text == 'false' || text == '0') nullable = false;
         }
+
+        final rawNotNull = row['notnull'] ?? row['NOTNULL'];
+        if (nullable == null && rawNotNull != null) {
+          if (rawNotNull is num) nullable = rawNotNull == 0;
+          if (rawNotNull is bool) nullable = !rawNotNull;
+        }
+
+        columns[name.toString().toLowerCase()] = (type: type, nullable: nullable);
       }
       return columns;
     } on Object catch (error) {
       if (rethrowOnError) {
         throw MigrationException('Could not inspect table "${metadata.getTableName()}": $error', error);
       }
-      return const <String>{};
+      return const {};
     }
   }
 

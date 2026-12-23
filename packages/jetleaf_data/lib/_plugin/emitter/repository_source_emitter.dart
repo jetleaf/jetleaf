@@ -77,7 +77,8 @@ final class RepositorySourceEmission with EqualsAndHashCode {
 /// - `ClassGettable<Contract>`, so the logical contract stays visible to
 ///   diagnostics while dispatch targets the generated class;
 /// - one override per abstract query method, routed through `when(...)` and
-///   `query()` / `queryList()` / `querySet()` / `queryIterable()`.
+///   `query()` / `queryList()` / `querySet()` / `queryIterable()`, or
+///   `queryStream()` for methods that return a `Stream`.
 ///
 /// Implementations must be pure: no filesystem access, no global state, and
 /// deterministic output for the same model and library URI.

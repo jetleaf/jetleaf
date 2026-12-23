@@ -3,7 +3,7 @@
 //
 // Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
 // except in compliance with the Jetleaf license.
 //
@@ -261,6 +261,54 @@ class Calculator {
       // sync member is not routed through when()
       expect(source, contains('int syncAdd(int a, int b) {'));
       expect(source, isNot(contains('when<int>(() async => delegate.syncAdd')));
+    });
+
+    test('emits a one-time setter for late final injected fields', () async {
+      writeFile('controller/user_controller.dart', '''
+@RestController()
+class UserController {
+  UserController();
+
+  late final Greeter greeter;
+
+  Future<String> hello() async => greeter.greet();
+}
+
+class Greeter {
+  String greet() => 'hi';
+}
+''');
+
+      await emit();
+
+      final source = await File('${libDir.path}/_jetleaf/proxies/controller/user_controller_user_controller.proxy.dart').readAsString();
+      // `late final greeter;` is assignable once, so its implicit interface
+      // exposes a setter the proxy must implement.
+      expect(source, contains('Greeter get greeter => delegate.greeter;'));
+      expect(source, contains('set greeter(Greeter value) => delegate.greeter = value;'));
+      expect(() => parseString(content: source, throwIfDiagnostics: false), returnsNormally);
+    });
+
+    test('does not emit a setter for final fields or initialized late finals', () async {
+      writeFile('service/immutable_service.dart', '''
+@Service()
+class ImmutableService {
+  ImmutableService();
+
+  final int fixed = 1;
+  late final int once = 2;
+
+  Future<void> run() async {}
+}
+''');
+
+      await emit();
+
+      final source = await File('${libDir.path}/_jetleaf/proxies/service/immutable_service_immutable_service.proxy.dart').readAsString();
+      expect(source, contains('int get fixed => delegate.fixed;'));
+      expect(source, isNot(contains('set fixed(')));
+      expect(source, contains('int get once => delegate.once;'));
+      expect(source, isNot(contains('set once(')));
     });
 
     test('preserves generic type parameters on the proxy class', () async {

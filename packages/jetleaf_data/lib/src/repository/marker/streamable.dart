@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -26,7 +26,7 @@ import 'package:jetleaf_core/lang.dart';
 /// new [Streamable]; the wrapped elements are never mutated.
 ///
 /// Unlike [Iterable], the accessors are **methods** (`length()`,
-/// `isEmpty()`, `first()`) to match JetLeaf's method-style getter convention.
+/// `isEmpty()`, `first()`) to match Jetleaf's method-style getter convention.
 /// The wrapper does not implement [Iterable] itself, so it can define those
 /// methods without clashing with the getters of the same name; call
 /// [iterator] or [stream] when you need the underlying iteration protocol.

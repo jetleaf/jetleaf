@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -44,7 +44,7 @@ abstract interface class TransactionManagerBinder {
   /// {@template jetleaf_transaction_manager_binder_class}
   /// Reflective [Class] handle for [TransactionManagerBinder].
   ///
-  /// A [Class] is JetLeaf's runtime type descriptor. The application context
+  /// A [Class] is Jetleaf's runtime type descriptor. The application context
   /// uses this handle to discover whether any binder pod is registered, so the
   /// default binder is only added when none exists. It has no instance and is
   /// tagged with [PackageNames.DATA].
@@ -83,7 +83,7 @@ final class DefaultTransactionManagerBinder with EqualsAndHashCode implements Tr
   /// {@template jetleaf_default_transaction_manager_binder_class}
   /// Reflective [Class] handle for [DefaultTransactionManagerBinder].
   ///
-  /// A [Class] is JetLeaf's runtime type descriptor. The pod registry uses it
+  /// A [Class] is Jetleaf's runtime type descriptor. The pod registry uses it
   /// to identify this binder by type without importing it. The descriptor has
   /// no instance and belongs to [PackageNames.DATA].
   ///

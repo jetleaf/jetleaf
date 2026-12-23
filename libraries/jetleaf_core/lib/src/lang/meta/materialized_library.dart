@@ -99,6 +99,29 @@ final class MaterializedLibrary {
   /// {@macro materialized_library}
   MaterializedLibrary._();
 
+  /// Monotonically increasing counter bumped whenever type or hierarchy
+  /// metadata is registered.
+  ///
+  /// The runtime caches resolved declarations by [Type]. When a registration
+  /// changes the answer for a type that was already resolved - for example a
+  /// type hierarchy added after a synthetic declaration was cached - the
+  /// runtime compares this version with the last one it observed and drops its
+  /// derived caches. That is what keeps a later registration from being hidden
+  /// behind a stale miss.
+  static int _registrationVersion = 0;
+
+  /// Returns the current registration version.
+  ///
+  /// Consumers that cache anything derived from [resolveType] or
+  /// [superClassOfType] can store this value and invalidate their cache when
+  /// it changes.
+  static int get registrationVersion => _registrationVersion;
+
+  /// Marks type or hierarchy metadata as changed.
+  static void _bumpRegistrationVersion() {
+    _registrationVersion++;
+  }
+
   // --------------------------------------------------------------------
   // Annotations — live instances
   // --------------------------------------------------------------------
@@ -442,6 +465,7 @@ final class MaterializedLibrary {
     if (interfaces.isNotEmpty) {
       _registeredInterfaces[type] = List<Type>.unmodifiable(interfaces);
     }
+    _bumpRegistrationVersion();
   }
 
   /// Returns the direct superclass registered for the synthesized [type].
@@ -499,6 +523,7 @@ final class MaterializedLibrary {
     if (qualifiedName != null && qualifiedName.isNotEmpty) {
       _registeredTypes[qualifiedName] = type;
     }
+    _bumpRegistrationVersion();
 
     final effectiveReifier = reifier ??
         ((T != dynamic && (T != Object || type == Object))

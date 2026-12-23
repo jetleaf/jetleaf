@@ -1,431 +1,246 @@
-# ✅ Jetleaf Validation — Data Validation & Constraints
+<div align="center">
 
-[![pub package](https://img.shields.io/badge/version-2.1.0-blue)](https://pub.dev/packages/jetleaf_validation)
-[![License](https://img.shields.io/badge/license-Jetleaf-green)](#license)
-[![Dart SDK](https://img.shields.io/badge/sdk-%3E%3D3.9.0-blue)](https://dart.dev)
+# jetleaf_validation
 
-Comprehensive data validation framework with declarative constraints and custom validators for Jetleaf applications.
+**Declarative constraint validation for Jetleaf application data.**
 
-## 📋 Overview
+[![pub package](https://img.shields.io/pub/v/jetleaf_validation.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jetleaf_validation)
+[![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue.svg?logo=dart)](https://dart.dev)
+[![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-`jetleaf_validation` provides robust validation capabilities:
+</div>
 
-- **Declarative Constraints** — Annotations for input validation
-- **Built-in Validators** — Common validation rules
-- **Custom Validators** — Domain-specific validation logic
-- **Validation Groups** — Selective constraint validation
-- **Nested Validation** — Validate object hierarchies
-- **Collection Validation** — Validate lists and maps
-- **Error Messages** — Customizable validation messages
-- **Pod Integration** — Auto-validate pod properties
+---
 
-## 🚀 Quick Start
+`jetleaf_validation` validates objects, fields, and method inputs with annotations such as `@NotNull`, `@Size`, `@Email`, and `@Pattern`. Validators are plain classes implementing `ConstraintValidator`, reports collect `ConstraintViolation`s with property paths and messages, and a `ValidationFactory` ties the pieces to the Jetleaf application context.
 
-### Installation
+## Features
+
+- **Built-in constraints** — `@NotNull`, `@NotEmpty`, `@NotBlank`, `@Size`, `@Min`, `@Max`, `@Positive`, `@Negative`, `@Email`, `@Pattern`, `@InFuture`, `@InPast`.
+- **Nested validation** — `@Valid` recurses into fields and collection elements.
+- **Group support** — constraints carry `groups`, and validation accepts active groups.
+- **Custom constraints** — extend `WhenValidating`, attach validators with `@Constraint([...])`, and implement `ConstraintValidator<A, T>`.
+- **Reports** — `ValidationReport` exposes `isValid()`, `getViolations()`, `getViolationsForProperty(path)`, and `getFirstViolationMessage()`.
+- **Exceptions** — `ConstraintViolationException` wraps a report with an optional message and cause.
+- **Executable validation** — `ExecutableValidator` validates method parameters and return values, integrated as a method interceptor.
+- **Auto-configuration** — `ValidationAutoConfiguration` registers the default factory as a pod.
+
+## Installation
 
 ```yaml
 dependencies:
   jetleaf_validation: ^2.1.0
 ```
 
-### Basic Validation
+```sh
+dart pub get
+```
 
 ```dart
-import 'package:jetleaf_validation/validation.dart';
+import 'package:jetleaf_validation/jetleaf_validation.dart';
+```
 
+## Quick Start
+
+Validate a value with a built-in constraint validator directly:
+
+```dart
+import 'package:jetleaf_core/context.dart';
+import 'package:jetleaf_validation/jetleaf_validation.dart';
+
+void main() {
+  final context = SimpleValidationContext(ApplicationEnvironment());
+
+  const email = Email(message: 'Invalid email address');
+  const validator = EmailConstraintValidator();
+
+  print(validator.isValid('developer@jetleaf.dev', email, context)); // true
+  print(validator.isValid('not-an-email', email, context));          // false
+}
+```
+
+Validate an annotated object through the factory:
+
+```dart
 class User {
-  @NotNull(message: 'Username cannot be null')
-  @Size(min: 3, max: 20, message: 'Username must be 3-20 characters')
-  late String username;
+  @NotNull()
+  @Size(min: 3, max: 20)
+  final String username;
 
-  @Email(message: 'Invalid email address')
-  late String email;
+  @Email()
+  final String email;
 
-  @Range(min: 18, max: 120, message: 'Age must be 18-120')
-  late int age;
+  @Min(18)
+  final int age;
+
+  User(this.username, this.email, this.age);
 }
 
 void main() {
-  final validator = Validator();
-  
-  final user = User();
-  user.username = 'ab';  // Too short
-  user.email = 'invalid-email';
-  user.age = 15;  // Too young
+  final report = ValidationFactory().validate(User('ab', 'invalid', 15), null);
 
-  final violations = validator.validate(user);
-  
-  for (final violation in violations) {
-    print('${violation.propertyPath}: ${violation.message}');
+  if (!report.isValid()) {
+    for (final violation in report.getViolations()) {
+      print('${violation.getPropertyPath()}: ${violation.getMessage()}');
+    }
   }
-  // Output:
-  // username: Username must be 3-20 characters
-  // email: Invalid email address
-  // age: Age must be 18-120
 }
 ```
 
-## 📚 Key Features
+## Core Concepts
 
-### 1. Built-in Constraints
+### Constraints
 
-**Common validation annotations**:
+A constraint is an annotation that extends `WhenValidating` (or is wrapped by `@Constraint`). It carries a message template, optional `groups`, optional `payloads`, and constraint-specific values. Message placeholders such as `{min}` and `{max}` are replaced from the validator's properties.
+
+| Constraint | Constructor | Applies to |
+|:---|:---|:---|
+| `NotNull` | `@NotNull({message, groups, payloads})` | Any value |
+| `NotEmpty` | `@NotEmpty(...)` | Strings, collections, maps |
+| `NotBlank` | `@NotBlank(...)` | String |
+| `Size` | `@Size({min, max, message, ...})` | Strings and collections |
+| `Min` | `@Min(value, {message, ...})` | Numbers (positional value) |
+| `Max` | `@Max(value, {message, ...})` | Numbers (positional value) |
+| `Positive` / `Negative` | `@Positive(...)`, `@Negative(...)` | Numbers |
+| `Email` | `@Email({message, pattern, ...})` | String |
+| `Pattern` | `@Pattern(regexp, {message, ...})` | String (positional regexp) |
+| `InFuture` / `InPast` | `@InFuture(...)`, `@InPast(...)` | Date-like values |
+| `Valid` | `@Valid([groups])` | Nested objects and collections |
+
+`Size` defaults to `min: Integer.MIN_VALUE` and `max: Integer.MAX_VALUE`, so pass the bounds you need.
+
+### Validators
+
+`ConstraintValidator<A extends WhenValidating, T>` has one method:
 
 ```dart
-class Product {
-  @NotNull()
-  @NotEmpty(message: 'Product name required')
-  String? name;
-
-  @Size(min: 10, max: 500)
-  String? description;
-
-  @Min(value: 0)
-  @Max(value: 100)
-  int discount = 0;
-
-  @Positive(message: 'Price must be positive')
-  double? price;
-
-  @Email()
-  String? contactEmail;
-
-  @Pattern(regex: r'^[A-Z0-9]{10}$', message: 'Invalid product code')
-  String? productCode;
-
-  @NotBlank(message: 'SKU cannot be blank')
-  String? sku;
-}
-
-final validator = Validator();
-final violations = validator.validate(product);
+bool isValid(T? value, A annotation, ValidationContext context);
 ```
 
-### 2. Custom Validators
+`ValidationContext` exposes the active `Environment`. Validators return `true` for values they do not check (for example, `Email` accepts `null`; combine it with `@NotNull` to reject null).
 
-**Domain-specific validation logic**:
+### Reports and violations
+
+`ValidationFactory.validate(target, targetClass, [groups])` returns a `ValidationReport`. Each `ConstraintViolation` provides `getPropertyPath()` and `getMessage()`, plus its invalid value and groups. `validateProperty(target, targetClass, 'email')` checks one field.
+
+### Groups
+
+Constraints belong to groups (the default is `DefaultGroup`). `validate` takes a `Set<Class>` of active groups and only evaluates constraints whose groups intersect it. Groups are resolved from `ClassType` declarations on the annotation.
+
+## Examples
+
+### Custom constraint
 
 ```dart
-import 'package:jetleaf_validation/validation.dart';
+import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_validation/jetleaf_validation.dart';
 
 @Target({TargetKind.field})
-class ValidPhoneNumber extends ConstraintValidator<PhoneNumber, String> {
-  @override
-  bool isValid(String? value, ConstraintValidatorContext context) {
-    if (value == null || value.isEmpty) {
-      return true;  // @NotNull handles nulls
-    }
+@Constraint([PhoneNumberValidator()])
+class PhoneNumber extends WhenValidating {
+  const PhoneNumber({super.message = 'must be a 10-digit phone number'});
 
-    final cleaned = value.replaceAll(RegExp('[^0-9]'), '');
-    
-    // Valid if it's 10 digits (after removing non-digits)
-    if (cleaned.length != 10) {
-      context.buildConstraintViolationWithTemplate(
-        'Phone number must be 10 digits'
-      ).addConstraintViolation();
-      return false;
-    }
-    
-    return true;
+  @override
+  Type get annotationType => PhoneNumber;
+
+  @override
+  List<Object?> equalizedProperties() => [runtimeType, getMessage()];
+}
+
+class PhoneNumberValidator implements ConstraintValidator<PhoneNumber, String> {
+  const PhoneNumberValidator();
+
+  @override
+  bool isValid(String? value, PhoneNumber annotation, ValidationContext context) {
+    if (value == null) return true;
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    return digits.length == 10;
   }
 }
 
-@PhoneNumber()
-String userPhone = '(555) 123-4567';
+class Contact {
+  @PhoneNumber()
+  final String phone;
+
+  Contact(this.phone);
+}
 ```
 
-### 3. Validation Groups
-
-**Selective constraint validation**:
-
-```dart
-class User {
-  @NotNull(groups: [ValidationGroup.CREATE])
-  @Size(min: 3, max: 20)
-  late String username;
-
-  @Email(groups: [ValidationGroup.CREATE, ValidationGroup.UPDATE])
-  late String email;
-
-  @NotNull(groups: [ValidationGroup.UPDATE])
-  late String id;
-}
-
-enum ValidationGroup {
-  CREATE,
-  UPDATE,
-}
-
-// Validate only CREATE constraints
-final violations = validator.validate(user, groups: [ValidationGroup.CREATE]);
-
-// Validate only UPDATE constraints
-final violations = validator.validate(user, groups: [ValidationGroup.UPDATE]);
-```
-
-### 4. Nested Validation
-
-**Validate object hierarchies**:
+### Nested objects and collections
 
 ```dart
 class Address {
-  @NotNull()
-  @Size(min: 3)
-  late String street;
-
-  @NotNull()
-  late String city;
+  @NotBlank()
+  final String street;
 
   @Size(min: 5, max: 10)
-  late String zipCode;
+  final String zipCode;
+
+  Address(this.street, this.zipCode);
 }
 
 class Person {
   @NotNull()
-  late String name;
+  final String name;
 
-  @Valid()  // Validate nested object
-  late Address address;
+  @Valid()
+  final Address address;
 
-  @Valid()  // Validate all items in collection
-  late List<Address> previousAddresses;
+  @Valid()
+  final List<Address> previousAddresses;
+
+  Person(this.name, this.address, this.previousAddresses);
 }
-
-final violations = validator.validate(person);
-// Will recursively validate person, address, and previousAddresses
 ```
 
-### 5. Collection Validation
+`@Valid` recurses into the annotated field; on a collection it validates each element.
 
-**Validate lists and maps**:
+### Throw on failure
 
 ```dart
-class Team {
-  @Size(min: 1, max: 50)
-  List<@NotNull @Valid Member> members = [];
-
-  @NotEmpty(message: 'Must have team lead')
-  Member? teamLead;
-
-  Map<String, @Valid Position> positions = {};
+final report = ValidationFactory().validate(user, null);
+if (!report.isValid()) {
+  throw ConstraintViolationException(
+    report,
+    message: 'User payload is invalid',
+  );
 }
-
-class Member {
-  @NotNull()
-  late String name;
-
-  @Range(min: 0, max: 100)
-  late int experience;
-}
-
-class Position {
-  @NotNull()
-  late String title;
-
-  @Positive()
-  late double salary;
-}
-
-final violations = validator.validate(team);
 ```
 
-### 6. Integration with Pods
-
-**Automatic validation in services**:
+### Validate one property
 
 ```dart
-@Service()
-class UserService {
-  final Validator _validator;
-
-  @Autowired
-  UserService(this._validator);
-
-  Future<void> createUser(User user) async {
-    // Validate before processing
-    final violations = _validator.validate(user, groups: [ValidationGroup.CREATE]);
-    
-    if (violations.isNotEmpty) {
-      throw ValidationException(violations);
-    }
-
-    // Process user
-    await _userRepository.save(user);
-  }
-}
+final emailReport = ValidationFactory().validateProperty(user, null, 'email');
+print(emailReport.getFirstViolationMessage());
 ```
 
-### 7. REST Controller Integration
+## Caveats and Limitations
 
-**Validate request bodies**:
+- **Object validation resolves fields through the Jetleaf type system.** In AOT-compiled binaries this needs the generated registry from `jetleaf_tools`. Direct use of constraint validators (as in the quick start) works without it.
+- **Validators usually ignore `null`.** `@Email`, `@Size`, and similar constraints pass for `null`; add `@NotNull` when the value is required.
+- **`@Valid` is required for nesting.** A field of a complex type is not validated unless it is annotated with `@Valid`.
+- **Groups use `ClassType` on annotations and `Class` at validation time.** The two representations are resolved by the factory; mismatched group declarations silently skip constraints.
+- **Annotations alone do nothing.** Validation runs only when `validate` (or the executable validator) is invoked, either explicitly or through the validation interceptor.
+- **`Size` has effectively unbounded defaults.** Without explicit `min` / `max`, only the presence check is meaningful.
 
-```dart
-@RestController('/api/users')
-class UserController {
-  final UserService _service;
-  final Validator _validator;
+## Testing
 
-  @Autowired
-  UserController(this._service, this._validator);
-
-  @PostMapping('/')
-  Future<HttpResponse> createUser(
-    @RequestBody User user,
-  ) async {
-    // Validate input
-    final violations = _validator.validate(user, groups: [ValidationGroup.CREATE]);
-    
-    if (violations.isNotEmpty) {
-      return HttpResponse.badRequest({
-        'error': 'Validation failed',
-        'violations': violations.map((v) => {
-          'field': v.propertyPath,
-          'message': v.message,
-        }).toList(),
-      });
-    }
-
-    await _service.createUser(user);
-    return HttpResponse.created(user);
-  }
-}
+```sh
+dart test
 ```
 
-## 📖 Built-in Constraints
+The suite covers constraint annotations, equality, `ValidationFactory` behaviour, auto-configuration, and `ConstraintViolationException`.
 
-| Constraint | Target | Purpose |
-|-----------|--------|---------|
-| `@NotNull` | Any | Value cannot be null |
-| `@NotEmpty` | Collections, String | Value cannot be empty |
-| `@NotBlank` | String | String cannot be blank |
-| `@Size(min, max)` | Collections, String | Size constraints |
-| `@Min(value)` | Number | Minimum value |
-| `@Max(value)` | Number | Maximum value |
-| `@Range(min, max)` | Number | Range constraints |
-| `@Positive` | Number | Must be > 0 |
-| `@Negative` | Number | Must be < 0 |
-| `@Email` | String | Valid email format |
-| `@Pattern(regex)` | String | Regex pattern match |
-| `@Valid` | Object | Nested validation |
+## Resources
 
-## 🎯 Common Patterns
+| Resource | Link |
+|:---|:---|
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| Validation documentation | [jetleaf.hapnium.com/docs/validation](https://jetleaf.hapnium.com/docs/validation) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
 
-### Pattern 1: Form Validation
+## License
 
-```dart
-class RegistrationForm {
-  @NotNull()
-  @Size(min: 3, max: 20)
-  late String username;
-
-  @NotNull()
-  @Email()
-  late String email;
-
-  @NotNull()
-  @Size(min: 8, message: 'Password must be at least 8 characters')
-  late String password;
-
-  @NotNull()
-  @AssertTrue(message: 'Must agree to terms')
-  late bool agreedToTerms;
-}
-
-@RestController('/auth')
-class AuthController {
-  final Validator _validator;
-
-  @PostMapping('/register')
-  Future<HttpResponse> register(@RequestBody RegistrationForm form) async {
-    final violations = _validator.validate(form);
-    if (violations.isNotEmpty) {
-      return HttpResponse.badRequest({
-        'errors': violations.map((v) => v.message).toList(),
-      });
-    }
-
-    // Proceed with registration
-    return HttpResponse.ok({'status': 'registered'});
-  }
-}
-```
-
-### Pattern 2: Business Rule Validation
-
-```dart
-class Order {
-  @NotNull()
-  late String customerId;
-
-  @NotEmpty(message: 'Order must have items')
-  late List<OrderItem> items;
-
-  @Range(min: 0)
-  late double totalAmount;
-
-  @AssertTrue(message: 'Total must match item sum')
-  bool isTotalCorrect() {
-    final sum = items.fold<double>(
-      0,
-      (sum, item) => sum + item.price,
-    );
-    return (sum - totalAmount).abs() < 0.01;
-  }
-}
-```
-
-## ⚠️ Common Issues
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| Validation not running | Validator not called | Explicitly call `validator.validate()` |
-| Nested validation skipped | Missing `@Valid` | Add `@Valid` annotation to nested objects |
-| Custom validator not used | Not registered | Register with validator factory |
-| Message not customized | Default message used | Add `message` parameter to constraint |
-
-## 📋 Best Practices
-
-### ✅ DO
-
-- Define validation constraints close to fields
-- Use validation groups for different operations
-- Provide meaningful error messages
-- Validate early in request processing
-- Test validators independently
-- Use `@Valid` for nested objects
-- Create custom validators for business rules
-
-### ❌ DON'T
-
-- Perform heavy validation in constructors
-- Mix validation with business logic
-- Ignore validation violations
-- Create overly complex validators
-- Share validator instances unsafely
-- Forget to validate nested collections
-
-## 📦 Dependencies
-
-- **`jetleaf_core`** — Core framework
-- **`meta`** — Annotations
-
-## 📄 License
-
-This package is part of the Jetleaf Framework. See LICENSE in the root directory.
-
-## 🔗 Related Packages
-
-- **`jetleaf_core`** — Framework integration
-- **`jetleaf_web`** — HTTP request validation
-- **`jetson`** — JSON validation
-
-## 📞 Support
-
-For issues, questions, or contributions, visit:
-- [GitHub Issues](https://github.com/jetleaf/jetleaf_validation/issues)
-- [Documentation](https://jetleaf.hapnium.com/docs/validation)
-- [Community Forum](https://forum.jetleaf.hapnium.com)
-
----
-
-**Created with ❤️ by [Hapnium](https://hapnium.com)**
+This package is part of the Jetleaf framework and is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.

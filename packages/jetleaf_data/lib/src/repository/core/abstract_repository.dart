@@ -209,6 +209,26 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
   /// {@endtemplate}
   DatabaseClient getActiveClient() => ZoneTransactionHolder.getCurrent()?.getResourceOrNull()?.getClient() ?? _client;
 
+  /// {@template jetleaf_data_abstract_repository_resolve_inheritance_hierarchy}
+  /// Resolves the materialized inheritance hierarchy of [metadata], root first.
+  ///
+  /// The write planner needs every table of the hierarchy to decide which table
+  /// owns a column. The default starts at the hierarchy root and adds its
+  /// reflected subclasses that the metadata registry knows. Override it to
+  /// supply a fixed hierarchy - for example in tests without runtime
+  /// reflection - without changing the repository.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being written, root or subclass.
+  ///
+  /// ### Returns
+  /// The hierarchy including [metadata], ordered root first; `[metadata]` when
+  /// nothing else can be resolved.
+  /// {@endtemplate}
+  @protected
+  List<EntityMetadata<dynamic>> resolveInheritanceHierarchy(EntityMetadata<dynamic> metadata) =>
+      HierarchyWritePlan.resolveHierarchy(metadata, _dialect.getMetadataRegistry());
+
   /// {@template jetleaf_data_abstract_repository_get_id_column_field_type}
   /// Returns the Dart type of the entity's identifier column.
   ///
@@ -257,19 +277,27 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       final sort = effective.getSort().isSorted()
         ? _dialect.buildSortDocument(effective.getSort(), _metadata)
         : null;
-      final documents = await getActiveClient().findDocuments(
+      final documents = await getActiveClient().findDocumentsWithOptions(
         _metadata.getTableName(),
         _dialect.buildFilterDocument(effective),
         sort: sort,
         limit: effective.getLimit(),
         skip: effective.getOffset(),
+        options: _dialect.buildFindOptions(effective),
       );
 
-      return [
+      final entities = [
         for (final document in documents) ...[
           _rowMapper.mapRow(_fromDocument(document))
         ],
       ];
+      await DocumentReferenceResolver(
+        registry: _dialect.getMetadataRegistry(),
+        converters: _converters,
+        client: getActiveClient(),
+        context: PersistenceContextHolder.getCurrent(),
+      ).resolveAll(entities.cast<Object>());
+      return entities;
     }
 
     final rendered = _dialect.renderQuery(effective);
@@ -286,6 +314,178 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
 
     await fetchCollectionsForCriteria(effective, entities);
     return entities;
+  }
+
+  /// {@template jetleaf_data_abstract_repository_stream_criteria}
+  /// Streams the entities matching [criteria], one row at a time.
+  ///
+  /// This is the streaming counterpart of [_fetchRows]: instead of collecting
+  /// every row into a list, it renders the statement once and opens a cursor
+  /// through the active client. Each row is mapped to an entity lazily as the
+  /// consumer asks for it, and the cursor is closed when the stream completes,
+  /// fails or is cancelled.
+  ///
+  /// For a relational dialect the statement is rendered with the dialect and
+  /// executed with [DatabaseClient.openCursor]. For a document dialect the
+  /// filter, sort, limit and skip are passed to
+  /// [DatabaseClient.openDocumentCursor], which uses a native document cursor
+  /// when the driver provides one and otherwise materializes the matching
+  /// documents.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the select criteria - predicate, sort, limit, offset and
+  ///   fetch paths.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of mapped entities, in result order.
+  ///
+  /// ### Behavior
+  /// Nothing is read before the stream is listened to. A soft-delete predicate
+  /// is merged into [criteria] first (see [_applySoftDeleteFilter]), so deleted
+  /// rows are never streamed. The active client is resolved when the stream is
+  /// listened to, so a stream started inside a transaction uses the
+  /// transaction's connection.
+  ///
+  /// ### Notes
+  /// To-many collection hydration ([fetchCollectionsForCriteria]) needs every
+  /// owner before it can batch its follow-up queries, so it is not performed
+  /// while streaming. Use [_fetchRows] or a non-streaming repository method
+  /// when [QueryCriteria.getFetchPaths] must be hydrated.
+  ///
+  /// The active client is the one bound when the stream is listened to, not
+  /// when it is created. Consume the stream inside the transaction that should
+  /// own the read: if that transaction commits or rolls back while rows
+  /// remain, the cursor is still holding a connection the transaction has
+  /// already released, and the driver may fail the next pull. The cursor is
+  /// always closed when the stream ends, so it does not outlive its
+  /// subscription.
+  ///
+  /// ### See Also
+  /// - [_fetchRows] for the materialized variant.
+  /// - [DatabaseClient.openCursor]
+  /// {@endtemplate}
+  Stream<T> streamCriteria(QueryCriteria criteria) async* {
+    final effective = _applySoftDeleteFilter(_metadata, _converters, criteria);
+    final client = getActiveClient();
+
+    if (_dialect is DocumentDialect) {
+      final sort = effective.getSort().isSorted()
+          ? _dialect.buildSortDocument(effective.getSort(), _metadata)
+          : null;
+      final cursor = await client.openDocumentCursor(
+        _metadata.getTableName(),
+        _dialect.buildFilterDocument(effective),
+        sort: sort,
+        limit: effective.getLimit(),
+        skip: effective.getOffset(),
+      );
+      try {
+        await for (final document in cursor.rows()) {
+          yield _rowMapper.mapRow(_fromDocument(document));
+        }
+      } finally {
+        await cursor.close();
+      }
+      return;
+    }
+
+    final rendered = _dialect.renderQuery(effective);
+    final cursor = await client.openCursor(
+      rendered.getSql(),
+      parameters: rendered.getParameters(),
+    );
+    try {
+      await for (final row in cursor.rows()) {
+        yield _rowMapper.mapRow(row);
+      }
+    } finally {
+      await cursor.close();
+    }
+  }
+
+  /// {@template jetleaf_data_abstract_repository_stream_all_rows}
+  /// Streams every entity of this repository, in storage order.
+  ///
+  /// It is the cursor-backed form of `findAll`: the select has no predicate or
+  /// bound, so a driver streams the whole table instead of materializing it.
+  /// A consumer that needs only some rows should cancel the subscription as
+  /// soon as it has them.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of every entity.
+  ///
+  /// ### See Also
+  /// - [streamAllSortedRows] for an ordered variant.
+  /// - [streamCriteria] for a filtered or bounded stream.
+  /// {@endtemplate}
+  Stream<T> streamAllRows() => streamCriteria(QueryCriteria.select(metadata: _metadata));
+
+  /// {@template jetleaf_data_abstract_repository_stream_all_sorted_rows}
+  /// Streams every entity of this repository in [sort] order.
+  ///
+  /// The ordering is applied by the store, not by the caller, so each row
+  /// arrives in its final position.
+  ///
+  /// ### Parameters
+  /// - [sort]: the ordering to apply; [Sort.UNSORTED] leaves it to the store.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of every entity in [sort] order.
+  ///
+  /// ### See Also
+  /// - [streamAllRows] for the unordered variant.
+  /// {@endtemplate}
+  Stream<T> streamAllSortedRows(Sort sort) =>
+      streamCriteria(QueryCriteria.select(metadata: _metadata, sort: sort));
+
+  /// {@template jetleaf_data_abstract_repository_stream_by_ids}
+  /// Streams the entities whose identifier is in [ids].
+  ///
+  /// It builds one `IN` predicate over the identifier column and streams the
+  /// matching rows through [streamCriteria], so the result is read
+  /// incrementally instead of being collected first. Identifier values are
+  /// converted to their column representation before binding.
+  ///
+  /// ### Parameters
+  /// - [ids]: the identifiers to load. An empty iterable returns an empty
+  ///   stream without running a statement.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of matching entities, in storage order.
+  ///
+  /// ### Notes
+  /// The whole set is bound in one statement, so a very large [ids] can exceed
+  /// the driver's bound-parameter limit; callers should chunk it. Missing
+  /// identifiers are simply not matched, and an entity repeated in [ids] is
+  /// still returned once by the store.
+  ///
+  /// ### See Also
+  /// - [streamAllRows] for every entity.
+  /// {@endtemplate}
+  Stream<T> streamByIds(Iterable<ID> ids) {
+    final idColumn = _metadata.getIdColumn();
+    if (idColumn == null) {
+      return const Stream.empty();
+    }
+
+    final values = [
+      for (final id in ids) _converters.toColumn(id, idColumn.getFieldType()),
+    ];
+    if (values.isEmpty) {
+      return const Stream.empty();
+    }
+
+    // An IN part binds one list value; the dialect expands it into as many
+    // placeholders as the list has elements.
+    return streamCriteria(
+      QueryCriteria.select(
+        metadata: _metadata,
+        predicate: PartCriterion(
+          Part(property: idColumn.getName(), operator_: PartOperator.in_),
+        ),
+        values: [values],
+      ),
+    );
   }
 
   /// {@template jetleaf_data_abstract_repository_cast_owners}
@@ -761,11 +961,19 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
       }
     }
 
-    final ownerId = ownerMetadata.getIdColumn()?.getName() ?? 'id';
     final targetId = target.getIdColumn()?.getName() ?? 'id';
-    joinTable ??= '${_snake(ownerMetadata.getTableName())}_${_snake(target.getTableName())}';
-    ownerForeignKey ??= '${_snake(ownerMetadata.getTableName())}_$ownerId';
-    targetForeignKey ??= '${_snake(target.getTableName())}_$targetId';
+
+    // Normalize deriving defaults to the owning side so an inverse query uses
+    // the same join table and column names as the owning write path.
+    final inverse = mappedBy != null;
+    final owningMetadata = inverse ? target : ownerMetadata;
+    final inverseMetadata = inverse ? ownerMetadata : target;
+    final owningId = owningMetadata.getIdColumn()?.getName() ?? 'id';
+    final inverseId = inverseMetadata.getIdColumn()?.getName() ?? 'id';
+
+    joinTable ??= '${_snake(owningMetadata.getTableName())}_${_snake(inverseMetadata.getTableName())}';
+    ownerForeignKey ??= '${_snake(inverseMetadata.getTableName())}_$inverseId';
+    targetForeignKey ??= '${_snake(owningMetadata.getTableName())}_$owningId';
 
     final parameterKeys = <Object?, Object>{};
     for (final entry in ownerKeys.entries) {

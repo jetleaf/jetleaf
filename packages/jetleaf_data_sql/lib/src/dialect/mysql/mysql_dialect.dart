@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -67,7 +67,7 @@ final class MySqlDialect extends AbstractSqlDialect {
   /// {@template jetleaf_mysql_dialect_class}
   /// Reflective [Class] handle for [MySqlDialect].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor. The handle records the
+  /// [Class] is Jetleaf's runtime type descriptor. The handle records the
   /// represented type together with the `PackageNames.DATA` package marker so
   /// the pod and class-scanning infrastructure can identify, register and
   /// instantiate this dialect reflectively. The dialect itself never reads the
@@ -169,7 +169,8 @@ final class MySqlDialect extends AbstractSqlDialect {
   @override
   String buildInspectColumnsQuery(EntityMetadata<dynamic> metadata) {
     final table = escapeStringLiteral(metadata.getTableName());
-    return "SELECT column_name FROM information_schema.columns WHERE table_name = '$table' AND table_schema = DATABASE()";
+    return "SELECT column_name, column_type, is_nullable FROM information_schema.columns "
+        "WHERE table_name = '$table' AND table_schema = DATABASE()";
   }
 
   @override

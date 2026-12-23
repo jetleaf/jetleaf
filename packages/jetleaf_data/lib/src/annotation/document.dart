@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,6 +14,77 @@
 
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
+
+/// {@template jetleaf_document_reference_contract}
+/// Contract for annotations that mark a property as a **reference** to
+/// another persistent document.
+///
+/// A reference does not embed the target document. The mapping layer records
+/// the property, stores the target's identifier in a dedicated field and
+/// rebuilds the target from that identifier when the owner is read. Engine
+/// packages provide the concrete annotation - MongoDB declares `@DBRef` in
+/// `jetleaf_data_mongo` - while this contract lets the engine-neutral mapping
+/// layer recognise any of them without depending on a specific database.
+///
+/// ### Implementations
+/// An annotation implementing this contract is detected by
+/// `EntityMetadataBuilder`, which maps the property to a stored reference
+/// column and records it on the entity metadata. The stored field name is
+/// [getFieldName] when declared, otherwise `<snake_case property>_<target id>`.
+///
+/// ### See Also
+/// - [Document]
+/// - [DBField]
+/// {@endtemplate}
+abstract interface class DocumentReference {
+  /// {@template jetleaf_document_reference_contract_field_name}
+  /// The document field that stores the reference, or `null` to derive one
+  /// from the property name and the target's identifier column.
+  /// {@endtemplate}
+  String? getFieldName();
+
+  /// {@template jetleaf_document_reference_contract_lazy}
+  /// Whether the referenced target is resolved lazily on first access.
+  ///
+  /// When `true`, a read installs an identifier-only stub that the persistence
+  /// layer can later resolve through its lazy-loading contracts instead of
+  /// fetching the whole target eagerly.
+  /// {@endtemplate}
+  bool isLazy();
+
+  /// {@template jetleaf_document_reference_contract_collection}
+  /// The collection holding the target documents, or `null` to use the target
+  /// entity's mapped collection.
+  /// {@endtemplate}
+  String? getCollection();
+}
+
+/// {@template jetleaf_tailable_query}
+/// Contract for annotations that mark a repository method as returning a
+/// **tailable** cursor.
+///
+/// The concrete annotation lives in the document engine package - MongoDB
+/// declares `@Tailable` in `jetleaf_data_mongo` - while this contract lets the
+/// engine-neutral repository proxy recognise it without depending on that
+/// package. The proxy reads the annotation through reflection and routes the
+/// stream to a `TailableQueryClient` when the active client implements it.
+///
+/// ### See Also
+/// - `TailableQueryClient`
+/// {@endtemplate}
+abstract interface class TailableQuery {
+  /// {@template jetleaf_tailable_query_await_data}
+  /// Whether the cursor blocks briefly for new data instead of completing at
+  /// the end of the result set.
+  /// {@endtemplate}
+  bool isAwaitData();
+
+  /// {@template jetleaf_tailable_query_max_await_time}
+  /// Maximum time in milliseconds the cursor waits for new data on each poll,
+  /// or `null` for the driver default.
+  /// {@endtemplate}
+  int? getMaxAwaitTimeMS();
+}
 
 /// {@template jetleaf_mongo_document_annotation}
 /// Maps a persistent class to a MongoDB **collection**.
@@ -43,7 +114,7 @@ final class Document extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@template jetleaf_mongo_document_annotation_class}
   /// Reflective [Class] handle for [Document].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor, carrying the package name
+  /// [Class] is Jetleaf's runtime type descriptor, carrying the package name
   /// [PackageNames.DATA] so the container and reflection utilities can locate
   /// the declaration.
   /// {@endtemplate}
@@ -96,7 +167,7 @@ final class DBField extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@template jetleaf_mongo_field_annotation_class}
   /// Reflective [Class] handle for [DBField].
   ///
-  /// It identifies the annotation to the JetLeaf runtime under
+  /// It identifies the annotation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<DBField> CLASS = Class<DBField>(null, PackageNames.DATA);
@@ -155,7 +226,7 @@ final class Indexed extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@template jetleaf_mongo_indexed_annotation_class}
   /// Reflective [Class] handle for [Indexed].
   ///
-  /// It identifies the annotation to the JetLeaf runtime under
+  /// It identifies the annotation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<Indexed> CLASS = Class<Indexed>(null, PackageNames.DATA);
@@ -223,7 +294,7 @@ final class CompoundIndex extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@template jetleaf_mongo_compound_index_annotation_class}
   /// Reflective [Class] handle for [CompoundIndex].
   ///
-  /// It identifies the annotation to the JetLeaf runtime under
+  /// It identifies the annotation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<CompoundIndex> CLASS = Class<CompoundIndex>(null, PackageNames.DATA);
@@ -243,18 +314,31 @@ final class CompoundIndex extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@endtemplate}
   final bool unique;
 
+  /// {@template jetleaf_mongo_compound_index_annotation_sparse}
+  /// Whether documents missing every indexed field are omitted from the index.
+  /// {@endtemplate}
+  final bool sparse;
+
+  /// {@template jetleaf_mongo_compound_index_annotation_expire_after_seconds}
+  /// TTL in seconds for a compound index whose leading field is a date, or
+  /// `null` for a non-TTL index.
+  /// {@endtemplate}
+  final int? expireAfterSeconds;
+
   /// {@macro jetleaf_mongo_compound_index_annotation}
   const CompoundIndex({
     this.name,
     required this.def,
     this.unique = false,
+    this.sparse = false,
+    this.expireAfterSeconds,
   }) : assert(def.length > 0, 'def must not be empty');
 
   @override
   Type get annotationType => CompoundIndex;
 
   @override
-  List<Object?> equalizedProperties() => [name, def, unique];
+  List<Object?> equalizedProperties() => [name, def, unique, sparse, expireAfterSeconds];
 }
 
 /// {@template jetleaf_mongo_text_indexed_annotation}
@@ -287,7 +371,7 @@ final class TextIndexed extends ReflectableAnnotation with EqualsAndHashCode {
   /// {@template jetleaf_mongo_text_indexed_annotation_class}
   /// Reflective [Class] handle for [TextIndexed].
   ///
-  /// It identifies the annotation to the JetLeaf runtime under
+  /// It identifies the annotation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<TextIndexed> CLASS = Class<TextIndexed>(null, PackageNames.DATA);
@@ -337,17 +421,51 @@ final class GeoSpatialIndexed extends ReflectableAnnotation with EqualsAndHashCo
   /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_class}
   /// Reflective [Class] handle for [GeoSpatialIndexed].
   ///
-  /// It identifies the annotation to the JetLeaf runtime under
+  /// It identifies the annotation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<GeoSpatialIndexed> CLASS = Class<GeoSpatialIndexed>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_name}
+  /// The explicit index name, or `null` to let MongoDB derive one.
+  /// {@endtemplate}
+  final String? name;
+
+  /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_sparse}
+  /// Whether documents missing the indexed field are omitted from the index.
+  /// {@endtemplate}
+  final bool sparse;
+
+  /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_min}
+  /// The lower bound of the coordinate range for a legacy `2d` index, or `null`
+  /// for MongoDB's default.
+  /// {@endtemplate}
+  final double? min;
+
+  /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_max}
+  /// The upper bound of the coordinate range for a legacy `2d` index, or
+  /// `null` for MongoDB's default.
+  /// {@endtemplate}
+  final double? max;
+
+  /// {@template jetleaf_mongo_geo_spatial_indexed_annotation_bits}
+  /// The number of bits of precision for stored coordinates, or `null` for
+  /// MongoDB's default.
+  /// {@endtemplate}
+  final int? bits;
+
   /// {@macro jetleaf_mongo_geo_spatial_indexed_annotation}
-  const GeoSpatialIndexed();
+  const GeoSpatialIndexed({
+    this.name,
+    this.sparse = false,
+    this.min,
+    this.max,
+    this.bits,
+  });
 
   @override
   Type get annotationType => GeoSpatialIndexed;
 
   @override
-  List<Object?> equalizedProperties() => const [];
+  List<Object?> equalizedProperties() => [name, sparse, min, max, bits];
 }

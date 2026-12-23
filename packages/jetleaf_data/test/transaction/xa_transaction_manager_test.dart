@@ -115,7 +115,9 @@ void main() {
 
       expect(readOnly.getState(xid), XaResourceState.prepared);
       expect(first.isCommitted(xid), isTrue);
-      expect(first.getLog().last, contains('onePhase=true'));
+      // Two resources were enlisted, so the remaining branch is not a
+      // one-phase commit even though only one branch needed a commit.
+      expect(first.getLog().last, contains('onePhase=false'));
     });
 
     test('rolls every branch back when a prepare fails', () async {
@@ -150,23 +152,100 @@ void main() {
 
       await manager.rollback(xid);
 
-      final firstRollback = first.getLog().indexOf('rollback:${xid.getGlobalTransactionId()}');
-      final secondRollback = second.getLog().indexOf('rollback:${xid.getGlobalTransactionId()}');
-      expect(firstRollback, 0);
-      expect(secondRollback, 0);
+      expect(first.getLog().last, 'rollback:${xid.getGlobalTransactionId()}');
+      expect(second.getLog().last, 'rollback:${xid.getGlobalTransactionId()}');
       expect(first.isRolledBack(xid), isTrue);
       expect(second.isRolledBack(xid), isTrue);
     });
 
-    test('one-phase commit commits each branch directly', () async {
+    test('one-phase commit skips prepare for a single branch', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+
+      await manager.commit(xid);
+
+      expect(first.getLog().last, contains('commit'));
+      expect(first.getLog().last, contains('onePhase=true'));
+      expect(first.getLog().where((entry) => entry.startsWith('prepare')), isEmpty);
+    });
+
+    test('commitOnePhase rejects more than one branch', () async {
       final xid = manager.begin();
       manager.enlist(first);
       manager.enlist(second);
 
+      await expectLater(manager.commitOnePhase(xid), throwsA(isA<TransactionSystemException>()));
+
+      // The transaction stays active so the caller can still roll it back.
+      await manager.rollback(xid);
+      expect(first.isRolledBack(xid), isTrue);
+      expect(second.isRolledBack(xid), isTrue);
+    });
+
+    test('commitOnePhase commits a single branch directly', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+
       await manager.commitOnePhase(xid);
 
-      expect(first.getLog().single, contains('onePhase=true'));
-      expect(second.getLog().single, contains('onePhase=true'));
+      expect(first.getLog().last, contains('onePhase=true'));
+      expect(first.isCommitted(xid), isTrue);
+    });
+
+    test('interposes start and end around the branch work', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+
+      await manager.start(xid);
+      expect(first.getState(xid), XaResourceState.active);
+
+      await manager.end(xid);
+      expect(first.getState(xid), XaResourceState.ended);
+
+      await manager.commit(xid);
+      expect(first.isCommitted(xid), isTrue);
+      expect(first.getLog().first, startsWith('start:'));
+      expect(first.getLog(), contains(startsWith('end:')));
+    });
+
+    test('rejects a duplicate start', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+      await manager.start(xid);
+
+      await expectLater(manager.start(xid), throwsA(isA<TransactionSystemException>()));
+      await manager.rollback(xid);
+    });
+
+    test('suspends and resumes the branches', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+      await manager.start(xid);
+
+      final suspended = await manager.suspend();
+      expect(suspended, xid);
+      expect(manager.getActiveXid(), xid);
+
+      await expectLater(manager.commit(xid), throwsA(isA<TransactionSystemException>()));
+
+      await manager.resume(xid);
+      await manager.commit(xid);
+
+      expect(first.isCommitted(xid), isTrue);
+      final starts = first.getLog().where((entry) => entry.startsWith('start:')).length;
+      final ends = first.getLog().where((entry) => entry.startsWith('end:')).length;
+      expect(starts, 2);
+      expect(ends, 2);
+    });
+
+    test('rejects enlisting while suspended', () async {
+      final xid = manager.begin();
+      manager.enlist(first);
+      await manager.suspend();
+
+      expect(() => manager.enlist(second), throwsA(isA<TransactionSystemException>()));
+      await manager.resume(xid);
+      await manager.rollback(xid);
     });
 
     test('enforces a single active transaction', () {

@@ -246,19 +246,107 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
   @override
   bool isInstance(Object? obj) {
     checkAccess("isInstance", DomainPermission.READ_TYPE_INFO);
+    return _isInstance(obj, <String>{});
+  }
 
+  /// Whether this handle genuinely represents `Object` (and not a class whose
+  /// declaration type was erased to `Object`).
+  bool _representsObject() {
+    final name = getName();
+    return name == 'Object' || name == 'dynamic' || getQualifiedName() == 'dart:core.Object';
+  }
+
+  /// Whether [reifier] can answer membership for the class requested as
+  /// [requested] / [name].
+  ///
+  /// A reifier erased to `Object` (or `dynamic`) matches every value, so it is
+  /// only meaningful when the requested type really is `Object`/`dynamic`.
+  /// Returning `false` keeps an erased reifier from claiming unrelated types.
+  bool _reifierDescribesTarget(TypeReifier? reifier, Type requested, String name) {
+    if (reifier == null) return false;
+
+    final reified = reifier.getType();
+    if (reified == Object) {
+      return requested == Object && (name == 'Object' || name == 'dart:core.Object');
+    }
+    if (reified == dynamic) {
+      return requested == dynamic;
+    }
+
+    return true;
+  }
+
+  /// Recursive worker for [isInstance].
+  ///
+  /// [visited] holds the qualified names of runtime classes already examined,
+  /// so resolving a class through its own [getClass] handle cannot loop.
+  bool _isInstance(Object? obj, Set<String> visited) {
     if (obj == null) return false;
 
-    if (obj is! Class && T != dynamic && T != Object && obj is T) {
+    final runtimeType = obj.runtimeType;
+    final actualType = getType();
+    final originalType = getOriginal();
+
+    // A declaration whose type was erased to `Object` (for example a scanned
+    // class whose `Type` could not be reified) must not claim every object as
+    // an exact match. Only a handle that really represents `Object` may match
+    // `Object` exactly.
+    final representsObject = _representsObject();
+
+    bool isExactMatch(Type type) {
+      if (runtimeType != type) return false;
+      if (type == Object || type == dynamic) return representsObject;
+      return true;
+    }
+
+    // Exact runtime-type match, regardless of the generic argument carried by
+    // this handle. This is the precise case: the object really is of the
+    // represented type, not merely assignable to it.
+    if (isExactMatch(actualType) || isExactMatch(originalType)) {
       return true;
     }
 
     if (obj is! Class) {
-      final actualType = getType();
+      // Reified check: when T survived the lookup, Dart's own `is` handles
+      // subclasses, mixins and interfaces. `Class<Type>` produced for a bare
+      // Type token must not treat an arbitrary Type value as an instance of
+      // the represented class, so the check only applies when the declaration
+      // itself is Type.
+      final reifiedTypeApplies = T != dynamic &&
+          T != Object &&
+          (T != Type || actualType == Type);
+      if (reifiedTypeApplies && obj is T) {
+        return true;
+      }
+
+      // A registered reifier captures T inside compiled generic code and can
+      // therefore answer subtype membership even when this handle was built
+      // from a Type token and lost T.
+      var reifier = MaterializedLibrary.lookupTypeReifier(type: actualType, name: getName());
+      if (!_reifierDescribesTarget(reifier, actualType, getName())) {
+        reifier = null;
+      }
+
+      // Only fall back to the original type when the declaration itself is
+      // erased. Falling back from a concrete declaration to `Object` would
+      // make every non-null object match.
+      if (reifier == null &&
+          (actualType == Object || actualType == dynamic) &&
+          originalType != Object &&
+          originalType != dynamic) {
+        final fallback = MaterializedLibrary.lookupTypeReifier(type: originalType, name: originalType.toString());
+        if (_reifierDescribesTarget(fallback, originalType, originalType.toString())) {
+          reifier = fallback;
+        }
+      }
+
+      if (reifier != null && reifier.isInstance(obj)) {
+        return true;
+      }
+
       if (actualType != dynamic && actualType != Object) {
-        if (obj.runtimeType == actualType) return true;
         final actualName = actualType.toString();
-        final objName = obj.runtimeType.toString();
+        final objName = runtimeType.toString();
         if (objName == '_$actualName' || actualName == '_$objName') {
           return true;
         }
@@ -273,7 +361,7 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
       return true;
     }
 
-    if(obj is Class) {
+    if (obj is Class) {
       if (obj.getClassDeclaration() is FunctionDeclaration) {
         return isAssignableFrom(obj);
       }
@@ -290,7 +378,7 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
         return true;
       }
 
-      if(obj.getQualifiedName() == getQualifiedName()) {
+      if (obj.getQualifiedName() == getQualifiedName()) {
         if (obj.hasGenerics()) {
           final comp = obj.componentType();
           final thisComp = componentType();
@@ -323,11 +411,11 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
         return true;
       }
 
-      if(obj.getDeclaration() == getDeclaration()) {
+      if (obj.getDeclaration() == getDeclaration()) {
         return true;
       }
 
-      if(obj.getQualifiedName() == getQualifiedName()) {
+      if (obj.getQualifiedName() == getQualifiedName()) {
         return true;
       }
 
@@ -335,12 +423,32 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
     }
 
     final clazz = obj.getClass();
-
-    if(isInstance(clazz)) {
+    final key = clazz.getQualifiedName();
+    if (visited.add(key) && _isInstance(clazz, visited)) {
       return true;
     }
 
     return isAssignableFrom(clazz) || clazz.isAssignableTo(this);
+  }
+
+  @override
+  bool isExactInstance(Object? obj) {
+    checkAccess("isExactInstance", DomainPermission.READ_TYPE_INFO);
+
+    if (obj == null) return false;
+
+    final runtimeType = obj.runtimeType;
+    final actualType = getType();
+    final originalType = getOriginal();
+    final representsObject = _representsObject();
+
+    bool isExact(Type type) {
+      if (runtimeType != type) return false;
+      if (type == Object || type == dynamic) return representsObject;
+      return true;
+    }
+
+    return isExact(actualType) || isExact(originalType);
   }
   
   @override

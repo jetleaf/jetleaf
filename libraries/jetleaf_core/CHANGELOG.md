@@ -1,3 +1,25 @@
+## 2.3.0 - 2026-12-23
+
+### Added
+
+- `Class.isExactInstance(Object?)`: an exact runtime-type check that does not accept subclasses, alongside the existing assignability-based `isInstance`.
+- `Class.forObject<T>(...)` and static runtime registration entry points on `Class`: `registerType`, `registerNamedConstructor`, `registerMethod`, `registerFieldGetter`, `registerFieldSetter`, `constructByName` and `registrationVersion`.
+- Top-level runtime registration helpers (`registerType`, `registerClassDeclaration(s)`) for generated AOT artifacts.
+- `PodInstantiationProcessor.isApplicable(Class, PodDefinition)` and the matching smart-instantiation hook, so a processor can opt into (or out of) individual pods - including infrastructure pods - instead of being gated by a hard-coded design-role check.
+- `ConfigurationPropertiesBinder`, the reusable constructor-and-field binding engine behind `ConfigurationPropertyPodProcessor`, so it can also be used by factory methods that build configuration objects themselves.
+
+### Changed
+
+- `StringToDurationConverter` now accepts three notations: clock values (`2:30:15.500`, `30:15`), unit suffixes (`500ms`, `30s`, `10m`, `2h`, `1d`, fractional values such as `1.5h`) and ISO-8601 durations (`PT30S`, `P1D`, `P1DT2H30M`). Invalid values raise `ConversionFailedException` with an `IllegalArgumentException` cause.
+- `Class.isInstance` is now reifier-aware: `Object`/`dynamic` handles only match when they genuinely represent `Object`, reified generic membership is delegated to the registered `TypeReifier`, and recursive `Class` checks are cycle-guarded.
+- `MaterializedLibrary` tracks a registration version and accepts per-type reifiers and class declarations, so runtime registrations stay consistent with generated metadata.
+- Configuration-property binding supports constructor binding for final fields, with writable fields populated afterwards.
+- Pod instantiation, early-reference and initialization processor hooks are consulted through `isApplicable` rather than a blanket infrastructure-pod guard.
+
+### Fixed
+
+- Duration conversion edge cases (empty values, malformed milliseconds, over-long clock values) now fail with a descriptive error instead of a generic parse failure.
+
 ## 2.2.0
 
 ### Added

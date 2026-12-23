@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -17,6 +17,8 @@ import 'package:jetleaf_core/lang.dart';
 import '../annotation/transactional.dart';
 import '../driver/client/database_client.dart';
 import '../driver/client/query_result.dart';
+import '../driver/execution/row_cursor.dart';
+import '../driver/execution/statement_options.dart';
 import './tenant_context.dart';
 import './tenant_resolver.dart';
 
@@ -340,6 +342,15 @@ final class TenantAwareDatabaseClient extends DatabaseClient {
   bool supportsDocuments() => _delegate.supportsDocuments();
 
   @override
+  bool hasTransactionSupport() => _delegate.hasTransactionSupport();
+
+  @override
+  bool supportsStreaming() => _delegate.supportsStreaming();
+
+  @override
+  bool supportsDocumentStreaming() => _delegate.supportsDocumentStreaming();
+
+  @override
   Future<QueryResult> query(String sql, {List<Object?> parameters = const []}) async {
     final rendered = await _renderSql(sql, parameters);
     return _delegate.query(rendered.getSql(), parameters: rendered.getParameters());
@@ -349,6 +360,66 @@ final class TenantAwareDatabaseClient extends DatabaseClient {
   Future<int> execute(String sql, {List<Object?> parameters = const []}) async {
     final rendered = await _renderSql(sql, parameters);
     return _delegate.execute(rendered.getSql(), parameters: rendered.getParameters());
+  }
+
+  @override
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) async {
+    final rendered = await _renderSql(sql, parameters);
+    return _delegate.queryWithOptions(
+      rendered.getSql(),
+      parameters: rendered.getParameters(),
+      options: options,
+    );
+  }
+
+  @override
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) async {
+    final rendered = await _renderSql(sql, parameters);
+    return _delegate.executeWithOptions(
+      rendered.getSql(),
+      parameters: rendered.getParameters(),
+      options: options,
+    );
+  }
+
+  @override
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) async {
+    final rendered = await _renderSql(sql, parameters);
+    return _delegate.openCursor(
+      rendered.getSql(),
+      parameters: rendered.getParameters(),
+      requireStreaming: requireStreaming,
+    );
+  }
+
+  @override
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) async {
+    final tenant = await _resolveTenant();
+    return _delegate.openDocumentCursor(
+      collection,
+      tenant == null ? filter : _withTenant(filter, tenant),
+      sort: sort,
+      limit: limit,
+      skip: skip,
+    );
   }
 
   @override
@@ -394,6 +465,26 @@ final class TenantAwareDatabaseClient extends DatabaseClient {
       sort: sort,
       limit: limit,
       skip: skip,
+    );
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) async {
+    final tenant = await _resolveTenant();
+    return _delegate.findDocumentsWithOptions(
+      collection,
+      tenant == null ? filter : _withTenant(filter, tenant),
+      sort: sort,
+      limit: limit,
+      skip: skip,
+      options: options,
     );
   }
 

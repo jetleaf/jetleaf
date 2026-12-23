@@ -1,18 +1,18 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-/// 🐬 **JetLeaf MySQL / MariaDB Data Support**
+/// 🐬 **Jetleaf MySQL / MariaDB Data Support**
 ///
 /// {@template jetleaf_data_sql_mysql_library}
 /// The MySQL / MariaDB adapter: re-exports `sql.dart` plus the MySQL dialect,
@@ -27,7 +27,7 @@
 /// - `src/dialect/mysql/mysql_type_mapper.dart` - [MySqlTypeMapper], which maps
 ///   Dart values to MySQL column types.
 /// - `src/dialect/mysql/mysql_dialect_contributor.dart` -
-///   [MySqlDialectContributor], which registers the dialect.
+///   [SqlMySqlDialectContributor], which registers the dialect.
 ///
 /// ### Usage Example
 /// ```dart

@@ -162,7 +162,7 @@ void main() {
     final statement = client.recorded.single;
     expect(
       statement.sql,
-      'SELECT "id", "email_address", "first_name", "last_name", "user_age", "is_active", "created_at", "updated_at", "version" FROM "users" AS u WHERE u."email_address" = ?',
+      'SELECT "id", "email_address", "first_name", "last_name", "user_age", "is_active", "created_at", "updated_at", "version" FROM "users" WHERE "email_address" = ?',
     );
     expect(statement.parameters, ['ada@example.com']);
   });
@@ -174,7 +174,7 @@ void main() {
     await (repo as dynamic).findOrderedJql('Lovelace');
 
     final statement = client.recorded.single;
-    expect(statement.sql, contains('ORDER BY u."first_name" ASC'));
+    expect(statement.sql, contains('ORDER BY "first_name" ASC'));
   });
 
   test('@Modifying @Query executes UPDATE and returns affected rows', () async {
@@ -187,7 +187,7 @@ void main() {
     final statement = client.recorded.single;
     expect(
       statement.sql,
-      contains('UPDATE "users" AS u SET u."is_active" = ? WHERE u."email_address" = ?'),
+      contains('UPDATE "users" SET "is_active" = ? WHERE "email_address" = ?'),
     );
     expect(statement.parameters, [0, 'ada@example.com']);
   });

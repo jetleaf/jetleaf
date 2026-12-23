@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -146,7 +146,8 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     }
 
     final result = await _dispatchInvocation(invocation, repository);
-    final value = result is Iterable ? (result.isEmpty ? null : result.first) : result;
+    final resolved = result is Stream ? await result.toList() : result;
+    final value = resolved is Iterable ? (resolved.isEmpty ? null : resolved.first) : resolved;
     if (value == null && _requiresValue<T>()) {
       throw EmptyResultDataAccessException(
         'Query ${invocation.getMethod().getName()} returned no result, but '
@@ -181,10 +182,76 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     if (result == null) {
       return const [];
     }
+    // A streaming query method is intercepted as a lazy Stream by the proxy,
+    // while the generated method that called queryIterable expects an
+    // Iterable. Drain the stream here so its elements keep their type instead
+    // of being cast as a whole to T.
+    if (result is Stream) {
+      final rows = await result.toList();
+      return rows.cast<T>();
+    }
     if (result is Iterable) {
       return result.cast<T>();
     }
     return <T>[result as T];
+  }
+
+  @override
+  Stream<T> executeStream<T>([Repository<dynamic, dynamic>? repository]) {
+    // The invocation is bound only while the intercepted method runs, so it
+    // must be captured eagerly. The returned stream is still lazy: it uses the
+    // captured invocation when listened to, and resolving the ambient client
+    // happens inside the stream body.
+    final invocation = ZoneRepositoryInvocationHolder.getCurrent();
+    if (invocation == null) {
+      return const Stream.empty();
+    }
+
+    return _streamInvocation<T>(invocation, repository);
+  }
+
+  /// {@template jetleaf_default_repository_executor_stream_invocation}
+  /// Streams the result of an already captured [invocation].
+  ///
+  /// The dispatch is lazy for stream-shaped methods: it returns the stream
+  /// produced by the proxy without draining it, so rows are read only when the
+  /// caller listens and stop when the subscription is cancelled. A stream is
+  /// forwarded element by element with its type checked against `T`, an
+  /// iterable is yielded in order, and any other value becomes a one-element
+  /// stream.
+  ///
+  /// ### Parameters
+  /// - [invocation]: the intercepted call, captured while its zone binding was
+  ///   active.
+  /// - [repository]: the repository the call belongs to, when known.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of `T`.
+  /// {@endtemplate}
+  Stream<T> _streamInvocation<T>(
+    MethodInvocation<dynamic> invocation,
+    Repository<dynamic, dynamic>? repository,
+  ) async* {
+    final result = await _dispatchInvocation(invocation, repository);
+    if (result == null) {
+      return;
+    }
+
+    if (result is Stream) {
+      await for (final element in result) {
+        yield element as T;
+      }
+      return;
+    }
+
+    if (result is Iterable) {
+      for (final element in result) {
+        yield element as T;
+      }
+      return;
+    }
+
+    yield result as T;
   }
 
   /// {@template jetleaf_default_repository_executor_dispatch_invocation}
@@ -374,6 +441,45 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     Pageable pageable,
     Repository<T, ID> repository,
   ) => _repoFor(repository).findPage(pageable);
+
+  @override
+  Stream<T> streamAll<T, ID>(
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) => _repoFor(repository).streamAllRows();
+
+  @override
+  Stream<T> streamAllSorted<T, ID>(
+    Sort sort,
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) => _repoFor(repository).streamAllSortedRows(sort);
+
+  @override
+  Stream<T> streamAllById<T, ID>(
+    Iterable<ID> ids,
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) async* {
+    if (batchSize <= 0) {
+      throw IllegalArgumentException('batchSize must be greater than zero, got $batchSize');
+    }
+
+    // Chunk the identifiers so one statement stays below the driver's
+    // bound-parameter limit; each chunk streams through its own cursor.
+    final chunk = <ID>[];
+    for (final id in ids) {
+      chunk.add(id);
+      if (chunk.length < batchSize) {
+        continue;
+      }
+      yield* _repoFor(repository).streamByIds(chunk);
+      chunk.clear();
+    }
+    if (chunk.isNotEmpty) {
+      yield* _repoFor(repository).streamByIds(chunk);
+    }
+  }
 
   @override
   List<Object?> equalizedProperties() => [_factory, runtimeType];

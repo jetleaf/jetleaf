@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -61,9 +61,9 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// {@template jetleaf_abstract_platform_transaction_manager_class}
   /// Reflective [Class] handle for [AbstractPlatformTransactionManager].
   ///
-  /// A [Class] descriptor identifies a type at runtime for JetLeaf's
+  /// A [Class] descriptor identifies a type at runtime for Jetleaf's
   /// reflection and dependency-injection machinery. It is tagged with
-  /// `PackageNames.DATA` because the type lives in the JetLeaf Data package.
+  /// `PackageNames.DATA` because the type lives in the Jetleaf Data package.
   ///
   /// ### See Also
   /// - [AbstractPlatformTransactionManager]
@@ -322,6 +322,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
       case Propagation.nested:
         if (!isExisting) return _startNew(def);
         final context = existing!;
+        _validateParticipatingAttributes(def, context);
         final resource = context.getResourceOrNull();
         if (!_nestedTransactionAllowed || resource == null || !resource.supportsSavepoints()) {
           throw NestedTransactionException('Propagation.nested requires savepoint support on the active transaction resource');
@@ -406,15 +407,35 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
     await doResume(suspendedResources);
   }
 
+  /// {@template jetleaf_abstract_platform_transaction_manager_resume_after_failed_start}
+  /// Best-effort resume of an outer transaction after a new one failed to
+  /// start.
+  ///
+  /// `requiresNew` and `notSupported` suspend the ambient transaction before
+  /// starting the inner boundary. If the inner start throws, the suspended
+  /// outer transaction would otherwise be lost. This helper runs the resume
+  /// callbacks and [doResume], logging any failure so the original error from
+  /// the failed start is the one rethrown to the caller.
+  ///
+  /// ### Parameters
+  /// - [suspendedResources]: the value returned by the suspension, if any.
+  /// {@endtemplate}
+  Future<void> _resumeAfterFailedStart(Object? suspendedResources) async {
+    try {
+      await _resume(suspendedResources);
+    } on Object catch (error) {
+      _logger.warn('Failed to resume the suspended transaction after a failed start: $error');
+    }
+  }
+
   /// {@template jetleaf_abstract_platform_transaction_manager_prepare_participating}
   /// Builds a status for joining an existing transaction.
   ///
   /// Before joining, it validates the requested attributes against the ones the
-  /// existing transaction already established: a non-default isolation must
-  /// match exactly, and a read-only request is only allowed when the existing
-  /// transaction is also read-only. Otherwise a participant could silently get
-  /// weaker guarantees than it asked for. Violations raise
-  /// `IllegalStateException`.
+  /// existing transaction already established through
+  /// [_validateParticipatingAttributes], including the timeout. Violations
+  /// raise `IllegalStateException` (or `TransactionTimedOutException` when the
+  /// shared transaction has timed out).
   ///
   /// ### Parameters
   /// - [definition]: the requested attributes.
@@ -424,6 +445,36 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
   /// A [DefaultTransactionStatus] with `newTransaction == false`.
   /// {@endtemplate}
   DefaultTransactionStatus _prepareParticipating(TransactionDefinition definition, TransactionContext context) {
+    _validateParticipatingAttributes(definition, context);
+    return DefaultTransactionStatus(definition: definition, context: context, newTransaction: false);
+  }
+
+  /// {@template jetleaf_abstract_platform_transaction_manager_validate_participating_attributes}
+  /// Validates a participant's attributes against the active transaction.
+  ///
+  /// Three rules apply:
+  /// - The shared transaction must not have timed out. The timeout belongs to
+  ///   the physical transaction, so a participant fails before doing work
+  ///   instead of discovering it at commit. The check marks the transaction
+  ///   rollback-only and throws `TransactionTimedOutException`.
+  /// - A non-default isolation level must match the existing one exactly,
+  ///   otherwise the participant would silently run at a different level.
+  /// - A read-write participant may not join a read-only transaction. The
+  ///   reverse is allowed: a read-only participant joining a read-write
+  ///   transaction only promises to avoid writes, which the existing
+  ///   transaction already permits.
+  ///
+  /// ### Parameters
+  /// - [definition]: the requested attributes.
+  /// - [context]: the active transaction.
+  ///
+  /// ### Throws
+  /// `TransactionTimedOutException` when the shared transaction timed out, and
+  /// `IllegalStateException` for an isolation or read-only mismatch.
+  /// {@endtemplate}
+  void _validateParticipatingAttributes(TransactionDefinition definition, TransactionContext context) {
+    context.checkTimeout();
+
     final existing = context.getDefinition();
     if (definition.getIsolation() != Isolation.defaultIsolation && definition.getIsolation() != existing.getIsolation()) {
       throw IllegalStateException(
@@ -431,11 +482,9 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
         'but the existing transaction is ${existing.getIsolation().name}',
       );
     }
-    if (definition.isReadOnly() && !existing.isReadOnly()) {
-      throw IllegalStateException('Participating transaction is read-only but the existing transaction is not');
+    if (!definition.isReadOnly() && existing.isReadOnly()) {
+      throw IllegalStateException('Participating transaction is read-write but the existing transaction is read-only');
     }
-
-    return DefaultTransactionStatus(definition: definition, context: context, newTransaction: false);
   }
 
   /// {@template jetleaf_abstract_platform_transaction_manager_prepare_unbound}
@@ -507,6 +556,7 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
       } on Object {
         // Best-effort release.
       }
+      await _resumeAfterFailedStart(suspendedResources);
       rethrow;
     }
 
@@ -530,29 +580,58 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
     }
 
     try {
+      final context = status.getContext();
+
+      // The timeout belongs to the physical transaction, so it is enforced for
+      // participants and savepoint scopes too, not only for the boundary that
+      // started the transaction. A timed-out transaction can never commit.
+      if (context != null && context.isTimedOut()) {
+        context.setRollbackOnly();
+        Object? rollbackFailure;
+        if (status.isNewTransaction()) {
+          try {
+            await _rollbackTransaction(context);
+          } on Object catch (error) {
+            rollbackFailure = error;
+          }
+        }
+        throw TransactionTimedOutException(
+          'Transaction timed out after ${context.getDefinition().getTimeoutSeconds()}s',
+          rollbackFailure,
+        );
+      }
+
       if (status.isNewTransaction()) {
-        final context = status.getContext();
         if (context == null) {
           return;
         }
 
-        if (context.isTimedOut()) {
-          await _rollbackTransaction(context);
-          throw TransactionTimedOutException('Transaction timed out after ${context.getDefinition().getTimeoutSeconds()}s');
-        }
-
         if (context.isRollbackOnly()) {
-          await _rollbackTransaction(context);
-          throw UnexpectedRollbackException('Transaction rolled back because it was marked rollback-only');
+          Object? rollbackFailure;
+          try {
+            await _rollbackTransaction(context);
+          } on Object catch (error) {
+            rollbackFailure = error;
+          }
+          throw UnexpectedRollbackException(
+            'Transaction rolled back because it was marked rollback-only',
+            rollbackFailure,
+          );
         }
 
         await _commitTransaction(context);
       } else if (status.hasSavepoint()) {
-        final context = status.getContext();
         final savepoint = status.getSavepointName();
         if (context != null && savepoint != null) {
-          await context.getResource().releaseSavepoint(savepoint);
-          context.popSavepoint();
+          try {
+            await context.getResource().releaseSavepoint(savepoint);
+            context.popSavepoint();
+          } on Object {
+            // A savepoint that cannot be released leaves the physical
+            // transaction in an unknown state; never let it commit.
+            context.setRollbackOnly();
+            rethrow;
+          }
         }
       }
     } finally {
@@ -577,8 +656,15 @@ abstract class AbstractPlatformTransactionManager with EqualsAndHashCode impleme
         final context = status.getContext();
         final savepoint = status.getSavepointName();
         if (context != null && savepoint != null) {
-          await context.getResource().rollbackToSavepoint(savepoint);
-          context.popSavepoint();
+          try {
+            await context.getResource().rollbackToSavepoint(savepoint);
+            context.popSavepoint();
+          } on Object {
+            // The savepoint could not be restored; the outer transaction can
+            // no longer be trusted to commit.
+            context.setRollbackOnly();
+            rethrow;
+          }
         }
       } else {
         final context = status.getContext();

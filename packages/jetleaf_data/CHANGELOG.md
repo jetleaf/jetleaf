@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.4.0 - 2026-12-23
+
+### Added
+
+- **JQL**: a JetLeaf Query Language front end with `JqlTokenizer`, `JqlParser`, `JqlAst` and `JqlTranslator`, exported from `package:jetleaf_data/query.dart`, so query methods can be written in JQL as well as derived names.
+- **Cursor streaming**: `RowCursor` and cursor-based repository reads (`openCursor`), with a materialized fallback for drivers without a native cursor and stream support that closes the cursor on completion, failure or cancellation.
+- **Querydsl-style DSL**: type-safe query building alongside criteria queries.
+- **Dynamic projections** and **repository fragments**: projection types can be chosen per call, and custom repository fragments are composed into generated repositories.
+- **Reactive repositories**: the `reactive.dart` surface for reactive repository contracts.
+- **Caching**: repository-level cache regions (`RepositoryCache`), per-entity regions and cache statistics.
+- **Tenancy**: tenant-aware execution and the `tenancy.dart` surface.
+- **Persistence deltas**: the persistence context tracks ordered deltas consumed at flush instead of re-diffing whole entities.
+- **Inheritance writes**: insert/update/delete planning across joined, single-table and table-per-class hierarchies.
+
+### Changed
+
+- **Package split**: the relational SQL layer moved to `jetleaf_data_sql` and the document/MongoDB layer to `jetleaf_data_mongo`; the PostgreSQL, MySQL, SQLite, MongoDB, Supabase and Firebase drivers now live in their own packages. `jetleaf_data` keeps the engine-agnostic core.
+- **Migrations**: reworked the migration platform, schema generation and synchronization, and script/history handling on top of the extracted SQL package.
+- **Documentation**: the README and package docs were rewritten around the split packages.
+- **Dependency alignment**: `jetleaf_core ^2.1.0` and `jetleaf_plugin ^1.0.0`; the SQL package is a dev dependency again.
+
 ## 2.3.0
 
 ### Fetch joins

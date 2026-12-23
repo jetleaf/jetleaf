@@ -38,6 +38,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
   static const Set<String> BASE_IMPLEMENTED_METHODS = {
     'query',
     'queryIterable',
+    'queryStream',
     'queryList',
     'querySet',
     'getDartType',
@@ -170,6 +171,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       String parameter,
     })>[];
     final fragmentMethods = <String, ({RepositoryFragmentModel fragment, RepositoryMethodModel method})>{};
+    final fragmentMemberNames = <String>{};
     final usedFragmentNames = <String>{};
 
     for (var i = 0; i < model.fragments.length; i++) {
@@ -177,34 +179,46 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       final base = _lowerFirst(fragment.contract.name);
       final suffix = usedFragmentNames.add(base) ? '' : '$i';
       final parameter = '$base$suffix';
+      final implementation = fragment.getImplementationName();
       fragmentBindings.add((
         fragment: fragment,
         // The generated repository itself implements the fragment interface,
         // so resolving the interface by type would find the pod currently
         // being created. Bind the conventional implementation instead.
-        implementation: '${fragment.contract.name}Impl',
+        implementation: implementation,
         field: '_$parameter',
         parameter: parameter,
       ));
 
       for (final method in fragment.methods) {
-        if (method.isGetter || method.isSetter || method.isOperator) {
+        if (method.isOperator) {
           error(
             RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
-            'Fragment member ${method.name} is a getter, setter or operator; '
-            'only methods can be delegated.',
+            'Fragment member ${method.name} is an operator; only methods, '
+            'getters and setters can be delegated.',
           );
           continue;
         }
-        if (fragmentMethods.containsKey(method.name)) {
+
+        fragmentMemberNames.add(method.name);
+        final key = _memberKey(method);
+        final existing = fragmentMethods[key];
+        if (existing != null) {
+          // The same method reached through two fragments of one inheritance
+          // chain is not a conflict: the fragment implementation inherits it.
+          if (_methodSignature(existing.method) == _methodSignature(method)) {
+            continue;
+          }
           error(
-            RepositoryDiagnosticCodes.UNSUPPORTED_MEMBER_KIND,
-            'Fragment method ${method.name} is declared by more than one '
-            'fragment; delegation would be ambiguous.',
+            RepositoryDiagnosticCodes.FRAGMENT_METHOD_CONFLICT,
+            'Fragment method ${method.name} is declared with different '
+            'signatures by ${existing.fragment.contract.name} and '
+            '${fragment.contract.name}; delegation would be ambiguous.',
           );
           continue;
         }
-        fragmentMethods[method.name] = (fragment: fragment, method: method);
+
+        fragmentMethods[key] = (fragment: fragment, method: method);
       }
     }
 
@@ -216,7 +230,7 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       if (method.isStatic || OBJECT_MEMBERS.contains(method.name)) continue;
 
       // Fragment methods are delegated, not executed as queries.
-      if (fragmentMethods.containsKey(method.name)) continue;
+      if (fragmentMemberNames.contains(method.name)) continue;
 
       // Accessors and operators have no query semantics.
       if (method.isGetter || method.isSetter || method.isOperator) {
@@ -667,21 +681,40 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
 
   /// Writes a delegation override for a fragment method.
   ///
-  /// The signature is reproduced exactly and the body forwards to [field].
-  /// No `when(...)` is used: the fragment implementation, not the query
-  /// engine, executes the call.
+  /// The signature is reproduced exactly and the body forwards to the
+  /// injected [field]. Getters and setters are delegated with their accessor
+  /// syntax; ordinary methods forward their declared arguments (including
+  /// explicit type arguments for generic methods). No `when(...)` is used: the
+  /// fragment implementation, not the query engine, executes the call.
   ///
-  /// Fragments follow the convention `<Interface>Fragment` →
-  /// `<Interface>FragmentImpl` for the injected implementation, and the
-  /// implementation must live in the same library as the interface so the
-  /// generated import resolves both. The implementation type is used instead
-  /// of the interface because the generated repository also implements the
-  /// fragment interface, which would make interface-based injection ambiguous
-  /// or self-referential.
+  /// ### Parameters
+  /// - [field]: the private field holding the fragment implementation.
+  /// - [method]: the fragment member to delegate.
   void _writeFragmentMethod(StringBuffer buffer, String field, RepositoryMethodModel method) {
+    if (method.isGetter) {
+      buffer
+        ..writeln('  @override')
+        ..writeln('  ${method.returnType.displayName} get ${method.name} => '
+            '$field.${method.name};')
+        ..writeln();
+      return;
+    }
+
+    if (method.isSetter) {
+      final name = method.name.endsWith('=')
+          ? method.name.substring(0, method.name.length - 1)
+          : method.name;
+      final value = method.parameters.isEmpty ? 'value' : method.parameters.first.name;
+      buffer
+        ..writeln('  @override')
+        ..writeln('  set $name${_parameterList(method)} => $field.$name = $value;')
+        ..writeln();
+      return;
+    }
+
     final typeArguments = method.typeParameterNames.isEmpty
-      ? ''
-      : '<${method.typeParameterNames.join(', ')}>';
+        ? ''
+        : '<${method.typeParameterNames.join(', ')}>';
     buffer
       ..writeln('  @override')
       ..writeln('  ${method.returnType.displayName} ${method.name}'
@@ -689,6 +722,28 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
       ..writeln('      $field.${method.name}$typeArguments'
           '(${_methodCallArguments(method)});')
       ..writeln();
+  }
+
+  /// Stable signature of [method], matching the resolver's fragment dedupe.
+  ///
+  /// It pairs the name with the return type and the parameter types, so an
+  /// inherited method is recognized as the same while a same-name member with
+  /// a different signature is a real conflict.
+  String _methodSignature(RepositoryMethodModel method) => [
+        method.name,
+        method.returnType.displayName,
+        for (final parameter in method.parameters)
+          '${parameter.isNamed ? 'named ' : ''}${parameter.type.displayName}',
+      ].join('|');
+
+  /// Distinguishes a getter from a setter with the same property name.
+  ///
+  /// Both are ordinary members of the fragment, but they are different
+  /// declarations and must not be treated as a duplicate.
+  String _memberKey(RepositoryMethodModel method) {
+    if (method.isGetter) return 'get:${method.name}';
+    if (method.isSetter) return 'set:${method.name}';
+    return 'method:${method.name}';
   }
 
   /// Renders the call arguments of [method] in declaration order.
@@ -876,10 +931,11 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
 
   /// Writes a `Stream<T>` override.
   ///
-  /// The query is executed as a collection inside `when(...)`, so the
-  /// interceptor still binds the invocation, and the rows are then yielded as
-  /// a stream. This is a client-side stream over a materialized result: no
-  /// cursor or connection stays open after the query completes.
+  /// The method returns a lazy stream built by `queryStream(...)`, so the
+  /// statement is rendered and executed only when the caller listens, rows are
+  /// yielded as the cursor produces them, and cancelling the subscription
+  /// closes the cursor. `when(...)` still binds the invocation for the
+  /// interceptor; it resolves to the stream itself rather than draining it.
   void _writeStreamMethod(
     StringBuffer buffer,
     RepositoryMethodModel method,
@@ -899,14 +955,14 @@ final class DefaultRepositorySourceEmitter implements RepositorySourceEmitter {
     buffer
       ..writeln('  ${method.returnType.displayName} ${method.name}'
           '${_parameterList(method)} async* {')
-      ..writeln('    final rows = await when<Iterable<${value.displayName}>>(')
-      ..writeln('      () => queryIterable<${value.displayName}>(),')
+      ..writeln('    final stream = await when<Stream<${value.displayName}>>(')
+      ..writeln('      () async => queryStream<${value.displayName}>(),')
       ..writeln('      this,')
       ..writeln("      '${method.name}',")
       ..writeln('      ${_executableArgument(method)},')
       ..writeln('      _implClass,')
       ..writeln('    );')
-      ..writeln('    yield* Stream.fromIterable(rows);')
+      ..writeln('    yield* stream;')
       ..writeln('  }')
       ..writeln();
   }

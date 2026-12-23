@@ -5,10 +5,12 @@
 // because routing shares the connection-selection concerns of transactions.
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_data/src/driver/execution/statement_options.dart';
 import 'package:jetleaf_data/src/driver/routing/read_write_routing_database_client.dart';
 import 'package:jetleaf_data/src/driver/routing/statement_classifier.dart';
 import 'package:test/test.dart';
 
+import '../support/cursor_recording_client.dart';
 import '../support/fake_database_client.dart';
 
 void main() {
@@ -191,6 +193,100 @@ void main() {
 
       expect(write.closeCount, 1);
       expect(readA.closeCount, 1);
+    });
+  });
+
+  group('ReadWriteRoutingDatabaseClient capability and cursor forwarding', () {
+    late CursorRecordingClient primary;
+    late CursorRecordingClient replicaA;
+    late CursorRecordingClient replicaB;
+
+    setUp(() {
+      primary = CursorRecordingClient(label: 'primary');
+      replicaA = CursorRecordingClient(label: 'replicaA');
+      replicaB = CursorRecordingClient(label: 'replicaB');
+    });
+
+    test('takes hasTransactionSupport from the primary', () {
+      primary = CursorRecordingClient(label: 'primary', transactionSupport: false);
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA],
+      );
+
+      expect(client.hasTransactionSupport(), isFalse);
+    });
+
+    test('probes streaming on the read path without advancing selection', () {
+      replicaA = CursorRecordingClient(label: 'replicaA', streaming: true, documentStreaming: false);
+      replicaB = CursorRecordingClient(label: 'replicaB', streaming: false, documentStreaming: true);
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA, replicaB],
+      );
+
+      expect(client.supportsStreaming(), isTrue);
+      expect(client.supportsDocumentStreaming(), isFalse);
+      expect(client.supportsStreaming(), isTrue, reason: 'the probe does not consume a round-robin turn');
+    });
+
+    test('routes read cursors to a replica and write cursors to the primary', () async {
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA, replicaB],
+      );
+
+      final readCursor = await client.openCursor('SELECT * FROM users');
+      final writeCursor = await client.openCursor('INSERT INTO users VALUES (1)');
+      await readCursor.close();
+      await writeCursor.close();
+
+      expect(replicaA.openedCursors, ['SELECT * FROM users']);
+      expect(replicaB.openedCursors, isEmpty);
+      expect(primary.openedCursors, ['INSERT INTO users VALUES (1)']);
+    });
+
+    test('sends document cursors to the read client', () async {
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA],
+      );
+
+      final cursor = await client.openDocumentCursor('users', {'active': true});
+      await cursor.close();
+
+      expect(replicaA.openedDocumentCursors, ['users']);
+      expect(replicaA.documentFilters.single, {'active': true});
+      expect(primary.openedDocumentCursors, isEmpty);
+    });
+
+    test('sends read cursors to the primary inside a transaction', () async {
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA],
+      );
+
+      await client.beginTransaction();
+      final cursor = await client.openCursor('SELECT 1');
+      await cursor.close();
+      await client.commitTransaction();
+
+      expect(primary.openedCursors, ['SELECT 1']);
+      expect(replicaA.openedCursors, isEmpty);
+    });
+
+    test('routes statement options with the statement', () async {
+      final client = ReadWriteRoutingDatabaseClient(
+        writeClient: primary,
+        readClients: [replicaA],
+      );
+      const options = StatementOptions(fetchSize: 10, maxRows: 5);
+
+      await client.queryWithOptions('SELECT 1', options: options);
+      await client.executeWithOptions('DELETE FROM users', options: options);
+
+      expect(replicaA.queryOptions.single, options);
+      expect(primary.executeOptions.single, options);
     });
   });
 }

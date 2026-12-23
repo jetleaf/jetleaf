@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_data_supabase/src/config/supabase_auto_configuration.dart.SupabaseAutoConfiguration

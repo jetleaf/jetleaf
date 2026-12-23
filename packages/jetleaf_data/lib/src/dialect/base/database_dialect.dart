@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,6 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../mapping/column_metadata.dart';
 import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/entity_metadata_registry.dart';
@@ -157,7 +158,7 @@ final class RenderedQuery with EqualsAndHashCode {
 
 /// {@template jetleaf_database_dialect}
 /// Unified persistence dialect contract implemented by every relational SQL
-/// and NoSQL/document database engine in JetLeaf Data.
+/// and NoSQL/document database engine in Jetleaf Data.
 ///
 /// A [DatabaseDialect] encapsulates everything engine-specific - query
 /// rendering, identifier escaping, DDL statement generation and type mapping -
@@ -416,6 +417,99 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// The engine-specific delete statement.
   /// {@endtemplate}
   String buildDeleteQuery(EntityMetadata<dynamic> metadata);
+
+  /// {@template jetleaf_database_dialect_build_insert_query_for}
+  /// Renders an `INSERT` for an explicit column subset and optional table.
+  ///
+  /// It is the hierarchy-aware counterpart of [buildInsertQuery]: a joined
+  /// inheritance hierarchy stores one entity across several tables, so the
+  /// persistence layer decides which columns belong to which table and asks
+  /// the dialect to render just that statement.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being written; supplies the identifier for a
+  ///   `RETURNING` clause and the catalog/schema qualifiers.
+  /// - [columns]: the columns to write, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null` for the entity's own table.
+  ///
+  /// ### Returns
+  /// The rendered statement. Values are not included; the executor binds them.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default. Relational dialects that mix
+  /// in `SqlDmlSupport` implement it; document dialects have no table split
+  /// and keep the default.
+  /// {@endtemplate}
+  String buildInsertQueryFor(
+    EntityMetadata<dynamic> metadata,
+    List<ColumnMetadata> columns, {
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level INSERT rendering',
+    );
+  }
+
+  /// {@template jetleaf_database_dialect_build_update_query_for}
+  /// Renders an `UPDATE` for an explicit assignment subset and predicate.
+  ///
+  /// A joined hierarchy stores one entity across several tables, so an update
+  /// is grouped per owning table: [columns] are the assignments that table
+  /// owns and [whereColumns] is its predicate (the shared identifier and,
+  /// only for the table that owns it, the optimistic-lock version).
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being updated.
+  /// - [columns]: the columns to assign, in bind order.
+  /// - [whereColumns]: the predicate columns, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null`.
+  ///
+  /// ### Returns
+  /// The rendered statement.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default; see [buildInsertQueryFor].
+  /// {@endtemplate}
+  String buildUpdateQueryFor(
+    EntityMetadata<dynamic> metadata,
+    List<ColumnMetadata> columns, {
+    required List<ColumnMetadata> whereColumns,
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level UPDATE rendering',
+    );
+  }
+
+  /// {@template jetleaf_database_dialect_build_delete_query_for}
+  /// Renders a `DELETE` for an explicit predicate and optional table.
+  ///
+  /// Used to remove one row of an inheritance hierarchy table by table,
+  /// deepest table first, keyed by the shared identifier.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being deleted.
+  /// - [whereColumns]: the predicate columns, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null`.
+  ///
+  /// ### Returns
+  /// The rendered statement.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default; see [buildInsertQueryFor].
+  /// {@endtemplate}
+  String buildDeleteQueryFor(
+    EntityMetadata<dynamic> metadata, {
+    required List<ColumnMetadata> whereColumns,
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level DELETE rendering',
+    );
+  }
 
   /// {@template jetleaf_database_dialect_build_create_table_query}
   /// Renders a `CREATE TABLE IF NOT EXISTS` (or collection creation) statement

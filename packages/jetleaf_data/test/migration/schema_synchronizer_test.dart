@@ -1,17 +1,18 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 
 import 'package:jetleaf_data/jetleaf_data.dart';
 import 'package:jetleaf_data_sql/migration.dart';
+import 'package:jetleaf_data_sql/postgres.dart';
 import 'package:jetleaf_data_sql/sqlite.dart';
 import 'package:test/test.dart';
 
@@ -86,6 +87,95 @@ void main() {
       expect(
         client.recorded.map((s) => s.sql),
         contains('ALTER TABLE "sync_users" ADD COLUMN "display_name" TEXT'),
+      );
+    });
+
+    test('update-drop parses and is distinct from update', () {
+      expect(DdlAutoMode.parse('update-drop'), DdlAutoMode.updateDrop);
+      expect(DdlAutoMode.parse('UPDATEDROP'), DdlAutoMode.updateDrop);
+    });
+
+    test('update mode keeps a removed column', () async {
+      final client = FakeDatabaseClient()
+        ..handlers.add((sql, _) {
+          if (sql == 'PRAGMA table_info("sync_users")') {
+            return QueryResult(rows: [
+              {'name': 'id', 'type': 'INTEGER', 'notnull': 1, 'pk': 1},
+              {'name': 'email', 'type': 'TEXT', 'notnull': 1},
+              {'name': 'display_name', 'type': 'TEXT', 'notnull': 0},
+              {'name': 'legacy', 'type': 'TEXT', 'notnull': 0},
+            ]);
+          }
+          return null;
+        });
+      final synchronizer = AutoSchemaSynchronizer(
+        client: client,
+        dialect: const SqliteDialect(),
+        mode: DdlAutoMode.update,
+      );
+
+      final result = await synchronizer.synchronize([SyncUser]);
+
+      expect(
+        result.getStatementsExecuted().any((sql) => sql.contains('DROP COLUMN')),
+        isFalse,
+      );
+    });
+
+    test('update-drop removes a column that is no longer mapped', () async {
+      final client = FakeDatabaseClient()
+        ..handlers.add((sql, _) {
+          if (sql == 'PRAGMA table_info("sync_users")') {
+            return QueryResult(rows: [
+              {'name': 'id', 'type': 'INTEGER', 'notnull': 1, 'pk': 1},
+              {'name': 'email', 'type': 'TEXT', 'notnull': 1},
+              {'name': 'display_name', 'type': 'TEXT', 'notnull': 0},
+              {'name': 'legacy', 'type': 'TEXT', 'notnull': 0},
+            ]);
+          }
+          return null;
+        });
+      final synchronizer = AutoSchemaSynchronizer(
+        client: client,
+        dialect: const SqliteDialect(),
+        mode: DdlAutoMode.updateDrop,
+      );
+
+      final result = await synchronizer.synchronize([SyncUser]);
+
+      expect(
+        result.getStatementsExecuted(),
+        contains('ALTER TABLE "sync_users" DROP COLUMN "legacy"'),
+      );
+    });
+
+    test('validate reports a column type mismatch', () async {
+      final client = FakeDatabaseClient()
+        ..handlers.add((sql, _) {
+          if (sql.contains('information_schema.columns')) {
+            return QueryResult(rows: [
+              {'column_name': 'id', 'data_type': 'integer', 'is_nullable': 'NO'},
+              {'column_name': 'email', 'data_type': 'integer', 'is_nullable': 'NO'},
+              {'column_name': 'display_name', 'data_type': 'text', 'is_nullable': 'YES'},
+            ]);
+          }
+          return null;
+        });
+      final synchronizer = AutoSchemaSynchronizer(
+        client: client,
+        dialect: const PostgreSqlDialect(),
+        mode: DdlAutoMode.validate,
+      );
+
+      expect(
+        () => synchronizer.synchronize([SyncUser]),
+        throwsA(
+          isA<MigrationException>().having(
+            (error) => error.message,
+            'message',
+            contains('has type'),
+          ),
+        ),
       );
     });
 

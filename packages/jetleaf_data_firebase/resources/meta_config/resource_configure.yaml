@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_data_firebase/src/firebase_auto_configuration.dart.FirebaseAutoConfiguration

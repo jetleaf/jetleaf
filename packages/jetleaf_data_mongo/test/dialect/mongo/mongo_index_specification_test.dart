@@ -47,6 +47,29 @@ void main() {
     });
   });
 
+  group('compound options', () {
+    test('carries sparse and ttl options', () {
+      final spec = MongoIndexSpecification.compound(
+        'events',
+        const mongo.CompoundIndex(
+          name: 'idx_event',
+          def: 'a:1,b:-1',
+          unique: true,
+          sparse: true,
+          expireAfterSeconds: 120,
+        ),
+      );
+
+      expect(spec.getKeys(), {'a': 1, 'b': -1});
+      expect(spec.toOptions(), {
+        'name': 'idx_event',
+        'unique': true,
+        'sparse': true,
+        'expireAfterSeconds': 120,
+      });
+    });
+  });
+
   group('compound', () {
     test('parses the shell-like definition', () {
       final spec = MongoIndexSpecification.compound(
@@ -146,6 +169,24 @@ void main() {
 
       expect(spec.getKeys(), {'location': '2dsphere'});
       expect(spec.render(), 'db.places.createIndex({ "location": "2dsphere" })');
+    });
+
+    test('carries the geospatial options', () {
+      final spec = MongoIndexSpecification.geoSpatial(
+        'places',
+        'location',
+        const mongo.GeoSpatialIndexed(name: 'idx_geo', sparse: true, min: -180.0, max: 180.0, bits: 26),
+      );
+
+      expect(spec.getName(), 'idx_geo');
+      expect(spec.isSparse(), isTrue);
+      expect(spec.toOptions(), {
+        'name': 'idx_geo',
+        'sparse': true,
+        'min': -180.0,
+        'max': 180.0,
+        'bits': 26,
+      });
     });
   });
 

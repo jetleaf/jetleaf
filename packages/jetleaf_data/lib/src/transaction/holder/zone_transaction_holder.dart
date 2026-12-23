@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -57,7 +57,7 @@ final class ZoneTransactionHolder {
   /// {@template zone_transaction_holder_class}
   /// Reflective [Class] handle for [ZoneTransactionHolder].
   ///
-  /// A [Class] descriptor is JetLeaf's runtime representation of a Dart type:
+  /// A [Class] descriptor is Jetleaf's runtime representation of a Dart type:
   /// it carries the type's name, package and generic information so the
   /// container, reflection utilities and type converters can reason about a
   /// type without a live instance. This handle describes the holder class and

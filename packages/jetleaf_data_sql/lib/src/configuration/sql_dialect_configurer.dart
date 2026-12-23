@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -30,10 +30,12 @@ import '../dialect/sqlite/sqlite_dialect_contributor.dart';
 /// into `DialectRegistry` without `jetleaf_data` or `jetleaf_core` knowing
 /// about them.
 ///
-/// The SQL auto-configuration registers it as a pod, so an application that
-/// depends on `jetleaf_data_sql` gets the dialects automatically. An
-/// application may still register its own [DataConfigurer] alongside it; the
-/// repository context runs every configurer against the same registry.
+/// The SQL auto-configuration registers the dialect contributors as pods, so
+/// an application that depends on `jetleaf_data_sql` gets the dialects
+/// automatically. This configurer remains available for explicit, manual
+/// wiring (for example in a test or a custom context). An application may also
+/// register its own [DataConfigurer] alongside it; the repository context runs
+/// every configurer against the same registry.
 ///
 /// ### See Also
 /// - [DataConfigurer]
@@ -54,8 +56,8 @@ final class SqlDialectConfigurer extends DataConfigurer {
 
   @override
   void configureDialects(ConfigurableDialectRegistry registry) {
-    const PostgresDialectContributor().contribute(registry);
-    const MySqlDialectContributor().contribute(registry);
-    const SqliteDialectContributor().contribute(registry);
+    const SqlPostgresDialectContributor().contribute(registry);
+    const SqlMySqlDialectContributor().contribute(registry);
+    const SqlSqliteDialectContributor().contribute(registry);
   }
 }

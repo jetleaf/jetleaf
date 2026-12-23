@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data/repository.dart' as repo;
 import 'package:test/test.dart';
 
 import '../support/fake_database_client.dart';
@@ -221,6 +222,52 @@ void main() {
         template.queryForList('BAD'),
         throwsA(isA<BadSqlGrammarException>()),
       );
+    });
+  });
+
+  group('PoolLeasingDatabaseClient', () {
+    test('is exported and returns each lease to the pool', () async {
+      var opened = 0;
+      final pool = DefaultConnectionPool(
+        clientFactory: () async {
+          opened++;
+          return FakeDatabaseClient(defaultRows: [
+            {'id': 1},
+          ]);
+        },
+        configuration: const PoolConfiguration(maxConnections: 2),
+      );
+      final client = repo.PoolLeasingDatabaseClient(pool);
+
+      final result = await client.query('SELECT * FROM users');
+
+      expect(result.getRows(), hasLength(1));
+      expect(opened, 1);
+      expect(pool.getActiveCount(), 0);
+
+      await pool.close();
+    });
+
+    test('pins one lease for the duration of a transaction', () async {
+      var opened = 0;
+      final pool = DefaultConnectionPool(
+        clientFactory: () async {
+          opened++;
+          return FakeDatabaseClient();
+        },
+        configuration: const PoolConfiguration(maxConnections: 2),
+      );
+      final client = PoolLeasingDatabaseClient(pool);
+
+      await client.beginTransaction();
+      await client.query('SELECT 1');
+      await client.query('SELECT 2');
+      await client.commitTransaction();
+
+      expect(opened, 1);
+      expect(pool.getActiveCount(), 0);
+
+      await pool.close();
     });
   });
 }

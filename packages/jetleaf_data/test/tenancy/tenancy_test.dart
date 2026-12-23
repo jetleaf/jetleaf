@@ -4,11 +4,13 @@
 // tenant-aware database client. Uses the recording fake driver.
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_data/src/driver/execution/statement_options.dart';
 import 'package:jetleaf_data/src/tenancy/tenant_aware_database_client.dart';
 import 'package:jetleaf_data/src/tenancy/tenant_context.dart';
 import 'package:jetleaf_data/src/tenancy/tenant_resolver.dart';
 import 'package:test/test.dart';
 
+import '../support/cursor_recording_client.dart';
 import '../support/fake_database_client.dart';
 
 final class _AppendPredicateRenderer implements SqlTenantPredicateRenderer {
@@ -228,6 +230,57 @@ void main() {
       expect(delegate.closeCount, 1);
       expect(client.getDelegate(), same(delegate));
       expect(client.getResolver(), isNull);
+    });
+  });
+
+  group('TenantAwareDatabaseClient capability and cursor forwarding', () {
+    test('forwards the transaction and streaming probes', () {
+      final delegate = CursorRecordingClient(
+        streaming: false,
+        documentStreaming: true,
+        transactionSupport: false,
+      );
+      final client = TenantAwareDatabaseClient(delegate: delegate);
+
+      expect(client.hasTransactionSupport(), isFalse);
+      expect(client.supportsStreaming(), isFalse);
+      expect(client.supportsDocumentStreaming(), isTrue);
+    });
+
+    test('applies the tenant filter to document cursors', () async {
+      final delegate = CursorRecordingClient();
+      final client = TenantAwareDatabaseClient(
+        delegate: delegate,
+        resolver: const FixedTenantResolver('acme'),
+      );
+
+      final cursor = await client.openDocumentCursor('users', {'active': true}, limit: 3);
+      await cursor.nextRow();
+
+      expect(delegate.openedDocumentCursors, ['users']);
+      expect(delegate.documentFilters.single, containsPair('tenant_id', 'acme'));
+      expect(delegate.documentFilters.single, containsPair('active', true));
+    });
+
+    test('applies the SQL predicate to cursors and option queries', () async {
+      final delegate = CursorRecordingClient();
+      final client = TenantAwareDatabaseClient(
+        delegate: delegate,
+        resolver: const FixedTenantResolver('acme'),
+        sqlPredicateRenderer: _AppendPredicateRenderer(),
+      );
+      const options = StatementOptions(fetchSize: 5);
+
+      final cursor = await client.openCursor('SELECT * FROM users WHERE id = ?', parameters: [1]);
+      await cursor.close();
+      await client.queryWithOptions('SELECT * FROM users WHERE id = ?', parameters: [2], options: options);
+      await client.executeWithOptions('DELETE FROM users WHERE id = ?', parameters: [3], options: options);
+
+      expect(delegate.openedCursors.single, 'SELECT * FROM users WHERE id = ? AND tenant_id = ?');
+      expect(delegate.recorded[0].parameters, [2, 'acme']);
+      expect(delegate.recorded[1].parameters, [3, 'acme']);
+      expect(delegate.queryOptions.single, options);
+      expect(delegate.executeOptions.single, options);
     });
   });
 }

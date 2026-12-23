@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -31,7 +31,7 @@ final class BatchStatement with EqualsAndHashCode {
   /// {@template jetleaf_batch_statement_class}
   /// Reflective [Class] handle for [BatchStatement].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the statement to the container and
   /// reflection utilities.
   /// {@endtemplate}
@@ -108,7 +108,7 @@ abstract interface class BatchExecutor {
   /// {@template jetleaf_batch_executor_class}
   /// Reflective [Class] handle for [BatchExecutor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the batch contract to the container
   /// and reflection utilities.
   /// {@endtemplate}
@@ -197,7 +197,7 @@ final class DefaultBatchExecutor implements BatchExecutor {
   /// {@template jetleaf_default_batch_executor_class}
   /// Reflective [Class] handle for [DefaultBatchExecutor].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the executor to the container and
   /// reflection utilities.
   /// {@endtemplate}

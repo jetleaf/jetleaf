@@ -1,20 +1,23 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
+import 'dart:async';
+
 import 'package:jetleaf_core/lang.dart';
 
 import '../../paging/page.dart';
+import '../../paging/page_request.dart';
 import '../../paging/pageable.dart';
 import '../../paging/sort.dart';
 import '../../query/example/example.dart';
@@ -155,6 +158,40 @@ abstract class RepositoryExecutor {
   /// - [Repository.queryIterable], the API that calls this method.
   /// {@endtemplate}
   Future<Iterable<T>> executeIterable<T>([Repository<dynamic, dynamic>? repository]) async => const [];
+
+  /// {@template jetleaf_repository_executor_execute_stream}
+  /// Executes the current repository invocation and returns its results as a
+  /// stream of [T].
+  ///
+  /// Backs [Repository.queryStream] and therefore every repository method that
+  /// declares a `Stream<T>` return type. The invocation is read from the active
+  /// zone, like [execute] and [executeIterable], so no query is passed here.
+  ///
+  /// ### Parameters
+  /// - [repository]: the repository the invocation belongs to, when known.
+  ///
+  /// ### Returns
+  /// A lazy stream of results, empty when there is no invocation or no result.
+  /// The default returns an empty stream.
+  ///
+  /// ### Behavior
+  /// Implementations should not read anything before the stream is listened
+  /// to, should emit each element as it becomes available, and should release
+  /// the underlying cursor when the stream completes, fails or is cancelled.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final users = executor.executeStream<User>(usersRepository);
+  /// await for (final user in users) {
+  ///   print(user.email);
+  /// }
+  /// ```
+  ///
+  /// ### See Also
+  /// - [executeIterable] for an eagerly resolved collection.
+  /// - [Repository.queryStream], the API that calls this method.
+  /// {@endtemplate}
+  Stream<T> executeStream<T>([Repository<dynamic, dynamic>? repository]) => const Stream.empty();
 
   /// {@template jetleaf_repository_executor_find_by_id}
   /// Finds an entity by its [id].
@@ -574,4 +611,198 @@ abstract class RepositoryExecutor {
   /// reports totals.
   /// {@endtemplate}
   Future<Page<T>> findPage<T, ID>(Pageable pageable, Repository<T, ID> repository) async => Page.empty();
+
+  // =========================================================================
+  // Reactive (streaming) reads
+  // =========================================================================
+
+  /// {@template jetleaf_repository_executor_default_stream_batch_size}
+  /// The default number of entities one streamed page holds.
+  ///
+  /// [streamAll], [streamAllById] and [streamAllSorted] use it when their
+  /// `batchSize` argument is omitted. It bounds how much one read materializes,
+  /// so a stream over a large table never loads the whole table into memory.
+  /// {@endtemplate}
+  static const int DEFAULT_STREAM_BATCH_SIZE = 256;
+
+  /// {@template jetleaf_repository_executor_stream_all}
+  /// Streams every entity of [repository] lazily, one page at a time.
+  ///
+  /// It backs the reactive `findAll` operation. Rather than materializing the
+  /// whole table, it calls [findPage] repeatedly with a growing [PageRequest]
+  /// and yields each page's content before reading the next one.
+  ///
+  /// ### Parameters
+  /// - [repository]: the repository to read from.
+  /// - [batchSize]: the number of entities per page; must be greater than
+  ///   zero.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of entities in storage order. It is empty
+  /// when the repository is empty.
+  ///
+  /// ### Throws
+  /// [IllegalArgumentException] when [batchSize] is not positive. It is raised
+  /// on first listen, before any statement runs.
+  ///
+  /// ### Behavior
+  /// Reading is lazy: the first page is fetched on listen, and each further
+  /// page only after the previous one has been consumed and more entities may
+  /// exist. Cancelling the subscription stops further reads. An error from
+  /// [findPage] is forwarded to the stream, which then ends.
+  ///
+  /// ### Notes
+  /// Termination uses the page metadata: the stream stops on a short page or
+  /// when the consumed count reaches [Page.getTotalElements]. A store that
+  /// keeps returning full pages past the end can therefore read one page too
+  /// many, but it does not loop once the total is known.
+  ///
+  /// ### See Also
+  /// - [streamAllSorted] for an ordered variant.
+  /// - [streamAllById] for a bounded set of identifiers.
+  /// {@endtemplate}
+  Stream<T> streamAll<T, ID>(
+    Repository<T, ID> repository, {
+    int batchSize = DEFAULT_STREAM_BATCH_SIZE,
+  }) => _streamPages(repository, Sort.UNSORTED, batchSize);
+
+  /// {@template jetleaf_repository_executor_stream_all_by_id}
+  /// Streams the entities matching [ids], one chunk of identifiers at a time.
+  ///
+  /// It backs the reactive `findAllById` operation. The identifiers are read
+  /// lazily from [ids] and grouped into chunks of [batchSize]; each chunk runs
+  /// through [findAllById], and the matching entities are yielded as they
+  /// arrive.
+  ///
+  /// ### Parameters
+  /// - [ids]: the identifiers to load. It may be lazy and may repeat values.
+  /// - [repository]: the repository to read from.
+  /// - [batchSize]: identifiers per lookup; must be greater than zero.
+  ///
+  /// ### Returns
+  /// A stream of matching entities, in storage order per chunk. Missing
+  /// identifiers are omitted, and an empty [ids] emits nothing.
+  ///
+  /// ### Throws
+  /// [IllegalArgumentException] when [batchSize] is not positive.
+  ///
+  /// ### Behavior
+  /// Chunking keeps each lookup below the driver's bound-parameter limit. A
+  /// duplicated identifier is looked up once per occurrence, but the store
+  /// returns each stored entity once, as [findAllById] describes.
+  ///
+  /// ### See Also
+  /// - [streamAll] for the unbounded variant.
+  /// {@endtemplate}
+  Stream<T> streamAllById<T, ID>(
+    Iterable<ID> ids,
+    Repository<T, ID> repository, {
+    int batchSize = DEFAULT_STREAM_BATCH_SIZE,
+  }) async* {
+    if (batchSize <= 0) {
+      throw IllegalArgumentException('batchSize must be greater than zero, got $batchSize');
+    }
+
+    final chunk = <ID>[];
+    for (final id in ids) {
+      chunk.add(id);
+      if (chunk.length < batchSize) {
+        continue;
+      }
+
+      final entities = await findAllById<T, ID>(List<ID>.unmodifiable(chunk), repository);
+      chunk.clear();
+      for (final entity in entities) {
+        yield entity;
+      }
+    }
+
+    if (chunk.isNotEmpty) {
+      final entities = await findAllById<T, ID>(chunk, repository);
+      for (final entity in entities) {
+        yield entity;
+      }
+    }
+  }
+
+  /// {@template jetleaf_repository_executor_stream_all_sorted}
+  /// Streams every entity of [repository] in [sort] order, one page at a time.
+  ///
+  /// It backs the reactive sorted `findAll` operation. The sort is carried by
+  /// every [PageRequest], so the store applies the ordering to each page
+  /// instead of the caller sorting a materialized result.
+  ///
+  /// ### Parameters
+  /// - [sort]: the ordering to apply; [Sort.UNSORTED] leaves it to the store.
+  /// - [repository]: the repository to read from.
+  /// - [batchSize]: the number of entities per page; must be greater than
+  ///   zero.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of entities in [sort] order.
+  ///
+  /// ### Throws
+  /// [IllegalArgumentException] when [batchSize] is not positive.
+  ///
+  /// ### Behavior
+  /// Laziness, cancellation and termination match [streamAll].
+  ///
+  /// ### See Also
+  /// - [streamAll] for the unordered variant.
+  /// {@endtemplate}
+  Stream<T> streamAllSorted<T, ID>(
+    Sort sort,
+    Repository<T, ID> repository, {
+    int batchSize = DEFAULT_STREAM_BATCH_SIZE,
+  }) => _streamPages(repository, sort, batchSize);
+
+  /// {@template jetleaf_repository_executor_stream_pages}
+  /// The shared paged reader behind [streamAll] and [streamAllSorted].
+  ///
+  /// It validates [batchSize], then walks [repository] page by page with
+  /// [sort], yielding every entity of each page. It stops when a page is empty
+  /// or shorter than [batchSize], or when the number of entities consumed
+  /// reaches the reported page total.
+  ///
+  /// ### Parameters
+  /// - [repository]: the repository to read from.
+  /// - [sort]: the ordering applied to every page.
+  /// - [batchSize]: entities per page; must be positive.
+  ///
+  /// ### Returns
+  /// The entities in page order.
+  ///
+  /// ### Throws
+  /// [IllegalArgumentException] when [batchSize] is not positive.
+  /// {@endtemplate}
+  Stream<T> _streamPages<T, ID>(
+    Repository<T, ID> repository,
+    Sort sort,
+    int batchSize,
+  ) async* {
+    if (batchSize <= 0) {
+      throw IllegalArgumentException('batchSize must be greater than zero, got $batchSize');
+    }
+
+    var pageNumber = 0;
+    while (true) {
+      final page = await findPage<T, ID>(PageRequest(pageNumber, batchSize, sort), repository);
+      final content = page.getContent();
+      if (content.isEmpty) {
+        return;
+      }
+
+      for (final entity in content) {
+        yield entity;
+      }
+
+      final total = page.getTotalElements();
+      final consumed = pageNumber * batchSize + content.length;
+      if (content.length < batchSize || (total > 0 && consumed >= total)) {
+        return;
+      }
+
+      pageNumber++;
+    }
+  }
 }

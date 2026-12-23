@@ -313,6 +313,153 @@ void main() {
     });
   });
 
+  group('index options', () {
+    test('weights apply only to text keys', () {
+      final ddl = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(
+          name: 'idx_search',
+          columnList: 'email_address text, user_age text, is_active 1',
+          options: {'weight': 3, 'sparse': true, 'expireAfterSeconds': 60},
+        ),
+      );
+
+      expect(ddl, contains('"email_address": "text"'));
+      expect(ddl, contains('"user_age": "text"'));
+      expect(ddl, contains('"is_active": 1'));
+      expect(ddl, contains('"weights": { "email_address": 3, "user_age": 3 }'));
+      expect(ddl, contains('"sparse": true'));
+      expect(ddl, contains('"expireAfterSeconds": 60'));
+    });
+
+    test('compound directions, unique, sparse and ttl all reach the statement', () {
+      final ddl = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(
+          name: 'idx_compound',
+          columnList: "{'email_address': 1, 'user_age': -1}",
+          unique: true,
+          options: {'sparse': true, 'expireAfterSeconds': 30},
+        ),
+      );
+
+      expect(ddl, contains('"email_address": 1'));
+      expect(ddl, contains('"user_age": -1'));
+      expect(ddl, contains('"unique": true'));
+      expect(ddl, contains('"sparse": true'));
+      expect(ddl, contains('"expireAfterSeconds": 30'));
+      expect(ddl, isNot(contains('"weights"')));
+    });
+
+    test('geospatial keys honour explicit kinds and drop the spatial marker', () {
+      final ddl = dialect.buildCreateIndexQuery(
+        users,
+        const EntityIndex(
+          name: 'idx_geo',
+          columnList: 'email_address',
+          options: {'spatial': true, 'min': -180.0, 'max': 180.0, 'bits': 26},
+        ),
+      );
+
+      expect(ddl, contains('"email_address": "2dsphere"'));
+      expect(ddl, contains('"min": -180.0'));
+      expect(ddl, contains('"bits": 26'));
+      expect(ddl, isNot(contains('"spatial"')));
+    });
+  });
+
+  group('document references', () {
+    late EntityMetadata<Object> referenced;
+
+    setUpAll(() {
+      referenced = EntityMetadata<Object>(
+        entityClass: Class<Object>(null, PackageNames.DATA),
+        entityType: Object,
+        simpleName: 'Referenced',
+        tableName: 'referenced',
+        columns: const [
+          ColumnMetadata(name: '_id', property: 'id', fieldType: String, isId: true),
+          ColumnMetadata(name: 'owner_id', property: 'owner', fieldType: Object),
+        ],
+        relationships: const [],
+        indexes: const [],
+        fields: const {},
+        documentReferences: const {'owner': Object},
+      );
+    });
+
+    test('the reference property resolves to its stored field', () {
+      final criteria = QueryCriteria.select(
+        metadata: referenced,
+        predicate: PartCriterion(Part(property: 'owner', operator_: PartOperator.equals)),
+        values: ['u-1'],
+      );
+
+      expect(dialect.buildFilterDocument(criteria), {'owner_id': 'u-1'});
+    });
+
+    test('owner.id resolves to the reference field', () {
+      final criteria = QueryCriteria.select(
+        metadata: referenced,
+        predicate: PartCriterion(Part(property: 'owner.id', operator_: PartOperator.equals)),
+        values: ['u-1'],
+      );
+
+      expect(dialect.buildFilterDocument(criteria), {'owner_id': 'u-1'});
+    });
+
+    test('navigating past the identifier is rejected', () {
+      final criteria = QueryCriteria.select(
+        metadata: referenced,
+        predicate: PartCriterion(Part(property: 'owner.email', operator_: PartOperator.equals)),
+        values: ['a@b.c'],
+      );
+
+      expect(
+        () => dialect.buildFilterDocument(criteria),
+        throwsA(isA<QueryDerivationException>()),
+      );
+    });
+  });
+
+  group('query hints', () {
+    test('maps hint, comment and maxTimeMS onto find options', () {
+      final options = dialect.buildFindOptions(
+        QueryCriteria.select(
+          metadata: users,
+          queryHints: const {'hint': 'email_1', 'comment': 'login', 'maxTimeMS': '250'},
+        ),
+      );
+
+      expect(options.getHints(), {'hint': 'email_1', 'comment': 'login', 'maxTimeMS': '250'});
+      expect(options.getQueryTimeout(), const Duration(milliseconds: 250));
+    });
+
+    test('rejects a hint the MongoDB dialect does not support', () {
+      expect(
+        () => dialect.buildFindOptions(
+          QueryCriteria.select(
+            metadata: users,
+            queryHints: const {'optimizer': 'fast'},
+          ),
+        ),
+        throwsA(isA<UnsupportedOperationException>()),
+      );
+    });
+
+    test('rejects a non-positive maxTimeMS', () {
+      expect(
+        () => dialect.buildFindOptions(
+          QueryCriteria.select(
+            metadata: users,
+            queryHints: const {'maxTimeMS': '0'},
+          ),
+        ),
+        throwsA(isA<IllegalArgumentException>()),
+      );
+    });
+  });
+
   group('diagnostic document rendering', () {
     test('formats maps, lists, strings and dates', () {
       expect(

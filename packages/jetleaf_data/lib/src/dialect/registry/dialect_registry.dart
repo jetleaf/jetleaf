@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ abstract interface class DialectRegistry {
   /// Returns the shared process-wide [DefaultDialectRegistry] instance.
   ///
   /// Equivalent to reading [instance]; the method exists so callers can use
-  /// the same `getSharedInstance()` idiom as the other JetLeaf registries
+  /// the same `getSharedInstance()` idiom as the other Jetleaf registries
   /// (for example `EntityMetadataRegistry` and `TypeConverterRegistry`).
   ///
   /// ### Returns
@@ -109,7 +109,10 @@ abstract interface class DialectRegistry {
   /// This is a redirecting factory: `DialectRegistry()` constructs a
   /// [DefaultDialectRegistry] with no registered dialects, no URL patterns and
   /// no default. Register what you need through the
-  /// [ConfigurableDialectRegistry] methods before resolving anything.
+  /// [ConfigurableDialectRegistry] methods before resolving anything. When the
+  /// call site is meant to configure the registry, prefer
+  /// `ConfigurableDialectRegistry()`: it returns the same implementation with
+  /// the mutable contract as its static type, so no cast is needed.
   ///
   /// Use [DialectRegistry.defaults] instead when you want a registry built
   /// from a set of engine contributors.
@@ -334,6 +337,35 @@ abstract interface class ConfigurableDialectRegistry implements DialectRegistry 
   /// - [DialectRegistry.CLASS]
   /// {@endtemplate}
   static final Class<ConfigurableDialectRegistry> CLASS = Class<ConfigurableDialectRegistry>(null, PackageNames.DATA);
+
+  /// {@template configurable_dialect_registry_factory}
+  /// Creates an empty mutable [DefaultDialectRegistry].
+  ///
+  /// This is the contribution-oriented counterpart of `DialectRegistry()`:
+  /// the expression is statically typed as [ConfigurableDialectRegistry], so
+  /// the registry's `register`, `registerDialect`, `registerUrlPattern`,
+  /// `setDefaultDialect`, `unregister` and `clear` methods are callable without
+  /// a cast. It is a redirecting factory to [DefaultDialectRegistry], so the
+  /// returned object is the same implementation `DialectRegistry()` builds.
+  ///
+  /// Use `DialectRegistry()` when you only resolve dialects; use this factory
+  /// when you configure them, for example in a [DataConfigurer] or a driver
+  /// bootstrap.
+  ///
+  /// ### Returns
+  /// A new, empty registry with no dialect names, URL patterns or default.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final registry = ConfigurableDialectRegistry();
+  /// registry.register('sqlite', SqliteDialect.new);
+  /// ```
+  ///
+  /// ### See Also
+  /// - [DialectRegistry]
+  /// - [DefaultDialectRegistry]
+  /// {@endtemplate}
+  factory ConfigurableDialectRegistry() = DefaultDialectRegistry;
 
   /// {@template configurable_dialect_registry_register_contributor}
   /// Applies [contributor] to this registry.

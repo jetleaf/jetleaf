@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -41,7 +41,7 @@ abstract interface class MongoAggregationExecutor {
   /// {@template jetleaf_mongo_aggregation_executor_class}
   /// Reflective [Class] handle for [MongoAggregationExecutor].
   ///
-  /// It identifies the contract to the JetLeaf runtime under
+  /// It identifies the contract to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoAggregationExecutor> CLASS = Class<MongoAggregationExecutor>(null, PackageNames.DATA);
@@ -68,20 +68,24 @@ abstract interface class MongoAggregationExecutor {
 }
 
 /// {@template jetleaf_unsupported_mongo_aggregation_executor}
-/// Default [MongoAggregationExecutor] that rejects every request.
+/// [MongoAggregationExecutor] that rejects every request.
 ///
-/// It is used when no driver-specific executor was injected: aggregation is
-/// an optional capability, so `MongoTemplate` fails loudly with
-/// [UnsupportedOperationException] instead of silently returning nothing.
+/// Inject it explicitly when a driver-backed template must not aggregate at
+/// all: `MongoTemplate` then fails loudly with [UnsupportedOperationException]
+/// instead of silently returning nothing. It is no longer the default -
+/// [InMemoryMongoAggregationExecutor] is - so this class is an opt-in guard for
+/// deployments where in-memory execution would hide a missing server
+/// capability.
 ///
 /// ### See Also
 /// - [MongoAggregationExecutor]
+/// - [InMemoryMongoAggregationExecutor]
 /// {@endtemplate}
 final class UnsupportedMongoAggregationExecutor implements MongoAggregationExecutor {
   /// {@template jetleaf_unsupported_mongo_aggregation_executor_class}
   /// Reflective [Class] handle for [UnsupportedMongoAggregationExecutor].
   ///
-  /// It identifies the implementation to the JetLeaf runtime under
+  /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<UnsupportedMongoAggregationExecutor> CLASS = Class<UnsupportedMongoAggregationExecutor>(null, PackageNames.DATA);

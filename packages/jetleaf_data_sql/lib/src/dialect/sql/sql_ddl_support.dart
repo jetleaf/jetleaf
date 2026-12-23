@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -62,7 +62,14 @@ mixin SqlDdlSupport on SqlDialect {
       columnLines.add('  ${escapeIdentifier(name)} ${getTypeMapper().getColumnType(targetId)}$nullable');
     }
 
-    final discriminatorColumn = metadata.getDiscriminatorColumn();
+    // Only a single-table hierarchy stores the discriminator physically: its
+    // classes share one table. Joined and table-per-class tables are read
+    // through joins or a union that synthesize the discriminator, so adding
+    // the column there would be a second, redundant copy.
+    final strategy = metadata.getInheritanceStrategy();
+    final discriminatorColumn = strategy == null || strategy == InheritanceType.singleTable
+        ? metadata.getDiscriminatorColumn()
+        : null;
     if (discriminatorColumn != null &&
         metadata.getDiscriminatorValue() != null &&
         metadata.getColumnByName(discriminatorColumn) == null) {

@@ -2,6 +2,34 @@
 
 All notable changes to `jetleaf_data_mongo` are documented in this file.
 
+## Unreleased
+
+### Added
+
+- `InMemoryDocumentClient` in the new `package:jetleaf_data_mongo/testing.dart`
+  barrel: a reusable `DatabaseClient` double with document CRUD, filters,
+  sorts, limits, cursors, tailable streams, transactions/savepoints and
+  operation recording (`DocumentOperationRecorder`,
+  `RecordedDocumentOperation`). It replaces the copy that lived under
+  `example/support/`.
+- `InMemoryMongoAggregationExecutor`: runs aggregation pipelines in Dart over a
+  client's documents (`$match`, `$sort`, `$skip`, `$limit`, `$project`,
+  `$unset`, `$addFields`/`$set`, `$group`, `$unwind`, `$count`, `$lookup` and a
+  documented expression subset).
+
+### Changed
+
+- `MongoTemplate` now defaults to `InMemoryMongoAggregationExecutor`, so
+  aggregation works offline without injecting an executor.
+  `UnsupportedMongoAggregationExecutor` is still available for drivers that
+  must reject aggregation explicitly.
+- Cursor and tailable-stream reads were aligned with the `RowCursor` contract in
+  `jetleaf_data`.
+
+### Documentation
+
+- README and package docs rewritten around the extracted document layer.
+
 ## 1.0.0
 
 ### Added

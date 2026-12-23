@@ -209,6 +209,10 @@ abstract final class RepositoryDiagnosticCodes {
   /// A derived query's predicate count does not match its parameters.
   static const String DERIVED_QUERY_PARAMETER_MISMATCH = 'JDR102';
 
+  /// Two repository fragments declare the same member name with different
+  /// signatures, so delegation would be ambiguous.
+  static const String FRAGMENT_METHOD_CONFLICT = 'JDR201';
+
   /// Generated repository source failed validation.
   ///
   /// Emitted by `RepositorySourceValidator` implementations with the

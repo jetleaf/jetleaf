@@ -35,6 +35,40 @@ class TestAuthor {
 }
 
 @Entity()
+@Table(name: 'test_libraries')
+class TestLibrary {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  String? name;
+
+  @ElementCollection()
+  @CollectionTable(name: 'test_library_tags', joinColumn: 'library_id', valueColumn: 'tag')
+  List<String> tags = [];
+
+  @ElementCollection()
+  @CollectionTable(name: 'test_library_codes', joinColumn: 'library_id', valueColumn: 'code')
+  Set<String> codes = {};
+
+  @ElementCollection()
+  @CollectionTable(name: 'test_library_labels', joinColumn: 'library_id', valueColumn: 'label')
+  @MappedCollection(name: 'label_key')
+  Map<String, String> labels = {};
+
+  @ManyToMany(
+    targetEntity: ClassType<TestBook>(),
+    joinTable: 'test_library_books',
+    joinColumn: 'library_id',
+    inverseJoinColumn: 'book_id',
+    cascade: [CascadeType.persist],
+  )
+  List<TestBook> books = [];
+
+  TestLibrary();
+}
+
+@Entity()
 @Table(name: 'test_books')
 class TestBook {
   @Id()
@@ -49,5 +83,59 @@ class TestBook {
   @ManyToOne(targetEntity: ClassType<TestAuthor>(), joinColumn: 'editor_id')
   TestAuthor? editor;
 
+  @ManyToMany(
+    targetEntity: ClassType<TestLibrary>(),
+    mappedBy: 'books',
+  )
+  List<TestLibrary> libraries = [];
+
   TestBook();
+}
+
+@Entity()
+@Table(name: 'test_nodes')
+class TestNode {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  String? name;
+
+  @ManyToOne(
+    targetEntity: ClassType<TestNode>(),
+    joinColumn: 'parent_id',
+    cascade: [CascadeType.persist, CascadeType.remove],
+  )
+  TestNode? parent;
+
+  @OneToMany(
+    targetEntity: ClassType<TestNode>(),
+    mappedBy: 'parent',
+    cascade: [CascadeType.persist, CascadeType.remove],
+  )
+  List<TestNode> children = [];
+
+  TestNode();
+}
+
+class TestGeoPoint {
+  String? latitude;
+  String? longitude;
+
+  TestGeoPoint();
+}
+
+@Entity()
+@Table(name: 'test_places')
+class TestPlace {
+  @Id()
+  @GeneratedValue(strategy: GenerationStrategy.uuid)
+  String? id;
+
+  String? name;
+
+  @Embedded()
+  TestGeoPoint? location;
+
+  TestPlace();
 }

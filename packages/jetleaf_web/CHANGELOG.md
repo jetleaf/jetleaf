@@ -1,3 +1,13 @@
+## [2.1.3] - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the web module guide was rewritten and condensed.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0`, `jetson ^2.1.1` and `jtl ^2.1.0` (compatible with the current workspace versions).
+
 ## [2.1.2]
 
 ### Fixed

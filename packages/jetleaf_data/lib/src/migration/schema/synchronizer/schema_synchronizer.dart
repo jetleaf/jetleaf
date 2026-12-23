@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -31,7 +31,8 @@ import '../../../exception/migration_exception.dart';
 /// | --- | --- |
 /// | [none] | No automatic DDL. |
 /// | [validate] | Fail when a table or column is missing. |
-/// | [update] | Create missing tables and add missing columns. |
+/// | [update] | Create missing tables, add missing columns and alter changed ones. |
+/// | [updateDrop] | [update] plus dropping removed indexes, columns and tables. |
 /// | [create] | Drop and recreate every entity table. |
 /// | [createDrop] | [create] on startup, drop on shutdown. |
 /// | [generate] | Write versioned migrations from the metadata diff. |
@@ -84,28 +85,47 @@ enum DdlAutoMode {
   validate,
 
   /// {@template jetleaf_ddl_auto_mode_update}
-  /// Creates missing tables and adds newly introduced entity columns.
+  /// Aligns an existing table with the entity metadata without dropping
+  /// anything.
   ///
-  /// For each entity, `AutoSchemaSynchronizer.synchronize` inspects the
-  /// existing columns first:
-  /// - when the inspection returns nothing, it runs `CREATE TABLE IF NOT
-  ///   EXISTS` and creates the entity's indexes;
-  /// - otherwise it issues `ALTER TABLE ... ADD COLUMN` for every mapped
-  ///   column that is not present, logs each addition at info level, and
-  ///   re-creates the entity's indexes.
+  /// For each entity, `AutoSchemaSynchronizer.synchronize` inspects the live
+  /// columns and diffs them against the metadata with the schema differ:
+  /// - when the table does not exist, it runs `CREATE TABLE IF NOT EXISTS` and
+  ///   creates the entity's indexes;
+  /// - otherwise it issues `ALTER TABLE ... ADD COLUMN` for every new column,
+  ///   `ALTER TABLE ... ALTER/MODIFY COLUMN` for a changed type or nullability
+  ///   when the dialect supports it, and creates missing indexes.
   ///
-  /// It never alters, renames or drops an existing column, and it leaves
-  /// columns that are no longer mapped in place. This is the default mode when
+  /// Removed columns, indexes and tables are left in place; use [updateDrop]
+  /// when they must be removed. This is the default mode when
   /// `jetleaf.data.ddl-auto` is not set.
   ///
   /// ### Notes
   /// - An empty inspection result also means the inspection query failed, so
   ///   a create is attempted and relies on `IF NOT EXISTS`.
-  /// - Indexes on an existing table are created on every pass. If the dialect
-  ///   does not support `CREATE INDEX IF NOT EXISTS` and the index already
-  ///   exists, the underlying driver may reject the statement.
+  /// - Altering a column can narrow a type or add `NOT NULL`; the metadata
+  ///   asked for it, but review the change before running it on shared data.
+  /// - If the dialect does not support `CREATE INDEX IF NOT EXISTS` and the
+  ///   index already exists with a different definition, the driver may reject
+  ///   the recreate statement.
   /// {@endtemplate}
   update,
+
+  /// {@template jetleaf_ddl_auto_mode_update_drop}
+  /// Behaves like [update] and also drops schema objects that are no longer
+  /// mapped.
+  ///
+  /// The schema differ orders removals after additions, so indexes are dropped
+  /// before their columns and columns before their table. This mode is
+  /// destructive: removed tables lose every row. It is meant for development
+  /// and tests, not for shared data.
+  ///
+  /// ### Notes
+  /// - Parsed from `update-drop` and `updatedrop`.
+  /// - Element-collection and many-to-many join tables of a removed entity are
+  ///   not dropped automatically; use [createDrop] or a migration for those.
+  /// {@endtemplate}
+  updateDrop,
 
   /// {@template jetleaf_ddl_auto_mode_create}
   /// Drops existing entity tables and recreates them on startup.
@@ -163,8 +183,8 @@ enum DdlAutoMode {
   /// absent property defaults to [DdlAutoMode.update].
   ///
   /// ### Parameters
-  /// - [value]: one of `none`, `validate`, `update`, `create`, `create-drop`,
-  ///   `createdrop` or `generate`.
+  /// - [value]: one of `none`, `validate`, `update`, `update-drop`,
+  ///   `updatedrop`, `create`, `create-drop`, `createdrop` or `generate`.
   ///
   /// ### Returns
   /// The matching mode.
@@ -184,11 +204,12 @@ enum DdlAutoMode {
       'none' => DdlAutoMode.none,
       'validate' => DdlAutoMode.validate,
       'update' => DdlAutoMode.update,
+      'update-drop' || 'updatedrop' => DdlAutoMode.updateDrop,
       'create' => DdlAutoMode.create,
       'create-drop' || 'createdrop' => DdlAutoMode.createDrop,
       'generate' => DdlAutoMode.generate,
       _ => throw MigrationException(
-          'Unsupported jetleaf.data.ddl-auto value "$value" — expected one of: none, validate, update, create, create-drop, generate',
+          'Unsupported jetleaf.data.ddl-auto value "$value" — expected one of: none, validate, update, update-drop, create, create-drop, generate',
         ),
     };
   }

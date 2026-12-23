@@ -20,6 +20,16 @@ void main() {
   test('Mongo pod names are owned by the Mongo configuration', () {
     expect(MongoAutoConfiguration.NAME, 'jetleaf.data.mongo.configuration');
     expect(MongoAutoConfiguration.MONGO_TEMPLATE_POD_NAME, 'jetleaf.data.mongoTemplate');
+    expect(
+      MongoAutoConfiguration.MONGO_DIALECT_CONTRIBUTOR_POD_NAME,
+      'jetleaf.data.mongoDialectContributor',
+    );
+  });
+
+  test('MongoAutoConfiguration exposes the dialect contributor as a pod', () {
+    final contributor = MongoAutoConfiguration().mongoDialectContributor();
+
+    expect(contributor, isA<MongoDialectContributor>());
   });
 
   test('creating the configuration registers the mongo package name', () {

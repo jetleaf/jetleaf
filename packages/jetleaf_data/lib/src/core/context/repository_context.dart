@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ abstract interface class RepositoryContext implements ApplicationEventBusAware {
   /// {@template jl_ctx_repository_context_class}
   /// Reflective [Class] handle for [RepositoryContext].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor: it carries a type's
+  /// [Class] is Jetleaf's runtime type descriptor: it carries a type's
   /// qualified name, package and members without requiring a live [Type].
   /// This handle identifies the context interface when it is looked up in the
   /// application context or registered as a pod.
@@ -216,7 +216,7 @@ abstract class AbstractRepositoryContext extends RepositoryMethodInterceptor
   /// {@template jl_ctx_abstract_repository_context_class}
   /// Reflective [Class] handle for [AbstractRepositoryContext].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor, used as a key with the
+  /// [Class] is Jetleaf's runtime type descriptor, used as a key with the
   /// application context and pod registry. The handle identifies the abstract
   /// context base class.
   ///

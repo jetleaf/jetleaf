@@ -1,5 +1,3 @@
-import 'package:jetleaf_core/annotation.dart';
-
 import 'package:jetleaf_security/authentication.dart';
 import 'package:jetleaf_security/core.dart';
 import 'package:jetleaf_web/annotation.dart';
@@ -9,11 +7,11 @@ import '../auth/token_service.dart';
 /// Token issuance and identity endpoints.
 @RestController()
 class AuthController {
-  @Autowired()
-  late final AuthenticationManager authenticationManager;
+  final AuthenticationManager authenticationManager;
 
-  @Autowired()
-  late final TokenService tokenService;
+  final TokenService tokenService;
+
+  const AuthController(this.authenticationManager, this.tokenService);
 
 
   @PostMapping(path: '/api/auth/login')

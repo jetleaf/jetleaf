@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -25,6 +25,7 @@ import 'package:jetleaf_core/lang.dart';
 /// - [getFetchSize]: rows fetched per round trip for cursor-backed results.
 /// - [getQueryTimeout]: maximum time the statement may run.
 /// - [getMaxRows]: cap on the number of rows returned.
+/// - [getHints]: engine-specific statement hints, such as `@QueryHint` values.
 ///
 /// ### Contract and invariants
 /// - Instances are immutable and value-equal through [EqualsAndHashCode].
@@ -48,7 +49,7 @@ final class StatementOptions with EqualsAndHashCode {
   /// {@template jetleaf_statement_options_class}
   /// Reflective [Class] handle for [StatementOptions].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor carrying
+  /// [Class] is Jetleaf's runtime type descriptor carrying
   /// [PackageNames.DATA]; it identifies the options type to the container and
   /// reflection utilities.
   /// {@endtemplate}
@@ -86,6 +87,15 @@ final class StatementOptions with EqualsAndHashCode {
   /// {@endtemplate}
   final int? _maxRows;
 
+  /// {@template jetleaf_statement_options_hints}
+  /// Engine-specific hints, keyed by name.
+  ///
+  /// Backing store for [getHints]. The map is copied into an unmodifiable view
+  /// at construction so a caller cannot change options after they are handed to
+  /// a client.
+  /// {@endtemplate}
+  final Map<String, Object?> _hints;
+
   /// {@template jetleaf_statement_options_constructor}
   /// Creates an options object.
   ///
@@ -94,6 +104,7 @@ final class StatementOptions with EqualsAndHashCode {
   ///   default.
   /// - [queryTimeout]: maximum run time; `null` keeps the driver default.
   /// - [maxRows]: cap on returned rows; `null` means no cap.
+  /// - [hints]: engine-specific hints; defaults to an empty map.
   ///
   /// ### Throws
   /// An [AssertionError] in checked mode when a numeric option is negative.
@@ -102,11 +113,13 @@ final class StatementOptions with EqualsAndHashCode {
     int? fetchSize,
     Duration? queryTimeout,
     int? maxRows,
+    Map<String, Object?> hints = const {},
   })  : assert(fetchSize == null || fetchSize >= 0, 'fetchSize must not be negative'),
         assert(maxRows == null || maxRows >= 0, 'maxRows must not be negative'),
         _fetchSize = fetchSize,
         _queryTimeout = queryTimeout,
-        _maxRows = maxRows;
+        _maxRows = maxRows,
+        _hints = hints;
 
   /// {@template jetleaf_statement_options_get_fetch_size}
   /// Returns the requested fetch size, or `null` for the driver default.
@@ -159,6 +172,20 @@ final class StatementOptions with EqualsAndHashCode {
   /// {@endtemplate}
   bool hasMaxRows() => _maxRows != null;
 
+  /// {@template jetleaf_statement_options_get_hints}
+  /// Returns the engine-specific hints supplied for the statement.
+  ///
+  /// The repository derives them from `@QueryHint`/`@QueryHints`. A dialect
+  /// that understands a hint consumes it; one that does not must reject it
+  /// rather than ignore it silently. The returned map is an unmodifiable view.
+  /// {@endtemplate}
+  Map<String, Object?> getHints() => Map.unmodifiable(_hints);
+
+  /// {@template jetleaf_statement_options_has_hints}
+  /// Reports whether any hint was supplied.
+  /// {@endtemplate}
+  bool hasHints() => _hints.isNotEmpty;
+
   /// {@template jetleaf_statement_options_copy_with}
   /// Returns a copy with the supplied options replaced.
   ///
@@ -170,16 +197,23 @@ final class StatementOptions with EqualsAndHashCode {
   /// - [fetchSize]: new fetch size, when supplied.
   /// - [queryTimeout]: new timeout, when supplied.
   /// - [maxRows]: new row cap, when supplied.
+  /// - [hints]: new hint map, when supplied.
   ///
   /// ### Returns
   /// A new options instance.
   /// {@endtemplate}
-  StatementOptions copyWith({int? fetchSize, Duration? queryTimeout, int? maxRows}) => StatementOptions(
+  StatementOptions copyWith({
+    int? fetchSize,
+    Duration? queryTimeout,
+    int? maxRows,
+    Map<String, Object?>? hints,
+  }) => StatementOptions(
     fetchSize: fetchSize ?? _fetchSize,
     queryTimeout: queryTimeout ?? _queryTimeout,
     maxRows: maxRows ?? _maxRows,
+    hints: hints ?? _hints,
   );
 
   @override
-  List<Object?> equalizedProperties() => [_fetchSize, _queryTimeout, _maxRows];
+  List<Object?> equalizedProperties() => [_fetchSize, _queryTimeout, _maxRows, _hints];
 }

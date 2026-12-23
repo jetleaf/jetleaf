@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   /// {@template jetleaf_mongo_index_specification_class}
   /// Reflective [Class] handle for [MongoIndexSpecification].
   ///
-  /// It identifies the value object to the JetLeaf runtime under
+  /// It identifies the value object to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoIndexSpecification> CLASS = Class<MongoIndexSpecification>(null, PackageNames.DATA);
@@ -128,6 +128,16 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   /// {@endtemplate}
   final Map<String, int>? weights;
 
+  /// {@template jetleaf_mongo_index_specification_extra_options}
+  /// Additional index options merged into [toOptions] after the named ones.
+  ///
+  /// Used for options that have no dedicated field, such as the geospatial
+  /// `min`, `max` and `bits` settings. The map is copied to an unmodifiable map
+  /// at construction and [toOptions] copies it again into the returned
+  /// document.
+  /// {@endtemplate}
+  final Map<String, Object?> extraOptions;
+
   /// {@template jetleaf_mongo_index_specification_constructor}
   /// Creates an index specification.
   ///
@@ -151,8 +161,10 @@ final class MongoIndexSpecification with EqualsAndHashCode {
     this.sparse = false,
     this.expireAfterSeconds,
     Map<String, int>? weights,
+    Map<String, Object?> extraOptions = const {},
   })  : keys = Map<String, Object?>.unmodifiable(keys),
-        weights = weights == null ? null : Map<String, int>.unmodifiable(weights) {
+        weights = weights == null ? null : Map<String, int>.unmodifiable(weights),
+        extraOptions = Map<String, Object?>.unmodifiable(extraOptions) {
     if (keys.isEmpty) {
       throw IllegalArgumentException('keys: must not be empty (got keys)');
     }
@@ -203,6 +215,8 @@ final class MongoIndexSpecification with EqualsAndHashCode {
       keys: parseCompoundDef(compound.def),
       name: compound.name,
       unique: compound.unique,
+      sparse: compound.sparse,
+      expireAfterSeconds: compound.expireAfterSeconds,
     );
   }
 
@@ -238,12 +252,13 @@ final class MongoIndexSpecification with EqualsAndHashCode {
   /// ### Parameters
   /// - [collection]: the target collection.
   /// - [field]: the stored field holding the GeoJSON value.
-  /// - [geoSpatial]: the annotation supplying the index settings. It is
-  ///   accepted for a uniform factory signature but is currently not read: the
-  ///   produced index always uses the `2dsphere` key type and no extra options.
+  /// - [geoSpatial]: the annotation supplying the index settings. Its `name`,
+  ///   `sparse`, `min`, `max` and `bits` options are carried into the
+  ///   specification.
   ///
   /// ### Returns
-  /// A specification with `{ field: '2dsphere' }` as its keys and no options.
+  /// A specification with `{ field: '2dsphere' }` as its keys and the
+  /// annotation's options.
   ///
   /// ### See Also
   /// - [MongoIndexSpecification.indexed]
@@ -256,6 +271,13 @@ final class MongoIndexSpecification with EqualsAndHashCode {
     return MongoIndexSpecification(
       collection: collection,
       keys: {field: '2dsphere'},
+      name: geoSpatial.name,
+      sparse: geoSpatial.sparse,
+      extraOptions: {
+        if (geoSpatial.min != null) 'min': geoSpatial.min,
+        if (geoSpatial.max != null) 'max': geoSpatial.max,
+        if (geoSpatial.bits != null) 'bits': geoSpatial.bits,
+      },
     );
   }
 
@@ -340,6 +362,7 @@ final class MongoIndexSpecification with EqualsAndHashCode {
       if (sparse) 'sparse': true,
       if (expireAfterSeconds != null) 'expireAfterSeconds': expireAfterSeconds,
       if (weights != null) 'weights': Map<String, int>.from(weights!),
+      ...extraOptions,
     };
   }
 
@@ -526,5 +549,6 @@ final class MongoIndexSpecification with EqualsAndHashCode {
     sparse,
     expireAfterSeconds,
     weights,
+    extraOptions,
   ];
 }

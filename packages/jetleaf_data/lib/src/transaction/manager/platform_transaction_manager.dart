@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import '../definition/transaction_definition.dart';
 import '../status/transaction_status.dart';
 
 /// {@template jetleaf_platform_transaction_manager}
-/// Central strategy interface in JetLeaf Data's transaction infrastructure.
+/// Central strategy interface in Jetleaf Data's transaction infrastructure.
 ///
 /// A [PlatformTransactionManager] is the seam between a declarative
 /// transactional boundary (for example a `@Transactional` method) and the
@@ -56,7 +56,7 @@ abstract interface class PlatformTransactionManager {
   /// {@template jetleaf_platform_transaction_manager_class}
   /// Reflective [Class] handle for [PlatformTransactionManager].
   ///
-  /// A [Class] descriptor names a type at runtime so JetLeaf's reflection and
+  /// A [Class] descriptor names a type at runtime so Jetleaf's reflection and
   /// dependency-injection layers can look it up without importing the concrete
   /// implementation. This handle identifies the interface itself and is tagged
   /// with `PackageNames.DATA`, the package that owns it.
@@ -96,9 +96,12 @@ abstract interface class PlatformTransactionManager {
   ///   the pool capacity.
   /// - `NestedTransactionException` when `Propagation.nested` needs a savepoint
   ///   but the active resource cannot create one.
+  /// - `TransactionTimedOutException` when the active transaction has already
+  ///   exceeded its timeout and the call tries to join or nest in it; the
+  ///   transaction is marked rollback-only.
   /// - `IllegalStateException` when a participating transaction asks for a
-  ///   stricter isolation level or a read-only flag the existing transaction
-  ///   cannot honour.
+  ///   different isolation level, or tries to join a read-only transaction as
+  ///   read-write.
   /// {@endtemplate}
   Future<TransactionStatus> getTransaction(TransactionDefinition? definition);
 

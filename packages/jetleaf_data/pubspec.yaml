@@ -1,6 +1,6 @@
 name: jetleaf_data
 description: Core data module for JetLeaf — provides unified access to databases, caching, and storage backends.
-version: 2.3.0
+version: 2.4.0
 
 homepage: https://jetleaf.hapnium.com
 repository: https://github.com/jetleaf/jetleaf
@@ -34,6 +34,6 @@ dependencies:
   path: ^1.9.1
 
 dev_dependencies:
-  jetleaf_data_sql: any
+  jetleaf_data_sql: ^1.0.0
   test: ^1.29.0
   lints: ^6.0.0

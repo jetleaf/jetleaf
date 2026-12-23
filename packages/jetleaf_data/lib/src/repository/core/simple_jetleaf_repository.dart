@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,8 +16,10 @@ import 'dart:math';
 
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/context.dart';
+import 'package:meta/meta.dart';
 
 import '../../annotation/id.dart';
+import '../../annotation/inheritance.dart';
 import '../../annotation/relationships.dart';
 import '../../dialect/base/database_dialect.dart';
 import '../../dialect/base/document_dialect.dart';
@@ -34,6 +36,7 @@ import '../../mapping/auditor_aware.dart';
 import '../../mapping/column_metadata.dart';
 import '../../mapping/default_type_converter_registry.dart';
 import '../../mapping/entity_metadata.dart';
+import '../../mapping/entity_metadata_registry.dart';
 import '../../mapping/relationship_metadata.dart';
 import '../../mapping/type_converter_registry.dart';
 import '../../paging/page.dart';
@@ -41,7 +44,10 @@ import '../../paging/pageable.dart';
 import '../../paging/simple_page.dart';
 import '../../paging/sort.dart';
 import '../../persistence/persistence_context_holder.dart';
+import '../../persistence/collection_change.dart';
+import '../../persistence/entity_state.dart';
 import '../../persistence/context/persistence_context.dart';
+import '../../persistence/reference/document_reference_resolver.dart';
 import '../../query/part.dart';
 import '../../query/part_tree.dart';
 import '../../query/query_criteria.dart';
@@ -50,6 +56,7 @@ import '../../value_generation/default_value_generation_context.dart';
 import '../../value_generation/value_generator.dart';
 import '../jetleaf_repository.dart';
 import '../marker/persistable.dart';
+import 'hierarchy_write_plan.dart';
 
 part 'abstract_repository.dart';
 part 'abstract_crud_repository.dart';
@@ -168,6 +175,54 @@ class SimpleJetleafRepository<T, ID> extends AbstractCrudRepository<T, ID> {
     return _fetchRows(criteria);
   }
 
+  /// {@template jetleaf_simple_jetleaf_repository_execute_query_stream}
+  /// Executes a derived [tree] with ordered [values] and streams the mapped
+  /// entities.
+  ///
+  /// It is the cursor-backed counterpart of [executeQueryList]: the criteria
+  /// are built exactly the same way, but the rows are read through
+  /// [AbstractRepository.streamCriteria] instead of being materialized, so
+  /// nothing runs before the stream is listened to and each entity is yielded
+  /// as it arrives.
+  ///
+  /// ### Parameters
+  /// - [tree]: the parsed method name.
+  /// - [values]: the bound positional values, in part order.
+  /// - [sort]: an explicit ordering; a page's sort, when present, wins.
+  /// - [pageable]: an optional page; when paged, its size and offset bound the
+  ///   query.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of mapped entities, in result order.
+  ///
+  /// ### Notes
+  /// Collection fetch paths are not hydrated while streaming; see
+  /// [AbstractRepository.streamCriteria].
+  /// {@endtemplate}
+  Stream<T> executeQueryStream(
+    PartTree tree,
+    List<Object?> values, {
+    Sort? sort,
+    Pageable? pageable,
+  }) {
+    final criteria = _buildCriteria(QueryType.select, tree, values, sort, pageable);
+    return streamCriteria(criteria);
+  }
+
+  /// {@template jetleaf_simple_jetleaf_repository_execute_criteria_stream}
+  /// Streams the entities matching an already-built [criteria].
+  ///
+  /// Used by callers that build a [QueryCriteria] directly (query-by-example,
+  /// the proxy) and want incremental delivery instead of a list.
+  ///
+  /// ### Parameters
+  /// - [criteria]: the query to run.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of mapped entities.
+  /// {@endtemplate}
+  Stream<T> executeCriteriaStream(QueryCriteria criteria) => streamCriteria(criteria);
+
   /// {@template jetleaf_simple_jetleaf_repository_execute_criteria}
   /// Executes an already-built [criteria] and maps its rows.
   ///
@@ -277,6 +332,26 @@ class SimpleJetleafRepository<T, ID> extends AbstractCrudRepository<T, ID> {
     if (_dialect is DocumentDialect) {
       final filter = _dialect.buildFilterDocument(criteria);
       return getActiveClient().deleteDocuments(_metadata.getTableName(), filter);
+    }
+
+    final strategy = _metadata.getInheritanceStrategy();
+    final multiTable = strategy == InheritanceType.joined ||
+        (strategy == InheritanceType.tablePerClass && _metadata.getRootEntityType() == null);
+    if (multiTable) {
+      // One DELETE cannot span a joined hierarchy or a table-per-class root.
+      // Select the matching owners and reuse the fan-out that removes
+      // collection/join rows and each hierarchy table leaf-to-root.
+      final matches = await _fetchRows(
+        QueryCriteria.select(
+          metadata: _metadata,
+          predicate: criteria.getPredicate(),
+          values: criteria.getValues(),
+        ),
+      );
+      final ids = matches.map(readId).whereType<ID>().toList(growable: false);
+      if (ids.isEmpty) return 0;
+      await _deleteAllByIds(ids);
+      return ids.length;
     }
 
     final rendered = _dialect.renderQuery(criteria);

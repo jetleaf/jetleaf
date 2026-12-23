@@ -57,23 +57,50 @@ final class LateNestedServerProperties {
   LateNestedServerProperties();
 }
 
+@ConfigurationProperty(prefix: "infra")
+final class InfrastructureServerProperties {
+  final String host;
+  final int port;
+
+  InfrastructureServerProperties(this.host, this.port);
+}
+
+@ConfigurationProperty(prefix: "binder")
+final class BinderTargetProperties {
+  late String host;
+  late int port;
+
+  BinderTargetProperties();
+}
+
+final class PlainInfrastructurePod {
+  String? host;
+
+  PlainInfrastructurePod();
+}
+
 final class MainClass {}
 
 class TestPodRegistrar implements PodRegistrar {
   bool registered = false;
-  final Map<String, Class> _pods = {};
+  final Map<String, (Class, DesignRole?)> _pods = {};
 
   @override
   void register(PodRegistry registry, Environment env) {
     registered = true;
 
     for (final entry in _pods.entries) {
-      registry.registerPod(entry.value, name: entry.key);
+      final role = entry.value.$2;
+      registry.registerPod(
+        entry.value.$1,
+        name: entry.key,
+        customizer: role == null ? null : (spec) => spec.withDesignRole(role),
+      );
     }
   }
 
-  void add(String name, Class definition) {
-    _pods[name] = definition;
+  void add(String name, Class definition, {DesignRole? role}) {
+    _pods[name] = (definition, role);
   }
 }
 
@@ -209,6 +236,78 @@ void main() {
       expect(property.port, 8080);
       expect(property.admin.name, "admin");
       expect(property.admin.age, 30);
+    });
+  });
+
+  group("Infrastructure Pods", () {
+    test("should bind final @ConfigurationProperty fields on an infrastructure pod", () async {
+      final environment = context.getEnvironment() as GlobalEnvironment;
+      environment.getPropertySources().addLast(env.MapPropertySource("infra", {
+        "infra.host": "infra-host",
+        "infra.port": 9090
+      }));
+
+      context.setEnvironment(environment);
+
+      registrar.add(
+        "infrastructureServerProperties",
+        Class<InfrastructureServerProperties>(),
+        role: DesignRole.INFRASTRUCTURE,
+      );
+      context.register(registrar);
+
+      final processor = ConfigurationPropertyPodProcessor();
+      processor.setEnvironment(environment);
+      processor.setPodFactory(context);
+      context.addPodProcessor(processor);
+
+      final property = await context.get(Class<InfrastructureServerProperties>());
+      expect(property.host, "infra-host");
+      expect(property.port, 9090);
+    });
+
+    test("should not bind a non-annotated infrastructure pod", () async {
+      final environment = context.getEnvironment() as GlobalEnvironment;
+      environment.getPropertySources().addLast(env.MapPropertySource("plain", {
+        "plain.host": "should-not-bind"
+      }));
+
+      context.setEnvironment(environment);
+
+      registrar.add(
+        "plainInfrastructurePod",
+        Class<PlainInfrastructurePod>(),
+        role: DesignRole.INFRASTRUCTURE,
+      );
+      context.register(registrar);
+
+      final processor = ConfigurationPropertyPodProcessor();
+      processor.setEnvironment(environment);
+      processor.setPodFactory(context);
+      context.addPodProcessor(processor);
+
+      final pod = await context.get(Class<PlainInfrastructurePod>());
+      expect(pod.host, isNull);
+    });
+  });
+
+  group("ConfigurationPropertiesBinder", () {
+    test("should bind an instance a factory method constructed itself", () async {
+      final environment = context.getEnvironment() as GlobalEnvironment;
+      environment.getPropertySources().addLast(env.MapPropertySource("binder", {
+        "binder.host": "binder-host",
+        "binder.port": 7070
+      }));
+
+      context.setEnvironment(environment);
+
+      final binder = ConfigurationPropertiesBinder();
+      binder.setEnvironment(environment);
+      binder.setPodFactory(context);
+
+      final bound = await binder.bind(BinderTargetProperties(), Class<BinderTargetProperties>());
+      expect(bound.host, "binder-host");
+      expect(bound.port, 7070);
     });
   });
 }

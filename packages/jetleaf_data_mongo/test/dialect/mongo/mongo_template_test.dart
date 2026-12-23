@@ -2,7 +2,6 @@
 
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data_mongo/mongo.dart';
-import 'package:jetleaf_data/driver.dart';
 import 'package:test/test.dart';
 
 import '../../support/fake_database_client.dart';
@@ -49,7 +48,7 @@ void main() {
       expect(template.getClient(), same(client));
       expect(
         template.getAggregationExecutor(),
-        isA<UnsupportedMongoAggregationExecutor>(),
+        isA<InMemoryMongoAggregationExecutor>(),
       );
     });
   });
@@ -215,11 +214,89 @@ void main() {
       ]);
     });
 
-    test('throws when no executor was injected', () {
+    test('the default executor aggregates in memory', () async {
+      await template.insert('orders', {'status': 'paid', 'total': 10});
+      await template.insert('orders', {'status': 'paid', 'total': 5});
+      await template.insert('orders', {'status': 'open', 'total': 7});
+
+      final result = await template.aggregate(
+        'orders',
+        MongoAggregation()
+            .match(MongoCriteria().eq('status', 'paid'))
+            .group(r'$status', {
+              'count': {r'$sum': 1},
+              'total': {r'$sum': r'$total'},
+            }),
+      );
+
+      expect(result, [
+        {'_id': 'paid', 'count': 2, 'total': 15},
+      ]);
+    });
+
+    test('an explicit unsupported executor rejects aggregation', () {
+      final guarded = DefaultMongoTemplate(
+        client,
+        executor: const UnsupportedMongoAggregationExecutor(),
+      );
+
       expect(
-        () => template.aggregate('orders', MongoAggregation().limit(1)),
+        () => guarded.aggregate('orders', MongoAggregation().limit(1)),
         throwsA(isA<UnsupportedOperationException>()),
       );
     });
   });
+
+  group('tailable', () {
+    test('throws when the client cannot tail', () {
+      expect(
+        () => template.tail('logs'),
+        throwsA(isA<UnsupportedOperationException>()),
+      );
+    });
+
+    test('forwards the filter and options to a tailable client', () async {
+      final tailable = _TailableClient();
+      final tailing = DefaultMongoTemplate(tailable);
+
+      final rows = await tailing
+          .tail(
+            'logs',
+            criteria: MongoCriteria().eq('level', 'error'),
+            awaitData: true,
+            maxAwaitTimeMS: 25,
+          )
+          .toList();
+
+      expect(rows, [
+        {'_id': 't1'},
+      ]);
+      expect(tailable.collection, 'logs');
+      expect(tailable.filter, {'level': 'error'});
+      expect(tailable.awaitData, isTrue);
+      expect(tailable.maxAwaitTimeMS, 25);
+    });
+  });
+}
+
+/// A fake document client that additionally supports tailable cursors.
+final class _TailableClient extends FakeDatabaseClient implements TailableDocumentClient {
+  String? collection;
+  Map<String, Object?>? filter;
+  bool? awaitData;
+  int? maxAwaitTimeMS;
+
+  @override
+  Stream<Map<String, Object?>> tailDocuments(
+    String collection,
+    Map<String, Object?> filter, {
+    bool awaitData = false,
+    int? maxAwaitTimeMS,
+  }) async* {
+    this.collection = collection;
+    this.filter = filter;
+    this.awaitData = awaitData;
+    this.maxAwaitTimeMS = maxAwaitTimeMS;
+    yield {'_id': 't1'};
+  }
 }

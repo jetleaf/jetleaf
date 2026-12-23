@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ final class TransactionalMethodInterceptor with EqualsAndHashCode implements Tra
   /// {@template transactional_method_interceptor_class}
   /// Reflective [Class] handle for [TransactionalMethodInterceptor].
   ///
-  /// A [Class] descriptor is JetLeaf's runtime representation of a Dart type,
+  /// A [Class] descriptor is Jetleaf's runtime representation of a Dart type,
   /// carrying its name, package and generic information so the container and
   /// reflection utilities can identify it. This handle describes the concrete
   /// interceptor and is registered under [PackageNames.DATA].
@@ -201,13 +201,23 @@ final class TransactionalMethodInterceptor with EqualsAndHashCode implements Tra
       await manager.commit(status);
       return result;
     } catch (error, stackTrace) {
-      if (_shouldRollback(annotation, error)) {
-        if (_logger.getIsDebugEnabled()) {
-          _logger.debug('Rolling back transaction for ${definition.getName()} due to $error');
+      // A commit that failed (a timeout, a rollback-only transaction or a
+      // driver error) has already completed the status and released the
+      // resource. Calling commit or rollback again would throw "already
+      // completed" and hide the original failure.
+      if (!status.isCompleted()) {
+        try {
+          if (_shouldRollback(annotation, error)) {
+            if (_logger.getIsDebugEnabled()) {
+              _logger.debug('Rolling back transaction for ${definition.getName()} due to $error');
+            }
+            await manager.rollback(status);
+          } else {
+            await manager.commit(status);
+          }
+        } on Object catch (completionError) {
+          _logger.warn('Completing the transaction for ${definition.getName()} failed: $completionError');
         }
-        await manager.rollback(status);
-      } else {
-        await manager.commit(status);
       }
 
       if (error is Error) {

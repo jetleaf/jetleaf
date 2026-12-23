@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -52,7 +52,7 @@ abstract interface class MongoCriteria {
   /// {@template jetleaf_mongo_criteria_class}
   /// Reflective [Class] handle for [MongoCriteria].
   ///
-  /// It identifies the contract to the JetLeaf runtime under
+  /// It identifies the contract to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<MongoCriteria> CLASS = Class<MongoCriteria>(null, PackageNames.DATA);
@@ -369,7 +369,7 @@ abstract class AbstractMongoCriteria with EqualsAndHashCode implements MongoCrit
   /// {@template jetleaf_abstract_mongo_criteria_class}
   /// Reflective [Class] handle for [AbstractMongoCriteria].
   ///
-  /// It identifies the base implementation to the JetLeaf runtime under
+  /// It identifies the base implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<AbstractMongoCriteria> CLASS = Class<AbstractMongoCriteria>(null, PackageNames.DATA);
@@ -697,7 +697,7 @@ final class DefaultMongoCriteria extends AbstractMongoCriteria {
   /// {@template jetleaf_default_mongo_criteria_class}
   /// Reflective [Class] handle for [DefaultMongoCriteria].
   ///
-  /// It identifies the implementation to the JetLeaf runtime under
+  /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
   static final Class<DefaultMongoCriteria> CLASS = Class<DefaultMongoCriteria>(null, PackageNames.DATA);

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,9 +15,11 @@
 import 'dart:convert';
 
 import 'package:jetleaf_core/lang.dart';
+import 'package:meta/meta.dart';
 
 import 'package:jetleaf_data/jetleaf_data.dart';
 import '../base/sql_dialect.dart';
+import './inheritance_plan.dart';
 import './join_plan.dart';
 import './sql_render_context.dart';
 
@@ -26,10 +28,11 @@ import './sql_render_context.dart';
 ///
 /// It is the rendering half of a [SqlDialect]: [renderQuery] assembles
 /// `SELECT` (with optional `DISTINCT`), `COUNT(*)`, `EXISTS`-style `1` and
-/// `DELETE` statements, adding joins, a `WHERE` predicate, `ORDER BY` and
-/// pagination as the criteria require. The predicate tree is walked by the
-/// private helpers in this file, with a [SqlRenderContext] tracking bound
-/// values and placeholders, and a [JoinPlan] resolving nested property paths.
+/// `DELETE` statements, adding joins, a `WHERE` predicate and, for row-returning
+/// types, `ORDER BY` and pagination as the criteria require. The predicate tree
+/// is walked by the private helpers in this file, with a [SqlRenderContext]
+/// tracking bound values and placeholders, and a [JoinPlan] resolving nested
+/// property paths.
 ///
 /// It is mixed into `AbstractSqlDialect`; engines customize the output through
 /// the [SqlDialect] switches (parameter style, `RETURNING`, unbounded limit
@@ -41,6 +44,11 @@ import './sql_render_context.dart';
 /// - Negative `LIMIT`/`OFFSET` values throw [IllegalArgumentException].
 /// - A predicate that references an unknown relationship or column throws
 ///   [QueryDerivationException].
+/// - A [QueryType.update] criteria throws [UnsupportedOperationException]:
+///   [QueryCriteria] carries a predicate but no `SET` assignments, so the
+///   statement must be built with `buildUpdateQuery`/`buildUpdateQueryFor`.
+/// - `ORDER BY` and pagination are rendered only for [QueryType.select] and
+///   [QueryType.exists]; a [QueryType.count] is a pure aggregate.
 ///
 /// ### See Also
 /// - [SqlDialect]
@@ -52,14 +60,29 @@ mixin SqlQueryRendering on SqlDialect {
   @override
   RenderedQuery renderQuery(QueryCriteria criteria) {
     final metadata = criteria.getMetadata();
+    final type = criteria.getType();
     final ctx = SqlRenderContext(this, criteria.getValues());
 
-    if (criteria.getType() == QueryType.delete) {
+    // A QueryCriteria carries the predicate of an UPDATE but not its SET
+    // assignments (they live beside it in the JQL document), so assembling a
+    // statement here could only ever be a SELECT in disguise. Point the caller
+    // at the DML renderer instead of silently returning the wrong statement.
+    if (type == QueryType.update) {
+      throw UnsupportedOperationException(
+        'renderQuery cannot render an UPDATE from a QueryCriteria: it has a predicate but no '
+        'SET assignments. Use buildUpdateQuery(metadata) or buildUpdateQueryFor(...) on the '
+        'dialect, or execute a @Modifying JQL update.',
+      );
+    }
+
+    if (type == QueryType.delete) {
+      _ensureHierarchyDeleteSupported(metadata);
       final where = _renderWhere(
         criteria.getPredicate(),
         metadata,
         ctx,
         JoinPlan.build(metadata, criteria, getMetadataRegistry()),
+        null,
         null,
       );
       final discriminatorWhere = _withDiscriminator(where, metadata, ctx);
@@ -68,37 +91,55 @@ mixin SqlQueryRendering on SqlDialect {
         buffer.write(' WHERE $discriminatorWhere');
       }
       return RenderedQuery(
-        sql: buffer.toString(),
+        sql: _applyQueryHints(buffer.toString(), criteria.getQueryHints()),
         parameters: ctx.effectiveValues,
       );
     }
 
+    final inheritancePlan = InheritancePlan.build(
+      this,
+      metadata,
+      resolveInheritanceHierarchy(metadata),
+    );
     final joinPlan = JoinPlan.build(metadata, criteria, getMetadataRegistry());
-    final unionSource = _hierarchyUnionSource(metadata);
-    final needsAlias = unionSource != null ||
+    final unionSource = inheritancePlan == null ? _hierarchyUnionSource(metadata) : null;
+    final needsAlias = inheritancePlan != null ||
+      unionSource != null ||
       joinPlan.hasJoins ||
       _hasNestedPath(criteria.getPredicate()) ||
       criteria.getSort().toList().any((order) => order.property.contains('.'));
     final alias = needsAlias ? 'e' : null;
-    final from = unionSource != null
-      ? '$unionSource AS ${escapeIdentifier('e')}'
-      : alias == null
-        ? getQualifiedTable(metadata)
-        : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
+    final from = inheritancePlan != null
+      ? inheritancePlan.getFrom()
+      : unionSource != null
+        ? '$unionSource AS ${escapeIdentifier('e')}'
+        : alias == null
+          ? getQualifiedTable(metadata)
+          : '${getQualifiedTable(metadata)} AS ${escapeIdentifier(alias)}';
 
-    final joins = joinPlan.render(this);
-    final projection = _renderProjection(criteria, metadata, alias, joinPlan);
+    final joins = inheritancePlan?.getJoins() ?? joinPlan.render(this);
+    final projection = _renderProjection(criteria, metadata, alias, joinPlan, inheritancePlan);
     final where = _renderWhere(
       criteria.getPredicate(),
       metadata,
       ctx,
       joinPlan,
       alias,
+      inheritancePlan,
     );
-    final discriminatorWhere = _withDiscriminator(where, metadata, ctx);
-    final orderBy = _renderSort(criteria.getSort(), metadata, joinPlan, alias);
-    final limit = _limitOf(criteria);
-    final pagination = _renderLimitOffset(limit, criteria.getOffset());
+    final discriminatorWhere = inheritancePlan?.suppressesDiscriminator() ?? false
+      ? where
+      : _withDiscriminator(where, metadata, ctx);
+    // COUNT(*) is one row and sorts nothing: an ORDER BY over an aggregate
+    // either does nothing or is outright invalid (ordering by a non-grouped
+    // column), and a LIMIT would silently truncate an aggregate that is
+    // already one row. Only row-returning types render the shaping clauses.
+    final orderBy = type == QueryType.select
+      ? _renderSort(criteria.getSort(), metadata, joinPlan, alias, inheritancePlan)
+      : '';
+    final pagination = type == QueryType.count
+      ? ''
+      : _renderLimitOffset(_limitOf(criteria), criteria.getOffset());
 
     final buffer = StringBuffer('SELECT $projection FROM $from');
     if (joins.isNotEmpty) {
@@ -113,13 +154,153 @@ mixin SqlQueryRendering on SqlDialect {
     if (pagination.isNotEmpty) {
       buffer.write(' $pagination');
     }
-    if (criteria.getType() == QueryType.select) {
+    if (type == QueryType.select) {
       buffer.write(_renderLock(criteria.getLockMode()));
     }
 
     return RenderedQuery(
-      sql: buffer.toString(),
+      sql: _applyQueryHints(buffer.toString(), criteria.getQueryHints()),
       parameters: ctx.effectiveValues,
+    );
+  }
+
+  /// {@template jetleaf_sql_query_rendering_apply_query_hints}
+  /// Prefixes [sql] with a comment for the supported `@QueryHint` values.
+  ///
+  /// The relational execution path also consumes `timeout`, `fetchSize` and
+  /// `maxRows` as `StatementOptions`; rendering accepts them but does not encode
+  /// them in the text. A `comment` hint becomes `/* comment */`, with any `*/`
+  /// sequence defused so it cannot terminate the comment early.
+  ///
+  /// ### Parameters
+  /// - [sql]: the rendered statement.
+  /// - [hints]: hint names and values from the repository method.
+  ///
+  /// ### Returns
+  /// The statement, prefixed when a comment hint is present.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when a hint name is not one of
+  /// `comment`, `timeout`, `fetchSize` or `maxRows`.
+  /// {@endtemplate}
+  String _applyQueryHints(String sql, Map<String, Object?> hints) {
+    if (hints.isEmpty) return sql;
+
+    const supported = {'comment', 'timeout', 'fetchSize', 'maxRows'};
+    final unsupported = hints.keys.where((name) => !supported.contains(name)).toList();
+    if (unsupported.isNotEmpty) {
+      throw UnsupportedOperationException(
+        'Unsupported SQL query hint(s): ${unsupported.join(', ')}. '
+        'Supported hints are: ${supported.join(', ')}.',
+      );
+    }
+
+    final comment = hints['comment'];
+    if (comment == null) return sql;
+    return '/* ${comment.toString().replaceAll('*/', '* /')} */ $sql';
+  }
+
+  /// {@template jetleaf_sql_query_rendering_resolve_inheritance_hierarchy}
+  /// Resolves every materialized entity metadata of [metadata]'s hierarchy.
+  ///
+  /// It starts from [EntityMetadata.getRootEntityType], falling back to the
+  /// entity's own type, walks the runtime subclasses of that root and asks
+  /// [getMetadataRegistry] for each one. The result is ordered root first by
+  /// superclass depth, which is the order the inheritance and union planners
+  /// expect.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the queried entity, root or subclass.
+  ///
+  /// ### Returns
+  /// The materialized hierarchy including [metadata]; `[metadata]` alone when
+  /// runtime reflection is unavailable or nothing else is registered.
+  ///
+  /// ### Behavior
+  /// Best-effort: a subclass that cannot be reflected or registered is
+  /// skipped instead of failing the query. A dialect may override this to
+  /// supply a fixed hierarchy without consulting the runtime registry.
+  /// {@endtemplate}
+  @protected
+  List<EntityMetadata<dynamic>> resolveInheritanceHierarchy(EntityMetadata<dynamic> metadata) {
+    final rootType = metadata.getRootEntityType() ?? metadata.getEntityType();
+
+    try {
+      final root = Class.forType<dynamic>(rootType);
+      final result = <EntityMetadata<dynamic>>[];
+      final seen = <Type>{};
+
+      for (final cls in [root, ...root.getSubClasses()]) {
+        try {
+          final candidate = getMetadataRegistry().getForType(cls.getType());
+          if (seen.add(candidate.getEntityType())) result.add(candidate);
+        } on Object {
+          // An unmaterialized subclass cannot contribute a table.
+        }
+      }
+
+      if (!seen.contains(metadata.getEntityType())) result.add(metadata);
+
+      final depths = <Type, int>{
+        for (final entry in result) entry.getEntityType(): _hierarchyDepth(entry.getEntityType()),
+      };
+      result.sort((a, b) => (depths[a.getEntityType()] ?? 0).compareTo(depths[b.getEntityType()] ?? 0));
+      return result;
+    } on Object {
+      return [metadata];
+    }
+  }
+
+  /// {@template jetleaf_sql_query_rendering_hierarchy_depth}
+  /// Counts how many superclasses separate [type] from `Object`.
+  ///
+  /// Used to order a hierarchy root first. A type that cannot be reflected is
+  /// given depth `0` so it never breaks the sort.
+  /// {@endtemplate}
+  int _hierarchyDepth(Type type) {
+    var depth = 0;
+    try {
+      Class? current = Class.forType<dynamic>(type);
+      while (current != null && current.getSimpleName() != 'Object') {
+        current = current.getSuperClass();
+        if (current != null) depth++;
+      }
+    } on Object {
+      return 0;
+    }
+    return depth;
+  }
+
+  /// {@template jetleaf_sql_query_rendering_ensure_hierarchy_delete_supported}
+  /// Rejects a bulk `DELETE` that a single-table statement cannot express.
+  ///
+  /// A joined hierarchy stores one row across several tables, so deleting from
+  /// the queried table alone would orphan the others. A table-per-class root
+  /// spans several complete tables, so deleting from the root table alone would
+  /// leave subclass rows behind. Both are rejected with a message that points
+  /// at instance deletion or an explicit query.
+  ///
+  /// Single-table hierarchies and non-hierarchical entities are allowed, as is
+  /// a table-per-class subclass, whose own table is complete.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity the delete targets.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] for a joined hierarchy or a table-per-class
+  /// root.
+  /// {@endtemplate}
+  void _ensureHierarchyDeleteSupported(EntityMetadata<dynamic> metadata) {
+    final strategy = metadata.getInheritanceStrategy();
+    final joined = strategy == InheritanceType.joined;
+    final unionRoot = strategy == InheritanceType.tablePerClass && metadata.getRootEntityType() == null;
+
+    if (!joined && !unionRoot) return;
+
+    throw UnsupportedOperationException(
+      'Bulk DELETE for ${metadata.getSimpleName()} is not supported with ${strategy!.name} '
+      'inheritance: its rows span several tables and a single-table DELETE cannot target them '
+      'safely. Delete entity instances so each table is handled, or use an explicit @Query.',
     );
   }
 
@@ -145,9 +326,13 @@ mixin SqlQueryRendering on SqlDialect {
   /// {@template jetleaf_sql_query_rendering_with_discriminator}
   /// Appends the single-table discriminator predicate for a subclass query.
   ///
-  /// The hierarchy root is not filtered: it must see every concrete type. A
-  /// subclass is filtered to its own discriminator value, bound after the
-  /// predicate's values so placeholder numbering stays consistent.
+  /// Only a single-table hierarchy stores the discriminator in its shared
+  /// table. The hierarchy root is not filtered: it must see every concrete
+  /// type. A subclass is filtered to its own discriminator value, bound after
+  /// the predicate's values so placeholder numbering stays consistent.
+  ///
+  /// Joined hierarchies are selected by their joins and table-per-class
+  /// members are already told apart by their table, so neither is filtered.
   ///
   /// ### Parameters
   /// - [where]: the rendered predicate, or `null`.
@@ -162,6 +347,10 @@ mixin SqlQueryRendering on SqlDialect {
     EntityMetadata<dynamic> metadata,
     SqlRenderContext ctx,
   ) {
+    final strategy = metadata.getInheritanceStrategy();
+    if (strategy == InheritanceType.joined || strategy == InheritanceType.tablePerClass) {
+      return where;
+    }
     if (metadata.getRootEntityType() == null) return where;
 
     final column = metadata.getDiscriminatorColumn();
@@ -195,14 +384,18 @@ mixin SqlQueryRendering on SqlDialect {
   /// Resolves the effective `LIMIT` for [criteria].
   ///
   /// Existence queries only need one row, so they force a limit of `1`
-  /// regardless of what the criteria carries. Every other query type keeps the
-  /// caller's limit, which may be `null` for no limit.
+  /// regardless of what the criteria carries. Every other row-returning query
+  /// type keeps the caller's limit, which may be `null` for no limit.
   ///
   /// ### Parameters
   /// - [criteria]: the query being rendered.
   ///
   /// ### Returns
   /// `1` for [QueryType.exists], otherwise [QueryCriteria.getLimit].
+  ///
+  /// ### Notes
+  /// [renderQuery] consults this only for [QueryType.select] and
+  /// [QueryType.exists]; a [QueryType.count] aggregate is never paginated.
   /// {@endtemplate}
   int? _limitOf(QueryCriteria criteria) {
     if (criteria.getType() == QueryType.exists) {
@@ -221,17 +414,35 @@ mixin SqlQueryRendering on SqlDialect {
   /// | [QueryType.count] | `COUNT(*)` |
   /// | [QueryType.exists] | `1` |
   /// | [QueryType.select] | all select columns, prefixed by `DISTINCT ` when distinct |
-  /// | [QueryType.delete], [QueryType.update] | all select columns |
+  ///
+  /// [QueryType.delete] and [QueryType.update] never reach here: [renderQuery]
+  /// returns the `DELETE` before projecting and rejects an `UPDATE`. Their
+  /// branch exists only so the switch stays exhaustive over [QueryType].
   ///
   /// ### Parameters
   /// - [criteria]: the query being rendered.
   /// - [metadata]: metadata of the root entity.
   /// - [alias]: the root alias, or `null` when columns are unqualified.
+  /// - [joinPlan]: the relationship joins, projected as fetch columns.
+  /// - [inheritance]: the joined-inheritance plan, or `null`. When present its
+  ///   aliased projection replaces the flat one so every hierarchy column is
+  ///   read from the table that declares it.
   ///
   /// ### Returns
   /// The projection expression.
+  ///
+  /// ### Behavior
+  /// `COUNT(*)` and `1` are unaffected by [inheritance]: an aggregate over the
+  /// joined source still counts one root row per result. Only row-returning
+  /// queries use the inheritance projection.
   /// {@endtemplate}
-  String _renderProjection(QueryCriteria criteria, EntityMetadata<dynamic> metadata, String? alias, JoinPlan joinPlan) {
+  String _renderProjection(
+    QueryCriteria criteria,
+    EntityMetadata<dynamic> metadata,
+    String? alias,
+    JoinPlan joinPlan,
+    InheritancePlan? inheritance,
+  ) {
     switch (criteria.getType()) {
       case QueryType.count:
         return 'COUNT(*)';
@@ -242,7 +453,10 @@ mixin SqlQueryRendering on SqlDialect {
         return _fullProjection(metadata, alias);
       case QueryType.select:
         final distinct = criteria.isDistinct() ? 'DISTINCT ' : '';
-        return '$distinct${_fullProjection(metadata, alias)}${_fetchProjection(joinPlan)}';
+        final columns = inheritance != null
+          ? inheritance.getProjection()
+          : _fullProjection(metadata, alias);
+        return '$distinct$columns${_fetchProjection(joinPlan)}';
     }
   }
 
@@ -296,19 +510,25 @@ mixin SqlQueryRendering on SqlDialect {
     .join(', ');
 
   /// {@template jetleaf_sql_query_rendering_hierarchy_columns}
-  /// Returns the select columns of [metadata] plus those of every concrete
-  /// subclass when it participates in a single-table hierarchy.
+  /// Returns the select columns of [metadata] plus those of every materialized
+  /// class in its hierarchy.
   ///
-  /// All classes share one table, so projecting the union lets the row mapper
-  /// hydrate the actual subtype chosen by the discriminator. Duplicates are
-  /// removed case-insensitively, and the discriminator column is added when it
-  /// is not already among the mapped columns.
+  /// A single-table hierarchy shares one table, so projecting the union lets
+  /// the row mapper hydrate the actual subtype chosen by the discriminator. A
+  /// table-per-class union needs the same union of columns to project every
+  /// member table onto one shape. Duplicates are removed case-insensitively,
+  /// and the discriminator column is added when it is not already among the
+  /// mapped columns.
   ///
   /// ### Parameters
   /// - [metadata]: the queried entity.
   ///
   /// ### Returns
-  /// Distinct columns in root-first order.
+  /// Distinct columns, starting with [metadata]'s own, then the hierarchy's,
+  /// then the discriminator.
+  ///
+  /// ### See Also
+  /// - [resolveInheritanceHierarchy]
   /// {@endtemplate}
   List<ColumnMetadata> _hierarchyColumns(EntityMetadata<dynamic> metadata) {
     final result = <ColumnMetadata>[];
@@ -330,64 +550,48 @@ mixin SqlQueryRendering on SqlDialect {
       );
     }
 
-    final rootType = metadata.getRootEntityType() ?? metadata.getEntityType();
-    try {
-      final root = Class.forType<dynamic>(rootType);
-      for (final cls in [root, ...root.getSubClasses()]) {
-        try {
-          add(getMetadataRegistry().getForType(cls.getType()));
-        } on Object {
-          // A subclass without runtime metadata contributes nothing.
-        }
-      }
-    } on Object {
-      // No hierarchy available; project what the metadata declares.
+    for (final source in resolveInheritanceHierarchy(metadata)) {
+      add(source);
     }
 
     return result;
   }
 
   /// {@template jetleaf_sql_query_rendering_hierarchy_union_source}
-  /// Builds a `UNION ALL` source for a joined or table-per-class hierarchy
-  /// root, or `null` when [metadata] is not such a root.
+  /// Builds a `UNION ALL` source for a table-per-class hierarchy root, or
+  /// `null` when [metadata] is not such a root.
   ///
-  /// Every concrete table is projected onto the same column list: columns it
-  /// owns are selected, missing ones become `NULL`, and the discriminator is
-  /// emitted as a literal so the row mapper can hydrate the actual subtype.
-  /// Each class table is complete in the current mapping, so the union is a
-  /// correct read model for both strategies. A single-table strategy, a
-  /// subclass (non-root) or a hierarchy with fewer than two materialized
-  /// tables returns `null`, and the renderer falls back to a plain table
-  /// source.
+  /// Every member table is complete in a table-per-class hierarchy, so the
+  /// union is a correct read model: each table is projected onto the same
+  /// column list, columns it owns are selected, missing ones become `NULL`,
+  /// and the discriminator is emitted as a literal so the row mapper can
+  /// hydrate the actual subtype. The outer query then applies predicates,
+  /// ordering and paging to the union as if it were one table, which makes
+  /// `count`, `exists` and `findById` work across members.
+  ///
+  /// Joined hierarchies are planned as real joins instead
+  /// ([InheritancePlan]); single-table hierarchies share one table. A subclass
+  /// (non-root) or a hierarchy with fewer than two materialized tables returns
+  /// `null`, and the renderer falls back to a plain table source.
   ///
   /// ### Parameters
   /// - [metadata]: the queried entity.
   ///
   /// ### Returns
   /// A parenthesized union source, without an alias.
+  ///
+  /// ### Notes
+  /// Bulk `DELETE` and `UPDATE` cannot target a union; the renderer rejects the
+  /// former and the repository layer must fan the latter out per member.
   /// {@endtemplate}
   String? _hierarchyUnionSource(EntityMetadata<dynamic> metadata) {
     final strategy = metadata.getInheritanceStrategy();
-    if (strategy == null ||
-        strategy == InheritanceType.singleTable ||
+    if (strategy != InheritanceType.tablePerClass ||
         metadata.getRootEntityType() != null) {
       return null;
     }
 
-    final sources = <EntityMetadata<dynamic>>[];
-    try {
-      final root = Class.forType<dynamic>(metadata.getEntityType());
-      for (final cls in [root, ...root.getSubClasses()]) {
-        try {
-          sources.add(getMetadataRegistry().getForType(cls.getType()));
-        } on Object {
-          // An unmaterialized subclass cannot contribute a table.
-        }
-      }
-    } on Object {
-      return null;
-    }
-
+    final sources = resolveInheritanceHierarchy(metadata);
     if (sources.length < 2) return null;
 
     final columns = _hierarchyColumns(metadata);
@@ -428,6 +632,8 @@ mixin SqlQueryRendering on SqlDialect {
   /// - [ctx]: the render context tracking values and placeholders.
   /// - [joinPlan]: the plan resolving nested paths to aliases.
   /// - [alias]: the root alias, or `null`.
+  /// - [inheritance]: the joined-inheritance plan resolving root columns to
+  ///   their owning table, or `null`.
   ///
   /// ### Returns
   /// The predicate SQL without the `WHERE` keyword, or `null` when
@@ -439,9 +645,10 @@ mixin SqlQueryRendering on SqlDialect {
     SqlRenderContext ctx,
     JoinPlan joinPlan,
     String? alias,
+    InheritancePlan? inheritance,
   ) {
     if (predicate == null) return null;
-    return _renderCriterion(predicate, metadata, ctx, joinPlan, alias);
+    return _renderCriterion(predicate, metadata, ctx, joinPlan, alias, inheritance);
   }
 
   /// {@template jetleaf_sql_query_rendering_render_criterion}
@@ -457,6 +664,7 @@ mixin SqlQueryRendering on SqlDialect {
   /// - [ctx]: the render context tracking values and placeholders.
   /// - [joinPlan]: the plan resolving nested paths to aliases.
   /// - [alias]: the root alias, or `null`.
+  /// - [inheritance]: the joined-inheritance plan, or `null`.
   ///
   /// ### Returns
   /// The SQL fragment for the node.
@@ -467,10 +675,11 @@ mixin SqlQueryRendering on SqlDialect {
     SqlRenderContext ctx,
     JoinPlan joinPlan,
     String? alias,
+    InheritancePlan? inheritance,
   ) {
     return switch (criterion) {
-      PartCriterion() => _renderPart(criterion.getPart(), metadata, ctx, joinPlan, alias),
-      CompositeCriterion() => '(${criterion.getChildren().map((child) => _renderCriterion(child, metadata, ctx, joinPlan, alias)).join(criterion.isOr() ? ' OR ' : ' AND ')})',
+      PartCriterion() => _renderPart(criterion.getPart(), metadata, ctx, joinPlan, alias, inheritance),
+      CompositeCriterion() => '(${criterion.getChildren().map((child) => _renderCriterion(child, metadata, ctx, joinPlan, alias, inheritance)).join(criterion.isOr() ? ' OR ' : ' AND ')})',
     };
   }
 
@@ -501,6 +710,7 @@ mixin SqlQueryRendering on SqlDialect {
   /// - [ctx]: the render context tracking values and placeholders.
   /// - [joinPlan]: the plan resolving nested paths to aliases.
   /// - [alias]: the root alias, or `null`.
+  /// - [inheritance]: the joined-inheritance plan, or `null`.
   ///
   /// ### Returns
   /// The SQL comparison.
@@ -511,6 +721,7 @@ mixin SqlQueryRendering on SqlDialect {
     SqlRenderContext ctx,
     JoinPlan joinPlan,
     String? alias,
+    InheritancePlan? inheritance,
   ) {
     final operator = part.getOperator();
 
@@ -532,7 +743,7 @@ mixin SqlQueryRendering on SqlDialect {
       );
     }
 
-    final reference = _columnReference(part.getProperty(), metadata, joinPlan, alias);
+    final reference = _columnReference(part.getProperty(), metadata, joinPlan, alias, inheritance);
     final ignoreCase = part.isIgnoreCase();
 
     String ci(String expr) => ignoreCase ? 'LOWER($expr)' : expr;
@@ -752,9 +963,16 @@ mixin SqlQueryRendering on SqlDialect {
   /// - [metadata]: metadata of the root entity.
   /// - [joinPlan]: the plan holding the joins for each relationship prefix.
   /// - [alias]: the root alias, or `null`.
+  /// - [inheritance]: the joined-inheritance plan that maps a root-level column
+  ///   to the hierarchy table that declares it, or `null`.
   ///
   /// ### Returns
   /// The escaped, optionally alias-qualified column reference.
+  ///
+  /// ### Behavior
+  /// The inheritance alias applies to the first segment only. Once a
+  /// relationship join has moved the reference to another table, the
+  /// relationship aliases take over.
   ///
   /// ### Throws
   /// [QueryDerivationException] when an intermediate segment is not a
@@ -765,6 +983,7 @@ mixin SqlQueryRendering on SqlDialect {
     EntityMetadata<dynamic> metadata,
     JoinPlan joinPlan,
     String? alias,
+    InheritancePlan? inheritance,
   ) {
     final segments = path.split('.');
     var current = metadata;
@@ -786,15 +1005,44 @@ mixin SqlQueryRendering on SqlDialect {
         continue;
       }
 
-      final column = current.getColumnByProperty(segment);
+      var column = current.getColumnByProperty(segment);
+      var owner = current;
+
+      // A root query over a shared table or a union has every subtype column
+      // in its outer source, even though the root metadata does not declare
+      // them. Resolve them through the hierarchy so predicates and sorts on a
+      // subtype property stay valid for polymorphic results.
+      if (column == null && i == 0) {
+        for (final candidate in resolveInheritanceHierarchy(metadata)) {
+          final found = candidate.getColumnByProperty(segment);
+          if (found != null) {
+            column = found;
+            owner = candidate;
+            break;
+          }
+        }
+      }
+
       if (column == null) {
         throw QueryDerivationException('No column "$segment" on ${current.getSimpleName()} for path "$path"');
       }
 
+      String? referenceAlias = currentAlias;
+      if (inheritance != null && i == 0) {
+        final inheritedAlias = inheritance.aliasForColumn(column.getName());
+        if (inheritedAlias == null && owner.getEntityType() != metadata.getEntityType()) {
+          throw QueryDerivationException(
+            'Column "$segment" of path "$path" belongs to ${owner.getSimpleName()}, '
+            'which is not part of the ${metadata.getSimpleName()} query',
+          );
+        }
+        referenceAlias = inheritedAlias ?? currentAlias;
+      }
+
       final reference = escapeIdentifier(column.getName());
-      return currentAlias == null
+      return referenceAlias == null
         ? reference
-        : '${escapeIdentifier(currentAlias)}.$reference';
+        : '${escapeIdentifier(referenceAlias)}.$reference';
     }
 
     throw QueryDerivationException('Unable to resolve property path "$path"');
@@ -807,11 +1055,15 @@ mixin SqlQueryRendering on SqlDialect {
   /// the order is case-insensitive, the reference is wrapped in `LOWER(...)`
   /// so the database sorts case-insensitively. Entries are joined with `, `.
   ///
+  /// It is called only for [QueryType.select]: a `COUNT(*)` has nothing to
+  /// order, and ordering an aggregate by a non-grouped column is invalid SQL.
+  ///
   /// ### Parameters
   /// - [sort]: the ordering to render; may be empty.
   /// - [metadata]: metadata of the root entity.
   /// - [joinPlan]: the plan resolving nested paths to aliases.
   /// - [alias]: the root alias, or `null`.
+  /// - [inheritance]: the joined-inheritance plan, or `null`.
   ///
   /// ### Returns
   /// The comma-separated ordering, or an empty string when [sort] is empty.
@@ -824,12 +1076,13 @@ mixin SqlQueryRendering on SqlDialect {
     EntityMetadata<dynamic> metadata,
     JoinPlan joinPlan,
     String? alias,
+    InheritancePlan? inheritance,
   ) {
     if (sort.isEmpty()) return '';
 
     final orders = <String>[];
     for (final order in sort.toList()) {
-      final reference = _columnReference(order.property, metadata, joinPlan, alias);
+      final reference = _columnReference(order.property, metadata, joinPlan, alias, inheritance);
       final direction = order.direction.isDescending() ? 'DESC' : 'ASC';
       if (order.ignoreCase) {
         orders.add('LOWER($reference) $direction');

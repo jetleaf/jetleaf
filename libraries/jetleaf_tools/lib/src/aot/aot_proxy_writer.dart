@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
 // 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -402,7 +402,8 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
       ..writeln('/// - `@RateLimit` — sliding-window request throttling')
       ..writeln('/// - Custom `MethodInterceptor` Pods discovered from the context\n')
       ..writeln('/// Member accesses that are not interceptable are forwarded directly')
-      ..writeln('/// to the delegate. Final fields are read-only through the proxy.')
+      ..writeln('/// to the delegate. Final fields are read-only through the proxy; a')
+      ..writeln('/// `late final` field without an initializer keeps its one-time setter.')
       ..writeln('///')
       ..writeln('/// ## See also')
       ..writeln('/// - [Interceptable] — the mixin providing `Interceptable.when`')
@@ -482,11 +483,16 @@ final class AotProxyWriter extends AotSubRegistrarWriter {
         final name = variable.name.lexeme;
         if (name.startsWith('_')) continue;
         final type = member.fields.type?.toSource() ?? 'dynamic';
+        // A `late final` field without an initializer is assignable exactly
+        // once, so Dart includes a setter in the implicit interface. A plain
+        // `final` field, and a `late final` field with an initializer, expose
+        // only a getter.
         final isFinal = member.fields.isFinal;
+        final hasImplicitSetter = !isFinal || (member.fields.isLate && variable.initializer == null);
         buffer.writeln('  /// {@macro ${className.toLowerCase()}_$name}');
         buffer.writeln('  @override');
         buffer.writeln('  $type get $name => delegate.$name;');
-        if (!isFinal) {
+        if (hasImplicitSetter) {
           buffer.writeln();
           buffer.writeln('  /// {@macro ${className.toLowerCase()}_$name}');
           buffer.writeln('  @override');

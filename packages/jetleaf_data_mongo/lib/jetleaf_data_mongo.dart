@@ -1,20 +1,20 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-/// 🍃 **JetLeaf Data MongoDB**
+/// 🍃 **Jetleaf Data MongoDB**
 ///
-/// MongoDB and document-store support for JetLeaf Data: the document dialect
+/// MongoDB and document-store support for Jetleaf Data: the document dialect
 /// contracts, the MongoDB [MongoDialect], and the fluent [MongoCriteria],
 /// [MongoUpdate] and [MongoAggregation] builders plus [MongoTemplate].
 ///
@@ -43,5 +43,5 @@
 /// - `package:jetleaf_data_mongo/jetleaf_data.dart` for the engine-agnostic contracts
 library;
 
-export './jetleaf_data.dart';
+export './document.dart';
 export './mongo.dart';

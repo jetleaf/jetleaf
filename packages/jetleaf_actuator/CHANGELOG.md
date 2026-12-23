@@ -1,3 +1,10 @@
+## [1.1.2] - 2026-12-23
+
+### Changed
+
+- **Instantiation tracking**: `InstancePerformanceTracker` now overrides `isApplicable` to return `true`, so it keeps measuring infrastructure pods now that the container consults the applicability hook instead of skipping infrastructure pods unconditionally.
+- **Dependency alignment**: `jetleaf_core ^2.1.0` and `jetson ^2.1.1` (compatible with the current workspace versions).
+
 ## [1.1.1]
 
 ### Changed

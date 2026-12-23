@@ -87,7 +87,7 @@ class CacheAwareScanner implements RuntimeScanner {
       }
 
       if (configuration.buildMode == RuntimeBuildMode.strict) {
-        throw StateError('Jetleaf runtime cache is missing for the manifest. Run `jl build` again.');
+        throw IllegalStateException('Jetleaf runtime cache is missing for the manifest. Run `jl build` again.');
       }
 
       // 2. Cache miss — run AST builder

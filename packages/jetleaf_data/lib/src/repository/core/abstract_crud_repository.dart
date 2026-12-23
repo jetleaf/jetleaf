@@ -45,6 +45,14 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
   /// {@endtemplate}
   final Map<String, Object> _listenerInstances = {};
 
+  /// {@template jetleaf_data_abstract_crud_repository_write_scope_sequence}
+  /// Monotonic counter used to give each savepoint a unique name.
+  ///
+  /// A savepoint name only has to be unique within one transaction; combining
+  /// this counter with the clock keeps it unique across concurrent zones too.
+  /// {@endtemplate}
+  static int _writeScopeSequence = 0;
+
   /// {@template jetleaf_data_abstract_crud_repository_constructor}
   /// Creates a CRUD repository over the given infrastructure.
   ///
@@ -499,29 +507,118 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
 
     context.beginFlush();
     try {
-      // Cascade can queue entities of other types, so flush every metadata
-      // represented in the context, not just this repository's entity type.
-      final metadataByType = <Type, EntityMetadata<dynamic>>{};
       final registry = _dialect.getMetadataRegistry();
-      for (final entity in [
-        ...context.getPendingInserts(),
-        ...context.getDirtyEntities(),
-        ...context.getRemovedEntities(),
-      ]) {
+
+      // Collection deltas are computed and acknowledged once, before any
+      // write, so the children they register are part of this same flush.
+      final changes = context.processCollectionChanges();
+
+      AbstractCrudRepository<dynamic, dynamic> repositoryFor(EntityMetadata<dynamic> metadata) =>
+          metadata.getEntityType() == _metadata.getEntityType()
+              ? this
+              : _repositoryFor(metadata);
+
+      // 1. Inserts in dependency order: a to-one target and a to-many owner
+      //    are written before the entities that point at them.
+      final inserted = <Object>[];
+      for (final entity in _orderPendingInserts(context, registry)) {
         final metadata = registry.getForType(entity.runtimeType);
-        metadataByType[metadata.getEntityType()] = metadata;
+        await repositoryFor(metadata)._insertEntity(entity);
+        inserted.add(entity);
       }
 
-      for (final metadata in metadataByType.values) {
-        if (metadata.getEntityType() == _metadata.getEntityType()) {
-          await _flushMetadataOn(this, context, metadata);
-        } else {
-          await _flushMetadataOn(_repositoryFor(metadata), context, metadata);
+      // 2. Updates, including children whose foreign key was rewritten by a
+      //    collection change and entities explicitly saved as a merge.
+      for (final entity in context.getDirtyEntities()) {
+        final metadata = registry.getForType(entity.runtimeType);
+        final repository = repositoryFor(metadata);
+        final id = repository.readId(entity);
+        if (id == null) continue;
+        await repository._updateEntity(entity, id);
+      }
+
+      // 3. Collection tables. Inserted owners get their full rows; changes on
+      //    managed owners are applied as deltas only.
+      for (final entity in inserted) {
+        final metadata = registry.getForType(entity.runtimeType);
+        final repository = repositoryFor(metadata);
+        await repository._syncElementCollections(entity);
+        await repository._syncManyToMany(entity);
+      }
+
+      for (final change in changes) {
+        final owner = change.getOwner();
+        if (context.getState(owner) == EntityState.removed) continue;
+
+        final repository = repositoryFor(change.getOwnerMetadata());
+        if (change.getRelationship().isElementCollection()) {
+          await repository._syncElementCollectionChange(change);
+        } else if (repository._isJoinTable(change.getRelationship())) {
+          await repository._syncJoinTableChange(change);
         }
+      }
+
+      // 4. Removals last, children before the parents they point at.
+      for (final entity in _orderRemovals(context, registry)) {
+        final metadata = registry.getForType(entity.runtimeType);
+        await repositoryFor(metadata)._deleteEntity(entity);
       }
     } finally {
       context.endFlush();
     }
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_insert_entity}
+  /// Inserts one entity tracked by the persistence context and acknowledges it.
+  ///
+  /// The row is written with [_insert], domain events are published and the
+  /// context is told with `markInserted`, which captures the snapshot and
+  /// applies foreign-key links that waited for this identifier.
+  ///
+  /// ### Parameters
+  /// - [entity]: the pending entity; it is mutated with generated values.
+  /// {@endtemplate}
+  Future<void> _insertEntity(Object entity) async {
+    final inserted = await _insert(entity as T);
+    await _publishDomainEvents(inserted);
+    PersistenceContextHolder.getCurrent()?.markInserted(entity);
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_update_entity}
+  /// Updates one entity tracked by the persistence context and acknowledges it.
+  ///
+  /// The row is written with [_update], domain events are published and the
+  /// context is told with `markUpdated`, which recaptures the snapshot and
+  /// clears the forced-update flag.
+  ///
+  /// ### Parameters
+  /// - [entity]: the dirty entity.
+  /// - [id]: its identifier.
+  /// {@endtemplate}
+  Future<void> _updateEntity(Object entity, Object id) async {
+    final updated = await _update(entity as T, id as ID);
+    await _publishDomainEvents(updated);
+    PersistenceContextHolder.getCurrent()?.markUpdated(entity);
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_delete_entity}
+  /// Deletes one entity tracked by the persistence context and drops its entry.
+  ///
+  /// The row, its element-collection rows and its join-table rows are removed
+  /// with [_delete], then the context forgets the entity with `markDeleted`.
+  ///
+  /// ### Parameters
+  /// - [entity]: the removed entity.
+  /// {@endtemplate}
+  Future<void> _deleteEntity(Object entity) async {
+    // A transient entity registered and removed before it was inserted has no
+    // row to delete; drop it from the context instead of failing the flush.
+    if (readId(entity as T) == null) {
+      PersistenceContextHolder.getCurrent()?.markDeleted(entity);
+      return;
+    }
+    await _delete(entity as T);
+    PersistenceContextHolder.getCurrent()?.markDeleted(entity);
   }
 
   /// {@template jetleaf_data_abstract_crud_repository_for_metadata}
@@ -667,6 +764,554 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
   }
 
+  /// {@template jetleaf_data_abstract_crud_repository_hierarchy_write_plan}
+  /// Builds the table write plan for [T] when it uses joined or table-per-class
+  /// inheritance, or returns `null` for a flat or single-table entity.
+  ///
+  /// The plan is engine-neutral: it names the physical tables, the columns each
+  /// table owns, where the shared identifier and version live, and in which
+  /// order to write or remove them. Only the two strategies that spread one
+  /// entity over several tables need it; a single-table hierarchy shares the
+  /// ordinary write path.
+  ///
+  /// ### Returns
+  /// A [HierarchyWritePlan], or `null` when the entity is not a multi-table
+  /// hierarchy or uses an `@EmbeddedId`.
+  /// {@endtemplate}
+  HierarchyWritePlan? _hierarchyWritePlan() {
+    final strategy = _metadata.getInheritanceStrategy();
+    if (strategy != InheritanceType.joined && strategy != InheritanceType.tablePerClass) {
+      return null;
+    }
+    if (_metadata.hasEmbeddedId()) return null;
+
+    return HierarchyWritePlan.build(
+      _metadata,
+      _dialect.getMetadataRegistry(),
+      hierarchy: resolveInheritanceHierarchy(_metadata),
+    );
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_run_in_write_scope}
+  /// Runs [body] atomically over [client].
+  ///
+  /// Inside an ambient transaction the statements already share one transaction,
+  /// so a savepoint is used when the driver supports them and the body is run
+  /// directly otherwise. Outside a transaction a transaction is opened and
+  /// committed around the body. Any error rolls the whole group back, so a
+  /// failed hierarchy write never leaves half an entity behind.
+  ///
+  /// ### Parameters
+  /// - [client]: the active client.
+  /// - [body]: the statements to run as one unit.
+  /// {@endtemplate}
+  Future<void> _runInWriteScope(DatabaseClient client, Future<void> Function() body) async {
+    if (ZoneTransactionHolder.getCurrent() != null) {
+      if (!client.supportsSavepoints()) {
+        await body();
+        return;
+      }
+
+      final savepoint = 'jl_write_${DateTime.now().microsecondsSinceEpoch}_${_writeScopeSequence++}';
+      await client.createSavepoint(savepoint);
+      try {
+        await body();
+        await client.releaseSavepoint(savepoint);
+      } catch (_) {
+        await client.rollbackToSavepoint(savepoint);
+        rethrow;
+      }
+      return;
+    }
+
+    await client.beginTransaction();
+    try {
+      await body();
+      await client.commitTransaction();
+    } catch (_) {
+      await client.rollbackTransaction();
+      rethrow;
+    }
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_insert_values_for}
+  /// Converts the insert columns of [table] to bind values.
+  ///
+  /// Mapped columns read the entity attribute, association columns read the
+  /// target identifier, and the discriminator binds its literal - only in the
+  /// table that physically stores it.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity being written.
+  /// - [table]: the hierarchy table being written.
+  /// - [plan]: the plan, for the discriminator.
+  ///
+  /// ### Returns
+  /// One value per [HierarchyWriteTable.getInsertColumns] entry, in order.
+  /// {@endtemplate}
+  List<Object?> _insertValuesFor(T entity, HierarchyWriteTable table, HierarchyWritePlan plan) {
+    final values = <Object?>[];
+    final discriminator = plan.getDiscriminatorColumn();
+
+    for (final column in table.getInsertColumns()) {
+      if (table.ownsDiscriminator() &&
+          discriminator != null &&
+          column.getName() == discriminator) {
+        values.add(plan.getDiscriminatorValue());
+        continue;
+      }
+
+      if (table.isRelationshipColumn(column)) {
+        values.add(_relationshipColumnValue(entity, column));
+        continue;
+      }
+
+      values.add(_converters.toColumnValue(
+        column,
+        _metadata.readAttribute(entity, column.getProperty()),
+      ));
+    }
+
+    return values;
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_update_values_for}
+  /// Converts the update columns of [table] to bind values.
+  ///
+  /// Unlike an insert it never adds the discriminator: the concrete type of a
+  /// row does not change on update.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity being updated.
+  /// - [table]: the hierarchy table being updated.
+  ///
+  /// ### Returns
+  /// One value per [HierarchyWriteTable.getUpdateColumns] entry, in order.
+  /// {@endtemplate}
+  List<Object?> _updateValuesFor(T entity, HierarchyWriteTable table) => [
+    for (final column in table.getUpdateColumns())
+      if (table.isRelationshipColumn(column))
+        _relationshipColumnValue(entity, column)
+      else
+        _converters.toColumnValue(
+          column,
+          _metadata.readAttribute(entity, column.getProperty()),
+        ),
+  ];
+
+  /// {@template jetleaf_data_abstract_crud_repository_relationship_column_value}
+  /// Resolves the identifier value of an association foreign-key [column].
+  ///
+  /// It finds the relationship column with the same property, reads the
+  /// associated entity, then reads its identifier. A missing relationship, a
+  /// `null` association or a target without an id column yields `null`.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity being written.
+  /// - [column]: the association foreign-key column.
+  ///
+  /// ### Returns
+  /// The converted identifier value, or `null`.
+  /// {@endtemplate}
+  Object? _relationshipColumnValue(T entity, ColumnMetadata column) {
+    RelationshipColumnMetadata? relationshipColumn;
+    for (final candidate in _metadata.getRelationshipColumns()) {
+      if (candidate.getProperty() == column.getProperty()) {
+        relationshipColumn = candidate;
+        break;
+      }
+    }
+    if (relationshipColumn == null) return null;
+
+    final target = _dialect.getMetadataRegistry().getForType(relationshipColumn.getTargetEntity());
+    final targetId = target.getIdColumn();
+    if (targetId == null) return null;
+
+    final related = _metadata.readAttribute(entity, relationshipColumn.getProperty());
+    final value = related == null ? null : target.readAttribute(related, targetId.getProperty());
+    return _converters.toColumnValue(targetId, value);
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_insert_hierarchy}
+  /// Writes one entity of a joined or table-per-class hierarchy.
+  ///
+  /// Every table of [HierarchyWritePlan.getInsertTables] receives one
+  /// `INSERT`, in plan order. A joined hierarchy therefore writes root first
+  /// and then each subclass table reusing the identifier generated for the
+  /// root; table-per-class writes only the concrete table. The whole set runs
+  /// in one write scope, so a failure leaves no partial entity.
+  ///
+  /// A database-generated identifier is hydrated from the first table's
+  /// `RETURNING` row (or `lastInsertId`), before later tables bind it.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity to insert; mutated with the generated id.
+  /// - [plan]: the table layout.
+  /// - [idColumn]: the identifier column, or `null`.
+  ///
+  /// ### Returns
+  /// The same instance.
+  /// {@endtemplate}
+  Future<T> _insertHierarchy(T entity, HierarchyWritePlan plan, ColumnMetadata? idColumn) async {
+    final client = getActiveClient();
+    final dialect = _dialect;
+    final returning = dialect.supportsReturning();
+    final tables = plan.getInsertTables();
+
+    await _runInWriteScope(client, () async {
+      for (var index = 0; index < tables.length; index++) {
+        final table = tables[index];
+        final columns = table.getInsertColumns();
+        final values = _insertValuesFor(entity, table, plan);
+        final sql = dialect.buildInsertQueryFor(
+          _metadata,
+          columns,
+          tableOverride: table.getTableName(),
+        );
+
+        if (returning) {
+          final result = await client.query(sql, parameters: values);
+          if (index == 0 && idColumn != null) {
+            if (result.getRows().isNotEmpty) {
+              _hydrateGeneratedId(entity, result.getRows().first);
+            } else if (idColumn.isDatabaseGenerated()) {
+              final generated = await client.lastInsertId();
+              if (generated != null) {
+                _metadata.writeAttribute(
+                  entity,
+                  idColumn.getProperty(),
+                  _convertIdValue(generated, idColumn.getFieldType()),
+                );
+              }
+            }
+          }
+          continue;
+        }
+
+        await client.execute(sql, parameters: values);
+        if (index == 0 && idColumn != null && idColumn.isDatabaseGenerated()) {
+          final generated = await client.lastInsertId();
+          if (generated != null) {
+            _metadata.writeAttribute(
+              entity,
+              idColumn.getProperty(),
+              _convertIdValue(generated, idColumn.getFieldType()),
+            );
+          }
+        }
+      }
+    });
+
+    await _invokeLifecycle(LifecycleEvent.postPersist, entity);
+    return entity;
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_update_hierarchy}
+  /// Updates one entity of a joined or table-per-class hierarchy.
+  ///
+  /// Update columns are grouped by owning table and each table receives its own
+  /// `UPDATE`. The version predicate is added only on the table that owns the
+  /// version column, so optimistic locking keeps its meaning without
+  /// predicating a table that has no such column. All statements run in one
+  /// write scope.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity to update.
+  /// - [id]: the identifier selecting the row.
+  /// - [plan]: the table layout.
+  /// - [version]: the version column, or `null`.
+  /// - [previousVersion]: the version before the increment.
+  ///
+  /// ### Throws
+  /// [OptimisticLockException] when the version predicate matches no row.
+  /// {@endtemplate}
+  Future<void> _updateHierarchy(
+    T entity,
+    ID id,
+    HierarchyWritePlan plan,
+    ColumnMetadata? version,
+    int? previousVersion,
+  ) async {
+    final client = getActiveClient();
+    final idValue = _converters.toColumn(id, getIdColumnFieldType());
+
+    await _runInWriteScope(client, () async {
+      for (final table in plan.getUpdateTables()) {
+        final columns = table.getUpdateColumns();
+        if (columns.isEmpty) continue;
+
+        final parameters = <Object?>[
+          ..._updateValuesFor(entity, table),
+          idValue,
+          if (table.ownsVersion() && version != null) previousVersion,
+        ];
+
+        final affected = await client.execute(
+          _dialect.buildUpdateQueryFor(
+            _metadata,
+            columns,
+            whereColumns: table.getWhereColumns(),
+            tableOverride: table.getTableName(),
+          ),
+          parameters: parameters,
+        );
+
+        if (affected == 0 && version != null && table.ownsVersion()) {
+          throw _optimisticLockFailure(id);
+        }
+      }
+    });
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_soft_delete_hierarchy}
+  /// Writes the soft-delete flag on the tables that physically store it.
+  ///
+  /// The ownership rules are the same as for a hard delete: a joined hierarchy
+  /// flags the table that declares the column, while a table-per-class fan-out
+  /// flags every complete table. The in-memory field is updated first, then the
+  /// statements run in one write scope with the version predicate on the
+  /// owning table.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity to mark deleted.
+  /// - [id]: its identifier.
+  /// - [rawVersion]: the expected version, or `null`.
+  /// - [plan]: the table layout.
+  ///
+  /// ### Throws
+  /// [OptimisticLockException] when a versioned write matches no row.
+  /// {@endtemplate}
+  Future<void> _softDeleteHierarchy(
+    T entity,
+    ID id,
+    Object? rawVersion,
+    HierarchyWritePlan plan,
+  ) async {
+    final column = _metadata.getSoftDeleteColumn()!;
+    _metadata.writeAttribute(entity, column.getProperty(), _metadata.getSoftDeleteDeletedValue());
+    final value = _converters.toColumnValue(column, _metadata.getSoftDeleteDeletedValue());
+    final version = _metadata.getVersionColumn();
+    final idValue = _converters.toColumn(id, getIdColumnFieldType());
+    final client = getActiveClient();
+
+    await _runInWriteScope(client, () async {
+      for (final table in plan.getSoftDeleteTables()) {
+        final parameters = <Object?>[
+          value,
+          idValue,
+          if (table.ownsVersion() && version != null) rawVersion,
+        ];
+
+        final affected = await client.execute(
+          _dialect.buildUpdateQueryFor(
+            _metadata,
+            [column],
+            whereColumns: table.getWhereColumns(),
+            tableOverride: table.getTableName(),
+          ),
+          parameters: parameters,
+        );
+
+        if (affected == 0 && rawVersion != null && table.ownsVersion()) {
+          throw _optimisticLockFailure(id);
+        }
+      }
+    });
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_delete_hierarchy}
+  /// Removes one entity from every table of its hierarchy, deepest first.
+  ///
+  /// Collection and join-table rows are removed first, while the owner id is
+  /// still known, then each table of [HierarchyWritePlan.getDeleteTables] is
+  /// cleared by the shared identifier. A joined hierarchy therefore deletes
+  /// subclass rows before the root, and a table-per-class root fans out to all
+  /// member tables. The statements run in one write scope.
+  ///
+  /// ### Parameters
+  /// - [entity]: the entity to remove.
+  /// - [id]: its identifier.
+  /// - [rawVersion]: the expected version, or `null`.
+  /// - [plan]: the table layout.
+  ///
+  /// ### Throws
+  /// [OptimisticLockException] when the owning table's version predicate
+  /// matches no row.
+  /// {@endtemplate}
+  Future<void> _deleteHierarchy(
+    T entity,
+    ID id,
+    Object? rawVersion,
+    HierarchyWritePlan plan,
+  ) async {
+    final version = _metadata.getVersionColumn();
+    final idValue = _converters.toColumn(id, getIdColumnFieldType());
+    final client = getActiveClient();
+
+    await _runInWriteScope(client, () async {
+      await _deleteElementCollectionsById(id);
+      await _deleteManyToManyById(id);
+
+      for (final table in plan.getDeleteTables()) {
+        final where = table.getWhereColumns();
+        if (where.isEmpty) continue;
+
+        final parameters = <Object?>[
+          idValue,
+          if (table.ownsVersion() && version != null) rawVersion,
+        ];
+
+        final affected = await client.execute(
+          _dialect.buildDeleteQueryFor(
+            _metadata,
+            whereColumns: where,
+            tableOverride: table.getTableName(),
+          ),
+          parameters: parameters,
+        );
+
+        if (affected == 0 && rawVersion != null && table.ownsVersion()) {
+          throw _optimisticLockFailure(id);
+        }
+      }
+    });
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_delete_all_hierarchy_by_ids}
+  /// Removes the given identifiers from every table of a hierarchy.
+  ///
+  /// It is the bulk form of [_deleteHierarchy]: collection and join rows are
+  /// cleared first, then each table is addressed with one `IN` statement. For a
+  /// soft-delete entity the flag is written instead of deleting the rows, on
+  /// the same tables that own it. A table-per-class root fans out to every
+  /// member table; a concrete class touches only the tables of its plan.
+  ///
+  /// ### Parameters
+  /// - [ids]: the identifiers to remove; must not be empty.
+  /// - [plan]: the table layout.
+  /// {@endtemplate}
+  Future<void> _deleteAllHierarchyByIds(List<ID> ids, HierarchyWritePlan plan) async {
+    final idColumn = plan.getIdColumn() ?? _metadata.getIdColumn();
+    if (idColumn == null) return;
+
+    final idValues = [
+      for (final id in ids) _converters.toColumn(id, getIdColumnFieldType()),
+    ];
+    final idRef = _dialect.escapeIdentifier(idColumn.getName());
+    final client = getActiveClient();
+    final softColumn = _metadata.isSoftDeleteEnabled() ? _metadata.getSoftDeleteColumn() : null;
+    final softValue = softColumn == null
+        ? null
+        : _converters.toColumnValue(softColumn, _metadata.getSoftDeleteDeletedValue());
+
+    String inList(int start) => [
+      for (var i = 0; i < ids.length; i++) _dialect.getPlaceholder(start + i),
+    ].join(', ');
+
+    await _runInWriteScope(client, () async {
+      if (softColumn == null) {
+        for (final id in ids) {
+          await _deleteElementCollectionsById(id);
+          await _deleteManyToManyById(id);
+        }
+      }
+
+      final tables = softColumn != null ? plan.getSoftDeleteTables() : plan.getDeleteTables();
+      for (final table in tables) {
+        final qualified = _qualifiedTableFor(table.getTableName());
+        if (softColumn != null) {
+          final column = _dialect.escapeIdentifier(softColumn.getName());
+          await client.execute(
+            'UPDATE $qualified SET $column = ${_dialect.getPlaceholder(0)} '
+            'WHERE $idRef IN (${inList(1)})',
+            parameters: [softValue, ...idValues],
+          );
+        } else {
+          await client.execute(
+            'DELETE FROM $qualified WHERE $idRef IN (${inList(0)})',
+            parameters: idValues,
+          );
+        }
+      }
+    });
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_delete_all_hierarchy_records}
+  /// Empties every table of a hierarchy.
+  ///
+  /// A hierarchy root deletes each table, deepest first, so no row is orphaned.
+  /// A concrete class first reads the identifiers in its own table and then
+  /// removes exactly those from the hierarchy tables, so it never touches a
+  /// sibling subclass's rows. The statements run in one write scope.
+  ///
+  /// ### Parameters
+  /// - [plan]: the table layout.
+  /// {@endtemplate}
+  Future<void> _deleteAllHierarchyRecords(HierarchyWritePlan plan) async {
+    final idColumn = plan.getIdColumn() ?? _metadata.getIdColumn();
+    if (idColumn == null) return;
+
+    final idRef = _dialect.escapeIdentifier(idColumn.getName());
+    final client = getActiveClient();
+
+    if (plan.isRoot()) {
+      await _runInWriteScope(client, () async {
+        for (final table in plan.getDeleteTables()) {
+          await client.execute('DELETE FROM ${_qualifiedTableFor(table.getTableName())}');
+        }
+      });
+      return;
+    }
+
+    final ownTable = _qualifiedTableFor(plan.getInsertTables().last.getTableName());
+    final result = await client.query('SELECT $idRef FROM $ownTable');
+    final ids = [
+      for (final row in result.getRows())
+        if (row.values.isNotEmpty) row.values.first,
+    ];
+    if (ids.isEmpty) return;
+
+    final placeholders = [
+      for (var i = 0; i < ids.length; i++) _dialect.getPlaceholder(i),
+    ].join(', ');
+
+    await _runInWriteScope(client, () async {
+      for (final table in plan.getDeleteTables()) {
+        await client.execute(
+          'DELETE FROM ${_qualifiedTableFor(table.getTableName())} '
+          'WHERE $idRef IN ($placeholders)',
+          parameters: ids,
+        );
+      }
+    });
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_qualified_table_for}
+  /// Returns the escaped, optionally catalog/schema-qualified name of [table].
+  ///
+  /// It mirrors the dialect's table qualification for statements built by
+  /// hand, such as the `IN (...)` bulk deletes, which cannot go through the
+  /// single-predicate statement builders.
+  ///
+  /// ### Parameters
+  /// - [table]: the unqualified physical table name.
+  ///
+  /// ### Returns
+  /// The quoted table reference.
+  /// {@endtemplate}
+  String _qualifiedTableFor(String table) {
+    final dialect = _dialect;
+    final escaped = dialect.escapeIdentifier(table);
+    final schema = _metadata.getSchema();
+    final catalog = _metadata.getCatalog();
+    final prefix = [
+      if (catalog != null && catalog.isNotEmpty) dialect.escapeIdentifier(catalog),
+      if (schema != null && schema.isNotEmpty) dialect.escapeIdentifier(schema),
+    ].join('.');
+
+    return prefix.isEmpty ? escaped : '$prefix.$escaped';
+  }
+
   /// {@template jetleaf_data_abstract_crud_repository_insert}
   /// Inserts [entity] and returns it with any generated identifier hydrated.
   ///
@@ -751,6 +1396,11 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
 
     await _applyValueGenerators(entity, GenerationEvent.insert);
+
+    final hierarchy = _hierarchyWritePlan();
+    if (hierarchy != null && _dialect is! DocumentDialect) {
+      return _insertHierarchy(entity, hierarchy, idColumn);
+    }
 
     final columns = _metadata.getInsertColumns();
     final values = columns.map((column) => _converters.toColumnValue(
@@ -857,6 +1507,13 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
 
     await _invokeLifecycle(LifecycleEvent.preUpdate, entity);
+
+    final hierarchy = _hierarchyWritePlan();
+    if (hierarchy != null && _dialect is! DocumentDialect) {
+      await _updateHierarchy(entity, id, hierarchy, version, previousVersion);
+      await _invokeLifecycle(LifecycleEvent.postUpdate, entity);
+      return entity;
+    }
 
     final columns = _metadata.getUpdateColumns();
     final values = columns.map((column) => _converters.toColumnValue(
@@ -1089,11 +1746,304 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
     }
   }
 
+  /// {@template jetleaf_data_abstract_crud_repository_is_join_table}
+  /// Whether [relationship] stores its links in a join table.
+  ///
+  /// Thin instance wrapper over the registry-aware classification: a
+  /// many-to-many always does, and a one-to-many does when it declares a join
+  /// table or its inverse side owns one.
+  ///
+  /// ### Parameters
+  /// - [relationship]: the to-many association to classify.
+  ///
+  /// ### Returns
+  /// `true` when the association is join-table based.
+  /// {@endtemplate}
+  bool _isJoinTable(RelationshipMetadata relationship) =>
+      _usesJoinTable(relationship, _dialect.getMetadataRegistry());
+
+  /// {@template jetleaf_data_abstract_crud_repository_sync_element_collection_change}
+  /// Applies one element-collection delta instead of rewriting every row.
+  ///
+  /// For a `List` or `Set`, removed values are deleted and, when duplicates of
+  /// the same value remain, reinserted with their current multiplicity; added
+  /// values are inserted once per extra occurrence. For a `Map`, removed keys
+  /// are deleted, changed values are updated (falling back to delete plus
+  /// insert when the row is missing) and new keys are inserted.
+  ///
+  /// ### Parameters
+  /// - [change]: the processed change; its owner must have an identifier.
+  ///
+  /// ### Behavior
+  /// Only relational dialects with a collection table are handled. A change
+  /// whose owner has no identifier is ignored, because the rows cannot be
+  /// addressed.
+  /// {@endtemplate}
+  Future<void> _syncElementCollectionChange(CollectionChange change) async {
+    if (!_dialect.isRelational()) return;
+
+    final relationship = change.getRelationship();
+    if (!relationship.isElementCollection()) return;
+
+    final ownerIdColumn = _metadata.getIdColumn();
+    if (ownerIdColumn == null) return;
+    final ownerId = _metadata.readAttribute(change.getOwner() as T, ownerIdColumn.getProperty());
+    if (ownerId == null) return;
+
+    final dialect = _dialect;
+    final table = dialect.escapeIdentifier(
+      relationship.resolveCollectionTable(_metadata.getTableName()),
+    );
+    final joinColumn = dialect.escapeIdentifier(
+      relationship.resolveJoinColumn(_metadata.getTableName(), ownerIdColumn.getName()),
+    );
+    final valueName = relationship.resolveValueColumn();
+    final valueColumn = dialect.escapeIdentifier(valueName);
+    final joinValue = _converters.toColumnValue(ownerIdColumn, ownerId);
+    final valueMetadata = ColumnMetadata(
+      name: valueName,
+      property: relationship.getProperty(),
+      fieldType: relationship.getTargetEntity(),
+    );
+
+    if (relationship.isMapCollection()) {
+      final keyName = relationship.resolveMapKeyColumn();
+      final keyColumn = dialect.escapeIdentifier(keyName);
+      final keyMetadata = ColumnMetadata(
+        name: keyName,
+        property: relationship.getProperty(),
+        fieldType: relationship.getMapKeyType()!,
+      );
+
+      // The field may have been an iterable when the snapshot was taken.
+      // Remove those value rows before applying the map delta.
+      for (final element in change.getRemoved()) {
+        await getActiveClient().execute(
+          'DELETE FROM $table WHERE $joinColumn = ? AND $valueColumn = ?',
+          parameters: [joinValue, _converters.toColumnValue(valueMetadata, element)],
+        );
+      }
+
+      for (final entry in change.getRemovedEntries()) {
+        await getActiveClient().execute(
+          'DELETE FROM $table WHERE $joinColumn = ? AND $keyColumn = ?',
+          parameters: [joinValue, _converters.toColumnValue(keyMetadata, entry.key)],
+        );
+      }
+
+      for (final update in change.getUpdatedEntries()) {
+        final keyValue = _converters.toColumnValue(keyMetadata, update.getKey());
+        final value = _converters.toColumnValue(valueMetadata, update.getCurrentValue());
+        final affected = await getActiveClient().execute(
+          'UPDATE $table SET $valueColumn = ? WHERE $joinColumn = ? AND $keyColumn = ?',
+          parameters: [value, joinValue, keyValue],
+        );
+        if (affected == 0) {
+          await getActiveClient().execute(
+            'DELETE FROM $table WHERE $joinColumn = ? AND $keyColumn = ?',
+            parameters: [joinValue, keyValue],
+          );
+          await getActiveClient().execute(
+            'INSERT INTO $table ($joinColumn, $keyColumn, $valueColumn) VALUES (?, ?, ?)',
+            parameters: [joinValue, keyValue, value],
+          );
+        }
+      }
+
+      for (final entry in change.getAddedEntries()) {
+        await getActiveClient().execute(
+          'INSERT INTO $table ($joinColumn, $keyColumn, $valueColumn) VALUES (?, ?, ?)',
+          parameters: [
+            joinValue,
+            _converters.toColumnValue(keyMetadata, entry.key),
+            _converters.toColumnValue(valueMetadata, entry.value),
+          ],
+        );
+      }
+      return;
+    }
+
+    final current = _metadata.readAttribute(change.getOwner() as T, relationship.getProperty());
+    final currentCounts = <Object?, int>{};
+    if (current is Iterable) {
+      for (final element in current) {
+        if (element == null) continue;
+        final value = _converters.toColumnValue(valueMetadata, element);
+        currentCounts[value] = (currentCounts[value] ?? 0) + 1;
+      }
+    }
+
+    final removedCounts = <Object?, int>{};
+    for (final element in change.getRemoved()) {
+      final value = _converters.toColumnValue(valueMetadata, element);
+      removedCounts[value] = (removedCounts[value] ?? 0) + 1;
+    }
+
+    for (final value in removedCounts.keys) {
+      await getActiveClient().execute(
+        'DELETE FROM $table WHERE $joinColumn = ? AND $valueColumn = ?',
+        parameters: [joinValue, value],
+      );
+
+      final remaining = currentCounts[value] ?? 0;
+      for (var i = 0; i < remaining; i++) {
+        await getActiveClient().execute(
+          'INSERT INTO $table ($joinColumn, $valueColumn) VALUES (?, ?)',
+          parameters: [joinValue, value],
+        );
+      }
+    }
+
+    final addedCounts = <Object?, int>{};
+    for (final element in change.getAdded()) {
+      final value = _converters.toColumnValue(valueMetadata, element);
+      addedCounts[value] = (addedCounts[value] ?? 0) + 1;
+    }
+
+    for (final entry in addedCounts.entries) {
+      if (removedCounts.containsKey(entry.key)) continue;
+      for (var i = 0; i < entry.value; i++) {
+        await getActiveClient().execute(
+          'INSERT INTO $table ($joinColumn, $valueColumn) VALUES (?, ?)',
+          parameters: [joinValue, entry.key],
+        );
+      }
+    }
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_sync_join_table_change}
+  /// Applies one join-table delta instead of rewriting every link.
+  ///
+  /// It computes the identifier sets of the live collection, the added
+  /// elements and the removed elements, reconstructs the pre-change set and
+  /// then inserts only genuinely new links and deletes only links that are
+  /// really gone. Duplicate elements and a remove-then-readd of the same target
+  /// therefore produce neither a duplicate insert nor a spurious delete.
+  ///
+  /// ### Parameters
+  /// - [change]: the processed change for a join-table association.
+  ///
+  /// ### Behavior
+  /// Both sides are honored: for an inverse collection the join column of the
+  /// owning relationship is used for the target and its inverse join column
+  /// for the owner. Targets without an identifier are skipped.
+  /// {@endtemplate}
+  Future<void> _syncJoinTableChange(CollectionChange change) async {
+    if (!_dialect.isRelational()) return;
+
+    final relationship = change.getRelationship();
+    final ownerIdColumn = _metadata.getIdColumn();
+    if (ownerIdColumn == null) return;
+    final ownerId = _metadata.readAttribute(change.getOwner() as T, ownerIdColumn.getProperty());
+    if (ownerId == null) return;
+
+    final target = _dialect.getMetadataRegistry().getForType(relationship.getTargetEntity());
+    final targetIdColumn = target.getIdColumn();
+    if (targetIdColumn == null) return;
+
+    final resolved = _resolveJoinTable(relationship, target);
+    final dialect = _dialect;
+    final table = dialect.escapeIdentifier(resolved.$1);
+    final ownerColumn = dialect.escapeIdentifier(resolved.$2);
+    final targetColumn = dialect.escapeIdentifier(resolved.$3);
+    final ownerValue = _converters.toColumnValue(ownerIdColumn, ownerId);
+
+    Object? targetValueOf(Object entity) {
+      final id = target.readAttribute(entity, targetIdColumn.getProperty());
+      return id == null ? null : _converters.toColumnValue(targetIdColumn, id);
+    }
+
+    final current = _metadata.readAttribute(change.getOwner() as T, relationship.getProperty());
+    final currentIds = <Object>{};
+    final values = current is Map ? current.values : current is Iterable ? current : const [];
+    for (final entity in values) {
+      if (entity == null) continue;
+      final value = targetValueOf(entity);
+      if (value != null) currentIds.add(value);
+    }
+
+    final addedIds = <Object>{};
+    for (final entity in change.getAdded()) {
+      final value = targetValueOf(entity);
+      if (value != null) addedIds.add(value);
+    }
+
+    final removedIds = <Object>{};
+    for (final entity in change.getRemoved()) {
+      final value = targetValueOf(entity);
+      if (value != null) removedIds.add(value);
+    }
+
+    final beforeIds = <Object>{...currentIds.difference(addedIds), ...removedIds};
+
+    for (final targetValue in removedIds) {
+      if (currentIds.contains(targetValue)) continue;
+      await getActiveClient().execute(
+        'DELETE FROM $table WHERE $ownerColumn = ? AND $targetColumn = ?',
+        parameters: [ownerValue, targetValue],
+      );
+    }
+
+    for (final targetValue in addedIds) {
+      if (beforeIds.contains(targetValue)) continue;
+      await getActiveClient().execute(
+        'INSERT INTO $table ($ownerColumn, $targetColumn) VALUES (?, ?)',
+        parameters: [ownerValue, targetValue],
+      );
+    }
+  }
+
+  /// {@template jetleaf_data_abstract_crud_repository_resolve_join_table}
+  /// Resolves the join table and the two column names for a collection.
+  ///
+  /// Owning and inverse sides are normalized so both describe the same table:
+  /// the owning relationship supplies the table, its join column addresses the
+  /// owning entity and its inverse join column addresses the inverse entity.
+  /// Missing names are derived from the table names and identifier columns.
+  ///
+  /// ### Parameters
+  /// - [relationship]: the changed collection relationship.
+  /// - [target]: metadata of its target entity.
+  ///
+  /// ### Returns
+  /// A record `(table, ownerColumn, targetColumn)`, where `ownerColumn`
+  /// addresses the change owner and `targetColumn` the collection element.
+  /// {@endtemplate}
+  (String, String, String) _resolveJoinTable(
+    RelationshipMetadata relationship,
+    EntityMetadata<dynamic> target,
+  ) {
+    final owner = _metadata;
+    final mappedBy = relationship.getMappedBy();
+    final inverse = mappedBy != null;
+
+    final owning = inverse ? target.getRelationshipByProperty(mappedBy) : relationship;
+    final owningMetadata = inverse ? target : owner;
+    final inverseMetadata = inverse ? owner : target;
+
+    final owningId = owningMetadata.getIdColumn();
+    final inverseId = inverseMetadata.getIdColumn();
+    final owningIdName = owningId?.getName() ?? 'id';
+    final inverseIdName = inverseId?.getName() ?? 'id';
+
+    final table = owning?.getJoinTable() ??
+        '${_snake(owningMetadata.getTableName())}_${_snake(inverseMetadata.getTableName())}';
+
+    final owningColumn = owning?.getJoinColumn() ?? '${_snake(owningMetadata.getTableName())}_$owningIdName';
+    final inverseColumn =
+        owning?.getInverseJoinColumn() ?? '${_snake(inverseMetadata.getTableName())}_$inverseIdName';
+
+    return inverse
+        ? (table, inverseColumn, owningColumn)
+        : (table, owningColumn, inverseColumn);
+  }
+
   /// {@template jetleaf_data_abstract_crud_repository_delete_many_to_many}
   /// Deletes the join-table rows that reference the owner identified by [id].
   ///
-  /// The column is the relation's join column on the owning side and its
-  /// inverse join column on the inverse side, so deleting either endpoint
+  /// The join table and the owner column are resolved with [_resolveJoinTable],
+  /// so an owning and an inverse collection agree on the same table and on
+  /// which column addresses this owner. Deleting either endpoint therefore
   /// clears the links.
   ///
   /// ### Parameters
@@ -1112,17 +2062,11 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       if (relationship.isElementCollection() || relationship.getType() != RelationshipType.manyToMany) continue;
 
       final target = _dialect.getMetadataRegistry().getForType(relationship.getTargetEntity());
-      final targetId = target.getIdColumn();
-      if (targetId == null) continue;
+      if (target.getIdColumn() == null) continue;
 
-      final table = dialect.escapeIdentifier(
-        relationship.getJoinTable() ?? '${_snake(_metadata.getTableName())}_${_snake(target.getTableName())}',
-      );
-      final column = dialect.escapeIdentifier(
-        relationship.getMappedBy() != null
-            ? relationship.getInverseJoinColumn() ?? '${_snake(_metadata.getTableName())}_${ownerIdColumn.getName()}'
-            : relationship.getJoinColumn() ?? '${_snake(_metadata.getTableName())}_${ownerIdColumn.getName()}',
-      );
+      final resolved = _resolveJoinTable(relationship, target);
+      final table = dialect.escapeIdentifier(resolved.$1);
+      final column = dialect.escapeIdentifier(resolved.$2);
 
       await getActiveClient().execute(
         'DELETE FROM $table WHERE $column = ?',
@@ -1564,6 +2508,17 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
 
     await _invokeLifecycle(LifecycleEvent.preRemove, entity);
 
+    final hierarchy = _hierarchyWritePlan();
+    if (hierarchy != null && _dialect is! DocumentDialect) {
+      if (_metadata.isSoftDeleteEnabled()) {
+        await _softDeleteHierarchy(entity, id, rawVersion, hierarchy);
+      } else {
+        await _deleteHierarchy(entity, id, rawVersion, hierarchy);
+      }
+      await _invokeLifecycle(LifecycleEvent.postRemove, entity);
+      return;
+    }
+
     if (_metadata.isSoftDeleteEnabled()) {
       await _softDelete(entity, id, rawVersion);
       await _invokeLifecycle(LifecycleEvent.postRemove, entity);
@@ -1807,13 +2762,19 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
         final target = _dialect.getMetadataRegistry().getForType(relationship.getTargetEntity());
         final targetId = target.getIdColumn();
         if (targetId == null) continue;
-        final joinTable = relationship.getJoinTable() ?? '${_snake(_metadata.getTableName())}_${_snake(target.getTableName())}';
+        final joinTable = _resolveJoinTable(relationship, target).$1;
         await getActiveClient().execute('DELETE FROM ${dialect.escapeIdentifier(joinTable)}');
       }
     }
 
     if (_dialect is DocumentDialect) {
       await getActiveClient().deleteDocuments(_metadata.getTableName(), {});
+      return;
+    }
+
+    final hierarchy = _hierarchyWritePlan();
+    if (hierarchy != null) {
+      await _deleteAllHierarchyRecords(hierarchy);
       return;
     }
 
@@ -1850,6 +2811,11 @@ abstract class AbstractCrudRepository<T, ID> extends AbstractRepository<T, ID> {
       return;
     }
 
+    final hierarchy = _hierarchyWritePlan();
+    if (hierarchy != null && _dialect is! DocumentDialect) {
+      await _deleteAllHierarchyByIds(ids, hierarchy);
+      return;
+    }
     if (_dialect is DocumentDialect) {
       final filter = {
         _metadata.getIdColumn()!.getName(): {
@@ -2113,51 +3079,202 @@ QueryCriteria _applySoftDeleteFilter(EntityMetadata<dynamic> metadata, TypeConve
   return criteria.copyWith(predicate: predicate, values: values);
 }
 
-/// Writes the pending inserts, dirty entities and removals of [metadata]
-/// through [repository].
+/// Orders pending inserts so that every entity is written after the entities
+/// it depends on.
 ///
-/// Runs collection-change processing first, then each write phase, marking
-/// entries in [context] as done. Domain events and collection tables are
-/// synchronized after each write, exactly like a direct `save`.
-///
-/// It is generic over the repository's entity and id types so the same logic
-/// serves the repository that received the original `save` and the temporary
-/// repositories created by `flush` for cascaded entity types.
+/// A to-one association makes the entity depend on its target, because the
+/// foreign key is written with the entity's own row. A one-to-many association
+/// stored through a child foreign key makes each child depend on the owner. Join
+/// table associations add no dependency: their rows are written after every
+/// insert, when both identifiers exist.
 ///
 /// ### Parameters
-/// - [repository]: the repository bound to [metadata].
 /// - [context]: the active persistence context.
-/// - [metadata]: the entity type being flushed.
-Future<void> _flushMetadataOn<E, I>(
-  AbstractCrudRepository<E, I> repository,
+/// - [registry]: resolves the metadata of each pending entity's runtime type.
+///
+/// ### Returns
+/// The pending entities in a stable dependency order. Entities in a dependency
+/// cycle keep their registration order at the end.
+List<Object> _orderPendingInserts(
   ConfigurablePersistenceContext context,
-  EntityMetadata<dynamic> metadata,
-) async {
-  context.processCollectionChanges(metadata);
+  EntityMetadataRegistry registry,
+) {
+  final pending = context.getPendingInserts();
+  final dependencies = <(Object, Set<Object>)>[];
 
-  for (final entity in context.getPendingInserts(metadata)) {
-    final inserted = entity as E;
-    await repository._insert(inserted);
-    await repository._syncElementCollections(inserted);
-    await repository._syncManyToMany(inserted);
-    await repository._publishDomainEvents(inserted);
-    context.markInserted(entity);
+  void dependOn(Object after, Object before) {
+    for (final entry in dependencies) {
+      if (identical(entry.$1, after)) {
+        entry.$2.add(before);
+        return;
+      }
+    }
+    dependencies.add((after, Set<Object>.identity()..add(before)));
   }
 
-  for (final entity in context.getDirtyEntities(metadata)) {
-    final id = repository.readId(entity as E);
-    if (id != null) {
-      final updated = entity as E;
-      await repository._update(updated, id);
-      await repository._syncElementCollections(updated);
-      await repository._syncManyToMany(updated);
-      await repository._publishDomainEvents(updated);
-      context.markUpdated(entity);
+  for (final entity in pending) {
+    final metadata = registry.getForType(entity.runtimeType);
+    for (final relationship in metadata.getRelationships()) {
+      final value = metadata.readAttribute(entity, relationship.getProperty());
+      if (value == null) continue;
+
+      if (relationship.getType().isToOne()) {
+        if (_identityIndexOf(pending, value) >= 0) dependOn(entity, value);
+        continue;
+      }
+
+      if (_usesJoinTable(relationship, registry)) continue;
+      final children = value is Map ? value.values : value is Iterable ? value : const [];
+      for (final child in children) {
+        if (child != null && _identityIndexOf(pending, child) >= 0) dependOn(child, entity);
+      }
     }
   }
 
-  for (final entity in context.getRemovedEntities(metadata)) {
-    await repository._delete(entity as E);
-    context.markDeleted(entity);
+  return _stableTopologicalOrder(pending, dependencies);
+}
+
+/// Orders removals so that entities holding a foreign key are deleted before
+/// the rows they point at.
+///
+/// For a to-one association the entity that references another is removed
+/// first. For a one-to-many association stored through a child foreign key the
+/// children are removed before the owner. Join table associations add no
+/// dependency because either endpoint's delete clears the link row.
+///
+/// ### Parameters
+/// - [context]: the active persistence context.
+/// - [registry]: resolves metadata by runtime type.
+///
+/// ### Returns
+/// The removed entities in a stable dependency order; cycles keep registration
+/// order.
+List<Object> _orderRemovals(
+  ConfigurablePersistenceContext context,
+  EntityMetadataRegistry registry,
+) {
+  final removed = context.getRemovedEntities();
+  final dependencies = <(Object, Set<Object>)>[];
+
+  void dependOn(Object after, Object before) {
+    for (final entry in dependencies) {
+      if (identical(entry.$1, after)) {
+        entry.$2.add(before);
+        return;
+      }
+    }
+    dependencies.add((after, Set<Object>.identity()..add(before)));
+  }
+
+  for (final entity in removed) {
+    final metadata = registry.getForType(entity.runtimeType);
+    for (final relationship in metadata.getRelationships()) {
+      final value = metadata.readAttribute(entity, relationship.getProperty());
+      if (value == null) continue;
+
+      if (relationship.getType().isToOne()) {
+        if (_identityIndexOf(removed, value) >= 0) dependOn(value, entity);
+        continue;
+      }
+
+      if (_usesJoinTable(relationship, registry)) continue;
+      final children = value is Map ? value.values : value is Iterable ? value : const [];
+      for (final child in children) {
+        if (child != null && _identityIndexOf(removed, child) >= 0) dependOn(entity, child);
+      }
+    }
+  }
+
+  return _stableTopologicalOrder(removed, dependencies);
+}
+
+/// {@template jetleaf_data_stable_topological_order}
+/// Orders [entities] so each one comes after the entities it depends on.
+///
+/// The algorithm repeatedly takes the first remaining entity with no
+/// outstanding dependency, which keeps the original order wherever the
+/// dependencies allow it. When only a cycle remains, the rest is appended in
+/// registration order so a bidirectional association still terminates.
+///
+/// ### Parameters
+/// - [entities]: the entities to order.
+/// - [dependencies]: pairs of `(entity, blockers)`; each blocker must be
+///   emitted before its entity.
+///
+/// ### Returns
+/// A new list in dependency order.
+/// {@endtemplate}
+List<Object> _stableTopologicalOrder(
+  List<Object> entities,
+  List<(Object, Set<Object>)> dependencies,
+) {
+  final remaining = List<Object>.of(entities);
+  final ordered = <Object>[];
+
+  while (remaining.isNotEmpty) {
+    var picked = -1;
+    for (var i = 0; i < remaining.length; i++) {
+      final blockers = _dependenciesOf(dependencies, remaining[i]);
+      final blocked = blockers.any((blocker) => _identityIndexOf(remaining, blocker) >= 0);
+      if (!blocked) {
+        picked = i;
+        break;
+      }
+    }
+
+    if (picked < 0) {
+      ordered.addAll(remaining);
+      break;
+    }
+
+    ordered.add(remaining.removeAt(picked));
+  }
+
+  return ordered;
+}
+
+/// Returns the blockers recorded for [entity], or an empty set.
+Set<Object> _dependenciesOf(List<(Object, Set<Object>)> dependencies, Object entity) {
+  for (final entry in dependencies) {
+    if (identical(entry.$1, entity)) return entry.$2;
+  }
+  return const <Object>{};
+}
+
+/// Returns the index of [entity] in [entities] by identity, or `-1`.
+int _identityIndexOf(List<Object> entities, Object entity) {
+  for (var i = 0; i < entities.length; i++) {
+    if (identical(entities[i], entity)) return i;
+  }
+  return -1;
+}
+
+/// {@template jetleaf_data_uses_join_table}
+/// Whether [relationship] stores its links in a join table.
+///
+/// A many-to-many association always does, even when the table and columns are
+/// derived. A one-to-many does when it declares a join table or an inverse join
+/// column, or when its `mappedBy` target owns one.
+///
+/// ### Parameters
+/// - [relationship]: the to-many association to classify.
+/// - [registry]: resolves the target metadata for the `mappedBy` case.
+///
+/// ### Returns
+/// `true` when the association is join-table based.
+/// {@endtemplate}
+bool _usesJoinTable(RelationshipMetadata relationship, EntityMetadataRegistry registry) {
+  if (relationship.getType() == RelationshipType.manyToMany) return true;
+  if (relationship.getJoinTable() != null || relationship.getInverseJoinColumn() != null) {
+    return true;
+  }
+
+  final mappedBy = relationship.getMappedBy();
+  if (mappedBy == null) return false;
+  try {
+    final target = registry.getForType(relationship.getTargetEntity());
+    return target.getRelationshipByProperty(mappedBy)?.getJoinTable() != null;
+  } on Object {
+    return false;
   }
 }
