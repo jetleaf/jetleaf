@@ -2304,7 +2304,9 @@ final class ProxyableRepository extends _QueryingRepository with EqualsAndHashCo
     final mapper = EntityRowMapper<dynamic>(metadata);
     final documents = await read();
     for (final document in documents) {
-      yield mapper.mapRow(document);
+      final entity = mapper.mapRow(document);
+      await _resolveDocumentReferences([entity]);
+      yield entity;
     }
   }
 

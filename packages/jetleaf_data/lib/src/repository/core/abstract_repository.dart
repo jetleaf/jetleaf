@@ -379,9 +379,19 @@ abstract class AbstractRepository<T, ID> extends JetleafRepository<T, ID> {
         limit: effective.getLimit(),
         skip: effective.getOffset(),
       );
+      final references = DocumentReferenceResolver(
+        registry: _dialect.getMetadataRegistry(),
+        converters: _converters,
+        client: client,
+        context: PersistenceContextHolder.getCurrent(),
+      );
       try {
         await for (final document in cursor.rows()) {
-          yield _rowMapper.mapRow(_fromDocument(document));
+          final entity = _rowMapper.mapRow(_fromDocument(document));
+          if (entity is Object) {
+            await references.resolveAll([entity]);
+          }
+          yield entity;
         }
       } finally {
         await cursor.close();
