@@ -11,8 +11,8 @@ origin, and most web vulnerabilities are ways of getting around it or of
 convincing the user to act within it.
 
 This page explains the model, the attacks that target it, and the headers that
-mitigate them. The examples are HTTP and plain browser code; they illustrate
-the mechanisms rather than a specific framework.
+mitigate them. The examples start with HTTP and plain browser code to show the
+mechanisms, and each section then shows the same control in Jetleaf.
 
 ## Same-origin policy
 
@@ -42,6 +42,11 @@ The SOP protects the user's browser state from pages of *other* origins. It is
 not a server-side control: a request that leaves the browser is a request your
 server must authorize on its own terms, because non-browser clients ignore the
 SOP entirely.
+
+Jetleaf's browser-facing controls are filters in `jetleaf_web_security`:
+`CorsFilter` relaxes the policy deliberately, `CsrfFilter` defends ambient
+credentials, and `SecurityHeadersFilter` writes the response headers described
+below.
 
 ## CSRF
 
@@ -78,6 +83,26 @@ token does not match the one stored for that session.
 The token must be compared in constant time and must be tied to the authenticated
 session, not merely to "some session". A token that is issued before login and
 accepted after login is a token for the wrong principal.
+
+Jetleaf exposes the comparison primitive as `constantTimeEquals`, which takes
+byte lists. A small validator component wraps it:
+
+```dart title="lib/settings/csrf_token_validator.dart"
+import 'dart:convert';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Component()
+class CsrfTokenValidator {
+  const CsrfTokenValidator();
+
+  bool isValid(String? submitted, String? expected) {
+    if (submitted == null || expected == null) return false;
+    return constantTimeEquals(utf8.encode(submitted), utf8.encode(expected));
+  }
+}
+```
 
 ### Double submit
 
@@ -145,20 +170,82 @@ await fetch('/settings/email', {
 });
 ```
 
-The server checks the header (or form field) against the session's token before
-acting:
-
-```dart title="lib/settings/csrf_check.dart (illustrative)"
-// Illustrative: plain Dart, not a Jetleaf API.
-bool validCsrf(String? submitted, String? expected) {
-  if (submitted == null || expected == null) return false;
-  return constantTimeEquals(submitted, expected);
-}
-```
-
 Use all three defenses together when you can: a synchronizer token as the real
 check, `SameSite=Lax` as a second barrier, and a strict CORS policy so other
 origins cannot read responses.
+
+Jetleaf implements the token check in `CsrfFilter`. The expected token comes
+from a `CsrfTokenRepository` (`CookieCsrfTokenRepository` for double submit,
+`SessionCsrfTokenRepository` for session binding), the submitted value is
+resolved by a `CsrfTokenRequestHandler` (`XorCsrfTokenRequestHandler` by
+default), and `CsrfConfiguration` selects the names, cookie attributes and
+exempt paths.
+
+| Concern | Jetleaf types | Where it acts |
+| --- | --- | --- |
+| CSRF token check | `CsrfFilter`, `CsrfConfiguration` | Rejects an unsafe request without a matching token |
+| Token storage | `CsrfTokenRepository`, `CookieCsrfTokenRepository`, `SessionCsrfTokenRepository` | Cookie double submit or session binding |
+| Token presentation | `CsrfTokenRequestHandler`, `XorCsrfTokenRequestHandler`, `PlainCsrfTokenRequestHandler` | Masks or exposes the token to views and clients |
+| Token signing | `CsrfTokenSigner`, `HmacCsrfTokenSigner` | Binds a stateless cookie to a server secret |
+
+:::note
+These are web-layer types from `jetleaf_web_security`.
+:::
+
+For a cookie double-submit chain, wire the filter as a pod:
+
+```dart title="lib/security/csrf_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class CsrfConfig {
+  @Pod()
+  CsrfFilter csrfFilter() => CsrfFilter(
+        configuration: const CsrfConfiguration(
+          cookieName: 'XSRF-TOKEN',
+          headerName: 'X-XSRF-TOKEN',
+          cookieSameSite: 'Lax',
+          secure: true,
+        ),
+        tokenRepository: CookieCsrfTokenRepository(
+          signer: HmacCsrfTokenSigner('a-long-random-signing-secret'),
+          sameSite: 'Lax',
+          secure: true,
+        ),
+        requestHandler: XorCsrfTokenRequestHandler(),
+      );
+}
+```
+
+A session-bound token is the stronger choice for server-rendered forms: the
+expected value never leaves the server, so a planted cookie cannot choose it.
+Use one configuration or the other, not both filters in one chain:
+
+```dart title="lib/security/session_csrf_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class SessionCsrfConfig {
+  @Pod()
+  CsrfFilter sessionCsrfFilter() => CsrfFilter(
+        configuration: const CsrfConfiguration(
+          cookieHttpOnly: true,
+          ignoringRequestPaths: ['/api/webhooks'],
+        ),
+        tokenRepository: SessionCsrfTokenRepository(
+          headerName: 'X-CSRF-TOKEN',
+        ),
+      );
+}
+```
+
+`CsrfFilter` loads the expected token, compares it in constant time, and writes a
+fresh one on safe requests. The cookie holds the raw value so JavaScript can echo
+it; `XorCsrfTokenRequestHandler` masks the value that reaches the view.
 
 ## CORS
 
@@ -232,6 +319,74 @@ Preflight does add one useful property: for non-simple requests, a failed
 preflight means the real request is never sent. That is why CSRF checks often
 prefer a custom header, which forces a preflight, alongside the token check.
 
+Jetleaf implements this with `CorsFilter`, which reads a `CorsConfiguration` and
+rejects a disallowed origin with 403 before the chain continues.
+`CorsConfiguration.validate` refuses a wildcard origin combined with credentials
+at construction time.
+
+```dart title="lib/security/cors_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class CorsConfig {
+  @Pod()
+  CorsFilter corsFilter() => CorsFilter(
+        const CorsConfiguration(
+          allowedOrigins: ['https://app.example.com'],
+          allowedOriginPatterns: ['https://*.example.com'],
+          allowedMethods: ['GET', 'POST', 'PUT', 'DELETE'],
+          allowedHeaders: ['Authorization', 'Content-Type', 'X-XSRF-TOKEN'],
+          allowCredentials: true,
+          maxAgeSeconds: 600,
+        ),
+      );
+}
+```
+
+The filter is validated when the pod is created, so an impossible policy fails
+at startup instead of echoing an arbitrary origin at request time. The chain
+below assembles the browser-facing filters in the order Jetleaf runs them:
+CORS first, then rate limiting, headers, CSRF and the authorization gate.
+
+```dart title="lib/security/browser_chain.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class BrowserChainConfig {
+  @Pod()
+  SecurityFilterChain browserChain() =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/**'))
+            ..cors((c) => c.configuration(
+                  const CorsConfiguration(
+                    allowedOrigins: ['https://app.example.com'],
+                    allowCredentials: true,
+                  ),
+                ))
+            ..csrf((c) {
+              c.cookieSameSite('Lax');
+              c.secure(true);
+              c.ignoringRequestMatchers(['/webhooks/']);
+            })
+            ..headers(
+              const SecurityHeadersConfig(frameOptions: 'DENY'),
+            )
+            ..authorizeHttpRequests((auth) => auth
+                .requestMatcher('/public/**').permitAll()
+                .anyRequest().authenticated()))
+          .build();
+}
+```
+
+`CorsFilter`, `CsrfFilter` and `SecurityHeadersFilter` each configure one
+concern; the chain below selects the policy for this matcher in the order
+Jetleaf runs them.
+
 ## XSS defeats every other defense
 
 Cross-site scripting is the injection of attacker script into a page your
@@ -265,6 +420,12 @@ allowlist of tags and attributes rather than a denylist of "bad" ones. CSP is a
 mitigation that limits the damage when an injection slips through; it is not a
 substitute for not injecting.
 
+Jetleaf contributes the header side of this defense:
+`ContentSecurityPolicyHeaderWriter` generates a per-response nonce,
+substitutes it into your policy, and exposes it as a request attribute for the
+view. The nonce attribute is `ContentSecurityPolicyHeaderWriter.NONCE_ATTRIBUTE`,
+so the view renders the same value the header carries.
+
 ## Response headers
 
 A small set of headers changes what the browser is willing to do with your
@@ -277,6 +438,41 @@ X-Frame-Options: DENY
 Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: camera=(), microphone=(), geolocation=()
 ```
+
+Jetleaf writes them with `SecurityHeadersFilter` from a `SecurityHeadersConfig`.
+Each header has its own `HeaderWriter` (`HstsHeaderWriter`, `StaticHeaderWriter`,
+`ContentSecurityPolicyHeaderWriter`), so you can replace one without touching
+the rest.
+
+```dart title="lib/security/headers_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class HeadersConfig {
+  @Pod()
+  SecurityHeadersFilter headersFilter() => SecurityHeadersFilter(
+        const SecurityHeadersConfig(
+          strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+          frameOptions: 'DENY',
+          referrerPolicy: 'strict-origin-when-cross-origin',
+          permissionsPolicy: 'camera=(), microphone=(), geolocation=()',
+        ),
+        [
+          HstsHeaderWriter('max-age=31536000; includeSubDomains'),
+          ContentSecurityPolicyHeaderWriter(
+            "default-src 'self'; script-src 'self' 'nonce-{nonce}'; "
+            "object-src 'none'; frame-ancestors 'none'",
+          ),
+          const StaticHeaderWriter('X-Content-Type-Options', 'nosniff'),
+        ],
+      );
+}
+```
+
+When you pass your own writers they replace the defaults, so include every
+header you still want.
 
 ### CSP
 
@@ -326,6 +522,9 @@ be downgraded. Preload closes that gap. The header is only honored over HTTPS,
 and a `max-age=0` removes the policy, so a misconfiguration can lock users out
 of a host for a year. Test with a short `max-age` first. See
 [Transport security](./transport-security.md) for the TLS side.
+
+`HstsHeaderWriter` follows that rule: it writes the header only when the request
+URI scheme is `https`, and leaves an application-supplied value in place.
 
 ### X-Frame-Options
 
@@ -384,6 +583,29 @@ by the user. The attacker merely chose which button.
 This is why clickjacking survives CSRF tokens: the request is genuinely made by
 the user's browser in the user's session, with the user's click. `SameSite` does
 not help either, because the framed request is normal traffic to your origin.
+
+Jetleaf writes both header controls from `SecurityHeadersConfig`: `frameOptions`
+sets `X-Frame-Options`, and the `contentSecurityPolicy` value can carry
+`frame-ancestors`. `ContentSecurityPolicyHeaderWriter` adds a nonce to a policy
+template when the page needs one.
+
+```dart title="lib/security/frame_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class FrameConfig {
+  @Pod()
+  SecurityHeadersFilter frameHeaders() => SecurityHeadersFilter(
+        const SecurityHeadersConfig(
+          frameOptions: 'DENY',
+          contentSecurityPolicy:
+              "default-src 'self'; frame-ancestors 'none'",
+        ),
+      );
+}
+```
 
 Defenses:
 

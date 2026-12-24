@@ -21,7 +21,8 @@ export './method_security_expression_handler.dart';
 /// This is the function form of
 /// [DefaultMethodSecurityArgumentResolver.resolveArguments]. Positional values
 /// are bound by position, named values by name, and parameter annotations
-/// (`@P`, `@AuthenticationPrincipal`, `@CurrentSecurityContext`) decide the
+/// (`@SecurityParameter`, `@AuthenticationPrincipal`,
+/// `@CurrentSecurityContext`) decide the
 /// final expression name and value.
 ///
 /// ### Parameters
@@ -29,7 +30,7 @@ export './method_security_expression_handler.dart';
 ///
 /// ### Returns
 /// A map from expression name to value. An invocation without an
-/// [ExecutableArgument] yields an empty map.
+/// [MethodInvocation] yields an empty map.
 ///
 /// ### Example
 /// ```dart
@@ -96,7 +97,7 @@ final class AuthorizationManagerBeforeMethodInterceptor
   ///   [PrePostAnnotationSecurityMetadataSource].
   /// - [roleHierarchy]: optional rules for expanding implied authorities.
   /// - [expressionHandler]: expression evaluation strategy; defaults to
-  ///   [MethodSecurityExpressionHandler.defaultHandler].
+  ///   [MethodSecurityExpressionHandler.DEFAULT_HANDLER].
   /// - [permissionEvaluator]: permission strategy; defaults to
   ///   [DenyAllPermissionEvaluator].
   /// - [argumentResolver]: argument binding; defaults to
@@ -104,7 +105,7 @@ final class AuthorizationManagerBeforeMethodInterceptor
   const AuthorizationManagerBeforeMethodInterceptor({
     this.metadataSource = const PrePostAnnotationSecurityMetadataSource(),
     this.roleHierarchy,
-    this.expressionHandler = MethodSecurityExpressionHandler.defaultHandler,
+    this.expressionHandler = MethodSecurityExpressionHandler.DEFAULT_HANDLER,
     this.permissionEvaluator = const DenyAllPermissionEvaluator(),
     this.argumentResolver = const DefaultMethodSecurityArgumentResolver(),
   });
@@ -137,7 +138,7 @@ final class AuthorizationManagerBeforeMethodInterceptor
   /// {@endtemplate}
   @override
   bool canIntercept(Method method) =>
-      metadataSource.getAttributes(method).any(_isBeforeAttribute);
+      metadataSource.obtainAttributes(method).any(_isBeforeAttribute);
 
   /// {@template authorization_manager_before_method_interceptor_before_invocation}
   /// Checks every pre-authorization attribute before the method proceeds.
@@ -162,14 +163,14 @@ final class AuthorizationManagerBeforeMethodInterceptor
       arguments: argumentResolver.resolveArguments(invocation),
     );
 
-    for (final attribute in metadataSource.getAttributes(invocation.getMethod())) {
+    for (final attribute in metadataSource.obtainAttributes(invocation.getMethod())) {
       if (attribute is PreFilter) {
         _checkPreFilter(attribute, context);
         continue;
       }
       final manager = _managerFor(attribute);
       if (manager == null) continue;
-      if (!manager.check(() => SecurityContextHolder.getContext().authentication, context).isGranted) {
+      if (!manager.check(() => SecurityContextHolder.obtainContext().authentication, context).isGranted()) {
         throw AccessDeniedException('Access denied by $attribute');
       }
     }
@@ -209,12 +210,12 @@ final class AuthorizationManagerBeforeMethodInterceptor
     Object? returnObject,
   }) {
     final base = MethodSecurityExpressionContext(
-      authentication: SecurityContextHolder.getContext().authentication,
-      arguments: context.expressionArguments,
+      authentication: SecurityContextHolder.obtainContext().authentication,
+      arguments: context.obtainExpressionArguments(),
       returnObject: returnObject,
       roleHierarchy: roleHierarchy,
       permissionEvaluator: permissionEvaluator,
-      target: context.target,
+      target: context.obtainTarget(),
     );
     return expressionHandler.evaluate(
       expression,
@@ -314,7 +315,7 @@ final class AuthorizationManagerAfterMethodInterceptor
   ///   [PrePostAnnotationSecurityMetadataSource].
   /// - [roleHierarchy]: optional rules for expanding implied authorities.
   /// - [expressionHandler]: expression evaluation strategy; defaults to
-  ///   [MethodSecurityExpressionHandler.defaultHandler].
+  ///   [MethodSecurityExpressionHandler.DEFAULT_HANDLER].
   /// - [permissionEvaluator]: permission strategy; defaults to
   ///   [DenyAllPermissionEvaluator].
   /// - [argumentResolver]: argument binding; defaults to
@@ -322,7 +323,7 @@ final class AuthorizationManagerAfterMethodInterceptor
   const AuthorizationManagerAfterMethodInterceptor({
     this.metadataSource = const PrePostAnnotationSecurityMetadataSource(),
     this.roleHierarchy,
-    this.expressionHandler = MethodSecurityExpressionHandler.defaultHandler,
+    this.expressionHandler = MethodSecurityExpressionHandler.DEFAULT_HANDLER,
     this.permissionEvaluator = const DenyAllPermissionEvaluator(),
     this.argumentResolver = const DefaultMethodSecurityArgumentResolver(),
   });
@@ -356,7 +357,7 @@ final class AuthorizationManagerAfterMethodInterceptor
   /// {@endtemplate}
   @override
   bool canIntercept(Method method) =>
-      metadataSource.getAttributes(method).any(_isAfterAttribute);
+      metadataSource.obtainAttributes(method).any(_isAfterAttribute);
 
   /// {@template authorization_manager_after_method_interceptor_after_returning}
   /// Checks every post-authorization attribute against the returned value.
@@ -389,7 +390,7 @@ final class AuthorizationManagerAfterMethodInterceptor
       returnObject: returnValue,
     );
 
-    for (final attribute in metadataSource.getAttributes(invocation.getMethod())) {
+    for (final attribute in metadataSource.obtainAttributes(invocation.getMethod())) {
       if (attribute is PostAuthorize) {
         final manager = MethodSecurityExpressionAuthorizationManager(
           attribute.value,
@@ -397,7 +398,7 @@ final class AuthorizationManagerAfterMethodInterceptor
           roleHierarchy: roleHierarchy,
           permissionEvaluator: permissionEvaluator,
         );
-        if (!manager.check(() => SecurityContextHolder.getContext().authentication, context).isGranted) {
+        if (!manager.check(() => SecurityContextHolder.obtainContext().authentication, context).isGranted()) {
           throw AccessDeniedException('Access denied by $attribute');
         }
         continue;
@@ -430,12 +431,12 @@ final class AuthorizationManagerAfterMethodInterceptor
     if (returnValue == null) return;
 
     final base = MethodSecurityExpressionContext(
-      authentication: SecurityContextHolder.getContext().authentication,
-      arguments: context.expressionArguments,
+      authentication: SecurityContextHolder.obtainContext().authentication,
+      arguments: context.obtainExpressionArguments(),
       returnObject: returnValue,
       roleHierarchy: roleHierarchy,
       permissionEvaluator: permissionEvaluator,
-      target: context.target,
+      target: context.obtainTarget(),
     );
     bool keep(Object? element) =>
         expressionHandler.evaluate(annotation.value, base.withFilterObject(element));
@@ -498,12 +499,12 @@ final class AuthorizationManagerAfterMethodInterceptor
     Object? returnObject,
   }) {
     final base = MethodSecurityExpressionContext(
-      authentication: SecurityContextHolder.getContext().authentication,
-      arguments: context.expressionArguments,
+      authentication: SecurityContextHolder.obtainContext().authentication,
+      arguments: context.obtainExpressionArguments(),
       returnObject: returnObject,
       roleHierarchy: roleHierarchy,
       permissionEvaluator: permissionEvaluator,
-      target: context.target,
+      target: context.obtainTarget(),
     );
     return expressionHandler.evaluate(expression, base);
   }

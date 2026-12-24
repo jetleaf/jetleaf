@@ -30,8 +30,8 @@ abstract interface class MethodSecurityArgumentResolver {
 /// The default [MethodSecurityArgumentResolver].
 ///
 /// It pairs [Method.getParameters] with the invocation's
-/// [ExecutableArgument], binds positional values by position and named values
-/// by name, and honours the parameter annotations [P],
+/// [MethodInvocation], binds positional values by position and named values
+/// by name, and honours the parameter annotations [SecurityParameter],
 /// [AuthenticationPrincipal] and [CurrentSecurityContext].
 ///
 /// ### Behavior
@@ -39,7 +39,7 @@ abstract interface class MethodSecurityArgumentResolver {
 ///   or `null` when they have none.
 /// - Named arguments that do not correspond to a declared parameter are
 ///   ignored instead of being merged blindly.
-/// - `@P` renames the expression variable.
+/// - `@SecurityParameter` renames the expression variable.
 /// - `@AuthenticationPrincipal` binds the principal (or the authentication
 ///   itself when the parameter type is an [Authentication]).
 /// - `@CurrentSecurityContext` binds the zone-bound `SecurityContext`.
@@ -77,29 +77,29 @@ final class DefaultMethodSecurityArgumentResolver
         positionalIndex++;
       }
 
-      final rename = parameter.getDirectAnnotation<P>();
+      final rename = parameter.getDirectAnnotation<SecurityParameter>();
       final expressionName = rename?.value ?? name;
 
       final principal = parameter.getDirectAnnotation<AuthenticationPrincipal>();
       final securityContext = parameter.getDirectAnnotation<CurrentSecurityContext>();
 
       if (principal != null) {
-        final authentication = SecurityContextHolder.getContext().authentication;
+        final authentication = SecurityContextHolder.obtainContext().authentication;
         final parameterClass = parameter.getReturnClass();
         final declaredType = parameter.getLinkDeclaration().getPointerType();
         final preferAuthentication = declaredType == Authentication ||
             (authentication != null &&
                 parameterClass.isInstance(authentication) &&
-                !parameterClass.isInstance(authentication.principal));
+                !parameterClass.isInstance(authentication.obtainPrincipal()));
         Object? value = preferAuthentication
             ? authentication
-            : authentication?.principal;
+            : authentication?.obtainPrincipal();
         if (principal.expression case final path?) {
           value = _resolvePath(value, path, 'AuthenticationPrincipal');
         }
         bound[expressionName] = value;
       } else if (securityContext != null) {
-        Object? value = SecurityContextHolder.getContext();
+        Object? value = SecurityContextHolder.obtainContext();
         if (securityContext.expression case final path?) {
           value = _resolvePath(value, path, 'CurrentSecurityContext');
         }
@@ -146,23 +146,23 @@ final class DefaultMethodSecurityArgumentResolver
     if (current is Authentication) {
       switch (segment) {
         case 'name':
-          return current.name;
+          return current.obtainName();
         case 'principal':
-          return current.principal;
+          return current.obtainPrincipal();
         case 'credentials':
-          return current.credentials;
+          return current.obtainCredentials();
         case 'details':
-          return current.details;
+          return current.obtainDetails();
         case 'authorities':
-          return current.authorities;
+          return current.obtainAuthorities();
         case 'isAuthenticated':
         case 'authenticated':
-          return current.isAuthenticated;
+          return current.isAuthenticated();
       }
     }
 
     final resolved = SecurityExpressionPropertyResolvers.resolve(current, segment);
-    if (identical(resolved, SecurityExpressionPropertyResolvers.notResolved)) {
+    if (identical(resolved, SecurityExpressionPropertyResolvers.NOT_RESOLVED)) {
       throw IllegalArgumentException(
         '@$annotation could not resolve "$segment" in "$path"',
       );

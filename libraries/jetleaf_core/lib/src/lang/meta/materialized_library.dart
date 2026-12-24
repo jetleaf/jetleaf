@@ -19,6 +19,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import './annotation/annotation.dart';
+import '../declaration/declaration.dart';
 import './executable/executable_argument.dart';
 import './standard_type_reifier.dart';
 import './type_reifier.dart';
@@ -176,6 +177,110 @@ final class MaterializedLibrary {
   /// an instance.
   static Object? resolveAnnotationInstance(String name, Map<String, dynamic> userProvidedValues) =>
       _annotationInstanceResolver?.call(name, userProvidedValues);
+
+  // --------------------------------------------------------------------
+  // Annotations — class-level declarations from generated registries
+  // --------------------------------------------------------------------
+
+  /// Element annotations emitted by generated registries, keyed by the
+  /// element keys built by [classAnnotationKey], [methodAnnotationKey],
+  /// [fieldAnnotationKey], [constructorAnnotationKey], and
+  /// [parameterAnnotationKey].
+  ///
+  /// Scanned declarations (build cache) already carry their annotations, but
+  /// declarations synthesized in compiled/AOT mode from a bare [Type] carry
+  /// none. Generated code therefore registers every annotated element's
+  /// direct annotations here so `getAnnotation` /
+  /// `getAllDirectAnnotations` / `hasDirectAnnotation` on classes, methods,
+  /// fields, constructors, and parameters surface them in both modes.
+  /// Annotation instances are still materialized through
+  /// [resolveAnnotationInstance], so constructor arguments deserialize
+  /// identically to scanned mode.
+  static final Map<String, List<AnnotationDeclaration>> _registeredElementAnnotations = {};
+
+  /// Element key for the direct annotations of the class named
+  /// [qualifiedName].
+  static String classAnnotationKey(String qualifiedName) => 'class:$qualifiedName';
+
+  /// Element key for the direct annotations of method [methodName] declared
+  /// by the class named [qualifiedName].
+  static String methodAnnotationKey(String qualifiedName, String methodName) =>
+      'method:$qualifiedName#$methodName';
+
+  /// Element key for the direct annotations of field [fieldName] declared
+  /// by the class named [qualifiedName].
+  static String fieldAnnotationKey(String qualifiedName, String fieldName) =>
+      'field:$qualifiedName#$fieldName';
+
+  /// Element key for the direct annotations of constructor [constructorName]
+  /// (empty for the unnamed constructor) declared by the class named
+  /// [qualifiedName].
+  static String constructorAnnotationKey(String qualifiedName, String constructorName) =>
+      'constructor:$qualifiedName#$constructorName';
+
+  /// Element key for the direct annotations of the parameter at [index] of
+  /// the [memberKind] member named [memberName] declared by the class named
+  /// [qualifiedName]. [memberKind] is `method` or `constructor`, matching
+  /// [methodAnnotationKey] / [constructorAnnotationKey] membership.
+  static String parameterAnnotationKey(String qualifiedName, String memberKind, String memberName, int index) =>
+      'parameter:$qualifiedName#$memberKind:$memberName#$index';
+
+  /// Registers direct element annotations emitted by a generated registry.
+  ///
+  /// Keys are built with [classAnnotationKey] and its siblings. Registering
+  /// an element key again replaces its previous list, and registration bumps
+  /// [registrationVersion] so declarations synthesized earlier are
+  /// re-resolved by runtimes that cache by type.
+  static void registerElementAnnotations(Map<String, List<AnnotationDeclaration>> annotationsByElement) {
+    if (annotationsByElement.isEmpty) return;
+    annotationsByElement.forEach((key, annotations) {
+      _registeredElementAnnotations[key] = List<AnnotationDeclaration>.unmodifiable(annotations);
+    });
+    _bumpRegistrationVersion();
+  }
+
+  /// Registers direct class-level [annotations] for [qualifiedName].
+  ///
+  /// Convenience form of [registerElementAnnotations] for the class key.
+  static void registerClassAnnotations(String qualifiedName, List<AnnotationDeclaration> annotations) {
+    registerElementAnnotations({classAnnotationKey(qualifiedName): annotations});
+  }
+
+  /// Returns the annotations registered for [elementKey], or an empty list
+  /// when the generated registry emitted none for that element.
+  static List<AnnotationDeclaration> elementAnnotationsOf(String elementKey) =>
+      _registeredElementAnnotations[elementKey] ?? const [];
+
+  /// Returns the class-level annotations registered for [qualifiedName].
+  static List<AnnotationDeclaration> classAnnotationsOf(String qualifiedName) =>
+      elementAnnotationsOf(classAnnotationKey(qualifiedName));
+
+  /// Merges [declared] annotations (from a scanned declaration) with the
+  /// annotations registered for [elementKey] by a generated registry.
+  ///
+  /// Duplicates — same annotation name and same user-provided values, as
+  /// happens when scanned metadata and generated registrations both run in
+  /// development mode — are yielded once, declared first.
+  static List<AnnotationDeclaration> mergedElementAnnotations(
+    List<AnnotationDeclaration> declared,
+    String elementKey,
+  ) {
+    final registered = elementAnnotationsOf(elementKey);
+    if (registered.isEmpty) return declared;
+    if (declared.isEmpty) return registered;
+    final seen = <String>{
+      for (final annotation in declared) _annotationSignature(annotation),
+    };
+    return [
+      ...declared,
+      for (final annotation in registered)
+        if (seen.add(_annotationSignature(annotation))) annotation,
+    ];
+  }
+
+  /// Stable duplicate-detection signature for an element annotation.
+  static String _annotationSignature(AnnotationDeclaration annotation) =>
+      '${annotation.getName()}|${annotation.getUserProvidedValues()}';
 
   // --------------------------------------------------------------------
   // Types
@@ -512,6 +617,23 @@ final class MaterializedLibrary {
   /// library and qualified name so SDK types are distinguishable from
   /// placeholder declarations rooted under `package:synthetic/`.
   static String? qualifiedNameOfType(Type type) => _registeredQualifiedNames[type];
+
+  /// Returns the qualified name under which [registerType] registered
+  /// [type], preferring URI-shaped keys (containing `/`) over the simple
+  /// name entry, or `null` when [type] was never registered.
+  ///
+  /// Declarations synthesized from a bare [Type] in compiled mode use this
+  /// so their qualified name matches the name generated registries emitted
+  /// annotations and types under.
+  static String? qualifiedNameOfRegisteredType(Type type) {
+    String? simpleName;
+    for (final entry in _registeredTypes.entries) {
+      if (!identical(entry.value, type) && entry.value != type) continue;
+      if (entry.key.contains('/')) return entry.key;
+      simpleName ??= entry.key;
+    }
+    return simpleName;
+  }
 
   /// Registers [type] under [name] and, when supplied, [qualifiedName].
   ///

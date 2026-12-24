@@ -32,7 +32,7 @@ import '../../core/identity/authentication.dart';
 ///   Future<Authentication?> authenticate(Authentication authentication) async {
 ///     if (authentication is! ApiKeyToken) return null;
 ///     // Verify the key, then return a trusted token.
-///     return authenticatedTokenFor(authentication.principal);
+///     return authenticatedTokenFor(authentication.obtainPrincipal());
 ///   }
 /// }
 /// ```

@@ -160,9 +160,9 @@ class CredentialsConfig {
   @Pod()
   @Primary()
   FirebaseConfig firebaseConfig() => const FirebaseConfig(
-        projectId: 'demo-project',
-        credentialsPath: '/secrets/service-account.json',
-      );
+    projectId: 'demo-project',
+    credentialsPath: '/secrets/service-account.json',
+  );
 
   @Pod()
   FirebaseCredentials firebaseCredentials(FirebaseConfig config) =>
@@ -172,10 +172,7 @@ class CredentialsConfig {
   FirestoreDatabaseClient firestoreClient(
     FirebaseConfig config,
     FirebaseCredentials credentials,
-  ) =>
-      FirestoreDatabaseClient(
-        FirestoreRestTransport(config: config, credentials: credentials),
-      );
+  ) => FirestoreDatabaseClient(FirestoreRestTransport(config: config, credentials: credentials));
 }
 
 @Service()
@@ -192,8 +189,7 @@ class TokenService {
         'email': _credentials.clientEmail,
         'at': DateTime.now().toUtc().toIso8601String(),
       });
-      return '${_credentials.clientEmail}: '
-          '${client.credentials.accessToken.data}';
+      return '${_credentials.clientEmail}: ${client.credentials.accessToken.data}';
     } finally {
       client.close();
     }
@@ -375,9 +371,9 @@ class FirestoreConfig {
   @Pod()
   @Primary()
   FirebaseConfig firebaseConfig() => const FirebaseConfig(
-        projectId: 'demo-project',
-        credentialsPath: '/secrets/service-account.json',
-      );
+    projectId: 'demo-project',
+    credentialsPath: '/secrets/service-account.json',
+  );
 
   @Pod()
   FirebaseCredentials firebaseCredentials(FirebaseConfig config) =>
@@ -387,10 +383,7 @@ class FirestoreConfig {
   FirestoreDatabaseClient firestoreClient(
     FirebaseConfig config,
     FirebaseCredentials credentials,
-  ) =>
-      FirestoreDatabaseClient(
-        FirestoreRestTransport(config: config, credentials: credentials),
-      );
+  ) => FirestoreDatabaseClient(FirestoreRestTransport(config: config, credentials: credentials));
 }
 
 @Service()
@@ -408,11 +401,11 @@ class UserService {
   }
 
   Future<List<Map<String, Object?>>> adults() => _firestore.findDocuments(
-        'users',
-        {'age': {r'$gte': 18}},
-        sort: {'age': -1},
-        limit: 10,
-      );
+    'users',
+    {'age': {r'$gte': 18}},
+    sort: {'age': -1},
+    limit: 10,
+  );
 }
 ```
 
@@ -517,9 +510,9 @@ class RealtimeConfig {
   @Pod()
   @Primary()
   FirebaseConfig firebaseConfig() => const FirebaseConfig(
-        projectId: 'demo-project',
-        databaseUrl: 'https://demo-project-default-rtdb.firebaseio.com',
-      );
+    projectId: 'demo-project',
+    databaseUrl: 'https://demo-project-default-rtdb.firebaseio.com',
+  );
 
   @Pod()
   FirebaseCredentials firebaseCredentials() =>
@@ -529,12 +522,11 @@ class RealtimeConfig {
   RealtimeRestTransport realtimeTransport(
     FirebaseConfig config,
     FirebaseCredentials credentials,
-  ) =>
-      RealtimeRestTransport(config: config, credentials: credentials);
+  ) => RealtimeRestTransport(config: config, credentials: credentials);
 
   @Pod(destroyMethods: ['close'])
   RealtimeDatabaseClient realtimeClient(RealtimeRestTransport transport) =>
-      RealtimeDatabaseClient(transport, ownsTransport: false);
+    RealtimeDatabaseClient(transport, ownsTransport: false);
 }
 
 @Service()
@@ -543,8 +535,7 @@ class PresenceService {
 
   final RealtimeDatabaseClient _realtime;
 
-  Future<void> markOnline(String user, bool online) =>
-      _realtime.set('presence/$user', {'online': online});
+  Future<void> markOnline(String user, bool online) => _realtime.set('presence/$user', {'online': online});
 
   Stream<RealtimeEvent> watch() => _realtime.onValue('presence');
 }
@@ -713,10 +704,10 @@ class EmulatorConfig {
   @Pod()
   @Primary()
   FirebaseConfig firebaseConfig() => const FirebaseConfig(
-        projectId: 'demo',
-        firestoreEmulatorHost: 'localhost:8080',
-        databaseEmulatorHost: 'localhost:9000',
-      );
+    projectId: 'demo',
+    firestoreEmulatorHost: 'localhost:8080',
+    databaseEmulatorHost: 'localhost:9000',
+  );
 
   @Pod(destroyMethods: ['close'])
   FirestoreDatabaseClient firestoreClient(FirebaseConfig config) =>

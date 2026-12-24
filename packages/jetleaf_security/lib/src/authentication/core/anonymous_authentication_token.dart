@@ -21,7 +21,7 @@ import './authentication_provider.dart';
 /// - The default authority set is `ROLE_ANONYMOUS`; a supplied set replaces it.
 /// - The authority set is unmodifiable, so callers cannot widen an anonymous
 ///   identity's privileges after construction.
-/// - The token starts out authenticated, but the [isAuthenticated] setter is
+/// - The token starts out authenticated, but the [updateAuthenticated] method is
 ///   revoke-only: passing `true` throws an [IllegalArgumentException], while
 ///   passing `false` permanently revokes trust.
 /// - Credentials are always an empty string and cannot be erased any further.
@@ -33,7 +33,7 @@ import './authentication_provider.dart';
 /// ```dart
 /// final anonymous = AnonymousAuthenticationToken();
 /// print(anonymous.name);            // anonymousUser
-/// print(anonymous.isAuthenticated); // true
+/// print(anonymous.isAuthenticated()); // true
 ///
 /// final custom = AnonymousAuthenticationToken(
 ///   principal: 'guest',
@@ -46,17 +46,20 @@ class AnonymousAuthenticationToken with EqualsAndHashCode implements Authenticat
   /// The default key hashed into [keyHash] when no key is supplied.
   static const String DEFAULT_KEY = 'jetleafAnonymousAuthenticationToken';
 
-  @override
   final Object? principal;
+  @override
+  Object? obtainPrincipal() => principal;
 
   @override
-  Object? get credentials => '';
+  Object? obtainCredentials() => '';
 
-  @override
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   /// Hash of the key that identifies the anonymous token issuer.
   ///
@@ -74,10 +77,10 @@ class AnonymousAuthenticationToken with EqualsAndHashCode implements Authenticat
   bool _isAuthenticated = true;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -101,18 +104,18 @@ class AnonymousAuthenticationToken with EqualsAndHashCode implements Authenticat
         authorities = Set.unmodifiable(authorities ?? {const SimpleGrantedAuthority('ROLE_ANONYMOUS')});
 
   @override
-  String get name => principal?.toString() ?? 'anonymousUser';
+  String obtainName() => principal?.toString() ?? 'anonymousUser';
 
   @override
   void eraseCredentials() {}
 
   @override
-  String toString() => 'AnonymousAuthenticationToken(principal: $name)';
+  String toString() => 'AnonymousAuthenticationToken(principal: ${obtainName()})';
 
   /// Contributes the stable token identity to equality and hashing.
   ///
-  /// The constant [credentials] value is excluded as a secret placeholder and
-  /// the mutable [isAuthenticated] flag is excluded so revoking trust cannot
+  /// The constant [obtainCredentials] value is excluded as a secret placeholder and
+  /// the mutable authentication flag is excluded so revoking trust cannot
   /// change the hash of an object already stored in a set or map.
   ///
   /// ### Returns
@@ -131,7 +134,7 @@ class AnonymousAuthenticationToken with EqualsAndHashCode implements Authenticat
 /// [AuthenticationProvider] that accepts only anonymous tokens issued with the
 /// configured [key].
 ///
-/// An [AnonymousAuthenticationToken] reports `isAuthenticated == true`, so
+/// An [AnonymousAuthenticationToken] reports `isAuthenticated() == true`, so
 /// without a check any code could construct one with elevated authorities and
 /// have it treated as an established identity. The provider closes that hole by
 /// comparing the token's [AnonymousAuthenticationToken.keyHash] with the hash of

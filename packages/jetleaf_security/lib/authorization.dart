@@ -30,7 +30,8 @@
 /// ### ⚖️ Core decision contract
 /// - [AuthorizationManager] — typed contract for authorization decisions.
 /// - [AuthorizationDecision] — immutable granted/denied result.
-/// - [RequestAuthorizationContext] — request context passed to managers.
+/// - `RequestAuthorizationContext` in the web security package — request context
+///   passed to managers.
 ///
 /// ### 🔀 Composition and terminals
 /// - [AuthorizationManagers] — `anyOf` / `allOf` combinators for managers.
@@ -42,14 +43,6 @@
 /// - [AuthorityAuthorizationManager] — checks one authority or role.
 /// - [ExpressionAuthorizationManager] — evaluates an expression string.
 /// - [RoleHierarchy] — expands roles into the authorities they imply.
-///
-/// ### 🌐 Request authorization
-/// - [RequestMatcherDelegatingAuthorizationManager] — first matching rule wins.
-/// - [RequestAuthorizationEntry] — a matcher paired with its manager.
-/// - [AuthenticationEntryPoint] — starts an authentication scheme on 401.
-/// - [BearerAuthenticationEntryPoint] — bearer-token entry point.
-/// - [AccessDeniedHandler] — handles authenticated-but-forbidden failures.
-/// - [JsonAccessDeniedHandler] — JSON 403 response handler.
 ///
 /// ### 🧮 Expression language
 /// - [SecurityExpressionParser] — tokenizes and evaluates expressions.
@@ -85,8 +78,6 @@
 /// ```dart
 /// import 'package:jetleaf_security/annotation.dart';
 /// import 'package:jetleaf_security/authorization.dart';
-/// import 'package:jetleaf_web/jetleaf_web.dart';
-///
 /// @RestController()
 /// class ReportController {
 ///   @GetMapping(path: '/api/reports/{owner}')
@@ -106,12 +97,11 @@
 ///   // Programmatic checks use the same decision contract.
 ///   final rule = AuthorityAuthorizationManager.hasRole('ADMIN');
 ///   final decision = rule.check(() => currentAuthentication, context);
-///   print(decision.isGranted);
+///   print(decision.isGranted());
 /// }
 /// ```
 library;
 
-export './src/authorization/entry_point/access_denied_handler.dart';
 export './src/authorization/acl/acl.dart';
 export './src/authorization/acl/acl_admin_service.dart';
 export './src/authorization/acl/acl_audit.dart';
@@ -125,7 +115,6 @@ export './src/authorization/acl/object_identity.dart';
 export './src/authorization/acl/permission.dart';
 export './src/authorization/acl/sid.dart';
 export './src/authorization/managers/authenticated_authorization_manager.dart';
-export './src/authorization/entry_point/authentication_entry_point.dart';
 export './src/authorization/managers/authority_authorization_manager.dart';
 export './src/authorization/managers/authorization_decision.dart';
 export './src/authorization/managers/authorization_manager.dart';
@@ -139,6 +128,5 @@ export './src/authorization/method/method_authorization.dart';
 export './src/authorization/method/method_security_interceptors.dart';
 export './src/authorization/method/method_security_metadata_source.dart';
 export './src/authorization/method/method_security_interceptor.dart';
-export './src/authorization/managers/request_matcher_delegating_authorization_manager.dart';
 export './src/authorization/managers/role_hierarchy.dart';
 export './src/authorization/managers/typedefs.dart';

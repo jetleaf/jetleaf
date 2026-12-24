@@ -175,10 +175,10 @@ final class DefaultAclAdminService implements AclAdminService {
     Permission permission,
   ) {
     final acl = aclService.readAcl(objectIdentity);
-    final entry = acl.entryFor(sid, permission.name);
+    final entry = acl.entryFor(sid, permission.obtainName());
     if (entry == null) {
       throw IllegalStateException(
-        'No entry for $sid and ${permission.name} exists on $objectIdentity.',
+        'No entry for $sid and ${permission.obtainName()} exists on $objectIdentity.',
       );
     }
     return aclService.deleteEntry(objectIdentity, entry);
@@ -192,7 +192,7 @@ final class DefaultAclAdminService implements AclAdminService {
   /// name.
   Acl _upsert(ObjectIdentity objectIdentity, AclEntry entry) {
     final acl = aclService.readAcl(objectIdentity);
-    if (acl.entryFor(entry.sid, entry.permission.name) == null) {
+    if (acl.entryFor(entry.sid, entry.permission.obtainName()) == null) {
       return aclService.insertEntry(objectIdentity, entry);
     }
     return aclService.updateEntry(objectIdentity, entry);

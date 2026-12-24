@@ -204,7 +204,7 @@ final class FakeMethodInvocation<T> implements MethodInvocation<T> {
   }
 
   /// The value stored by [proceed] or [hijack].
-  T? get result => _result;
+  T? obtainResult() => _result;
 
   @override
   Future<void> flush() async {

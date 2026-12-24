@@ -48,6 +48,42 @@ What limits help with, and what they do not:
 A limit is not authorization, not validation and not a fix for a bug. It
 reduces the number of times an attacker can try.
 
+Jetleaf implements the request-arrival limit with `RateLimitingFilter`. It keys
+a token bucket per client, returns HTTP 429 with `Retry-After` and
+`X-RateLimit-Remaining`, and leaves quotas, lockout and backoff to your own code
+or authentication provider.
+
+| Control | Jetleaf types | Behavior |
+| --- | --- | --- |
+| Request limit | `RateLimitingFilter`, `RateLimitConfig` | Token bucket per client key with 429 responses |
+| Bucket math | `RateLimitPolicy`, `RateLimitDecision`, `RateLimitBucket` | Capacity, refill, remaining tokens and retry delay |
+| Bucket storage | `RateLimitStore`, `InMemoryRateLimitStore` | Atomic `consume`, plus `clear` and `obtainSize` |
+| Client keying | `ClientKeyResolver`, `TrustedProxyClientKeyResolver`, `ClientKeyExtractor` | Peer address, with forwarded hops only behind trusted proxies |
+| DSL wiring | `HttpSecurity.rateLimit` | Adds the filter to a chain |
+
+```dart title="lib/security/login_limiter_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class LoginLimiterConfig {
+  @Pod()
+  RateLimitingFilter loginLimiter() => RateLimitingFilter(
+        config: const RateLimitConfig(
+          capacity: 5,
+          refillTokens: 5,
+          refillPeriod: Duration(minutes: 1),
+          trustedProxies: {'10.0.0.10'},
+          maxBuckets: 2000,
+        ),
+        store: InMemoryRateLimitStore(maxBuckets: 2000),
+      );
+}
+```
+
+`RateLimitingFilter` validates its configuration when it is constructed and
+defaults to an `InMemoryRateLimitStore` bounded by `maxBuckets`.
+
 ## Algorithms
 
 Every limiter is a counter plus a rule for decaying it. The choice is about
@@ -63,48 +99,91 @@ empty, the request is rejected or delayed.
 - **State:** a token count and a timestamp per key, so O(1) memory.
 - **Good for:** general API limits, where a short burst is acceptable.
 
-```dart title="lib/token_bucket.dart (illustrative)"
-// Illustrative: plain Dart, not a Jetleaf API.
-final class TokenBucket {
-  TokenBucket({
-    required this.capacity,
-    required this.refillPerSecond,
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now {
-    _lastRefill = _clock();
+Jetleaf's store seam is `RateLimitStore`, so the algorithm can be a component
+that implements it with `RateLimitPolicy`, `RateLimitBucket` and
+`RateLimitDecision`:
+
+```dart title="lib/limits/token_bucket_store.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Component()
+class TokenBucketRateLimitStore implements RateLimitStore {
+  TokenBucketRateLimitStore({this.maxBuckets = 10000});
+
+  final int maxBuckets;
+  final Map<String, RateLimitBucket> _buckets = {};
+
+  @override
+  Future<RateLimitDecision> consume({
+    required String key,
+    required RateLimitPolicy policy,
+    required DateTime now,
+  }) async {
+    final previous = _buckets.remove(key);
+    var tokens = previous?.tokens ?? policy.capacity.toDouble();
+    final lastRefill = previous?.lastRefill ?? now;
+
+    final elapsed = now.difference(lastRefill).inMicroseconds;
+    if (elapsed > 0) {
+      tokens = (tokens + elapsed * policy.obtainTokensPerMicrosecond())
+          .clamp(0.0, policy.capacity.toDouble());
+    }
+
+    final allowed = tokens >= 1;
+    var retryAfter = Duration.zero;
+    if (allowed) {
+      tokens -= 1;
+    } else {
+      retryAfter = Duration(
+        microseconds:
+            ((1 - tokens) / policy.obtainTokensPerMicrosecond()).ceil(),
+      );
+    }
+
+    if (_buckets.length >= maxBuckets) _buckets.remove(_buckets.keys.first);
+    _buckets[key] = RateLimitBucket(tokens: tokens, lastRefill: now);
+
+    return RateLimitDecision(
+      allowed: allowed,
+      remainingTokens: tokens,
+      retryAfter: retryAfter,
+    );
   }
 
-  final int capacity;
-  final double refillPerSecond;
-  final DateTime Function() _clock;
+  @override
+  Future<void> clear() async => _buckets.clear();
 
-  late DateTime _lastRefill;
-  late double _tokens = capacity.toDouble();
-
-  bool tryAcquire({int cost = 1}) {
-    _refill();
-    if (_tokens < cost) return false;
-    _tokens -= cost;
-    return true;
-  }
-
-  void _refill() {
-    final now = _clock();
-    final seconds = now.difference(_lastRefill).inMicroseconds / 1e6;
-    if (seconds <= 0) return;
-    _tokens = (_tokens + seconds * refillPerSecond)
-        .clamp(0.0, capacity.toDouble());
-    _lastRefill = now;
-  }
+  @override
+  Future<int> obtainSize() async => _buckets.length;
 }
 ```
 
-```dart title="lib/login_limit.dart (illustrative)"
-// Illustrative: plain Dart, not a Jetleaf API.
-final bucket = TokenBucket(capacity: 10, refillPerSecond: 2);
+A login component then asks the store for a decision instead of counting by
+hand:
 
-if (!bucket.tryAcquire()) {
-  // Reply 429. At 2 tokens per second, Retry-After: 1 is enough.
+```dart title="lib/auth/login_attempts.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Service()
+class LoginAttempts {
+  LoginAttempts(this._store);
+
+  final RateLimitStore _store;
+
+  Future<bool> tryAcquire(String account, DateTime now) async {
+    final decision = await _store.consume(
+      key: 'login:$account',
+      policy: const RateLimitPolicy(
+        capacity: 10,
+        refillTokens: 2,
+        refillPeriod: Duration(seconds: 1),
+      ),
+      now: now,
+    );
+    return decision.allowed;
+  }
 }
 ```
 
@@ -113,6 +192,45 @@ application instances, each enforces its own copy, so the effective limit is
 `instances × limit`. A shared limiter needs a shared counter (a gateway, or a
 store that supports atomic increment with expiry) and must tolerate clock skew
 between the nodes.
+
+The default `InMemoryRateLimitStore` is a token bucket: `RateLimitPolicy`
+carries the capacity and refill rate, and `RateLimitDecision` reports whether a
+token was consumed, what remains and how long until the next one.
+
+A custom store can be decorated without touching the filter, since
+`RateLimitStore` is the only contract the filter depends on:
+
+```dart title="lib/limits/logging_store.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Component()
+class LoggingRateLimitStore implements RateLimitStore {
+  LoggingRateLimitStore(this._delegate);
+
+  final RateLimitStore _delegate;
+
+  @override
+  Future<RateLimitDecision> consume({
+    required String key,
+    required RateLimitPolicy policy,
+    required DateTime now,
+  }) async {
+    final decision =
+        await _delegate.consume(key: key, policy: policy, now: now);
+    if (!decision.allowed) {
+      print('blocked $key for ${decision.retryAfter}');
+    }
+    return decision;
+  }
+
+  @override
+  Future<void> clear() => _delegate.clear();
+
+  @override
+  Future<int> obtainSize() => _delegate.obtainSize();
+}
+```
 
 ### Leaky bucket
 
@@ -130,6 +248,9 @@ common "generic cell rate algorithm" is an O(1)-state variant of it.
 - **State:** queue depth (or a counter and a timestamp), O(1).
 - **Good for:** shaping traffic to a fragile backend, smoothing writes to a
   third-party API.
+
+Jetleaf has no dedicated leaky-bucket type; implement it behind the same
+`RateLimitStore` contract when you need its smoothing.
 
 ### Fixed and sliding window
 
@@ -243,6 +364,35 @@ If you key a limit on a spoofable header, an attacker bypasses the limit by
 changing the header per request. Worse, if you block based on it, they can get
 an innocent address blocked by putting it in the header.
 
+`TrustedProxyClientKeyResolver` implements these rules: it uses the transport
+peer address unless that peer is listed in `trustedProxies`, then walks
+`X-Forwarded-For` from the right and returns the first untrusted hop.
+
+```dart title="lib/security/routed_limiter_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class RoutedLimiterConfig {
+  @Pod()
+  RateLimitingFilter routedLimiter() {
+    final resolver = TrustedProxyClientKeyResolver({'10.0.0.10'});
+    return RateLimitingFilter(
+      config: RateLimitConfig(
+        capacity: 60,
+        refillTokens: 60,
+        refillPeriod: const Duration(minutes: 1),
+        keyExtractor: (request) =>
+            '${request.getMethod()}:${resolver.resolve(request)}',
+      ),
+    );
+  }
+}
+```
+
+The resolver returns the peer address unless that peer is trusted, so a
+client-supplied `X-Forwarded-For` cannot choose its own bucket.
+
 ## Account lockout and user enumeration
 
 **Lockout** blocks an account after a number of failed attempts. It is effective
@@ -283,6 +433,44 @@ Timing deserves its own line. If you skip the password hash when the user is
 missing, the response is measurably faster and the difference is the oracle.
 Compute a hash against a fixed dummy value on the missing-user path so both
 paths do the same work.
+
+Jetleaf has no built-in account lockout. `RateLimitingFilter` slows repeated
+attempts per client key, but the per-account counter, the backoff and the
+uniform error message belong in your `AuthenticationProvider` and
+`UserDetailsService`. A login endpoint keeps the message uniform while the
+manager decides:
+
+```dart title="lib/auth/login_controller.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@RestController('/auth')
+class LoginController {
+  LoginController(this._manager);
+
+  final AuthenticationManager _manager;
+
+  @PostMapping(path: '/login')
+  Future<Map<String, Object?>> login(
+    @RequestBody() Map<String, String> body,
+  ) async {
+    try {
+      final result = await _manager.authenticate(
+        UsernamePasswordAuthenticationToken.unauthenticated(
+          principal: body['email'],
+          credentials: body['password'],
+        ),
+      );
+      return {'subject': result.obtainName()};
+    } on AuthenticationException {
+      // One message for "unknown user" and "wrong password".
+      return {'error': 'Invalid email or password'};
+    }
+  }
+}
+```
 
 Enumeration is not a breach by itself. It is a multiplier, and it is worth
 closing when the cost is low. When the product genuinely needs to tell the user
@@ -327,6 +515,36 @@ Details that matter in practice:
 - Advertise the remaining allowance on successful responses too, so well-behaved
   clients can slow down before they are rejected.
 
+`RateLimitingFilter` emits the parts it owns: `429`, a `Retry-After` computed
+from the bucket's deficit, and `X-RateLimit-Remaining` on both accepted and
+rejected responses. Add the filter to a chain through the DSL:
+
+```dart title="lib/security/api_chain_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class ApiChainConfig {
+  @Pod()
+  SecurityFilterChain apiChain() => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/api/**'))
+        ..rateLimit(const RateLimitConfig(
+          capacity: 120,
+          refillTokens: 120,
+          refillPeriod: Duration(minutes: 1),
+          maxBuckets: 5000,
+        ))
+        ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
+      .build();
+}
+```
+
+`InMemoryRateLimitStore` keeps buckets in the process, so the limit is per
+isolate. Inject a shared `RateLimitStore` when several instances must enforce one
+quota. The `HttpSecurity` DSL and filter types are web-layer types from
+`jetleaf_web_security`.
+
 ## Limits are not a substitute for hashing
 
 Rate limits and password hashing address two different attackers:
@@ -345,6 +563,22 @@ hash cost for your hardware and store the salt with each hash. See
 [Password storage](./password-storage.md) for the algorithms and parameters,
 and [Credentials and factors](./credentials-and-factors.md) for what counts as
 a second factor.
+
+Jetleaf supplies the hash side through `PasswordEncoder` and
+`PasswordEncoderFactories`, which route to Argon2id, BCrypt, PBKDF2 and SCrypt
+by the algorithm id stored with the hash:
+
+```dart title="lib/security/password_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class PasswordConfig {
+  @Pod()
+  PasswordEncoder passwordEncoder() =>
+      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+}
+```
 
 One more place hashing belongs: inside the limiter. If you key buckets by raw
 API key or session token, a memory dump or a log line exposes them, and an

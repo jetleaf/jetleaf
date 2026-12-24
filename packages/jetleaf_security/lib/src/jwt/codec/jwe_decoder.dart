@@ -70,7 +70,7 @@ abstract interface class JweDecoder {
 /// ```dart
 /// final decoder = DartJweDecoder.withKey(
 ///   JwtSecretKey(List<int>.filled(32, 7)),
-///   allowedKeyManagementAlgorithms: {JweAlgorithms.dir},
+///   allowedKeyManagementAlgorithms: {JweAlgorithms.DIR},
 /// );
 /// ```
 /// {@endtemplate}
@@ -87,7 +87,7 @@ final class DartJweDecoder implements JweDecoder {
   /// Header parameters this decoder understands beyond the registered ones.
   ///
   /// None are supported, so any `crit` entry is rejected.
-  static const Set<String> understoodCriticalHeaders = {};
+  static const Set<String> UNDERSTOOD_CRITICAL_HEADERS = {};
 
   /// {@macro dart_jwe_decoder}
   ///
@@ -98,7 +98,7 @@ final class DartJweDecoder implements JweDecoder {
   /// - [allowedKeyManagementAlgorithms] — explicit `alg` allowlist; defaults
   ///   to the family compatible with [key].
   /// - [allowedEncryptionAlgorithms] — explicit `enc` allowlist; defaults to
-  ///   [JweAlgorithms.encryption].
+  ///   [JweAlgorithms.ENCRYPTION].
   DartJweDecoder.withKey(
     JwtKey key, {
     Set<String>? allowedKeyManagementAlgorithms,
@@ -108,7 +108,7 @@ final class DartJweDecoder implements JweDecoder {
         allowedKeyManagementAlgorithms =
             allowedKeyManagementAlgorithms ?? _algorithmsForKey(key),
         allowedEncryptionAlgorithms =
-            allowedEncryptionAlgorithms ?? JweAlgorithms.encryption;
+            allowedEncryptionAlgorithms ?? JweAlgorithms.ENCRYPTION;
 
   /// {@macro dart_jwe_decoder}
   ///
@@ -118,9 +118,9 @@ final class DartJweDecoder implements JweDecoder {
   /// - [jwkSource] — supplies candidate decryption keys by `kid`.
   /// - [allowedKeyManagementAlgorithms] — explicit `alg` allowlist; defaults
   ///   to `{RSA-OAEP-256}` because a public JWKS is an asymmetric document.
-  ///   Pass [JweAlgorithms.symmetricKeyManagement] explicitly for shared keys.
+  ///   Pass [JweAlgorithms.SYMMETRIC_KEY_MANAGEMENT] explicitly for shared keys.
   /// - [allowedEncryptionAlgorithms] — explicit `enc` allowlist; defaults to
-  ///   [JweAlgorithms.encryption].
+  ///   [JweAlgorithms.ENCRYPTION].
   DartJweDecoder.withJwkSource(
     JwkSource jwkSource, {
     Set<String>? allowedKeyManagementAlgorithms,
@@ -128,14 +128,14 @@ final class DartJweDecoder implements JweDecoder {
   })  : _jwkSource = jwkSource,
         _staticKey = null,
         allowedKeyManagementAlgorithms = allowedKeyManagementAlgorithms ??
-            const {JweAlgorithms.rsaOaep256},
+            const {JweAlgorithms.RSA_OAEP256},
         allowedEncryptionAlgorithms =
-            allowedEncryptionAlgorithms ?? JweAlgorithms.encryption;
+            allowedEncryptionAlgorithms ?? JweAlgorithms.ENCRYPTION;
 
   /// Returns the key-management family compatible with [key].
   static Set<String> _algorithmsForKey(JwtKey key) => switch (key) {
-    JwtSecretKey() => JweAlgorithms.symmetricKeyManagement,
-    JwtRsaKey() => const {JweAlgorithms.rsaOaep256},
+    JwtSecretKey() => JweAlgorithms.SYMMETRIC_KEY_MANAGEMENT,
+    JwtRsaKey() => const {JweAlgorithms.RSA_OAEP256},
     JwtEcKey() => const {},
   };
 
@@ -172,10 +172,10 @@ final class DartJweDecoder implements JweDecoder {
       final ciphertext = JwtBase64Url.decode(parts[3]);
       final tag = JwtBase64Url.decode(parts[4]);
 
-      if (algorithm == JweAlgorithms.dir && encryptedKey.isNotEmpty) {
+      if (algorithm == JweAlgorithms.DIR && encryptedKey.isNotEmpty) {
         throw BadCredentialsException('JWE dir token must not carry an encrypted key');
       }
-      if (algorithm != JweAlgorithms.dir && encryptedKey.isEmpty) {
+      if (algorithm != JweAlgorithms.DIR && encryptedKey.isEmpty) {
         throw BadCredentialsException('JWE token is missing its encrypted key');
       }
       if (iv.length != 12) {
@@ -222,7 +222,7 @@ final class DartJweDecoder implements JweDecoder {
         throw BadCredentialsException('JWE crit header must be a list');
       }
       for (final name in critical) {
-        if (name is! String || !understoodCriticalHeaders.contains(name)) {
+        if (name is! String || !UNDERSTOOD_CRITICAL_HEADERS.contains(name)) {
           throw BadCredentialsException('JWE uses an unsupported critical header parameter');
         }
       }
@@ -253,20 +253,20 @@ final class DartJweDecoder implements JweDecoder {
     final jwks = await _jwkSource!.resolveKeys(kid);
     final keys = <JwtKey>[];
     for (final jwk in jwks) {
-      final use = jwk.use;
+      final use = jwk.obtainUse();
       if (use != null && use != 'enc') continue;
-      final operations = jwk.keyOps;
+      final operations = jwk.obtainKeyOps();
       if (operations != null &&
           !operations.contains('decrypt') &&
           !operations.contains('unwrapKey')) {
         continue;
       }
-      if (algorithm == JweAlgorithms.rsaOaep256) {
-        if (jwk.kty != 'RSA' || jwk.n == null) continue;
-        keys.add(JwtRsaKey(n: jwk.n, e: jwk.e, d: jwk.d, p: jwk.p, q: jwk.q));
+      if (algorithm == JweAlgorithms.RSA_OAEP256) {
+        if (jwk.obtainKty() != 'RSA' || jwk.obtainN() == null) continue;
+        keys.add(JwtRsaKey(n: jwk.obtainN(), e: jwk.obtainE(), d: jwk.obtainD(), p: jwk.obtainP(), q: jwk.obtainQ()));
       } else {
-        final secret = jwk.kBytes;
-        if (jwk.kty != 'oct' || secret == null) continue;
+        final secret = jwk.obtainKBytes();
+        if (jwk.obtainKty() != 'oct' || secret == null) continue;
         keys.add(JwtSecretKey(secret));
       }
     }
@@ -286,11 +286,11 @@ final class DartJweDecoder implements JweDecoder {
     List<int> encryptedKey,
     int contentLength,
   ) {
-    if (algorithm == JweAlgorithms.dir) {
+    if (algorithm == JweAlgorithms.DIR) {
       if (key is! JwtSecretKey || key.bytes.length != contentLength) return null;
       return Uint8List.fromList(key.bytes);
     }
-    if (algorithm == JweAlgorithms.a128kw || algorithm == JweAlgorithms.a256kw) {
+    if (algorithm == JweAlgorithms.A128KW || algorithm == JweAlgorithms.A256KW) {
       if (key is! JwtSecretKey) return null;
       if (key.bytes.length != JweAlgorithms.keyWrapKeyLength(algorithm)) return null;
       try {
@@ -300,7 +300,7 @@ final class DartJweDecoder implements JweDecoder {
         return null;
       }
     }
-    if (algorithm == JweAlgorithms.rsaOaep256) {
+    if (algorithm == JweAlgorithms.RSA_OAEP256) {
       if (key is! JwtRsaKey) return null;
       final n = key.n;
       final d = key.d;

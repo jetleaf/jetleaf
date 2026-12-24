@@ -18,7 +18,7 @@ import './authentication.dart';
 /// ```dart
 /// final context = SecurityContext(token);
 /// context.authentication = null; // clear after logout
-/// context.setAuthentication(token); // equivalent method form
+/// context.updateAuthentication(token); // equivalent method form
 /// ```
 ///
 /// ### See also
@@ -40,7 +40,7 @@ class SecurityContext with EqualsAndHashCode {
   ///
   /// ### Parameters
   /// - [authentication]: the trusted token to store, or `null` to clear it.
-  void setAuthentication(Authentication? authentication) {
+  void updateAuthentication(Authentication? authentication) {
     this.authentication = authentication;
   }
 

@@ -9,19 +9,20 @@ import '../../core/user/user_details.dart';
 ///
 /// A token begins life untrusted and carries the raw credentials supplied by a
 /// client. Only the [UsernamePasswordAuthenticationToken.authenticated]
-/// constructor grants trust by populating authorities; the [isAuthenticated]
-/// setter is revoke-only and throws when asked to grant trust.
+/// constructor grants trust by populating authorities; the
+/// [updateAuthenticated] method is revoke-only and throws when asked to grant
+/// trust.
 ///
 /// ### Contract and invariants
 /// - [UsernamePasswordAuthenticationToken.unauthenticated] produces a token
-///   with an empty authority set and `isAuthenticated == false`.
+///   with an empty authority set and `isAuthenticated() == false`.
 /// - [UsernamePasswordAuthenticationToken.authenticated] produces a token with
-///   an unmodifiable authority set and `isAuthenticated == true`.
-/// - Setting [isAuthenticated] to `true` throws an [IllegalArgumentException];
-///   setting it to `false` revokes trust permanently.
+///   an unmodifiable authority set and `isAuthenticated() == true`.
+/// - Calling [updateAuthenticated] with `true` throws an [IllegalArgumentException];
+///   calling it with `false` revokes trust permanently.
 /// - [eraseCredentials] clears the stored password but leaves the principal and
 ///   authorities intact.
-/// - [name] prefers [UserDetails.username] when the principal is a
+/// - [obtainName] prefers [UserDetails.obtainUsername] when the principal is a
 ///   [UserDetails], falling back to the principal's string representation.
 ///
 /// ### Example
@@ -30,31 +31,35 @@ import '../../core/user/user_details.dart';
 ///   principal: 'alice',
 ///   credentials: 's3cret',
 /// );
-/// print(attempt.isAuthenticated); // false
+/// print(attempt.isAuthenticated()); // false
 ///
 /// final trusted = UsernamePasswordAuthenticationToken.authenticated(
 ///   principal: attempt.principal,
 ///   authorities: {const SimpleGrantedAuthority('ROLE_USER')},
 /// );
-/// print(trusted.isAuthenticated); // true
+/// print(trusted.isAuthenticated()); // true
 /// ```
 /// {@endtemplate}
 class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Authentication {
   /// The identity being authenticated, typically a username or [UserDetails].
-  @override
   final Object? principal;
+  @override
+  Object? obtainPrincipal() => principal;
 
   /// The password or other secret proving the principal's identity.
-  @override
   Object? credentials;
+  @override
+  Object? obtainCredentials() => credentials;
 
   /// The authorities granted to the principal.
-  @override
   final Set<GrantedAuthority> authorities;
+  @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
 
   /// Optional request-specific details such as an IP address or session id.
-  @override
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   /// {@template username_password_authentication_token._is_authenticated}
   /// Backing field for the token's authentication flag.
@@ -65,10 +70,10 @@ class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Auth
   bool _isAuthenticated;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -84,7 +89,7 @@ class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Auth
   /// - [details] — optional contextual information about the request.
   ///
   /// ### Returns
-  /// A token whose [isAuthenticated] is `false` and whose authorities are empty.
+  /// A token whose [isAuthenticated] returns `false` and whose authorities are empty.
   /// {@macro username_password_authentication_token}
   UsernamePasswordAuthenticationToken.unauthenticated({
     required this.principal,
@@ -106,7 +111,7 @@ class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Auth
   /// - [details] — optional contextual information about the request.
   ///
   /// ### Returns
-  /// A token whose [isAuthenticated] is `true`.
+  /// A token whose [isAuthenticated] returns `true`.
   /// {@macro username_password_authentication_token}
   UsernamePasswordAuthenticationToken.authenticated({
     required this.principal,
@@ -118,14 +123,14 @@ class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Auth
   /// Returns the principal's username, or its string representation.
   ///
   /// ### Returns
-  /// [UserDetails.username] when [principal] is a [UserDetails]; otherwise the
+  /// [UserDetails.obtainUsername] when [principal] is a [UserDetails]; otherwise the
   /// principal's [Object.toString] result, or an empty string when there is no
   /// principal.
   @override
-  String get name {
+  String obtainName() {
     final p = principal;
     if (p is UserDetails) {
-      return p.username;
+      return p.obtainUsername();
     }
 
     return p?.toString() ?? '';
@@ -141,12 +146,12 @@ class UsernamePasswordAuthenticationToken with EqualsAndHashCode implements Auth
   }
 
   @override
-  String toString() => 'UsernamePasswordAuthenticationToken(principal: $name, authenticated: $isAuthenticated, authorities: $authorities)';
+  String toString() => 'UsernamePasswordAuthenticationToken(principal: ${obtainName()}, authenticated: $isAuthenticated, authorities: $authorities)';
 
   /// Contributes the stable token identity to equality and hashing.
   ///
   /// [credentials] is excluded because it is a mutable secret, and
-  /// [isAuthenticated] is excluded because it is mutable: revoking trust must
+  /// the authentication flag is excluded because it is mutable: revoking trust must
   /// not change the hash of a token already stored in a set or map.
   ///
   /// ### Returns

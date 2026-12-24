@@ -28,7 +28,7 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 /// {@endtemplate}
 abstract interface class Permission {
   /// The permission name used in checks, audit records and diagnostics.
-  String get name;
+  String obtainName();
 
   /// Whether holding this permission also satisfies [other].
   ///
@@ -55,8 +55,9 @@ abstract interface class Permission {
 /// - [CumulativePermission]
 /// {@endtemplate}
 final class BasicPermission with EqualsAndHashCode implements Permission {
-  @override
   final String name;
+  @override
+  String obtainName() => name;
 
   /// {@macro basic_permission}
   ///
@@ -66,7 +67,7 @@ final class BasicPermission with EqualsAndHashCode implements Permission {
   const BasicPermission(this.name);
 
   @override
-  bool includes(Permission other) => other.name == name;
+  bool includes(Permission other) => other.obtainName() == name;
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, name];
@@ -97,8 +98,9 @@ final class BasicPermission with EqualsAndHashCode implements Permission {
 /// - [BasicPermission]
 /// {@endtemplate}
 final class CumulativePermission with EqualsAndHashCode implements Permission {
-  @override
   final String name;
+  @override
+  String obtainName() => name;
 
   /// The permissions this bundle grants, in declaration order.
   final List<Permission> permissions;
@@ -114,7 +116,7 @@ final class CumulativePermission with EqualsAndHashCode implements Permission {
 
   @override
   bool includes(Permission other) {
-    if (other.name == name) return true;
+    if (other.obtainName() == name) return true;
     return permissions.any((permission) => permission.includes(other));
   }
 

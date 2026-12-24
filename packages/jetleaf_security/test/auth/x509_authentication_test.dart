@@ -4,7 +4,6 @@ import 'package:jetleaf_security/core.dart';
 import 'package:jetleaf_security/authentication.dart';
 import 'package:test/test.dart';
 
-import '../helpers/mock_http.dart';
 
 const String _pem = '''
 -----BEGIN CERTIFICATE-----
@@ -42,13 +41,13 @@ X509Certificate _certificate({
   return X509Certificate(
     der: const [0x30, 0x00],
     subject: X509DistinguishedName([
-      const X509NameAttribute(X509ObjectIdentifiers.country, 'US'),
+      const X509NameAttribute(X509ObjectIdentifiers.COUNTRY, 'US'),
       for (final unit in organizationalUnits)
-        X509NameAttribute(X509ObjectIdentifiers.organizationalUnit, unit),
-      X509NameAttribute(X509ObjectIdentifiers.commonName, commonName),
+        X509NameAttribute(X509ObjectIdentifiers.ORGANIZATIONAL_UNIT, unit),
+      X509NameAttribute(X509ObjectIdentifiers.COMMON_NAME, commonName),
     ]),
     issuer: X509DistinguishedName([
-      const X509NameAttribute(X509ObjectIdentifiers.commonName, 'ca'),
+      const X509NameAttribute(X509ObjectIdentifiers.COMMON_NAME, 'ca'),
     ]),
     serialNumber: '01',
     notBefore: notBefore,
@@ -64,14 +63,14 @@ void main() {
     test('parses a PEM certificate into subject, issuer and validity', () {
       final certificate = decoder.decodePem(_pem);
 
-      expect(certificate.subject.commonName, 'alice@acme.example');
-      expect(certificate.subject.organization, 'Acme Corp');
-      expect(certificate.subject.organizationalUnits, [
+      expect(certificate.subject.obtainCommonName(), 'alice@acme.example');
+      expect(certificate.subject.obtainOrganization(), 'Acme Corp');
+      expect(certificate.subject.obtainOrganizationalUnits(), [
         'Operations',
         'Engineering',
       ]);
-      expect(certificate.subject.country, 'US');
-      expect(certificate.issuer.commonName, 'alice@acme.example');
+      expect(certificate.subject.obtainCountry(), 'US');
+      expect(certificate.issuer.obtainCommonName(), 'alice@acme.example');
       expect(certificate.serialNumber, isNotEmpty);
       expect(certificate.notBefore.isUtc, isTrue);
       expect(certificate.notAfter.isAfter(certificate.notBefore), isTrue);
@@ -133,24 +132,6 @@ void main() {
     });
   });
 
-  group('HeaderClientCertificateExtractor', () {
-    test('reads the configured header and ignores blank values', () {
-      const extractor = HeaderClientCertificateExtractor();
-      final request = MockServerHttpRequest(
-        headers: {'X-Client-Cert': r' $  '},
-      );
-
-      expect(extractor.extract(request), r'$');
-      expect(
-        extractor.extract(
-          MockServerHttpRequest(headers: {'X-Client-Cert': '   '}),
-        ),
-        isNull,
-      );
-      expect(extractor.extract(MockServerHttpRequest()), isNull);
-    });
-  });
-
   group('X509AuthenticationProvider', () {
     test('maps authorities and returns a verified token', () async {
       final certificate = _certificate(
@@ -167,10 +148,10 @@ void main() {
       );
 
       expect(result, isA<X509AuthenticationToken>());
-      expect(result!.isAuthenticated, isTrue);
-      expect(result.name, 'alice');
+      expect(result!.isAuthenticated(), isTrue);
+      expect(result.obtainName(), 'alice');
       expect(
-        result.authorities.map((authority) => authority.authority),
+        result.obtainAuthorities().map((authority) => authority.obtainAuthority()),
         containsAll(['ROLE_Operations']),
       );
     });

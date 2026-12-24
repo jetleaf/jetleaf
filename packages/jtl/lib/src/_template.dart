@@ -82,13 +82,21 @@ final class JtlTemplate implements Template {
   ///
   /// - `template`: The raw template string or a path/location of the template.
   /// - `attributes`: A map of values to inject during rendering.
+  /// 
+  /// {@macro template}
   JtlTemplate(this._location, this._attributes);
+
+  /// {@macro template}
+  factory JtlTemplate.create() => JtlTemplate("", {});
 
   @override
   Map<String, Object?> getAttributes() => Map.unmodifiable(_attributes);
 
   @override
   String getLocation() => _location;
+
+  @override
+  Template create(String location, Map<String, Object?> attributes) => JtlTemplate(location, attributes);
 }
 
 /// {@template jetleaf_default_variable_resolver}

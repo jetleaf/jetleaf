@@ -16,7 +16,7 @@ void main() {
           .replaceAll('=', '');
 
       expect(code.codeChallenge, expected);
-      expect(code.codeChallengeMethod, PkceCode.s256);
+      expect(code.codeChallengeMethod, PkceCode.S256);
     });
 
     test('produces a verifier of at least 43 characters', () {

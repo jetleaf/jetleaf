@@ -23,7 +23,7 @@ void main() {
       expectedAuthorizedParty: 'client-123',
     );
 
-    expect(result.hasErrors, isFalse);
+    expect(result.hasErrors(), isFalse);
   });
 
   test('rejects the wrong issuer', () async {
@@ -31,7 +31,7 @@ void main() {
       unsignedIdToken(claims({'iss': 'https://attacker.example'})),
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('rejects the wrong audience', () async {
@@ -39,7 +39,7 @@ void main() {
       unsignedIdToken(claims({'aud': 'other-client'})),
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('rejects an expired token', () async {
@@ -49,7 +49,7 @@ void main() {
       ),
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('rejects a token without exp', () async {
@@ -57,7 +57,7 @@ void main() {
 
     final result = await validator.validate(unsignedIdToken(withoutExp));
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('rejects a mismatched nonce', () async {
@@ -66,7 +66,7 @@ void main() {
       expectedNonce: 'expected',
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('rejects a token with a nonce when none is expected', () async {
@@ -74,7 +74,7 @@ void main() {
       unsignedIdToken(claims({'nonce': 'unexpected'})),
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('requires azp for multiple audiences', () async {
@@ -83,7 +83,7 @@ void main() {
       expectedAuthorizedParty: 'client-123',
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('accepts a matching azp for multiple audiences', () async {
@@ -94,7 +94,7 @@ void main() {
       expectedAuthorizedParty: 'client-123',
     );
 
-    expect(result.hasErrors, isFalse);
+    expect(result.hasErrors(), isFalse);
   });
 
   test('rejects a mismatched azp', () async {
@@ -103,20 +103,20 @@ void main() {
       expectedAuthorizedParty: 'client-123',
     );
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 
   test('reports a malformed token as a failure instead of throwing',
       () async {
     final result = await validator.validate('not-a-jwt');
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
     expect(result.errors.single.code, 'invalid_token');
   });
 
   test('reports a non-object payload as a failure', () async {
     final result = await validator.validate('a.b.c');
 
-    expect(result.hasErrors, isTrue);
+    expect(result.hasErrors(), isTrue);
   });
 }

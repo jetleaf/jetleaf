@@ -28,7 +28,7 @@ void main() {
         methodAnnotations: const [PreAuthorize('method-rule')],
       );
 
-      expect(source.getAttributes(method), [const PreAuthorize('method-rule')]);
+      expect(source.obtainAttributes(method), [const PreAuthorize('method-rule')]);
     });
 
     test('different annotation families from the class and method both apply', () {
@@ -38,7 +38,7 @@ void main() {
         methodAnnotations: const [PreAuthorize("hasRole('ADMIN')")],
       );
 
-      final attributes = source.getAttributes(method);
+      final attributes = source.obtainAttributes(method);
       expect(attributes, contains(const PreAuthorize("hasRole('ADMIN')")));
       expect(attributes, contains(const Secured(['ROLE_ADMIN'])));
     });
@@ -52,7 +52,7 @@ void main() {
         superClass: syntheticLink('SyntheticOwnerC', SyntheticOwnerC),
       );
 
-      expect(source.getAttributes(method), [const RolesAllowed(['ADMIN'])]);
+      expect(source.obtainAttributes(method), [const RolesAllowed(['ADMIN'])]);
     });
 
     test('method annotation is inherited from an implemented interface', () {
@@ -67,7 +67,7 @@ void main() {
       );
 
       expect(
-        source.getAttributes(method),
+        source.obtainAttributes(method),
         [const PreAuthorize("hasAuthority('read')")],
       );
     });
@@ -84,7 +84,7 @@ void main() {
       );
 
       expect(
-        source.getAttributes(method),
+        source.obtainAttributes(method),
         [const PostAuthorize('returnObject != null')],
       );
     });
@@ -99,7 +99,7 @@ void main() {
       );
 
       expect(
-        source.getAttributes(method),
+        source.obtainAttributes(method),
         [const PreAuthorize("hasRole('ADMIN')")],
       );
     });
@@ -111,7 +111,7 @@ void main() {
       );
 
       expect(
-        identical(source.getAttributes(method), source.getAttributes(method)),
+        identical(source.obtainAttributes(method), source.obtainAttributes(method)),
         isTrue,
       );
     });
@@ -121,10 +121,10 @@ void main() {
     test('defaults match EnableMethodSecurity defaults', () {
       final source = EnablementAwareMethodSecurityMetadataSource();
 
-      expect(source.prePostEnabled, isTrue);
-      expect(source.securedEnabled, isFalse);
-      expect(source.jsr250Enabled, isFalse);
-      expect(source.filterEnabled, isTrue);
+      expect(source.obtainPrePostEnabled(), isTrue);
+      expect(source.obtainSecuredEnabled(), isFalse);
+      expect(source.obtainJsr250Enabled(), isFalse);
+      expect(source.obtainFilterEnabled(), isTrue);
     });
 
     test('filters annotation families by the enablement switches', () {
@@ -145,7 +145,7 @@ void main() {
         ),
       );
 
-      final attributes = source.getAttributes(method);
+      final attributes = source.obtainAttributes(method);
       expect(attributes, contains(const PreAuthorize('permitAll()')));
       expect(attributes, contains(const Secured(['ROLE_USER'])));
       expect(attributes, isNot(contains(const RolesAllowed(['USER']))));
@@ -159,9 +159,9 @@ void main() {
       );
       final source = EnablementAwareMethodSecurityMetadataSource();
 
-      expect(source.getAttributes(method), isEmpty);
-      source.setEnablement(const EnableMethodSecurity(securedEnabled: true));
-      expect(source.getAttributes(method), [const Secured(['ROLE_USER'])]);
+      expect(source.obtainAttributes(method), isEmpty);
+      source.updateEnablement(const EnableMethodSecurity(securedEnabled: true));
+      expect(source.obtainAttributes(method), [const Secured(['ROLE_USER'])]);
     });
 
     test('setEntryApplication reads a directly declared EnableMethodSecurity', () {
@@ -173,9 +173,9 @@ void main() {
       final source = EnablementAwareMethodSecurityMetadataSource();
 
       source.setEntryApplication(entry);
-      expect(source.securedEnabled, isTrue);
-      expect(source.jsr250Enabled, isTrue);
-      expect(source.prePostEnabled, isTrue);
+      expect(source.obtainSecuredEnabled(), isTrue);
+      expect(source.obtainJsr250Enabled(), isTrue);
+      expect(source.obtainPrePostEnabled(), isTrue);
     });
   });
 }

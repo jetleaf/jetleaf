@@ -28,19 +28,19 @@ import '../core/password_encoder.dart';
 /// {@endtemplate}
 final class LdapShaPasswordEncoder implements PasswordEncoder {
   /// Prefix required by the LDAP `{SHA}` scheme.
-  static const String _prefix = '{SHA}';
+  static const String _PREFIX = '{SHA}';
 
   /// {@macro ldap_sha_password_encoder}
   const LdapShaPasswordEncoder();
 
   @override
   String encode(String rawPassword) =>
-      '$_prefix${base64Encode(sha1.convert(utf8.encode(rawPassword)).bytes)}';
+      '$_PREFIX${base64Encode(sha1.convert(utf8.encode(rawPassword)).bytes)}';
 
   @override
   bool matches(String rawPassword, String encodedPassword) {
-    final stored = encodedPassword.startsWith(_prefix)
-        ? encodedPassword.substring(_prefix.length)
+    final stored = encodedPassword.startsWith(_PREFIX)
+        ? encodedPassword.substring(_PREFIX.length)
         : encodedPassword;
 
     final List<int> expected;

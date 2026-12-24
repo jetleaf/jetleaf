@@ -37,7 +37,7 @@ An application can also have an **anonymous principal**. It is still a principal
 
 Authentication says nothing about intent. A stolen credential authenticates the thief exactly as well as the owner. That is why authentication is followed by authorization, and why the rest of this page is mostly about what authentication does not cover.
 
-In Jetleaf, an authenticated caller is an `Authentication`. The interface carries a `principal`, `credentials`, a set of `authorities` and an `isAuthenticated` flag. `UsernamePasswordAuthenticationToken` represents a form or basic credential, and `JwtAuthenticationToken` represents a bearer principal. Credentials are verified by an `AuthenticationProvider` driven by `ProviderManager`; `DaoAuthenticationProvider` verifies them against a `UserDetailsService` and a `PasswordEncoder`.
+In Jetleaf, an authenticated caller is an `Authentication`. The interface carries a principal, credentials, a set of authorities and an `isAuthenticated()` method. `UsernamePasswordAuthenticationToken` represents a form or basic credential, and `JwtAuthenticationToken` represents a bearer principal. Credentials are verified by an `AuthenticationProvider` driven by `ProviderManager`; `DaoAuthenticationProvider` verifies them against a `UserDetailsService` and a `PasswordEncoder`.
 
 ### Authorization decides permission
 
@@ -87,7 +87,47 @@ Returning 401 when the caller is authenticated but not permitted is a defect. It
 
 There is a deliberate exception. When revealing that a resource exists is itself a leak, an object-level denial may return **404** instead of 403. The caller cannot distinguish "not yours" from "not there". Choose one convention per API and document it; mixing the two leaks the existence of resources through the difference.
 
-In Jetleaf, `ExceptionTranslationFilter` turns these outcomes into responses. An `AuthenticationException` becomes a 401 challenge from an `AuthenticationEntryPoint`, while an `AccessDeniedException` goes to the `AccessDeniedHandler` that writes the 403. `InsufficientAuthenticationException` is the authentication failure used when the principal is missing or not trusted enough.
+In Jetleaf, `ExceptionTranslationFilter` turns these outcomes into responses. An `AuthenticationException`, or an `AccessDeniedException` for an anonymous or remembered principal, becomes a 401 challenge from an `AuthenticationEntryPoint`. A denial for a trusted principal goes to the `AccessDeniedHandler` that writes the 403. `InsufficientAuthenticationException` is the authentication failure used when the principal is missing or not trusted enough.
+
+The service below performs both questions in order: it authenticates the caller, then evaluates the `report:read` policy. Both collaborators are injected, so the pods that build them appear in the next section.
+
+```dart title="lib/security/report_access_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+@Service()
+class ReportAccessService {
+  final AuthenticationManager _authenticationManager;
+  final AuthorizationManager<Object?> _readReport;
+
+  const ReportAccessService(
+    this._authenticationManager,
+    this._readReport,
+  );
+
+  Future<void> readReport(
+    String username,
+    String password,
+    int reportId,
+  ) async {
+    final authentication = await _authenticationManager.authenticate(
+      UsernamePasswordAuthenticationToken.unauthenticated(
+        principal: username,
+        credentials: password,
+      ),
+    );
+
+    final decision = _readReport.check(() => authentication, null);
+    if (!decision.isGranted()) {
+      throw AccessDeniedException('report:read is required.');
+    }
+
+    print('${authentication.obtainName()} reads report $reportId');
+  }
+}
+```
 
 ## The principal, the credential, the authority
 
@@ -124,6 +164,50 @@ The word **authority** has a second meaning: the party that issued a credential,
 
 Jetleaf keeps these distinctions in separate types. `Authentication` carries the principal, `GrantedAuthority` is the permission label and `SimpleGrantedAuthority` is its concrete value, `SecurityUser` implements `UserDetails` and builds authorities from roles and permissions, and `AuthenticationTrustResolver` classifies a token as anonymous, remembered or fully authenticated.
 
+The configuration below supplies the pods that `ReportAccessService` consumes. `SecurityUser.withRoles` turns a role and a permission into authorities, the encoder hashes the stored password, `DaoAuthenticationProvider` verifies a credential against both, and `AuthorityAuthorizationManager` is the policy.
+
+```dart title="lib/security/security_pods.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class SecurityPods {
+  @Pod()
+  PasswordEncoder passwordEncoder() =>
+      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+
+  @Pod()
+  UserDetailsService userDetailsService(PasswordEncoder encoder) =>
+      InMemoryUserDetailsManager([
+        SecurityUser.withRoles(
+          username: 'alice',
+          password: encoder.encode('correct horse battery staple'),
+          roles: ['CUSTOMER'],
+          authorities: ['report:read'],
+        ),
+      ]);
+
+  @Pod()
+  AuthenticationManager authenticationManager(
+    UserDetailsService users,
+    PasswordEncoder encoder,
+  ) =>
+      ProviderManager([
+        DaoAuthenticationProvider(
+          userDetailsService: users,
+          passwordEncoder: encoder,
+        ),
+      ]);
+
+  @Pod()
+  AuthorizationManager<Object?> readReportPolicy() =>
+      AuthorityAuthorizationManager<Object?>('report:read');
+}
+```
+
 ## Trust boundaries in one request
 
 A **trust boundary** is a line where data or control passes from a region with one set of assumptions into a region with another. At every crossing you decide what to keep, what to validate and what to discard.
@@ -139,6 +223,8 @@ flowchart LR
 ```
 
 Each arrow crosses a boundary: transport terminates at the edge, untrusted HTTP enters the application, application calls enter the domain, and domain reads and writes enter the data store.
+
+Jetleaf runs each request through a `FilterChainProxy`. The proxy validates the request target with a `SecurityRequestFirewall`, selects the first matching `SecurityFilterChain`, and denies a request that matches no chain. Identity that crosses the application boundary is bound to a forked zone by `SecurityContextHolder`, so concurrent requests on one isolate never share a mutable context.
 
 ### Transport
 
@@ -167,6 +253,45 @@ The domain is your services and policy code. Calls here come from your own code,
 The data boundary is the repository or database connection. It is the last place a scope can be enforced. Parameterized queries prevent injection, scoped queries prevent cross-tenant reads, and database roles or row-level security prevent a bug in the layers above from reading everything.
 
 The data layer must not assume that the domain layer checked. It should be safe when called from a new code path that forgot.
+
+At the application boundary the chain declares which requests it guards and what happens when a caller is unknown. A request that does not match `/api/**` matches no chain and is denied.
+
+```dart title="lib/security/web_security_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_web_security/annotation.dart';
+import 'package:jetleaf_web_security/authorization.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+@EnableWebSecurity()
+class WebSecurityConfig {
+  @Pod()
+  SecurityFilterChain apiChain(AuthenticationManager manager) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/api/**'))
+            ..csrf((csrf) => csrf.disable())
+            ..authenticationManager(manager)
+            ..exceptionHandling((exceptions) {
+              exceptions.authenticationEntryPoint(
+                const BearerAuthenticationEntryPoint(realm: 'reports'),
+              );
+              exceptions.accessDeniedHandler(const JsonAccessDeniedHandler());
+            })
+            ..authorizeHttpRequests((auth) {
+              auth.requestMatchers(['/api/public/**']).permitAll();
+              auth.anyRequest().authenticated();
+            }))
+          .build();
+}
+```
+
+:::note
+`HttpSecurity`, `SecurityFilterChain`, `FilterChainProxy`, `PathPatternMatcher` and `SecurityHeadersConfig` live in `package:jetleaf_web_security/config.dart` and `package:jetleaf_web_security/filter.dart`.
+:::
 
 ## Where checks belong
 
@@ -216,6 +341,54 @@ A check at one layer only fails in a predictable way:
 | Method | Any code path that does not go through the proxy; direct repository calls. |
 | Data | Nothing unauthorized, but poor error messages, no audit, and no explanation of the denial. |
 
+The Jetleaf layers line up with this table. `FilterChainProxy` and the filters cover the application boundary, `AuthorizationManager` rules and method-security interceptors cover route and object checks, and scoped repository queries cover the data boundary. `@PreAuthorize` and `@PostAuthorize` are the method-level checks; both are inert on a class that was not proxied by `jl build`.
+
+The controller below puts the fine-grained checks next to the object: `@PreAuthorize` gates the route before the method runs, and `@PostAuthorize` inspects the loaded result before it is returned. `@EnableMethodSecurity` turns the annotations into interceptors.
+
+```dart title="lib/security/report_controller.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@Configuration()
+@EnableMethodSecurity(prePostEnabled: true)
+class MethodSecurityConfig {}
+
+@Service()
+class ReportService {
+  final Map<int, Map<String, Object?>> _reports = {
+    42: {'id': 42, 'ownerId': 'alice', 'totalCents': 1200},
+  };
+
+  Map<String, Object?> read(int id) =>
+      _reports[id] ?? {'error': 'not_found'};
+
+  Map<String, Object?> audit(int id) => {
+        'reportId': id,
+        'ownerId': _reports[id]?['ownerId'],
+      };
+}
+
+@RestController('/api/reports')
+class ReportController {
+  final ReportService _reports;
+
+  const ReportController(this._reports);
+
+  @GetMapping(path: '/{id}')
+  @PreAuthorize("hasAuthority('report:read')")
+  Map<String, Object?> read(@PathVariable(value: 'id') int id) =>
+      _reports.read(id);
+
+  @GetMapping(path: '/{id}/audit')
+  @PostAuthorize("returnObject.ownerId == authentication.name")
+  Map<String, Object?> audit(@PathVariable(value: 'id') int id) =>
+      _reports.audit(id);
+}
+```
+
+Web-layer samples like this one use `jetleaf_web_security`.
+
 ## Fail closed
 
 **Fail closed** means that when a security decision cannot be made, the result is deny. When it can be made and it is allow, the request proceeds.
@@ -246,6 +419,32 @@ Fail closed has an availability cost, and you should plan for it rather than aba
 
 Test the failure path. Inject an exception into the filter and assert that the handler never runs. Remove a policy and assert a denial. A fail-closed claim that was never exercised is a comment.
 
+Jetleaf fails closed in several places by default. `FilterChainProxy` returns 403 for an unmatched request, `ProviderManager` rejects a provider result whose `isAuthenticated()` is false, `AuthorizationDecision.ABSTAINED` is not a grant, and `DaoAuthenticationProvider` masks an unknown username as `BadCredentialsException`. `SecurityContextHolder.obtainContext()` outside a bound zone returns a read-only empty context, so a missing binding cannot silently accept a write.
+
+The service below makes the last rule explicit in application code: only an explicit grant proceeds, so an abstention or a denial is treated the same way.
+
+```dart title="lib/security/policy_enforcement_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+@Service()
+class PolicyEnforcementService {
+  final AuthorizationManager<Object?> _policy;
+
+  const PolicyEnforcementService(this._policy);
+
+  void enforce(Authentication authentication) {
+    final decision = _policy.check(() => authentication, null);
+    // Abstention is not a grant: only an explicit true proceeds.
+    if (!decision.isGranted()) {
+      throw AccessDeniedException('Denied by default.');
+    }
+  }
+}
+```
+
 ## Defense in depth
 
 **Defense in depth** is the practice of assuming that any single control can fail, and arranging independent controls so that one failure does not become a breach.
@@ -270,6 +469,43 @@ The related principles are worth naming:
 - **Assume breach**: design so that one compromised component does not yield everything.
 - **Separation of duties**: the component that approves an action is not the one that performs it.
 - **Log and monitor**: prevention fails eventually; detection is how you find out.
+
+Jetleaf ships independent controls for the same threats: `DelegatingPasswordEncoder` with Argon2id as the default for password storage, `CsrfFilter` for cross-site writes, `SecurityHeadersFilter` for CSP and HSTS, `RateLimitingFilter` for abuse, and `JwtValidator` with an algorithm allowlist for token forgery. Each is configured separately, so a failure in one leaves the others in place.
+
+The chain below layers several of them on one route space: security headers, a token-bucket rate limit, an explicit session policy, and authentication for everything under `/app/**`. CSRF stays enabled because this is a browser-facing chain.
+
+```dart title="lib/security/hardened_web_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_web_security/annotation.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+@EnableWebSecurity()
+class HardenedWebConfig {
+  @Pod()
+  SecurityFilterChain hardenedChain() => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/app/**'))
+        ..headers(const SecurityHeadersConfig(
+          strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+          contentSecurityPolicy: "default-src 'self'",
+        ))
+        ..rateLimit(const RateLimitConfig(
+          capacity: 120,
+          refillTokens: 120,
+          refillPeriod: Duration(minutes: 1),
+          trustedProxies: {'127.0.0.1'},
+        ))
+        ..sessionManagement((session) =>
+            session.sessionCreationPolicy(SessionCreationPolicy.ifRequired))
+        ..authorizeHttpRequests((auth) {
+          auth.requestMatchers(['/app/login']).permitAll();
+          auth.anyRequest().authenticated();
+        }))
+      .build();
+}
+```
 
 ## Putting it together: one request, every check
 
@@ -344,55 +580,14 @@ The decision points in order:
 6. **Data**: had the decision been allow, the query would have carried the tenant and ownership scope, so a mistake in step 5 would still return no row.
 7. **Audit**: the subject, resource, action, decision, reason and correlation id were recorded.
 
-The sketch below models only the decision, not the HTTP or data layers. It is illustrative: every type it uses is defined in the snippet, and it is not a Jetleaf API. It returns a decision, which a real handler would map to a status code and an audit entry.
+The service below models only the decision, not the HTTP or data layers. `Report` and `ReportDecision` are page-local value types, not Jetleaf API. The policy itself is the real `AuthorizationManager`, and the principal is the real `Authentication`.
 
-```dart title="lib/report_decision.dart"
-// Illustrative decision sketch. It defines every type it uses and is not a
-// Jetleaf API.
+```dart title="lib/security/report_decision_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
 
-abstract interface class Principal {
-  String get subjectId;
-  bool get isAuthenticated;
-  Set<String> get authorityIds;
-}
-
-final class AnonymousPrincipal implements Principal {
-  const AnonymousPrincipal();
-
-  @override
-  String get subjectId => 'anonymous';
-
-  @override
-  bool get isAuthenticated => false;
-
-  @override
-  Set<String> get authorityIds => const <String>{};
-}
-
-final class UserPrincipal implements Principal {
-  const UserPrincipal(this.subjectId, this.authorityIds);
-
-  @override
-  final String subjectId;
-
-  @override
-  final Set<String> authorityIds;
-
-  @override
-  bool get isAuthenticated => true;
-}
-
-enum ReportAction {
-  read('report:read'),
-  export('report:export');
-
-  const ReportAction(this.permission);
-
-  final String permission;
-}
-
-enum Decision { allow, challenge, deny }
-
+/// Page-local value type, not part of Jetleaf.
 final class Report {
   const Report(this.id, this.ownerId);
 
@@ -400,67 +595,50 @@ final class Report {
   final String ownerId;
 }
 
-Decision decide({
-  required Principal principal,
-  required Report report,
-  required ReportAction action,
-}) {
-  // Authentication first: no identity is a challenge, not a denial.
-  if (!principal.isAuthenticated) {
-    return Decision.challenge;
-  }
+/// Page-local outcome, not part of Jetleaf.
+enum ReportDecision { allow, challenge, deny }
 
-  // The route-level permission is necessary but not sufficient.
-  if (!principal.authorityIds.contains(action.permission)) {
-    return Decision.deny;
-  }
+@Service()
+class ReportDecisionService {
+  final AuthorizationManager<Object?> _readReport;
 
-  // The object-level check answers a different question.
-  final isOwner = principal.subjectId == report.ownerId;
-  final isAdmin = principal.authorityIds.contains('admin');
-  if (action == ReportAction.read && !isOwner && !isAdmin) {
-    return Decision.deny;
-  }
+  const ReportDecisionService(this._readReport);
 
-  return Decision.allow;
+  ReportDecision decide(Authentication? principal, Report report) {
+    final authentication = principal;
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return ReportDecision.challenge;
+    }
+
+    if (!_readReport.check(() => authentication, null).isGranted()) {
+      return ReportDecision.deny;
+    }
+
+    final isOwner = authentication.obtainName() == report.ownerId;
+    final isAdmin = authentication.obtainAuthorities().any(
+      (authority) => authority.obtainAuthority() == 'ROLE_ADMIN',
+    );
+    if (!isOwner && !isAdmin) {
+      return ReportDecision.deny;
+    }
+
+    return ReportDecision.allow;
+  }
 }
 
-int statusFor(Decision decision) => switch (decision) {
-  Decision.allow => 200,
-  Decision.challenge => 401,
-  Decision.deny => 403,
+int statusFor(ReportDecision decision) => switch (decision) {
+  ReportDecision.allow => 200,
+  ReportDecision.challenge => 401,
+  ReportDecision.deny => 403,
 };
-
-void main() {
-  const report = Report(42, 'alice');
-  final principals = <Principal>[
-    const AnonymousPrincipal(),
-    UserPrincipal('bob', const {'report:read'}),
-    UserPrincipal('alice', const {'report:read'}),
-    UserPrincipal('carol', const {'admin', 'report:read'}),
-  ];
-
-  for (final principal in principals) {
-    final decision = decide(
-      principal: principal,
-      report: report,
-      action: ReportAction.read,
-    );
-    print(
-      '${principal.subjectId}: ${decision.name} -> ${statusFor(decision)}',
-    );
-  }
-}
 ```
 
-Expected output:
-
-```text
-anonymous: challenge -> 401
-bob: deny -> 403
-alice: allow -> 200
-carol: allow -> 200
-```
+| Caller | Decision | Status |
+| --- | --- | --- |
+| anonymous | challenge | 401 |
+| bob (owns no report, has `report:read`) | deny | 403 |
+| alice (owns report 42) | allow | 200 |
+| carol (`ROLE_ADMIN`) | allow | 200 |
 
 The sketch shows the shape of the reasoning, not the whole of it. A real implementation also checks the tenant, records the decision, distinguishes 403 from 404 deliberately, and applies the scope in the query rather than trusting the boolean.
 

@@ -9,7 +9,7 @@ A JSON Web Token (JWT) is a compact, URL-safe way to carry a set of claims betwe
 
 The single fact that shapes every rule on this page: **a JWT is signed, not secret**. A signature proves who issued the bytes and that nobody changed them. It does not hide them. Anyone holding the token can read its contents.
 
-The samples on this page are protocol-level illustrations. They show wire formats and HTTP exchanges, not a Jetleaf API. For how these ideas fit together, start with [Security fundamentals](./security-fundamentals.md).
+The protocol samples on this page show wire formats and HTTP exchanges. Each section also shows how the same idea is expressed with Jetleaf types in Dart you can compile. For how these ideas fit together, start with [Security fundamentals](./security-fundamentals.md).
 
 ## A token in three parts
 
@@ -37,6 +37,39 @@ base64url: eyJhbGciOiJub25lIn0
 ```
 
 The only difference between the last two lines is the stripped padding. Decoding reverses the process: base64url-decode, then parse the bytes as UTF-8 and JSON.
+
+In Jetleaf, `JwtBase64Url` performs the unpadded encoding and decoding of every segment, and `JwtClaimsSet` is the decoded payload. It exposes `obtainSubject()`, `obtainIssuer()`, `obtainAudience()`, `obtainIssuedAt()`, `obtainExpiresAt()`, `obtainNotBefore()` and a typed `getClaim<T>(name)` lookup.
+
+```dart title="lib/token_inspector.dart"
+import 'dart:convert';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Reads a compact token's segments without trusting them.
+@Service()
+class TokenInspector {
+  const TokenInspector();
+
+  Map<String, Object?> describe(String compact) {
+    final segments = compact.split('.');
+    final header = jsonDecode(
+      utf8.decode(JwtBase64Url.decode(segments[0])),
+    ) as Map<String, Object?>;
+    final payload = jsonDecode(
+      utf8.decode(JwtBase64Url.decode(segments[1])),
+    ) as Map<String, Object?>;
+    final claims = JwtClaimsSet(payload);
+
+    return {
+      'alg': header['alg'],
+      'subject': claims.obtainSubject(),
+      'audience': claims.obtainAudience(),
+      'expiresAt': claims.obtainExpiresAt(),
+    };
+  }
+}
+```
 
 A decoded JWT looks like this. The signature is shortened and does not verify; the header and payload are real encodings of the JSON shown.
 
@@ -87,6 +120,89 @@ A JWE encrypts. The payload is ciphertext, and only a holder of the decryption k
 
 You can combine them: sign the claims, then encrypt the signed token. The result is a JWE whose plaintext is a JWS, sometimes called a nested JWT. The consumer decrypts first, then verifies the inner signature. Do this when claims must stay confidential in transit or at rest, or when a token passes through an untrusted intermediary that should not read it.
 
+Jetleaf implements both forms. `DartJwtEncoder` and `DartJwtDecoder` produce and verify JWS tokens, while `DartJweEncoder` and `DartJweDecoder` encrypt and decrypt JWE tokens. `JwsAlgorithms` and `JweAlgorithms` hold the accepted identifier sets, so the algorithm is a configuration value, never a payload choice.
+
+```dart title="lib/crypto_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Wires the JWS and JWE codecs used by [TokenCryptoService].
+@Configuration()
+class CryptoConfig {
+  static const String SIGNING_SECRET = 'a-long-random-signing-secret';
+  static const String CONTENT_SECRET = '0123456789abcdef0123456789abcdef';
+
+  @Pod()
+  JwtEncoder jwtEncoder() => DartJwtEncoder(
+        signingKey: JwtSecretKey.fromString(SIGNING_SECRET),
+        algorithm: JwsAlgorithms.HS256,
+        issuer: 'https://auth.example.com',
+      );
+
+  @Pod()
+  JwtDecoder jwtDecoder() => DartJwtDecoder.withKey(
+        JwtSecretKey.fromString(SIGNING_SECRET),
+        allowedAlgorithms: const {JwsAlgorithms.HS256},
+        validator: JwtValidators.createDefault(
+          issuer: 'https://auth.example.com',
+          audiences: const ['orders-api'],
+        ),
+      );
+
+  @Pod()
+  JweEncoder jweEncoder() => DartJweEncoder(
+        encryptionKey: JwtSecretKey.fromString(CONTENT_SECRET),
+        algorithm: JweAlgorithms.DIR,
+        encryptionAlgorithm: JweAlgorithms.A256GCM,
+      );
+
+  @Pod()
+  JweDecoder jweDecoder() => DartJweDecoder.withKey(
+        JwtSecretKey.fromString(CONTENT_SECRET),
+        allowedKeyManagementAlgorithms: const {JweAlgorithms.DIR},
+        allowedEncryptionAlgorithms: const {JweAlgorithms.A256GCM},
+      );
+}
+```
+
+```dart title="lib/token_crypto_service.dart"
+import 'dart:convert';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Signs, verifies, encrypts and decrypts token payloads.
+@Service()
+class TokenCryptoService {
+  const TokenCryptoService(
+    this._encoder,
+    this._decoder,
+    this._jweEncoder,
+    this._jweDecoder,
+  );
+
+  final JwtEncoder _encoder;
+  final JwtDecoder _decoder;
+  final JweEncoder _jweEncoder;
+  final JweDecoder _jweDecoder;
+
+  String sign(Map<String, Object?> claims) => _encoder.encode(
+        JwtClaimsSet(claims),
+        expiresIn: const Duration(minutes: 15),
+      );
+
+  Future<JwtClaimsSet> verify(String compact) => _decoder.decode(compact);
+
+  String encrypt(Map<String, Object?> claims) =>
+      _jweEncoder.encode(utf8.encode(jsonEncode(claims)));
+
+  Future<Map<String, Object?>> decrypt(String compact) async {
+    final bytes = await _jweDecoder.decode(compact);
+    return jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+  }
+}
+```
+
 Two rules keep the distinction clear:
 
 - An encrypted token is not automatically trustworthy. The recipient still checks who encrypted it and who signed the inner content.
@@ -119,6 +235,32 @@ flowchart LR
 | `nbf` | NumericDate | Not-before time; the token is invalid before it | Numeric, not in the future, with small clock skew |
 | `iat` | NumericDate | Issued-at time | Not in the future; informational freshness, not proof of authentication time |
 | `jti` | String | Unique identifier for this token | Optional replay detection or revocation lookup |
+
+`JwtClaimsSet` in Jetleaf is the immutable container for this payload. It normalizes `aud` to a list, converts the time claims from epoch seconds to UTC `DateTime`, and returns `null` for a missing or wrongly typed claim instead of throwing.
+
+```dart title="lib/claims_reader.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Reads registered and private claims from a verified payload.
+@Service()
+class ClaimsReader {
+  const ClaimsReader();
+
+  Map<String, Object?> describe(JwtClaimsSet claims) => {
+        'subject': claims.obtainSubject(),
+        'issuer': claims.obtainIssuer(),
+        'audience': claims.obtainAudience(),
+        'id': claims.obtainId(),
+        'issuedAt': claims.obtainIssuedAt(),
+        'expiresAt': claims.obtainExpiresAt(),
+        'expired': claims.isExpired(
+          clockSkew: const Duration(seconds: 30),
+        ),
+        'tenant': claims.getClaim<String>('tenant_id'),
+      };
+}
+```
 
 ### iss
 
@@ -183,6 +325,27 @@ The defense is the same in every case: the verifier owns the algorithm choice.
 - Ignore `jku`, `x5u`, `jwk` and `x5c` in the token header unless your deployment explicitly trusts them.
 - Do not share one secret between signing and verification roles, or between algorithm families.
 
+Jetleaf enforces the allowlist. `DartJwtDecoder` checks the header `alg` against its `allowedAlgorithms` set with `JwsAlgorithms.checkAllowed`, and `Jwk.canVerify` then re-checks the key's `use`, `alg`, `key_ops`, key type and parameters for that algorithm.
+
+```dart title="lib/algorithm_policy.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Fixes the algorithms this service accepts.
+@Service()
+class AlgorithmPolicy {
+  const AlgorithmPolicy();
+
+  /// RSA only: an HMAC token never reaches the key lookup.
+  static const Set<String> ALLOWED = {JwsAlgorithms.RS256};
+
+  String check(String headerAlgorithm) {
+    JwsAlgorithms.checkAllowed(headerAlgorithm, ALLOWED);
+    return headerAlgorithm;
+  }
+}
+```
+
 ## Keys, key ids and rotation
 
 A JWS is verified with a key. Symmetric algorithms such as `HS256` use one shared secret for signing and verification. Asymmetric algorithms use a private key to sign and a public key to verify, which is why they suit distributed systems: the verifier never needs the signing secret.
@@ -214,6 +377,57 @@ A JWK is a JSON representation of a key. A JWK set (JWKS) is a JSON document wit
 
 `kid` selects one key from the set. It is a hint, not a trust anchor: the verifier looks it up in a set it already trusts. Filter keys by `use` (`sig`) and by `alg` so a token cannot select an encryption key or a key from another algorithm family.
 
+In Jetleaf a JWK is `Jwk` and a set is `JwkSet`. A decoder reads keys through a `JwkSource`: `RemoteJwkSetSource` fetches and caches a published document, and `StaticJwkSetSource` serves a fixed map for pinned keys or tests.
+
+```dart title="lib/jwks_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Pins the issuer's public keys and builds a verifying decoder.
+@Configuration()
+class JwksConfig {
+  @Pod()
+  JwkSetSource jwkSetSource() => StaticJwkSetSource({
+        '2026-03': Jwk.fromJson({
+          'kty': 'RSA',
+          'kid': '2026-03',
+          'use': 'sig',
+          'alg': JwsAlgorithms.RS256,
+          'n': '<base64url modulus>',
+          'e': 'AQAB',
+        }),
+      });
+
+  @Pod()
+  JwtDecoder jwtDecoder(JwkSetSource jwkSetSource) =>
+      DartJwtDecoder.withJwkSet(
+        jwkSetSource,
+        allowedAlgorithms: JwsAlgorithms.ASYMMETRIC,
+        validator: JwtValidators.createDefault(
+          issuer: 'https://issuer.example.com',
+          audiences: const ['orders-api'],
+        ),
+      );
+}
+```
+
+```dart title="lib/jwks_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Verifies a token against the trusted key set.
+@Service()
+class JwksService {
+  const JwksService(this._decoder);
+
+  final JwtDecoder _decoder;
+
+  Future<JwtClaimsSet> verify(String token) => _decoder.decode(token);
+}
+```
+
+To follow a published JWKS document instead of pinned keys, return `RemoteJwkSetSource(jwksUri, cacheTtl: const Duration(minutes: 15))` from the same `@Pod()` method. The decoder does not change: it resolves the key by `kid` through the `JwkSetSource` either way.
+
 | Algorithm family | Signing key | Verifying key | Minimum guidance |
 | --- | --- | --- | --- |
 | `HS256`, `HS384`, `HS512` | Shared secret | Same shared secret | Random, at least the hash output length; never a password |
@@ -231,6 +445,8 @@ Rotation keeps a compromised key from staying useful and limits the lifetime of 
 5. Remove the old key, and destroy or archive the private key according to your policy.
 
 Verifiers cache the JWKS for a bounded time. When they see an unknown `kid`, they refresh once, with a cooldown, so random key ids cannot force a fetch on every request. If the key stays unknown, reject the token. Keep private keys in a key management service or hardware module when the deployment supports it, and never ship a signing key to a service that only verifies.
+
+`RemoteJwkSetSource` implements this caching policy: it coalesces concurrent refreshes, applies a cooldown to unknown-`kid` refreshes, honours `Cache-Control: max-age`, replays an `ETag`, and fails closed when the cache is too old.
 
 ## Validation order
 
@@ -266,6 +482,35 @@ A workable sequence:
 
 After step 4, the claims are trustworthy only to the extent that you trust the issuer. Steps 6 and 7 decide whether *this* issuer's token was meant for *this* service. Steps 8 to 10 decide what the caller may do. See [Access control models](./access-control-models.md) for the last part.
 
+Jetleaf applies this order inside `DartJwtDecoder.decode`: the structure, algorithm allowlist, key filtering and signature come first, and only then is the `OAuth2TokenValidator` run. `JwtValidator` is the default policy; it composes `JwtTimestampValidator`, `JwtIssuerValidator`, `JwtAudienceValidator` and `JwtNonceValidator`, and `JwtValidators.createDefault` builds the standard subset.
+
+```dart title="lib/claims_policy.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Supplies the claim policy used after signature verification.
+@Configuration()
+class ValidationConfig {
+  @Pod()
+  JwtValidator jwtValidator() => JwtValidator(
+        expectedIssuer: 'https://auth.example.com',
+        expectedAudience: 'orders-api',
+        clockSkew: const Duration(seconds: 30),
+      );
+}
+
+/// Applies that policy to an already-verified claims set.
+@Service()
+class ClaimsPolicy {
+  const ClaimsPolicy(this._validator);
+
+  final JwtValidator _validator;
+
+  OAuth2TokenValidatorResult check(JwtClaimsSet claims) =>
+      _validator.validate(claims);
+}
+```
+
 ## Tokens are readable
 
 Anyone who holds a JWT reads the header and payload: a user, a log aggregator, a proxy, a browser extension, a support tool. The signature does not change that.
@@ -277,6 +522,40 @@ That makes a JWT a **bearer credential**: whoever presents it is treated as its 
 - Keep claims minimal and non-sensitive. No passwords, government ids, card numbers, health data or full personal records.
 - Give access tokens short lifetimes and keep refresh tokens in storage the client can protect. See [Browser security](./browser-security.md) for the browser trade-offs.
 - Store tokens where your threat model supports it, and clear them on sign-out.
+
+Short access tokens limit the damage of a leak, but they do not make revocation instant. `JwtTokenProvider` issues both kinds: access tokens carry roles and `type: access`, refresh tokens carry `type: refresh` and no roles, and `verifyToken` returns claims only after the signature and claim policy pass.
+
+```dart title="lib/token_lifecycle.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+/// Wires the access/refresh token engine.
+@Configuration()
+class TokenConfig {
+  @Pod()
+  JwtTokenProvider jwtTokenProvider() => JwtTokenProvider.hmac(
+        secret: 'a-long-random-signing-secret',
+        issuer: 'https://auth.example.com',
+        audience: 'orders-api',
+      );
+}
+
+/// Issues short-lived access tokens and longer-lived refresh tokens.
+@Service()
+class TokenService {
+  const TokenService(this._provider);
+
+  final JwtTokenProvider _provider;
+
+  String issueAccess(String subject, List<String> roles) =>
+      _provider.generateAccessToken(subject: subject, roles: roles);
+
+  String issueRefresh(String subject) =>
+      _provider.generateRefreshToken(subject: subject);
+
+  Future<JwtClaimsSet> verify(String token) => _provider.verifyToken(token);
+}
+```
 
 A resource server sees the token in an `Authorization` header on every call:
 

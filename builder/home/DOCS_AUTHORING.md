@@ -223,6 +223,19 @@ edit link. The intro does that job.
 - Keep lines under 80 characters where possible.
 - Never invent an API. Verify names against the source in the repository.
 - Prefer one running example per page over five unrelated snippets.
+- Write Jetleaf code, not generic Dart. An application entry point declares
+  `@JetleafApplicationStarter()` on an application class and calls
+  `JetleafApplication.run(Application(), args)`; configuration declares
+  `@Configuration()` with `@Pod()` methods; components declare `@Service()` or
+  `@Component()` and receive collaborators through constructor injection.
+  A bare `main()` that hand-constructs framework objects is not a Jetleaf
+  example.
+- Never invent a Jetleaf type to make an example compile. If a page-local
+  helper is unavoidable, name it so it cannot be mistaken for framework API and
+  say immediately that it is not part of Jetleaf.
+- Put each example in the section it explains. Do not collect the Jetleaf
+  examples into one "How Jetleaf provides this" appendix at the end of the
+  page; interleave them the way the Data pages do.
 
 ### CodeWindow rule
 
@@ -251,8 +264,8 @@ name whenever the code belongs to a file.
 - **proxy**: the generated wrapper that applies method advice.
 - **dialect**: the database-specific part of `jetleaf_data`.
 
-Use the term, do not synonym-shift. "Pod" is not "bean" in Jetleaf prose except
-when explicitly comparing with Spring.
+Use the term, do not synonym-shift. Jetleaf never calls a container-managed
+object a "bean"; write Pod, pod, Pods, pods, POD or PODS.
 
 ### Links
 

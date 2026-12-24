@@ -9,6 +9,7 @@ import '../base/application_conversion_service.dart';
 import '../base/application_environment.dart';
 import '../base/application_module.dart';
 import '../base/application_type.dart';
+import '../discoverable_asset_builder.dart';
 import '../processors/autowired_annotation_pod_processor.dart';
 import '../processors/common_annotation_pod_processor.dart';
 import '../processors/configuration_properties_binder.dart';
@@ -454,6 +455,16 @@ class AnnotationConfigApplicationContext extends GenericApplicationContext imple
       def.instance = source;
       def.design.role = DesignRole.INFRASTRUCTURE;
       await podFactory.registerDefinition(AbstractApplicationContext.JETLEAF_CONVERSION_SERVICE_POD_NAME, def);
+    }
+
+    if (!podFactory.containsDefinition(DiscoverableAssetBuilder.POD_NAME)) {
+      RootPodDefinition def = RootPodDefinition(
+        type: Class<DiscoverableAssetBuilder>(null, PackageNames.CORE),
+        instanceSupplier: (f) async => DiscoverableAssetBuilder(),
+      );
+      def.instance = source;
+      def.design.role = DesignRole.INFRASTRUCTURE;
+      await podFactory.registerDefinition(DiscoverableAssetBuilder.POD_NAME, def);
     }
 
     return Future.value();

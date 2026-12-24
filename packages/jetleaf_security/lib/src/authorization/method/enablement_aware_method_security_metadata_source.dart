@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/core.dart' show EntryApplicationAware;
 import 'package:jetleaf_core/lang.dart' show Class, Method;
 
-import '../../annotation/enable_web_security.dart';
+import '../../annotation/enable_method_security.dart';
 import '../../annotation/security_annotations.dart';
 import './method_security_discovery.dart';
 import './method_security_metadata_source.dart';
@@ -20,7 +20,7 @@ import './method_security_metadata_source.dart';
 /// ### Behavior
 /// - The defaults come from `const EnableMethodSecurity()`: expression checks
 ///   on, the other families off.
-/// - [setEnablement] applies a configuration programmatically, for callers
+/// - [updateEnablement] applies a configuration programmatically, for callers
 ///   that discover the annotation outside the entry application.
 /// - [setEntryApplication] discovers `@EnableMethodSecurity` on the entry class
 ///   with the same algorithm as the configuration post-processor: a direct
@@ -58,29 +58,29 @@ final class EnablementAwareMethodSecurityMetadataSource
        _enablement = enablement;
 
   /// The switches currently in effect.
-  EnableMethodSecurity get enablement => _enablement;
+  EnableMethodSecurity obtainEnablement() => _enablement;
 
   /// Whether expression-based pre/post checks are enabled.
-  bool get prePostEnabled => _enablement.prePostEnabled;
+  bool obtainPrePostEnabled() => _enablement.prePostEnabled;
 
   /// Whether authority-list checks are enabled.
-  bool get securedEnabled => _enablement.securedEnabled;
+  bool obtainSecuredEnabled() => _enablement.securedEnabled;
 
   /// Whether role-list checks are enabled.
-  bool get jsr250Enabled => _enablement.jsr250Enabled;
+  bool obtainJsr250Enabled() => _enablement.jsr250Enabled;
 
   /// Whether collection filtering is enabled.
-  bool get filterEnabled => _enablement.filterEnabled;
+  bool obtainFilterEnabled() => _enablement.filterEnabled;
 
   /// Whether return-object authorization is enabled.
-  bool get authorizeReturnObjectEnabled =>
+  bool obtainAuthorizeReturnObjectEnabled() =>
       _enablement.authorizeReturnObjectEnabled;
 
   /// Applies [enablement] and discards cached results.
   ///
   /// Use this when the configuration is known from a source other than the
   /// entry application class, such as a test or a custom post-processor.
-  void setEnablement(EnableMethodSecurity enablement) {
+  void updateEnablement(EnableMethodSecurity enablement) {
     _enablement = enablement;
     _cache.clear();
   }
@@ -91,26 +91,26 @@ final class EnablementAwareMethodSecurityMetadataSource
       entryApplication,
     );
     if (enable == null) return;
-    setEnablement(enable);
+    updateEnablement(enable);
   }
 
   @override
-  List<Object> getAttributes(Method method) => _cache
+  List<Object> obtainAttributes(Method method) => _cache
       .putIfAbsent(method.getDeclaringClass(), () => {})
       .putIfAbsent(
         method,
         () => List<Object>.unmodifiable(
-          _metadataSource.getAttributes(method).where(_isEnabled),
+          _metadataSource.obtainAttributes(method).where(_isEnabled),
         ),
       );
 
   /// Whether [attribute] belongs to an enabled family.
   bool _isEnabled(Object attribute) => switch (attribute) {
-    PreAuthorize() || PostAuthorize() => prePostEnabled,
-    PreFilter() || PostFilter() => prePostEnabled && filterEnabled,
-    Secured() => securedEnabled,
-    RolesAllowed() => jsr250Enabled,
-    AuthorizeReturnObject() => authorizeReturnObjectEnabled,
+    PreAuthorize() || PostAuthorize() => obtainPrePostEnabled(),
+    PreFilter() || PostFilter() => obtainPrePostEnabled() && obtainFilterEnabled(),
+    Secured() => obtainSecuredEnabled(),
+    RolesAllowed() => obtainJsr250Enabled(),
+    AuthorizeReturnObject() => obtainAuthorizeReturnObjectEnabled(),
     _ => false,
   };
 }

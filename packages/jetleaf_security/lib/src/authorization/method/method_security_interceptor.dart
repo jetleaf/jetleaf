@@ -145,7 +145,7 @@ class MethodSecurityInterceptor {
   Map<String, Object?> checkPreAuthorization(List<Object> annotations, {
     Map<String, Object?> arguments = const {},
   }) {
-    final authentication = SecurityContextHolder.getContext().authentication;
+    final authentication = SecurityContextHolder.obtainContext().authentication;
     var effectiveArguments = arguments;
 
     for (final annotation in annotations) {
@@ -156,7 +156,7 @@ class MethodSecurityInterceptor {
       final manager = _preManagerFor(annotation);
       if (manager == null) continue;
       final context = MethodAuthorizationContext(arguments: effectiveArguments);
-      if (!manager.check(() => authentication, context).isGranted) {
+      if (!manager.check(() => authentication, context).isGranted()) {
         throw AccessDeniedException('Access denied by $annotation');
       }
     }
@@ -187,7 +187,7 @@ class MethodSecurityInterceptor {
     required Object? returnObject,
     Map<String, Object?> arguments = const {},
   }) {
-    final authentication = SecurityContextHolder.getContext().authentication;
+    final authentication = SecurityContextHolder.obtainContext().authentication;
     final context = MethodAuthorizationContext(
       arguments: arguments,
       returnObject: returnObject,
@@ -202,7 +202,7 @@ class MethodSecurityInterceptor {
           roleHierarchy: roleHierarchy,
           permissionEvaluator: permissionEvaluator,
         );
-        if (!manager.check(() => authentication, context).isGranted) {
+        if (!manager.check(() => authentication, context).isGranted()) {
           throw AccessDeniedException('Access denied by $annotation');
         }
       } else if (annotation is AuthorizeReturnObject) {
@@ -291,9 +291,9 @@ class MethodSecurityInterceptor {
     bool hasFilterObject = false,
   }) {
     final arguments = {
-      if (context.target != null) ...{
-        'target': context.target,
-        'this': context.target,
+      if (context.obtainTarget() != null) ...{
+        'target': context.obtainTarget(),
+        'this': context.obtainTarget(),
       },
       ...context.arguments,
       if (hasFilterObject) 'filterObject': filterObject,

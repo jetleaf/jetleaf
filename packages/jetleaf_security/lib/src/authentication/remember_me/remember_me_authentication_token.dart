@@ -16,10 +16,10 @@ import '../../core/user/user_details.dart';
 /// ### Contract and invariants
 /// - [key] identifies the remember-me configuration that produced the token; a
 ///   provider must reject a token with a different key.
-/// - [credentials] is always `null`; a cookie is not a password and must not be
+/// - [obtainCredentials] is always `null`; a cookie is not a password and must not be
 ///   replayed as one.
 /// - Trust can only be granted by the named constructor; the
-///   [isAuthenticated] setter can revoke it but never grant it.
+///   [updateAuthenticated] method can revoke it but never grant it.
 /// - [eraseCredentials] is a no-op because there are no credentials to erase.
 ///
 /// ### Example
@@ -27,9 +27,9 @@ import '../../core/user/user_details.dart';
 /// final token = RememberMeAuthenticationToken.authenticated(
 ///   key: 'remember-me-key',
 ///   principal: user,
-///   authorities: user.authorities,
+///   authorities: user.obtainAuthorities(),
 /// );
-/// print(token.isAuthenticated); // true
+/// print(token.isAuthenticated()); // true
 /// ```
 ///
 /// ### See also
@@ -40,16 +40,19 @@ class RememberMeAuthenticationToken with EqualsAndHashCode implements RememberMe
   /// Configuration key that issued this token.
   final Object key;
 
-  @override
   final Object? principal;
-
   @override
+  Object? obtainPrincipal() => principal;
+
   final Set<GrantedAuthority> authorities;
-
   @override
-  final Object? details;
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
 
-  /// Backing flag for [isAuthenticated].
+  final Object? details;
+  @override
+  Object? obtainDetails() => details;
+
+  /// Backing flag returned by [isAuthenticated].
   bool _isAuthenticated;
 
   /// Creates a trusted token from a verified remember-me cookie.
@@ -68,13 +71,13 @@ class RememberMeAuthenticationToken with EqualsAndHashCode implements RememberMe
         _isAuthenticated = true;
 
   @override
-  Object? get credentials => null;
+  Object? obtainCredentials() => null;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -83,9 +86,9 @@ class RememberMeAuthenticationToken with EqualsAndHashCode implements RememberMe
   void eraseCredentials() {}
 
   @override
-  String get name {
+  String obtainName() {
     final p = principal;
-    if (p is UserDetails) return p.username;
+    if (p is UserDetails) return p.obtainUsername();
     return p?.toString() ?? '';
   }
 

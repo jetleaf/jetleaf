@@ -59,8 +59,7 @@ final class PluginApiVersionRange with EqualsAndHashCode {
   /// ### See Also
   /// - [PluginApiVersionRange]
   /// {@endtemplate}
-  static final Class<PluginApiVersionRange> CLASS =
-      Class<PluginApiVersionRange>(null, PackageNames.PLUGIN);
+  static final Class<PluginApiVersionRange> CLASS = Class<PluginApiVersionRange>(null, PackageNames.PLUGIN);
 
   /// {@template jetleaf_plugin_api_version_range_minimum}
   /// Lowest supported SPI version, inclusive.

@@ -28,10 +28,10 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 /// {@endtemplate}
 abstract interface class ObjectIdentity {
   /// The kind of domain object, such as `'invoice'` or `'report'`.
-  String get type;
+  String obtainType();
 
   /// The value that distinguishes one object of [type] from another.
-  Object? get identifier;
+  Object? obtainIdentifier();
 }
 
 /// {@template simple_object_identity}
@@ -57,11 +57,13 @@ abstract interface class ObjectIdentity {
 /// - [ObjectIdentity]
 /// {@endtemplate}
 final class SimpleObjectIdentity with EqualsAndHashCode implements ObjectIdentity {
-  @override
   final String type;
-
   @override
+  String obtainType() => type;
+
   final Object? identifier;
+  @override
+  Object? obtainIdentifier() => identifier;
 
   /// {@macro simple_object_identity}
   ///

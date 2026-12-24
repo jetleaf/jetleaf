@@ -13,7 +13,7 @@ void main() {
   String sign(Map<String, Object?> header, Map<String, Object?> payload) {
     final signingInput = '${segment(header)}.${segment(payload)}';
     final signature = JwtCrypto.signHmac(
-      JwsAlgorithms.hs256,
+      JwsAlgorithms.HS256,
       utf8.encode(secret),
       utf8.encode(signingInput),
     );
@@ -30,7 +30,7 @@ void main() {
       final token = provider.generateAccessToken(subject: 'alice');
       final claims = await provider.verifyToken(token);
 
-      expect(claims.audience, contains('jetleaf-api'));
+      expect(claims.obtainAudience(), contains('jetleaf-api'));
     });
 
     test('a refresh token cannot be used as an authentication credential',
@@ -80,8 +80,8 @@ void main() {
       );
       final claims = await provider.verifyToken(token);
 
-      expect(claims.subject, equals('alice'));
-      expect(claims.getClaim<String>('type'), equals(JwtTokenProvider.accessTokenType));
+      expect(claims.obtainSubject(), equals('alice'));
+      expect(claims.getClaim<String>('type'), equals(JwtTokenProvider.ACCESS_TOKEN_TYPE));
     });
 
     test('a token with a future iat is rejected', () {
@@ -94,7 +94,7 @@ void main() {
       });
 
       final result = validator.validate(claims);
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
       expect(
         result.errors.map((error) => error.description),
         contains(contains('iat')),
@@ -105,7 +105,7 @@ void main() {
       final claims = JwtClaimsSet({'sub': 'alice'});
       final result = JwtValidator().validate(claims);
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
       expect(
         result.errors.map((error) => error.description),
         contains(contains('exp')),
@@ -118,13 +118,13 @@ void main() {
       });
 
       expect(
-        JwtAudienceValidator(['billing-api']).validate(claims).hasErrors,
+        JwtAudienceValidator(['billing-api']).validate(claims).hasErrors(),
         isFalse,
       );
       expect(
         JwtAudienceValidator(['billing-api'], requireAudience: true)
             .validate(claims)
-            .hasErrors,
+            .hasErrors(),
         isFalse,
       );
     });
@@ -133,7 +133,7 @@ void main() {
       final claims = JwtClaimsSet({'aud': 'other-api'});
 
       expect(
-        JwtAudienceValidator(['orders-api']).validate(claims).hasErrors,
+        JwtAudienceValidator(['orders-api']).validate(claims).hasErrors(),
         isTrue,
       );
     });
@@ -144,7 +144,7 @@ void main() {
       expect(
         JwtAudienceValidator(const [], requireAudience: true)
             .validate(claims)
-            .hasErrors,
+            .hasErrors(),
         isTrue,
       );
     });
@@ -155,7 +155,7 @@ void main() {
       expect(
         JwtIssuerValidator(const [], requireIssuer: true)
             .validate(claims)
-            .hasErrors,
+            .hasErrors(),
         isTrue,
       );
     });
@@ -171,10 +171,10 @@ void main() {
           });
 
       // exp + skew == now: still valid, the comparison is strict.
-      expect(validator.validate(withExp(atBoundary(Duration.zero)), now: now).hasErrors, isFalse);
+      expect(validator.validate(withExp(atBoundary(Duration.zero)), now: now).hasErrors(), isFalse);
       // exp + skew is one second before now: expired.
       expect(
-        validator.validate(withExp(atBoundary(const Duration(seconds: -1))), now: now).hasErrors,
+        validator.validate(withExp(atBoundary(const Duration(seconds: -1))), now: now).hasErrors(),
         isTrue,
       );
 
@@ -184,14 +184,14 @@ void main() {
         validator.validate(
           JwtClaimsSet({'nbf': nbf.millisecondsSinceEpoch ~/ 1000}),
           now: now,
-        ).hasErrors,
+        ).hasErrors(),
         isFalse,
       );
       expect(
         validator.validate(
           JwtClaimsSet({'nbf': nbf.add(const Duration(seconds: 1)).millisecondsSinceEpoch ~/ 1000}),
           now: now,
-        ).hasErrors,
+        ).hasErrors(),
         isTrue,
       );
     });
@@ -199,7 +199,7 @@ void main() {
     test('rs256_to_hs256_confusion_rejected', () async {
       final encoder = DartJwtEncoder(
         signingKey: JwtSecretKey.fromString(secret),
-        algorithm: JwsAlgorithms.hs256,
+        algorithm: JwsAlgorithms.HS256,
       );
       final token = encoder.encode(JwtClaimsSet({'sub': 'alice'}));
 
@@ -259,12 +259,12 @@ void main() {
         () async {
       final encoder = DartJwtEncoder(
         signingKey: JwtSecretKey.fromString(secret),
-        algorithm: JwsAlgorithms.hs256,
+        algorithm: JwsAlgorithms.HS256,
       );
       final token = encoder.encode(JwtClaimsSet({'sub': 'alice'}));
       final decoder = DartJwtDecoder.withKey(
         JwtEcKey(crv: 'P-256', x: BigInt.one, y: BigInt.one),
-        allowedAlgorithms: {JwsAlgorithms.hs256},
+        allowedAlgorithms: {JwsAlgorithms.HS256},
       );
 
       await expectLater(decoder.decode(token), throwsA(isA<AuthenticationException>()));
@@ -274,7 +274,7 @@ void main() {
       final signature = List<int>.filled(64, 0);
       expect(
         JwtCrypto.verifyEc(
-          JwsAlgorithms.es256,
+          JwsAlgorithms.ES256,
           x: BigInt.one,
           y: BigInt.one,
           data: const [1, 2, 3],
@@ -293,7 +293,7 @@ void main() {
         JwtClaimsSet({'iss': 'https://attacker.example', 'aud': 'attacker-audience'}),
       );
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
       for (final error in result.errors) {
         expect(error.description, isNot(contains('secret-issuer')));
         expect(error.description, isNot(contains('secret-audience')));

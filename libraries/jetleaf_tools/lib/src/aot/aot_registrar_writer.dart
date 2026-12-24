@@ -370,7 +370,10 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
       }
     }
 
-    final annotationFn = await _annotationWriter.write(generatedRootDir: generatedRootDir);
+    final annotationFn = await _annotationWriter.write(
+      generatedRootDir: generatedRootDir,
+      components: [for (final pkg in sortedPackages) ...componentsByPackage[pkg]!],
+    );
     partPaths.add(Constant.REGISTRY_ANNOTATIONS_FILE_NAME);
 
     final sdkResult = await _sdkTypeWriter.write(generatedRootDir: generatedRootDir);
@@ -419,11 +422,12 @@ final class AotRegistrarWriter extends AotSubRegistrarWriter {
     buffer.writeln();
     buffer.writeln('/// Registers generated declarations, members, and pods into [factory].');
     buffer.writeln('/// Pure Dart closures — zero runtime reflection.');
-    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool force = false, Set<String> activeProfiles = const {}]) async {');
-    buffer.writeln('  _initRuntime(force);');
+    buffer.writeln('Future<void> $registrarName([DefaultListablePodFactory? factory, bool? force = false, Set<String>? activeProfiles]) async {');
+    buffer.writeln('  _initRuntime(force ?? false);');
     buffer.writeln('  if (factory == null) return;');
+    buffer.writeln('  final profiles = activeProfiles ?? const <String>{};');
     for (final fn in podFns) {
-      buffer.writeln('  await $fn(factory, activeProfiles);');
+      buffer.writeln('  await $fn(factory, profiles);');
     }
     buffer.writeln('}');
     buffer.writeln();

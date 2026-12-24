@@ -6,12 +6,13 @@ import 'package:test/test.dart';
 
 final class _EmptyMetadataSource implements MethodSecurityMetadataSource {
   @override
-  List<Object> getAttributes(Method method) => const [];
+  List<Object> obtainAttributes(Method method) => const [];
 }
 
 final class _MarkerExpressionHandler implements MethodSecurityExpressionHandler {
-  @override
   final SecurityExpressionParser parser = const SecurityExpressionParser();
+  @override
+  SecurityExpressionParser obtainParser() => parser;
 
   @override
   bool evaluate(String expression, MethodSecurityExpressionContext context) => true;
@@ -84,10 +85,10 @@ void main() {
         RoleHierarchy(),
       ) as AuthorizationManagerAfterMethodInterceptor;
 
-      expect(before.expressionHandler, same(MethodSecurityExpressionHandler.defaultHandler));
+      expect(before.expressionHandler, same(MethodSecurityExpressionHandler.DEFAULT_HANDLER));
       expect(before.permissionEvaluator, isA<DenyAllPermissionEvaluator>());
       expect(before.argumentResolver, isA<DefaultMethodSecurityArgumentResolver>());
-      expect(after.expressionHandler, same(MethodSecurityExpressionHandler.defaultHandler));
+      expect(after.expressionHandler, same(MethodSecurityExpressionHandler.DEFAULT_HANDLER));
       expect(after.permissionEvaluator, isA<DenyAllPermissionEvaluator>());
       expect(after.argumentResolver, isA<DefaultMethodSecurityArgumentResolver>());
     });

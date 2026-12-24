@@ -466,7 +466,7 @@ final class SocketLdapConnection implements LdapConnection {
           'LDAP message is not a two-element SEQUENCE',
         );
       }
-      final messageId = element.children[0].integerValue;
+      final messageId = element.children[0].obtainIntegerValue();
       if (messageId == id) {
         return element.children[1];
       }
@@ -481,15 +481,15 @@ final class SocketLdapConnection implements LdapConnection {
         'Search result entry is missing its attributes',
       );
     }
-    final distinguishedName = operation.children[0].stringValue;
+    final distinguishedName = operation.children[0].obtainStringValue();
     final attributes = <String, List<String>>{};
     for (final attribute in operation.children[1].children) {
       if (attribute.children.length < 2) {
         throw LdapProtocolException('Search attribute is missing its values');
       }
-      final name = attribute.children[0].stringValue;
+      final name = attribute.children[0].obtainStringValue();
       attributes[name] = [
-        for (final value in attribute.children[1].children) value.stringValue,
+        for (final value in attribute.children[1].children) value.obtainStringValue(),
       ];
     }
     return LdapEntry(
@@ -503,13 +503,13 @@ final class SocketLdapConnection implements LdapConnection {
     if (operation.children.isEmpty) {
       throw LdapProtocolException('LDAP response has no result code');
     }
-    return operation.children[0].integerValue;
+    return operation.children[0].obtainIntegerValue();
   }
 
   /// Reads the diagnostic message from a response operation, if present.
   static String? _diagnostic(LdapBerElement operation) {
     if (operation.children.length < 3) return null;
-    final diagnostic = operation.children[2].stringValue;
+    final diagnostic = operation.children[2].obtainStringValue();
     return diagnostic.isEmpty ? null : diagnostic;
   }
 }

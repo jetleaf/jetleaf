@@ -271,6 +271,27 @@ abstract interface class Template {
   /// print(attributes["title"]); // "Hello World"
   /// ```
   Map<String, Object?> getAttributes();
+
+  /// Creates a new [Template] instance bound to the given [location] and
+  /// [attributes].
+  ///
+  /// - [location] identifies the template source (file path, asset key, or
+  ///   logical URI) used when loading or rendering.
+  /// - [attributes] provides the initial non-null map of values available for
+  ///   substitution during rendering.
+  ///
+  /// ### Design Notes
+  /// - Implementations may treat this as a factory method on an existing
+  ///   instance (returning a new copy rather than mutating state).
+  /// - Prefer keeping the returned instance immutable or defensively copying
+  ///   [attributes] so callers cannot accidentally corrupt shared state.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final next = template.create('emails/welcome.html', {'name': 'Ada'});
+  /// print(next.getLocation()); // "emails/welcome.html"
+  /// ```
+  Template create(String location, Map<String, Object?> attributes);
 }
 
 /// {@template template_renderer}

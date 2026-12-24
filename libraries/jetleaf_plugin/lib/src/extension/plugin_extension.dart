@@ -74,8 +74,7 @@ abstract interface class PluginExtension {
   /// ### See Also
   /// - [PluginExtension]
   /// {@endtemplate}
-  static final Class<PluginExtension> CLASS =
-      Class<PluginExtension>(null, PackageNames.PLUGIN);
+  static final Class<PluginExtension> CLASS = Class<PluginExtension>(null, PackageNames.PLUGIN);
 
   /// {@template jetleaf_plugin_extension_obtain_id}
   /// Returns the stable identifier of this extension.

@@ -16,7 +16,7 @@ import './saml2_relying_party_registration.dart';
 /// that decides trust. The authenticated form holds the validated
 /// [Saml2Assertion] as principal and the mapped authorities. Trust is one-way:
 /// only [Saml2AuthenticationToken.authenticated] grants it and the
-/// [isAuthenticated] setter can only revoke it.
+/// [updateAuthenticated] method can only revoke it.
 ///
 /// ### Contract and invariants
 /// - [samlResponse] is the credential and is cleared by [eraseCredentials].
@@ -42,14 +42,17 @@ class Saml2AuthenticationToken
   /// The validated assertion; `null` until validation succeeds.
   final Saml2Assertion? assertion;
 
-  @override
   final Object? principal;
-
   @override
+  Object? obtainPrincipal() => principal;
+
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
@@ -89,19 +92,19 @@ class Saml2AuthenticationToken
        _isAuthenticated = true;
 
   @override
-  Object? get credentials => samlResponse;
+  Object? obtainCredentials() => samlResponse;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
 
   @override
-  String get name {
+  String obtainName() {
     final identity = principal;
     if (identity is Saml2Assertion) return identity.nameId;
     return identity?.toString() ?? '';

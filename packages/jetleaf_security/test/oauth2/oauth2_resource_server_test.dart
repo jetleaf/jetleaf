@@ -21,7 +21,7 @@ void main() {
 
   final encoder = DartJwtEncoder(
     signingKey: JwtSecretKey.fromString(secret),
-    algorithm: JwsAlgorithms.hs256,
+    algorithm: JwsAlgorithms.HS256,
   );
 
   final expiresAt =
@@ -30,7 +30,7 @@ void main() {
   OAuth2ResourceServer server() => OAuth2ResourceServer(
         jwtDecoder: DartJwtDecoder.withJwkSet(
           jwks,
-          allowedAlgorithms: JwsAlgorithms.hmac,
+          allowedAlgorithms: JwsAlgorithms.HMAC,
           validator: JwtValidator(
             expectedIssuer: issuer,
             expectedAudience: audience,
@@ -54,7 +54,7 @@ void main() {
 
     Set<String> authorities(Map<String, Object?> claims) => resourceServer
         .extractAuthorities(JwtClaimsSet(claims))
-        .map((authority) => authority.authority)
+        .map((authority) => authority.obtainAuthority())
         .toSet();
 
     test('an empty scope string does not shadow scp', () {
@@ -102,9 +102,9 @@ void main() {
         sign({'scope': 'read'}),
       );
 
-      expect(authentication.name, 'alice');
+      expect(authentication.obtainName(), 'alice');
       expect(
-        authentication.authorities.map((authority) => authority.authority),
+        authentication.authorities.map((authority) => authority.obtainAuthority()),
         contains('SCOPE_read'),
       );
     });
@@ -148,8 +148,8 @@ void main() {
     final decoder = resourceServer.jwtDecoder as DartJwtDecoder;
 
     test('uses an explicit asymmetric allowlist', () {
-      expect(decoder.allowedAlgorithms, JwsAlgorithms.asymmetric);
-      expect(decoder.allowedAlgorithms.intersection(JwsAlgorithms.hmac), isEmpty);
+      expect(decoder.allowedAlgorithms, JwsAlgorithms.ASYMMETRIC);
+      expect(decoder.allowedAlgorithms.intersection(JwsAlgorithms.HMAC), isEmpty);
     });
 
     test('requires issuer and audience claims even when unconfigured', () {

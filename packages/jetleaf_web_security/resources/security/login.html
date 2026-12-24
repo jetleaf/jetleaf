@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body><main><h1>Sign in</h1>
+{{#if error}}<p role="alert">Invalid credentials.</p>{{/if}}{{#if loggedOut}}<p role="status">You have been signed out.</p>{{/if}}
+<form method="post" action="{{loginProcessingUrl}}">
+<label>Username <input name="{{usernameParameter}}" autocomplete="username" required></label>
+<label>Password <input type="password" name="{{passwordParameter}}" autocomplete="current-password" required></label>
+{{#if includeRememberMe}}<label><input type="checkbox" name="{{rememberMeParameter}}" value="true"> Remember me</label>{{/if}}
+<button type="submit">Sign in</button>
+</form></main></body></html>

@@ -31,7 +31,7 @@ void main() {
       expect(response.accessToken, 'access');
       expect(response.tokenType, 'Bearer');
       expect(response.expiresIn, const Duration(hours: 1));
-      expect(response.expiresAt, issuedAt.add(const Duration(hours: 1)));
+      expect(response.obtainExpiresAt(), issuedAt.add(const Duration(hours: 1)));
       expect(response.refreshToken, 'refresh');
       expect(response.scopes, {'read', 'write'});
       expect(response.idToken, 'id');

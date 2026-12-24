@@ -22,7 +22,7 @@ import './sid.dart';
 /// - [insertEntry] rejects a duplicate SID and permission name.
 /// - [updateEntry] and [deleteEntry] throw [IllegalStateException] when the
 ///   entry is absent.
-/// - [setParent] throws [IllegalArgumentException] when the new parent would
+/// - [updateParent] throws [IllegalArgumentException] when the new parent would
 ///   create a cycle.
 ///
 /// ### See Also
@@ -102,7 +102,7 @@ abstract interface class AclService {
   /// ### Parameters
   /// - [objectIdentity]: the child ACL.
   /// - [parent]: the new parent, or `null` to clear it.
-  void setParent(ObjectIdentity objectIdentity, ObjectIdentity? parent);
+  void updateParent(ObjectIdentity objectIdentity, ObjectIdentity? parent);
 
   /// Adds an entry.
   ///
@@ -229,7 +229,7 @@ final class InMemoryAclService implements AclService {
   }
 
   @override
-  void setParent(ObjectIdentity objectIdentity, ObjectIdentity? parent) {
+  void updateParent(ObjectIdentity objectIdentity, ObjectIdentity? parent) {
     final acl = readAcl(objectIdentity);
     if (parent != null && parent == objectIdentity) {
       throw IllegalArgumentException('An ACL cannot be its own parent.');
@@ -245,9 +245,9 @@ final class InMemoryAclService implements AclService {
   @override
   Acl insertEntry(ObjectIdentity objectIdentity, AclEntry entry) {
     final acl = readAcl(objectIdentity);
-    if (acl.entryFor(entry.sid, entry.permission.name) != null) {
+    if (acl.entryFor(entry.sid, entry.permission.obtainName()) != null) {
       throw IllegalArgumentException(
-        'An entry for ${entry.sid} and ${entry.permission.name} already exists.',
+        'An entry for ${entry.sid} and ${entry.permission.obtainName()} already exists.',
       );
     }
     final updated = acl.copyWith(entries: [...acl.entries, entry]);
@@ -262,7 +262,7 @@ final class InMemoryAclService implements AclService {
     final entries = acl.entries.map((entry) {
       if (!replaced &&
           entry.sid == replacement.sid &&
-          entry.permission.name == replacement.permission.name) {
+          entry.permission.obtainName() == replacement.permission.obtainName()) {
         replaced = true;
         return replacement;
       }
@@ -270,7 +270,7 @@ final class InMemoryAclService implements AclService {
     }).toList(growable: false);
     if (!replaced) {
       throw IllegalStateException(
-        'No entry for ${replacement.sid} and ${replacement.permission.name} exists.',
+        'No entry for ${replacement.sid} and ${replacement.permission.obtainName()} exists.',
       );
     }
     final updated = acl.copyWith(entries: entries);

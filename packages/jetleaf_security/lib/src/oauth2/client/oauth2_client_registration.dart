@@ -138,8 +138,8 @@ final class OAuth2ProviderConfiguration with EqualsAndHashCode {
         name: 'google',
         authorizationUri: Uri.parse('https://accounts.google.com/o/oauth2/v2/auth'),
         tokenUri: Uri.parse('https://oauth2.googleapis.com/token'),
-        jwkSetUri: GoogleOAuth2Provider.defaultJwksUri,
-        issuerUri: GoogleOAuth2Provider.issuer,
+        jwkSetUri: GoogleOAuth2Provider.DEFAULT_JWKS_URI,
+        issuerUri: GoogleOAuth2Provider.ISSUER,
         userInfoUri: Uri.parse('https://openidconnect.googleapis.com/v1/userinfo'),
         revocationUri: Uri.parse('https://oauth2.googleapis.com/revoke'),
         authorizationRequestParameters: const {'access_type': 'offline'},
@@ -153,8 +153,8 @@ final class OAuth2ProviderConfiguration with EqualsAndHashCode {
         name: 'apple',
         authorizationUri: Uri.parse('https://appleid.apple.com/auth/authorize'),
         tokenUri: Uri.parse('https://appleid.apple.com/auth/token'),
-        jwkSetUri: AppleOAuth2Provider.defaultJwksUri,
-        issuerUri: AppleOAuth2Provider.issuer,
+        jwkSetUri: AppleOAuth2Provider.DEFAULT_JWKS_URI,
+        issuerUri: AppleOAuth2Provider.ISSUER,
         revocationUri: Uri.parse('https://appleid.apple.com/auth/revoke'),
         authorizationRequestParameters: const {'response_mode': 'form_post'},
       );
@@ -162,12 +162,12 @@ final class OAuth2ProviderConfiguration with EqualsAndHashCode {
   /// GitHub's OAuth2 endpoints.
   ///
   /// GitHub is not an OIDC provider: there is no issuer or JWKS URI, and the
-  /// user profile comes from [GitHubOAuth2Provider.defaultUserInfoUri].
+  /// user profile comes from [GitHubOAuth2Provider.DEFAULT_USER_INFO_URI].
   factory OAuth2ProviderConfiguration.github() => OAuth2ProviderConfiguration(
         name: 'github',
         authorizationUri: Uri.parse('https://github.com/login/oauth/authorize'),
         tokenUri: Uri.parse('https://github.com/login/oauth/access_token'),
-        userInfoUri: GitHubOAuth2Provider.defaultUserInfoUri,
+        userInfoUri: GitHubOAuth2Provider.DEFAULT_USER_INFO_URI,
       );
 
   /// Contributes every field to equality and hashing.

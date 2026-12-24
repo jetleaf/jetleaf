@@ -148,7 +148,7 @@ final class DefaultOAuth2IdTokenValidator implements OAuth2IdTokenValidator {
     ];
 
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 

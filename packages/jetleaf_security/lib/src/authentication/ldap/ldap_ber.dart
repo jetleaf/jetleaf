@@ -18,7 +18,7 @@ import './ldap_exception.dart';
 ///   SEQUENCE, `0x61` for a bind response or `0x04` for an OCTET STRING.
 /// - [value] is the content octets, without tag and length.
 /// - [children] is unmodifiable.
-/// - [integerValue] and [stringValue] are decoding helpers; they do not change
+/// - [obtainIntegerValue] and [obtainStringValue] are decoding helpers; they do not change
 ///   the stored bytes.
 ///
 /// ### See Also
@@ -48,16 +48,16 @@ final class LdapBerElement with EqualsAndHashCode {
   }) : children = List.unmodifiable(children);
 
   /// Whether the constructed bit is set.
-  bool get isConstructed => (tag & 0x20) != 0;
+  bool isConstructed() => (tag & 0x20) != 0;
 
   /// Whether this element is a primitive encoding.
-  bool get isPrimitive => !isConstructed;
+  bool isPrimitive() => !isConstructed();
 
   /// Decodes the content as a signed big-endian integer.
   ///
   /// ### Returns
   /// The integer value, or `0` for an empty content.
-  int get integerValue {
+  int obtainIntegerValue() {
     if (value.isEmpty) return 0;
     var result = (value[0] & 0x80) != 0 ? -1 : 0;
     for (final byte in value) {
@@ -67,11 +67,11 @@ final class LdapBerElement with EqualsAndHashCode {
   }
 
   /// Decodes the content as UTF-8 text, replacing malformed bytes.
-  String get stringValue => utf8.decode(value, allowMalformed: true);
+  String obtainStringValue() => utf8.decode(value, allowMalformed: true);
 
   /// Decodes the content as a boolean per BER (`0` is false, anything else is
   /// true).
-  bool get booleanValue => value.any((byte) => byte != 0);
+  bool obtainBooleanValue() => value.any((byte) => byte != 0);
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, tag, value, children];
@@ -80,7 +80,7 @@ final class LdapBerElement with EqualsAndHashCode {
 /// {@template ldap_ber_reader}
 /// Decodes BER elements from LDAP messages.
 ///
-/// The reader walks one buffer and exposes [readElement] until [hasMore] is
+/// The reader walks one buffer and exposes [readElement] until [hasMore()] is
 /// false. [frameLength] is a static helper for stream transports that must know
 /// how many bytes a complete LDAP message needs before they can decode it.
 ///
@@ -103,7 +103,7 @@ final class LdapBerReader {
   /// LDAP requests and responses are small; refusing a larger declared length
   /// prevents a hostile peer from making the client allocate an unbounded
   /// buffer from a four-byte header.
-  static const int maxFrameLength = 16 * 1024 * 1024;
+  static const int MAX_FRAME_LENGTH = 16 * 1024 * 1024;
 
   final Uint8List _bytes;
   int _offset = 0;
@@ -116,7 +116,7 @@ final class LdapBerReader {
   LdapBerReader(List<int> bytes) : _bytes = Uint8List.fromList(bytes);
 
   /// Whether another complete element starts at the current position.
-  bool get hasMore => _offset < _bytes.length;
+  bool hasMore() => _offset < _bytes.length;
 
   /// {@template ldap_ber_reader.read_element}
   /// Decodes the next element and advances the reader.
@@ -129,7 +129,7 @@ final class LdapBerReader {
   /// element.
   /// {@endtemplate}
   LdapBerElement readElement() {
-    if (!hasMore) {
+    if (!hasMore()) {
       throw LdapProtocolException('Unexpected end of BER data');
     }
     final tag = _bytes[_offset++];
@@ -153,7 +153,7 @@ final class LdapBerReader {
   static List<LdapBerElement> _readChildren(Uint8List content) {
     final reader = LdapBerReader(content);
     final children = <LdapBerElement>[];
-    while (reader.hasMore) {
+    while (reader.hasMore()) {
       children.add(reader.readElement());
     }
     return children;
@@ -161,7 +161,7 @@ final class LdapBerReader {
 
   /// Reads a definite length, rejecting the indefinite form.
   int _readLength() {
-    if (!hasMore) {
+    if (!hasMore()) {
       throw LdapProtocolException('BER element is missing its length');
     }
     final first = _bytes[_offset++];
@@ -181,7 +181,7 @@ final class LdapBerReader {
     }
     var length = 0;
     for (var i = 0; i < count; i++) {
-      if (!hasMore) {
+      if (!hasMore()) {
         throw LdapProtocolException('BER length is truncated');
       }
       length = (length << 8) | _bytes[_offset++];
@@ -204,7 +204,7 @@ final class LdapBerReader {
   ///
   /// ### Throws
   /// [LdapProtocolException] for an indefinite length or a frame larger than
-  /// [maxFrameLength].
+  /// [MAX_FRAME_LENGTH].
   /// {@endtemplate}
   static int? frameLength(List<int> buffer) {
     if (buffer.length < 2) return null;
@@ -236,9 +236,9 @@ final class LdapBerReader {
   }
 
   static void _checkFrame(int total) {
-    if (total > maxFrameLength) {
+    if (total > MAX_FRAME_LENGTH) {
       throw LdapProtocolException(
-        'LDAP frame of $total bytes exceeds the $maxFrameLength byte limit',
+        'LDAP frame of $total bytes exceeds the $MAX_FRAME_LENGTH byte limit',
       );
     }
   }

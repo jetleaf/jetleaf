@@ -2,7 +2,7 @@
 
 # jetleaf_security
 
-**Authentication, authorization, JWT, and web security for Jetleaf applications.**
+**Authentication, authorization, method security, JWT/OAuth2, ACL and password hashing for Jetleaf applications.**
 
 [![pub package](https://img.shields.io/pub/v/jetleaf_security.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jetleaf_security)
 [![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue.svg?logo=dart)](https://dart.dev)
@@ -12,70 +12,102 @@
 
 ---
 
-`jetleaf_security` adds a security layer to a Jetleaf web application: authentication providers, authorization rules, an ordered filter chain, JWT and JWK handling, password hashing, session policies, CORS/CSRF/header/rate-limit filters, and method-level guards. It builds on Jetleaf pods and the `jetleaf_web` filter pipeline. The current principal is carried in a forked Dart zone rather than a thread-local.
+`jetleaf_security` is the generic security layer of a Jetleaf application. It
+establishes an identity (authentication), decides what that identity may do
+(authorization), and provides the supporting pieces: the security context, user
+details, password hashing, JWT/JOSE, OAuth2/OIDC, ACLs and method-level guards.
+It does not depend on `jetleaf_web`. Request-bound filters, the `HttpSecurity`
+DSL and the CSRF/CORS/session handling live in `jetleaf_web_security`.
+
+The current principal is carried in a forked Dart zone rather than a
+thread-local, so concurrent requests on one isolate never share mutable security
+state.
 
 ## Features
 
-- **Authentication** — `ProviderManager`, `DaoAuthenticationProvider`, `InMemoryUserDetailsManager`, `SecurityUser`, bearer/basic/form converters, form login, HTTP Basic, logout, remember-me, and `AuthenticationEventPublisher` events.
-- **Authorization** — `HttpSecurity` with a fluent `authorizeHttpRequests` DSL, typed `AuthorizationManager<T>` decisions (grant, deny, or abstain), role hierarchy, and `@PreAuthorize` / `@PostAuthorize` / `@Secured` / `@RolesAllowed` / `@PreFilter` / `@PostFilter` / `@AuthorizeReturnObject` method guards.
-- **Filter chain** — `FilterChainProxy` validates the request target with a firewall, selects the first matching `SecurityFilterChain`, and denies unmatched requests by default; chains are ordered with `order(int)` and scoped with `securityMatcher(RequestMatcher)`.
-- **JWT and JWK** — `JwtTokenProvider` issues access and refresh tokens; `DartJwtDecoder`, a composable `OAuth2TokenValidator` chain, `JwkSet`/`JwkSource` lookup, JWE support, and `OAuth2ResourceServer` verify external tokens.
-- **Password hashing** — delegating encoder with `{id}` prefixes; Argon2id, BCrypt, PBKDF2, SCrypt, SHA-256, MD5, LDAP SHA and no-op encoders, each with async variants.
-- **Sessions** — `SessionCreationPolicy` (`always`, `ifRequired`, `never`, `stateless`), context repositories, and session-fixation protection (`ChangeSessionIdAuthenticationStrategy`).
-- **Protection filters** — CORS, CSRF (cookie or session repository, XOR-masked tokens), security headers (HSTS, CSP with a per-request nonce), and bounded token-bucket rate limiting.
-- **OAuth2 / OIDC** — resource-server bearer verification, opaque-token introspection, an OAuth2 client engine, and provider verifiers for Google, Apple, and GitHub.
-- **Security context** — `SecurityContextHolder` with zone-scoped `runWithContext`.
+- **Authentication** — `AuthenticationManager` and `ProviderManager` drive
+  ordered `AuthenticationProvider`s; `DaoAuthenticationProvider` verifies
+  username/password tokens against a user store and a password encoder.
+  `UsernamePasswordAuthenticationToken` and `AnonymousAuthenticationToken` carry
+  requests and results, and `AuthenticationEventPublisher` reports outcomes.
+- **User details** — `UserDetails`, `SecurityUser`, `UserDetailsService` and
+  `InMemoryUserDetailsManager`.
+- **Security context** — `SecurityContext` and the zone-scoped
+  `SecurityContextHolder`.
+- **Authorization** — typed `AuthorizationManager<T>` decisions (grant, deny or
+  abstain), `AuthorityAuthorizationManager`, `AuthenticatedAuthorizationManager`,
+  `ExpressionAuthorizationManager`, the `AuthorizationManagers` combinators and
+  `RoleHierarchy`.
+- **Expression engine** — `SecurityExpressionParser`, `SecurityExpressionContext`,
+  `SecurityExpressionHandler` and custom property resolvers.
+- **Method security** — `@EnableMethodSecurity` with `@PreAuthorize`,
+  `@PostAuthorize`, `@Secured`, `@RolesAllowed`, `@PreFilter`, `@PostFilter` and
+  `@AuthorizeReturnObject`, enforced by method interceptors.
+- **Password encoding** — a delegating encoder with `{id}` prefixes and
+  Argon2id, BCrypt, PBKDF2, SCrypt, SHA-256, MD5, LDAP SHA and no-op encoders,
+  each with asynchronous variants.
+- **JWT/JOSE** — `JwtEncoder`/`JwtDecoder`, `JweEncoder`/`JweDecoder`, claim
+  validation with clock skew, JWK/JWKS lookup, a closed algorithm set and the
+  high-level `JwtTokenProvider`.
+- **OAuth2/OIDC** — `OAuth2ResourceServer` bearer verification, opaque-token
+  introspection, the OAuth2 client pieces, and Google, Apple and GitHub provider
+  verifiers.
+- **ACL** — `Acl`, `AclService`, `AclAdminService`, `AclPermissionEvaluator`,
+  entries, SIDs, permissions and object identities.
+- **Extended authentication mechanisms** — CAS, SAML 2.0, LDAP, X.509 and JAAS
+  providers.
+- **Session tracking** — `SessionRegistry` and `SessionInformation` track
+  sessions per principal for concurrency control.
 
 ## Installation
+
+`jetleaf_security` depends on `jetleaf_core` for the pod container, annotations
+and shared language types.
 
 ```yaml
 dependencies:
   jetleaf_core: ^2.1.0
-  jetleaf_web: ^2.1.2
   jetleaf_security: ^1.0.3
 
 dev_dependencies:
-  jetleaf_tools: ^1.1.3
+  jetleaf_tools: ^1.3.0
 ```
 
 ```sh
 dart pub get
 ```
 
-Import the barrels you need, or the unified `package:jetleaf_security/jetleaf_security.dart`:
+Import the barrels you need, or the aggregate
+`package:jetleaf_security/jetleaf_security.dart`:
 
 ```dart
-import 'package:jetleaf_security/config.dart';         // HttpSecurity, auto-configuration
-import 'package:jetleaf_security/authentication.dart'; // managers, providers, tokens
-import 'package:jetleaf_security/authorization.dart';  // authorization managers, expressions
-import 'package:jetleaf_security/annotation.dart';     // @PreAuthorize, @EnableMethodSecurity
+import 'package:jetleaf_security/annotation.dart';     // @EnableMethodSecurity, @PreAuthorize, @Secured
+import 'package:jetleaf_security/authentication.dart'; // managers, providers, tokens, events
+import 'package:jetleaf_security/authorization.dart';  // authorization managers, expressions, ACL, method security
+import 'package:jetleaf_security/config.dart';         // auto-configuration and pod overrides
 import 'package:jetleaf_security/core.dart';           // context, user details, exceptions
 import 'package:jetleaf_security/crypto.dart';         // password encoders
-import 'package:jetleaf_security/filter.dart';         // filters, matchers, chains
-import 'package:jetleaf_security/jwt.dart';            // JWT/JWK API
+import 'package:jetleaf_security/jwt.dart';            // JWT/JWE/JWK API
 import 'package:jetleaf_security/oauth2.dart';         // OAuth2/OIDC support
 ```
 
 ## Quick Start
 
-### 1. Configure security pods
-
-`SecurityAutoConfiguration` installs overridable defaults. Declare a pod of the same type to replace a default.
+A complete application declares the security pods it needs, injects them into a
+service, and starts the container.
 
 ```dart
+import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_security/annotation.dart';
 import 'package:jetleaf_security/authentication.dart';
-import 'package:jetleaf_security/config.dart';
 import 'package:jetleaf_security/core.dart';
 import 'package:jetleaf_security/crypto.dart';
-import 'package:jetleaf_security/filter.dart';
 import 'package:jetleaf_security/jwt.dart';
 
 @Configuration()
-@EnableWebSecurity()
-@EnableMethodSecurity()
-final class SecurityConfig {
+@EnableMethodSecurity(securedEnabled: true, jsr250Enabled: true)
+final class SecurityConfiguration {
   @Pod()
   PasswordEncoder passwordEncoder() =>
       PasswordEncoderFactories.createDelegatingPasswordEncoder();
@@ -96,7 +128,7 @@ final class SecurityConfig {
       ]);
 
   @Pod()
-  JwtTokenProvider jwtProvider() => JwtTokenProvider.hmac(
+  JwtTokenProvider jwtTokenProvider() => JwtTokenProvider.hmac(
         secret: 'a-long-random-signing-secret-change-me',
         issuer: 'https://auth.example.com',
         audience: 'orders-api',
@@ -109,307 +141,73 @@ final class SecurityConfig {
     JwtTokenProvider jwt,
     AuthenticationEventPublisher events,
   ) =>
-      ProviderManager([
-        DaoAuthenticationProvider(
-          userDetailsService: users,
-          passwordEncoder: encoder,
+      ProviderManager(
+        [
+          DaoAuthenticationProvider(
+            userDetailsService: users,
+            passwordEncoder: encoder,
+          ),
+          jwt,
+        ],
+        eventPublisher: events,
+      );
+}
+
+@Service()
+final class LoginService {
+  LoginService({required AuthenticationManager authenticationManager})
+      : _authenticationManager = authenticationManager;
+
+  final AuthenticationManager _authenticationManager;
+
+  Future<Authentication> login(String username, String password) =>
+      _authenticationManager.authenticate(
+        UsernamePasswordAuthenticationToken.unauthenticated(
+          principal: username,
+          credentials: password,
         ),
-        jwt,
-      ], eventPublisher: events);
+      );
+}
 
-  @Pod()
-  SecurityFilterChain apiChain(AuthenticationManager manager) =>
-      (HttpSecurity()
-            ..securityMatcher(PathPatternMatcher('/api/**'))
-            ..csrf((csrf) => csrf.disable())
-            ..cors((cors) => cors.configuration(const CorsConfiguration(
-                  allowedOrigins: ['https://app.example.com'],
-                )))
-            ..sessionManagement((session) =>
-                session.sessionCreationPolicy(SessionCreationPolicy.stateless))
-            ..authenticationManager(manager)
-            ..authorizeHttpRequests((auth) {
-              auth.requestMatchers(['/api/auth/**']).permitAll();
-              auth.requestMatcher('/api/admin/**').hasRole('ADMIN');
-              auth.anyRequest().authenticated();
-            }))
-        .build();
+@Configuration()
+@JetleafApplicationStarter()
+final class SecurityApplication {
+  const SecurityApplication();
+}
+
+Future<void> main(List<String> args) async {
+  final context = await JetleafApplication.run(const SecurityApplication(), args);
+  if (context != null) await context.close();
 }
 ```
 
-Contribute one or more `SecurityFilterChain` pods. `FilterChainProxy` discovers them and dispatches to the first matching chain; set `order()` when chains can overlap.
-
-### 2. Guard controller methods
-
-```dart
-@RestController('/api/reports')
-class ReportController {
-  @PreAuthorize("hasRole('ADMIN') or #orgId == principal.organizationId")
-  Future<Report> getReport(String orgId) async => ...;
-
-  @PostAuthorize('returnObject.ownerId == authentication.name')
-  Future<AuditLog> getAuditLog(String orgId) async => ...;
-}
-```
-
-### 3. Issue and verify a JWT
-
-```dart
-import 'package:jetleaf_security/jwt.dart';
-
-final provider = JwtTokenProvider.hmac(
-  secret: 'a-long-random-signing-secret',
-  issuer: 'https://auth.example.com',
-  audience: 'orders-api',
-);
-
-final token = provider.generateAccessToken(
-  subject: 'alice',
-  roles: ['ADMIN'],
-);
-
-final claims = await provider.verifyToken(token);
-print(claims.subject); // alice
-```
-
-`JwtTokenProvider` also issues refresh tokens with `generateRefreshToken` and implements `AuthenticationProvider`, so adding it to a `ProviderManager` lets `Authorization: Bearer <token>` requests authenticate.
-
-### 4. Hash and upgrade passwords
-
-```dart
-import 'package:jetleaf_security/crypto.dart';
-
-final encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
-
-final hash = encoder.encode('correct horse battery staple');
-print(encoder.matches('correct horse battery staple', hash)); // true
-
-if (encoder.upgradeEncoding(hash)) {
-  final upgraded = encoder.encode('correct horse battery staple');
-  // Persist the new hash.
-}
-```
-
-Hashes carry their algorithm id (for example `{argon2id}`), so stored passwords can be migrated gradually. Every encoder exposes `encodeAsync` and `matchesAsync`: Argon2id, BCrypt, PBKDF2 and SCrypt run the derivation in an isolate, while the cheap encoders simply delegate to their synchronous form.
+`SecurityAutoConfiguration` installs overridable defaults for the trust
+resolver, password encoder, role hierarchy, event publisher and ACL pods.
+Declare a pod of the same type to replace a default; the
+`SecurityPodOverridePostProcessor` reads `PodOverride` entries and removes a
+default when the application provides the same contract.
+`MethodSecurityAutoConfiguration` registers the method interceptors, and
+`MethodSecurityEnablementPostProcessor` enables them only when
+`@EnableMethodSecurity` is present.
 
 ## Core Concepts
 
-### Filter chains
+### Authentication managers and providers
 
-`HttpSecurity` builds an immutable `SecurityFilterChain`. Filters are added in a fixed order; `addFilterBefore(filter, Type)` and `addFilterAfter(filter, Type)` position custom filters relative to built-ins. CSRF, exception translation, context binding, and the authorization gate are always part of a chain; CORS, headers, rate limiting, and the authentication/login/logout/remember-me filters are added only when configured. `FilterChainProxy` runs a request firewall before chain matching and denies a request that matches no chain.
+`ProviderManager` iterates its `AuthenticationProvider`s in order and returns the
+first trusted result. A provider answers `supports(Authentication)` and
+`authenticate(Authentication)`; returning `null` means "not mine, try the next".
+The manager throws when no provider can verify the token, and publishes a
+success or failure event without changing the outcome.
 
-### Authorization rules
+### User details
 
-`authorizeHttpRequests` registers rules evaluated first-match-wins:
-
-```dart
-..authorizeHttpRequests((auth) {
-  auth.requestMatchers(['/health', '/api/auth/**']).permitAll();
-  auth.requestMatcher('/api/admin/**', method: 'GET').hasRole('ADMIN');
-  auth.requestMatchers(['/api/manager/**']).hasAnyRole(['ADMIN', 'MANAGER']);
-  auth.requestMatcher('/api/reports/**').hasAuthority('REPORT_READ');
-  auth.anyRequest().authenticated();
-})
-```
-
-Terminals are `permitAll()`, `denyAll()`, `authenticated()`, `hasRole()`, `hasAnyRole()`, `hasAuthority()`, `hasAnyAuthority()`, and `access(...)`. `hasRole` prepends `ROLE_`; `hasAuthority` uses the value verbatim. Rules are typed managers, so a role name is never spliced into an expression. The first matching rule wins, and a request that matches none is denied unless the filter is constructed with `defaultPermit: true`; that flag requires a terminal `anyRequest()` rule, which must be the last rule.
-
-### Method security
-
-`@PreAuthorize` and `@PostAuthorize` are enabled by `@EnableMethodSecurity()`; `@Secured` and `@RolesAllowed` require `securedEnabled: true` and `jsr250Enabled: true`. `@PreFilter`/`@PostFilter` additionally require `filterEnabled: true`, and `@AuthorizeReturnObject` requires `authorizeReturnObjectEnabled: true`. Annotations are resolved from the method, an inherited or interface method, the declaring class and its supertypes, and meta-annotations, with a method-level declaration winning over a class-level one. The expression grammar supports `hasRole`, `hasAnyRole`, `hasAuthority`, `hasPermission(target, permission)`, `isAuthenticated`, `#methodParameter`, `principal.*`, `authentication.*`, `returnObject.*`, `in`, `matches`, `between`, the ternary operator, `@bean` references, `T(Type)` references, and selection/projection on collections.
-
-### Security context
+`UserDetailsService` maps a username to `UserDetails`; `SecurityUser` is the
+ready-made implementation with account-state flags. `InMemoryUserDetailsManager`
+serves a fixed list; implement `UserDetailsService` to load from a database.
 
 ```dart
-import 'package:jetleaf_security/authentication.dart';
-import 'package:jetleaf_security/core.dart';
-
-await SecurityContextHolder.runWithContext(() async {
-  final token = UsernamePasswordAuthenticationToken.authenticated(principal: 'alice');
-  SecurityContextHolder.setContext(SecurityContext(token));
-
-  final auth = SecurityContextHolder.getContext().authentication;
-  if (auth == null || !auth.isAuthenticated) {
-    throw InsufficientAuthenticationException();
-  }
-  print('Welcome, ${auth.name}');
-});
-```
-
-Outside a `runWithContext` scope, `getContext()` returns a read-only empty context and `setContext` throws `IllegalStateException`; nested scopes inherit the outer binding unless an explicit context is passed.
-
-`SecurityContextHolderFilter` loads, binds, saves, and clears the context for each request.
-
-## Examples
-
-### Multiple chains
-
-```dart
-@Pod()
-SecurityFilterChain healthChain() => (HttpSecurity()
-      ..securityMatcher(PathPatternMatcher('/health/**'))
-      ..order(-1)
-      ..authorizeHttpRequests((auth) => auth.anyRequest().permitAll()))
-    .build();
-
-@Pod()
-SecurityFilterChain apiChain(AuthenticationManager manager) => (HttpSecurity()
-      ..securityMatcher(PathPatternMatcher('/api/**'))
-      ..order(0)
-      ..csrf((csrf) => csrf.disable())
-      ..authenticationManager(manager)
-      ..authorizeHttpRequests((auth) => auth.anyRequest().authenticated()))
-    .build();
-```
-
-### Form login, logout, remember-me and resource server
-
-Every configurer is a DSL method on `HttpSecurity`. Configure with a callback; the configurer methods themselves return `void`, so call them inside a block:
-
-```dart
-@Pod()
-SecurityFilterChain appChain(AuthenticationManager manager) => (HttpSecurity()
-      ..securityMatcher(PathPatternMatcher('/**'))
-      ..authenticationManager(manager)
-      ..formLogin((form) {
-        form.loginPage('/login');
-        form.loginProcessingUrl('/login');
-        form.defaultSuccessUrl('/home');
-        form.permitAll();
-      })
-      ..httpBasic((basic) => basic.realm('orders'))
-      ..logout((logout) {
-        logout.logoutUrl('/logout');
-        logout.logoutSuccessUrl('/login');
-        logout.deleteCookies(['JSESSIONID']);
-      })
-      ..rememberMe((remember) {
-        remember.key('a-long-random-remember-me-key');
-        remember.tokenValidity(const Duration(days: 14));
-      })
-      ..requestCache((cache) => cache.requestCache(HttpSessionRequestCache()))
-      ..anonymous((anonymous) => anonymous.key('anonymous-key'))
-      ..authorizeHttpRequests((auth) {
-        auth.requestMatchers(['/login', '/assets/**']).permitAll();
-        auth.anyRequest().authenticated();
-      }))
-    .build();
-```
-
-For bearer tokens, configure the resource server on the same chain. `jwkSetUri` verifies signed JWTs against a remote key set; `opaqueToken` verifies opaque tokens by introspection:
-
-```dart
-..oauth2ResourceServer((rs) {
-  rs.jwkSetUri(
-    Uri.parse('https://issuer.example.com/jwks'),
-    issuer: 'https://issuer.example.com',
-    audience: 'orders-api',
-  );
-  // Or, for opaque tokens:
-  // rs.opaqueToken(introspector);
-})
-```
-
-### Verify tokens from an external issuer
-
-```dart
-final server = OAuth2ResourceServer.withJwkSetUri(
-  Uri.parse('https://issuer.example.com/jwks'),
-  expectedIssuer: 'https://issuer.example.com',
-  expectedAudience: 'orders-api',
-);
-final principal = await server.authenticateBearer(compactJwt);
-```
-
-```dart
-final decoder = DartJwtDecoder.withKey(
-  key,
-  validator: JwtValidator(
-    expectedIssuer: 'https://issuer.example.com',
-    expectedAudience: 'orders-api',
-    clockSkew: Duration(seconds: 30),
-  ),
-);
-final claims = await decoder.decode(compactJwt);
-```
-
-Signatures are verified before claims; algorithms come from a closed allowlist and keys are filtered by use and type.
-
-### Protection filters
-
-```dart
-(HttpSecurity()
-  ..csrf((csrf) => csrf.disable()) // or configure double-submit cookie/header
-  ..cors((cors) => cors.configuration(const CorsConfiguration(
-        allowedOrigins: ['https://app.example.com'],
-        allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Authorization', 'Content-Type'],
-        allowCredentials: true,
-        maxAgeSeconds: 3600,
-      )))
-  ..headers(const SecurityHeadersConfig(
-    strictTransportSecurity: 'max-age=31536000; includeSubDomains',
-    contentSecurityPolicy: "default-src 'self'",
-  ))
-  ..rateLimit(const RateLimitConfig(
-    capacity: 120,
-    refillTokens: 120,
-    refillPeriod: Duration(minutes: 1),
-    trustedProxies: {'127.0.0.1'},
-  )))
-  .build();
-```
-
-### Role hierarchy
-
-```dart
-@Pod()
-RoleHierarchy roleHierarchy() =>
-    RoleHierarchy('ROLE_ADMIN > ROLE_MODERATOR > ROLE_USER');
-
-// In the chain:
-..roleHierarchy(hierarchy)
-```
-
-An `ADMIN` then satisfies rules that require `MODERATOR` or `USER`.
-
-### Session policies
-
-```dart
-..sessionManagement((session) =>
-    session.sessionCreationPolicy(SessionCreationPolicy.ifRequired))
-```
-
-| Policy | Context storage | Behaviour |
-|:---|:---|:---|
-| `stateless` | `NullSecurityContextRepository` | Never reads or writes a session; an inbound session cookie is ignored |
-| `never` | `HttpSessionSecurityContextRepository` (no creation) | Reads an existing session only |
-| `ifRequired` | `HttpSessionSecurityContextRepository` | Creates a session when the context is saved |
-| `always` | `HttpSessionSecurityContextRepository` | Adds a session-creation filter so a session always exists |
-
-On successful authentication in a stateful policy, `ChangeSessionIdAuthenticationStrategy` runs. It invalidates the old session, asks the transport for a fresh one, and restores the attributes when the identifier actually changed. When the transport cannot issue a new identifier, it expires the `JSESSIONID` cookie instead of claiming the id was rotated.
-
-### Authentication events
-
-```dart
-@Component()
-class LoginAudit {
-  @EventListener()
-  void onSuccess(AuthenticationSuccessEvent event) {
-    print('login: ${event.authentication.name}');
-  }
-
-  @EventListener()
-  void onFailure(AuthenticationFailureEvent event) {
-    print('failed login: ${event.exception.message}');
-  }
-}
-```
-
-### Load users from a database
-
-```dart
-class DatabaseUserDetailsService implements UserDetailsService {
+final class DatabaseUserDetailsService implements UserDetailsService {
   DatabaseUserDetailsService(this._users);
 
   final UserRepository _users;
@@ -428,20 +226,256 @@ class DatabaseUserDetailsService implements UserDetailsService {
 }
 ```
 
-For a custom credential shape, implement `AuthenticationProvider`, define `supports(Authentication)`, and add it to `ProviderManager`. Providers are tried in order and the first trusted token wins.
+### Security context
+
+`SecurityContextHolder` binds a mutable `SecurityContext` to the current zone.
+Outside a bound zone, `obtainContext()` returns a read-only empty context and
+`updateContext` throws `IllegalStateException`.
+
+```dart
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+
+void main() {
+  SecurityContextHolder.runWithContext(() {
+    final token = UsernamePasswordAuthenticationToken.authenticated(
+      principal: 'alice',
+      authorities: {SimpleGrantedAuthority('ROLE_USER')},
+    );
+    SecurityContextHolder.updateContext(SecurityContext(token));
+
+    final auth = SecurityContextHolder.obtainContext().authentication;
+    if (auth == null || !auth.isAuthenticated()) {
+      throw InsufficientAuthenticationException();
+    }
+    print('Welcome, ${auth.obtainName()}');
+  });
+}
+```
+
+### Authorization managers
+
+Every rule is an `AuthorizationManager<T>` that turns a lazy authentication
+supplier and a context into an `AuthorizationDecision`.
+
+```dart
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+void main() {
+  final authentication = UsernamePasswordAuthenticationToken.authenticated(
+    principal: 'alice',
+    authorities: {SimpleGrantedAuthority('ROLE_ADMIN')},
+  );
+
+  final manager = AuthorityAuthorizationManager<Object?>.hasRole('ADMIN');
+  final decision = manager.check(() => authentication, null);
+
+  print(decision.isGranted()); // true
+}
+```
+
+Compose managers with `AuthorizationManagers.anyOf` and
+`AuthorizationManagers.allOf`, or combine authorities with `RoleHierarchy`.
+
+### Expression engine
+
+```dart
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+void main() {
+  final authentication = UsernamePasswordAuthenticationToken.authenticated(
+    principal: 'alice',
+    authorities: {SimpleGrantedAuthority('ROLE_ADMIN')},
+  );
+
+  const parser = SecurityExpressionParser();
+  final context = SecurityExpressionContext(authentication: authentication);
+
+  print(parser.evaluate("hasRole('ADMIN')", context)); // true
+  print(parser.evaluate("hasAuthority('ROLE_USER')", context)); // false
+}
+```
+
+The grammar supports `hasRole`, `hasAnyRole`, `hasAuthority`, `hasPermission`,
+`isAuthenticated`, `#methodParameter`, `principal.*`, `authentication.*`,
+`returnObject.*`, `in`, `matches`, `between`, the ternary operator, `@pod`
+references, `T(Type)` references and selection/projection on collections.
+
+### Method security
+
+```dart
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/annotation.dart';
+
+@Configuration()
+@EnableMethodSecurity(securedEnabled: true, jsr250Enabled: true)
+final class MethodSecurityConfiguration {}
+
+@Service()
+class ReportService {
+  @PreAuthorize("hasRole('ADMIN') or #owner == authentication.name")
+  List<String> reportsFor(String owner) => ['report for $owner'];
+
+  @Secured(['ROLE_AUDITOR'])
+  List<String> auditTrail() => [];
+
+  @RolesAllowed(['ADMIN'])
+  List<String> adminSummary() => [];
+}
+```
+
+`@PreAuthorize` and `@PostAuthorize` are controlled by `prePostEnabled`, which
+is on by default. `@Secured` and `@RolesAllowed` need `securedEnabled: true` and
+`jsr250Enabled: true`. `@PreFilter`/`@PostFilter` need both `filterEnabled` and
+`prePostEnabled` (both on by default), and `@AuthorizeReturnObject` needs
+`authorizeReturnObjectEnabled` (on by default).
+
+### Password encoding
+
+```dart
+import 'package:jetleaf_security/crypto.dart';
+
+Future<void> main() async {
+  final encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+
+  final hash = await encoder.encodeAsync('correct horse battery staple');
+  print(await encoder.matchesAsync('correct horse battery staple', hash)); // true
+
+  if (encoder.upgradeEncoding(hash)) {
+    final upgraded = await encoder.encodeAsync('correct horse battery staple');
+    // Persist the new hash.
+  }
+}
+```
+
+Hashes carry their algorithm id (for example `{argon2id}`), so stored passwords
+can be migrated gradually. Argon2id, BCrypt, PBKDF2 and SCrypt run their
+derivation in an isolate for the async variants; the cheaper encoders delegate to
+their synchronous form.
+
+### JWT and JOSE
+
+```dart
+import 'package:jetleaf_security/jwt.dart';
+
+Future<void> main() async {
+  final provider = JwtTokenProvider.hmac(
+    secret: 'a-long-random-signing-secret',
+    issuer: 'https://auth.example.com',
+    audience: 'orders-api',
+  );
+
+  final accessToken = provider.generateAccessToken(
+    subject: 'alice',
+    roles: ['ADMIN'],
+  );
+  final refreshToken = provider.generateRefreshToken(subject: 'alice');
+
+  final claims = await provider.verifyToken(accessToken);
+  print(claims.obtainSubject()); // alice
+  print(provider.extractAuthorities(claims).map((a) => a.obtainAuthority()));
+  print(refreshToken.isNotEmpty);
+}
+```
+
+For lower-level work, `DartJwtEncoder` and `DartJwtDecoder` sign and verify compact
+tokens, `DartJweEncoder`/`DartJweDecoder` handle encryption, `JwtValidator` holds
+the claim policy, and `JwkSetSource` implementations resolve keys by `kid`.
+`JwtTokenProvider` implements `AuthenticationProvider`, so it can be added to a
+`ProviderManager` directly.
+
+### OAuth2 and OIDC
+
+```dart
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+@Configuration()
+final class OAuth2Configuration {
+  @Pod()
+  OAuth2ResourceServer resourceServer() => OAuth2ResourceServer.withJwkSetUri(
+        Uri.parse('https://issuer.example.com/jwks'),
+        expectedIssuer: 'https://issuer.example.com',
+        expectedAudience: 'orders-api',
+      );
+}
+```
+
+`OpaqueTokenIntrospector` handles opaque tokens through introspection, the
+OAuth2 client types cover the authorization-code flow, and
+`GoogleOAuth2Provider`, `AppleOAuth2Provider` and `GitHubOAuth2Provider` verify
+provider identity tokens.
+
+### ACL
+
+```dart
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+void main() {
+  final aclService = InMemoryAclService();
+  const identity = SimpleObjectIdentity(type: 'report', identifier: 7);
+
+  aclService.createAcl(identity, const PrincipalSid('alice'));
+  aclService.insertEntry(
+    identity,
+    AclEntry.grant(
+      sid: const AuthoritySid('ROLE_USER'),
+      permission: const BasicPermission('read'),
+    ),
+  );
+
+  final evaluator = AclPermissionEvaluator(aclService: aclService);
+  final authentication = UsernamePasswordAuthenticationToken.authenticated(
+    principal: 'alice',
+    authorities: {SimpleGrantedAuthority('ROLE_USER')},
+  );
+
+  print(evaluator.hasPermission(authentication, identity, 'read')); // true
+}
+```
+
+`AclService` exposes read/write operations, `AclAdminService` adds grant/revoke
+intent, and `AclPermissionEvaluator` bridges ACLs into the expression
+language's `hasPermission`.
+
+### Extended authentication mechanisms
+
+Each family is a self-contained provider exported from
+`package:jetleaf_security/authentication.dart`:
+
+| Mechanism | Main types |
+|:---|:---|
+| CAS | `CasAuthenticationProvider`, `CasServiceTicketAuthenticationToken`, `CasTicketValidator`, `CasResponseParser`, `CasAssertion` |
+| SAML 2.0 | `Saml2AuthenticationProvider`, `Saml2Assertion`, `Saml2AssertionValidator`, `Saml2RelyingPartyRegistration`, `Saml2ReplayCache` |
+| LDAP | `LdapAuthenticationProvider`, `LdapConnection`, `LdapFilter`, the BER codec, `LdapException` |
+| X.509 | `X509AuthenticationProvider`, `X509AuthenticationToken`, `X509Certificate`, `X509CertificateDecoder`, `X509AuthorityMapper`, `X509DistinguishedName`, `X509RevocationChecker` |
+| JAAS | `JaasAuthenticationProvider`, `JaasLoginModule` |
+
+Add a provider to a `ProviderManager` like any other provider; the manager's
+ordered list decides which one handles a token.
 
 ## Caveats and Limitations
 
-- **Method security needs generated proxies.** Secured classes must be non-`final`, carry a stereotype (`@RestController`, `@Service`, `@Component`, `@Configuration`, `@Pod`, …), and be built with `jl build` (or `jl proxy`). Otherwise interception silently does not happen and the annotations are inert. `final`, `sealed`, and `mixin class` targets cannot be proxied.
-- **No authentication filter means 401.** Pass an `AuthenticationManager` to the chain and include a provider for the token type you send.
-- **`hasRole` adds a prefix.** `hasRole('ADMIN')` checks `ROLE_ADMIN`; use `hasAuthority('ADMIN')` for an exact string.
-- **Stateless chains lose sessions.** Under `SessionCreationPolicy.stateless` the context repository is `NullSecurityContextRepository`; switch to `ifRequired` or `always` if you need session-backed authentication.
-- **CSRF is on by default.** A bearer-token API should call `csrf((csrf) => csrf.disable())`; a cookie-authenticated browser app should keep CSRF and send the token header.
-- **Missing AOT registrar.** When `dart run` binds no port or pod lookups fail, the generated registrar is missing; use `jl dev` + `jl run`, or pass `registerGeneratedArtifacts` in the entrypoint.
-- **JWT validation is strict.** A mismatch in issuer, audience, expiry, or clock skew fails verification; align `JwtValidator` with the issuer. A token is never accepted only because its signature is valid.
-- **HSTS is HTTPS-only.** `Strict-Transport-Security` is written only when the request URI scheme is `https`. Behind a TLS-terminating proxy that sees `http`, terminate TLS in the server or expose the original scheme.
-- **Opaque tokens need an introspector.** `opaqueToken(...)` only works when you supply an `OpaqueTokenIntrospector`; otherwise the resource server configurer is a no-op.
-- **Unknown requests are denied.** With no matching chain `FilterChainProxy` returns 403; add a fallback `AnyRequestMatcher` chain if you want different handling.
+- **Method security needs generated proxies.** Secured classes must be
+  non-`final`, carry a stereotype (`@Service`, `@Component`, `@Configuration`,
+  `@Pod`, …) and be built with `jl build` (or `jl proxy`). Otherwise interception
+  does not happen and the annotations are inert. `final`, `sealed` and
+  `mixin class` targets cannot be proxied.
+- **`hasRole` adds a prefix.** `hasRole('ADMIN')` checks `ROLE_ADMIN`; use
+  `hasAuthority('ADMIN')` for an exact string.
+- **JWT validation is strict.** A mismatch in issuer, audience, expiry or clock
+  skew fails verification; align `JwtValidator` with the issuer. A token is never
+  accepted only because its signature is valid.
+- **Opaque tokens need an introspector.** The opaque-token path only works when
+  an `OpaqueTokenIntrospector` is supplied.
+- **Unbound context is read-only.** `SecurityContextHolder.obtainContext()`
+  outside `runWithContext` cannot be mutated.
 
 ## Testing
 
@@ -450,7 +484,11 @@ dart analyze
 dart test
 ```
 
-The suite covers known-answer vectors for Argon2id, BCrypt, PBKDF2, and RFC 7515 JWS, JWT clock-skew and algorithm-confusion cases, JWKS handling, filter-chain behaviour, and method-security interception. Interception is tested with constructed invocation contexts; there is no generated-proxy integration test yet. The example application under `example/` runs an end-to-end web server with multiple security chains.
+The suite covers password-hash vectors and encoder families, JWT/JWS edge
+cases, JWK handling, expression evaluation, ACL decisions and method-security
+interception. The example under `example/` is a non-web application that
+exercises the container, the authentication pipeline, JWT, the expression engine,
+ACLs and the session registry.
 
 ## Resources
 

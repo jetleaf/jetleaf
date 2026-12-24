@@ -15,7 +15,7 @@ import './authorization_manager.dart';
 /// and [allowRememberMe] for principals restored from a persistent token.
 ///
 /// ### Contract and invariants
-/// - A `null` authentication, or one whose `isAuthenticated` is `false`, is denied.
+/// - A `null` authentication, or one whose `isAuthenticated()` returns `false`, is denied.
 /// - An anonymous authentication is always denied, regardless of the flags.
 /// - A remember-me authentication is granted only when [allowRememberMe] is `true`.
 /// - Any other authenticated authentication is granted only when
@@ -31,7 +31,7 @@ import './authorization_manager.dart';
 /// final manager =
 ///     AuthenticatedAuthorizationManager<RequestAuthorizationContext>.authenticated();
 /// final decision = manager.check(() => currentAuthentication, context);
-/// print(decision.isGranted);
+/// print(decision.isGranted());
 ///
 /// // Require a direct sign-in, rejecting remember-me sessions.
 /// final strict = AuthenticatedAuthorizationManager<Object>.fullyAuthenticated();
@@ -138,16 +138,16 @@ final class AuthenticatedAuthorizationManager<T> implements AuthorizationManager
   /// ### Example
   /// ```dart
   /// final decision = manager.check(
-  ///   () => SecurityContextHolder.getContext().authentication,
+  ///   () => SecurityContextHolder.obtainContext().authentication,
   ///   context,
   /// );
-  /// if (!decision.isGranted) throw AccessDeniedException('Sign in required');
+  /// if (!decision.isGranted()) throw AccessDeniedException('Sign in required');
   /// ```
   /// {@endtemplate}
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, T context) {
     final auth = authentication();
-    if (auth == null || !auth.isAuthenticated) {
+    if (auth == null || !auth.isAuthenticated()) {
       return const AuthorizationDecision(false);
     }
     if (trustResolver.isAnonymous(auth)) {

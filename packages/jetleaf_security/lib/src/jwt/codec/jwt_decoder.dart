@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import '../../core/shared/exceptions.dart';
-import '../keys/jwk.dart';
 import '../keys/jwk_set_source.dart';
 import '../algorithms/jws_algorithms.dart';
 import '../crypto/jwt_base64_url.dart';
@@ -27,7 +26,7 @@ import '../token/jwt_validator.dart';
 /// ### Implementer guidance
 /// - Keep the algorithm allowlist explicit and as narrow as the issuer set
 ///   permits; prefer a family set from [JwsAlgorithms] over the full set.
-/// - Resolve keys from a trusted source and apply [Jwk.canVerify] before using
+/// - Resolve keys from a trusted source and apply `Jwk.canVerify()` before using
 ///   them, including curve checks for EC keys.
 /// - Run an [OAuth2TokenValidator] after signature verification so clock skew,
 ///   issuer, audience, and expiry policy are applied consistently.
@@ -99,13 +98,13 @@ final class DartJwtDecoder implements JwtDecoder {
   final Set<String> allowedAlgorithms;
 
   /// Header `typ` values accepted when the header carries one.
-  static const Set<String> acceptedTypes = {'JWT', 'at+jwt', 'application/at+jwt'};
+  static const Set<String> ACCEPTED_TYPES = {'JWT', 'at+jwt', 'application/at+jwt'};
 
   /// Critical header parameters this decoder understands.
   ///
   /// None are supported: unencoded payloads (`b64`) and extension parameters
   /// must be rejected rather than ignored, as RFC 7515 requires.
-  static const Set<String> understoodCriticalHeaders = {};
+  static const Set<String> UNDERSTOOD_CRITICAL_HEADERS = {};
 
   /// {@macro dart_jwt_decoder}
   ///
@@ -133,7 +132,7 @@ final class DartJwtDecoder implements JwtDecoder {
   /// - [jwkSetSource] — supplies verification keys by `kid`.
   /// - [validator] — claim policy applied after signature verification.
   /// - [allowedAlgorithms] — explicit allowlist; defaults to
-  ///   [JwsAlgorithms.asymmetric].
+  ///   [JwsAlgorithms.ASYMMETRIC].
   DartJwtDecoder.withJwkSet(
     JwkSetSource jwkSetSource, {
     OAuth2TokenValidator<JwtClaimsSet>? validator,
@@ -141,7 +140,7 @@ final class DartJwtDecoder implements JwtDecoder {
   })  : _jwkSource = jwkSetSource,
         _staticKey = null,
         validator = validator ?? JwtValidator(),
-        allowedAlgorithms = allowedAlgorithms ?? JwsAlgorithms.asymmetric;
+        allowedAlgorithms = allowedAlgorithms ?? JwsAlgorithms.ASYMMETRIC;
 
   /// {@macro dart_jwt_decoder}
   ///
@@ -151,7 +150,7 @@ final class DartJwtDecoder implements JwtDecoder {
   /// - [jwkSource] — supplies every candidate key by `kid`.
   /// - [validator] — claim policy applied after signature verification.
   /// - [allowedAlgorithms] — explicit allowlist; defaults to
-  ///   [JwsAlgorithms.asymmetric].
+  ///   [JwsAlgorithms.ASYMMETRIC].
   DartJwtDecoder.withJwkSource(
     JwkSource jwkSource, {
     OAuth2TokenValidator<JwtClaimsSet>? validator,
@@ -159,13 +158,13 @@ final class DartJwtDecoder implements JwtDecoder {
   })  : _jwkSource = jwkSource,
         _staticKey = null,
         validator = validator ?? JwtValidator(),
-        allowedAlgorithms = allowedAlgorithms ?? JwsAlgorithms.asymmetric;
+        allowedAlgorithms = allowedAlgorithms ?? JwsAlgorithms.ASYMMETRIC;
 
   /// Returns the algorithm family compatible with [key].
   static Set<String> _algorithmsForKey(JwtKey key) => switch (key) {
-    JwtSecretKey() => JwsAlgorithms.hmac,
-    JwtRsaKey() => JwsAlgorithms.rsaAll,
-    JwtEcKey() => JwsAlgorithms.ec,
+    JwtSecretKey() => JwsAlgorithms.HMAC,
+    JwtRsaKey() => JwsAlgorithms.RSA_ALL,
+    JwtEcKey() => JwsAlgorithms.EC,
   };
 
   @override
@@ -209,7 +208,7 @@ final class DartJwtDecoder implements JwtDecoder {
 
       final claims = JwtClaimsSet(_decodeJson(parts[1]));
       final result = validator.validate(claims);
-      if (result.hasErrors) {
+      if (result.hasErrors()) {
         throw JwtValidationException(result.errors.first.description);
       }
       return claims;
@@ -225,7 +224,7 @@ final class DartJwtDecoder implements JwtDecoder {
   /// RFC 7515 requires a recipient to reject a token whose `crit` list names
   /// any parameter it does not understand, and to reject an unencoded payload
   /// when it only supports the compact base64url form. A `typ` that is present
-  /// must be one of [acceptedTypes].
+  /// must be one of [ACCEPTED_TYPES].
   void _validateHeader(Map<String, Object?> header) {
     final critical = header['crit'];
     if (critical != null) {
@@ -233,7 +232,7 @@ final class DartJwtDecoder implements JwtDecoder {
         throw BadCredentialsException('JWT crit header must be a list');
       }
       for (final name in critical) {
-        if (name is! String || !understoodCriticalHeaders.contains(name)) {
+        if (name is! String || !UNDERSTOOD_CRITICAL_HEADERS.contains(name)) {
           throw BadCredentialsException('JWT uses an unsupported critical header parameter');
         }
       }
@@ -242,7 +241,7 @@ final class DartJwtDecoder implements JwtDecoder {
       throw BadCredentialsException('JWT unencoded payloads are not supported');
     }
     final type = header['typ'];
-    if (type != null && (type is! String || !acceptedTypes.contains(type))) {
+    if (type != null && (type is! String || !ACCEPTED_TYPES.contains(type))) {
       throw BadCredentialsException('JWT type is not accepted');
     }
   }
@@ -266,7 +265,7 @@ final class DartJwtDecoder implements JwtDecoder {
   /// Resolves every verification key for [algorithm] and optional [kid].
   ///
   /// A static key bypasses lookup but is still used only if its family matches
-  /// the algorithm (checked in [_verify]). For a [JwkSource], [Jwk.canVerify]
+  /// the algorithm (checked in [_verify]). For a [JwkSource], `Jwk.canVerify()`
   /// and the decoder allowlist are applied before conversion to a [JwtKey]; a
   /// symmetric key is dropped whenever the allowlist is asymmetric. A missing
   /// or unusable key fails closed with [BadCredentialsException].
@@ -278,15 +277,15 @@ final class DartJwtDecoder implements JwtDecoder {
     final keys = <JwtKey>[];
     for (final jwk in jwks) {
       if (!jwk.canVerify(algorithm)) continue;
-      if (jwk.kty == 'oct' && !JwsAlgorithms.hmac.contains(algorithm)) continue;
-      switch (jwk.kty) {
+      if (jwk.obtainKty() == 'oct' && !JwsAlgorithms.HMAC.contains(algorithm)) continue;
+      switch (jwk.obtainKty()) {
         case 'oct':
-          final secret = jwk.kBytes;
+          final secret = jwk.obtainKBytes();
           if (secret != null) keys.add(JwtSecretKey(secret));
         case 'RSA':
-          keys.add(JwtRsaKey(n: jwk.n, e: jwk.e));
+          keys.add(JwtRsaKey(n: jwk.obtainN(), e: jwk.obtainE()));
         case 'EC':
-          keys.add(JwtEcKey(crv: jwk.crv ?? '', x: jwk.x, y: jwk.y));
+          keys.add(JwtEcKey(crv: jwk.obtainCrv() ?? '', x: jwk.obtainX(), y: jwk.obtainY()));
       }
     }
     if (keys.isEmpty) {
@@ -303,12 +302,12 @@ final class DartJwtDecoder implements JwtDecoder {
   /// curve. An unmatched family returns `false` without throwing.
   bool _verify(String algorithm, JwtKey key, List<int> signingInput, List<int> signature) {
     if (key case JwtSecretKey(:final bytes)) {
-      return JwsAlgorithms.hmac.contains(algorithm) &&
+      return JwsAlgorithms.HMAC.contains(algorithm) &&
           JwtCrypto.verifyHmac(algorithm, bytes, signingInput, signature);
     }
     if (key case JwtRsaKey(:final n, :final e)) {
       if (n == null || e == null) return false;
-      if (JwsAlgorithms.rsaPss.contains(algorithm)) {
+      if (JwsAlgorithms.RSA_PSS.contains(algorithm)) {
         return JwtCrypto.verifyRsaPss(
           algorithm,
           n: n,
@@ -317,7 +316,7 @@ final class DartJwtDecoder implements JwtDecoder {
           signature: signature,
         );
       }
-      return JwsAlgorithms.rsa.contains(algorithm) &&
+      return JwsAlgorithms.RSA.contains(algorithm) &&
           JwtCrypto.verifyRsa(
             algorithm,
             n: n,
@@ -327,7 +326,7 @@ final class DartJwtDecoder implements JwtDecoder {
           );
     }
     if (key case JwtEcKey(:final crv, :final x, :final y)) {
-      if (!JwsAlgorithms.ec.contains(algorithm)) return false;
+      if (!JwsAlgorithms.EC.contains(algorithm)) return false;
       if (crv != JwsAlgorithms.ecCurve(algorithm)) return false;
       if (x == null || y == null) return false;
       return JwtCrypto.verifyEc(

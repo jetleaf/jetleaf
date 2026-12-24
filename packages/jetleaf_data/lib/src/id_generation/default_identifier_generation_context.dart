@@ -71,8 +71,7 @@ final class DefaultIdentifierGenerationContext with EqualsAndHashCode implements
   /// handle lets registries and generic utilities treat the context as a type
   /// rather than an instance. It is stateless and shared.
   /// {@endtemplate}
-  static final Class<DefaultIdentifierGenerationContext> CLASS =
-      Class<DefaultIdentifierGenerationContext>(null, PackageNames.DATA);
+  static final Class<DefaultIdentifierGenerationContext> CLASS = Class<DefaultIdentifierGenerationContext>(null, PackageNames.DATA);
 
   /// {@template jetleaf_default_identifier_generation_context_metadata_field}
   /// The mapped description of the entity being inserted.

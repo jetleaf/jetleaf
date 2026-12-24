@@ -14,7 +14,7 @@ import './jwt_claims_set.dart';
 /// provider verifies the signature and claims before issuing an authenticated
 /// instance with the same token (or with the token omitted).
 ///
-/// - **Revocation-only setter:** `isAuthenticated` cannot grant trust. Setting
+/// - **Revocation-only method:** `updateAuthenticated` cannot grant trust. Setting
 ///   it to `true` throws through [checkAuthenticationRevocation], and setting
 ///   it to `false` always revokes.
 /// - **Authority safety:** authenticated instances take an unmodifiable copy of
@@ -31,7 +31,7 @@ import './jwt_claims_set.dart';
 /// final bearer = JwtAuthenticationToken.unauthenticated(compactJwt);
 /// final verified = JwtAuthenticationToken.authenticated(
 ///   claims: claims,
-///   principal: claims.subject,
+///   principal: claims.obtainSubject(),
 ///   authorities: {SimpleGrantedAuthority('ROLE_USER')},
 /// );
 /// ```
@@ -43,25 +43,28 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
   /// Decoded and verified claims; `null` until verification succeeds.
   final JwtClaimsSet? claims;
 
-  @override
   final Object? principal;
+  @override
+  Object? obtainPrincipal() => principal;
 
   @override
-  Object? get credentials => token;
+  Object? obtainCredentials() => token;
 
-  @override
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -75,7 +78,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
   ///
   /// ### Returns
   /// An instance with no principal, no claims, no authorities, and
-  /// `isAuthenticated == false`.
+  /// `isAuthenticated() == false`.
   /// {@endtemplate}
   /// {@macro jwt_authentication_token}
   JwtAuthenticationToken.unauthenticated(
@@ -89,7 +92,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
   /// {@template jwt_authentication_token.authenticated}
   /// Creates a verified, authenticated JWT principal.
   ///
-  /// Only this factory can grant trust; the [isAuthenticated] setter is
+  /// Only this factory can grant trust; the [updateAuthenticated] method is
   /// revoke-only.
   ///
   /// ### Parameters
@@ -101,7 +104,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
   /// - [details] — optional request context.
   ///
   /// ### Returns
-  /// An instance with `isAuthenticated == true`.
+  /// An instance with `isAuthenticated() == true`.
   /// {@endtemplate}
   /// {@macro jwt_authentication_token}
   JwtAuthenticationToken.authenticated({
@@ -115,7 +118,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
 
   /// The subject from [claims], the string form of [principal], or `''`.
   @override
-  String get name => claims?.subject ?? principal?.toString() ?? '';
+  String obtainName() => claims?.obtainSubject() ?? principal?.toString() ?? '';
 
   /// {@template jwt_authentication_token.erase_credentials}
   /// Clears the raw JWT from memory after authentication completes.
@@ -129,7 +132,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
   }
 
   @override
-  String toString() => 'JwtAuthenticationToken(subject: $name, authenticated: $isAuthenticated, authorities: $authorities)';
+  String toString() => 'JwtAuthenticationToken(subject: ${obtainName()}, authenticated: $isAuthenticated, authorities: $authorities)';
 
   /// Contributes the verified token identity to equality and hashing.
   ///
@@ -143,7 +146,7 @@ class JwtAuthenticationToken with EqualsAndHashCode implements Authentication {
     principal,
     claims,
     authorities,
-    isAuthenticated,
+    isAuthenticated(),
     details,
   ];
 }

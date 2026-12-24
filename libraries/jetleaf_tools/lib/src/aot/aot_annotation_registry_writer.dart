@@ -59,7 +59,7 @@ final class AotAnnotationRegistryWriter extends AotSubRegistrarWriter {
   /// `_normalizeAnnotationValue`) and registers the global annotation instance factory.
   ///
   /// Returns the generated top-level registration function name (`_registerAnnotations`).
-  Future<String> write({required Directory generatedRootDir}) async {
+  Future<String> write({required Directory generatedRootDir, List<ClassDeclaration> components = const []}) async {
     const fnName = '_registerAnnotations';
     final buffer = StringBuffer();
     writeRootPartHeader(buffer, 'AOT Annotations Sub-Registry');
@@ -237,6 +237,12 @@ final class AotAnnotationRegistryWriter extends AotSubRegistrarWriter {
     buffer.writeln('    final userValues = ann.getUserProvidedValues();');
     buffer.writeln('    return resolver(name, userValues);');
     buffer.writeln('  });');
+    final elementAnnotations = _elementAnnotationsLiteral(components);
+    if (elementAnnotations.isNotEmpty) {
+      buffer.writeln('  MaterializedLibrary.registerElementAnnotations({');
+      buffer.write(elementAnnotations);
+      buffer.writeln('  });');
+    }
     buffer.writeln('}');
 
     if (!generatedRootDir.existsSync()) {
@@ -246,5 +252,146 @@ final class AotAnnotationRegistryWriter extends AotSubRegistrarWriter {
     final file = File('${generatedRootDir.path}/${Constant.REGISTRY_ANNOTATIONS_FILE_NAME}');
     await file.writeAsString(buffer.toString());
     return fnName;
+  }
+
+  /// Dart marker annotations carry no runtime semantics any framework
+  /// consumer reads through reflection, and nearly every overriding member
+  /// carries one; emitting them would balloon the generated registry.
+  static const String _SKIPPED_ANNOTATION_NAME = 'override';
+
+  /// Builds the `registerElementAnnotations` map entries for every element
+  /// of [components] that carries annotations: classes, methods, fields,
+  /// constructors, and parameters. Keys are built with the same
+  /// `MaterializedLibrary` key builders the runtime consults, so generated
+  /// registrations and runtime lookups cannot drift apart.
+  ///
+  /// Returns an empty string when no element carries an emittable
+  /// annotation, in which case no registration call is emitted at all.
+  String _elementAnnotationsLiteral(List<ClassDeclaration> components) {
+    final buffer = StringBuffer();
+
+    void emit(String key, List<AnnotationDeclaration> annotations) {
+      final emittable = annotations.where((a) => a.getName() != _SKIPPED_ANNOTATION_NAME).toList();
+      if (emittable.isEmpty) return;
+      buffer.writeln("    '${escapeDartStringLiteral(key)}': [");
+      for (final annotation in emittable) {
+        buffer.writeln('      ${_annotationLiteral(annotation)},');
+      }
+      buffer.writeln('    ],');
+    }
+
+    for (final component in components) {
+      final owner = component.getQualifiedName();
+      if (owner.isEmpty) continue;
+      emit(MaterializedLibrary.classAnnotationKey(owner), component.getAnnotations());
+      for (final method in component.getMethods()) {
+        emit(MaterializedLibrary.methodAnnotationKey(owner, method.getName()), method.getAnnotations());
+        for (final parameter in method.getParameters()) {
+          emit(
+            MaterializedLibrary.parameterAnnotationKey(owner, 'method', method.getName(), parameter.getIndex()),
+            parameter.getAnnotations(),
+          );
+        }
+      }
+      for (final field in component.getFields()) {
+        emit(MaterializedLibrary.fieldAnnotationKey(owner, field.getName()), field.getAnnotations());
+      }
+      for (final constructor in component.getConstructors()) {
+        emit(
+          MaterializedLibrary.constructorAnnotationKey(owner, constructor.getName()),
+          constructor.getAnnotations(),
+        );
+        for (final parameter in constructor.getParameters()) {
+          emit(
+            MaterializedLibrary.parameterAnnotationKey(owner, 'constructor', constructor.getName(), parameter.getIndex()),
+            parameter.getAnnotations(),
+          );
+        }
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// Builds one `StandardAnnotationDeclaration` literal for [annotation].
+  ///
+  /// The instance is left `null` so materialization flows through the
+  /// annotation instance resolver registered by this same file
+  /// (`MaterializedLibrary.resolveAnnotationInstance`), exactly like
+  /// declarations deserialized from the build cache.
+  String _annotationLiteral(AnnotationDeclaration annotation) {
+    final link = annotation.getLinkDeclaration();
+    final values = <String, String>{
+      for (final entry in annotation.getUserProvidedValues().entries)
+        entry.key: _dartLiteral(entry.value),
+    };
+    final valuesLiteral = values.isEmpty
+        ? '<String, dynamic>{}'
+        : '<String, dynamic>{${values.entries.map((e) => "'${escapeDartStringLiteral(e.key)}': ${e.value}").join(', ')}}';
+    final fieldsLiteral = _annotationFieldsLiteral(annotation);
+    return 'StandardAnnotationDeclaration('
+        'linkDeclaration: StandardLinkDeclaration(name: \'${escapeDartStringLiteral(link.getName())}\', '
+        'type: Object, pointerType: Object, '
+        'qualifiedName: \'${escapeDartStringLiteral(link.getPointerQualifiedName())}\', '
+        'isPublic: true, isSynthetic: false), '
+        'instance: null, isPublic: true, isSynthetic: false, '
+        'name: \'${escapeDartStringLiteral(annotation.getName())}\', type: Object, '
+        'fields: $fieldsLiteral, '
+        'userProvidedValues: $valuesLiteral)';
+  }
+
+  /// Builds the annotation field map literal for [annotation] from the
+  /// declaration builder's enriched metadata (constructor-parameter names,
+  /// user values, and defaults), so field accessors behave identically in
+  /// scanned and generated modes.
+  String _annotationFieldsLiteral(AnnotationDeclaration annotation) {
+    final fields = annotation.getFields();
+    if (fields.isEmpty) return '<String, AnnotationFieldDeclaration>{}';
+    final entries = fields.map((field) {
+      final fieldLink = field.getLinkDeclaration();
+      final fieldLiteral = 'StandardAnnotationFieldDeclaration('
+          "name: '${escapeDartStringLiteral(field.getName())}', "
+          'isPublic: ${field.getIsPublic()}, isSynthetic: ${field.getIsSynthetic()}, '
+          'defaultValue: ${_dartLiteral(field.getDefaultValue())}, '
+          'hasDefaultValue: ${field.hasDefaultValue()}, '
+          'userValue: ${_dartLiteral(field.getUserProvidedValue())}, '
+          'hasUserValue: ${field.hasUserProvidedValue()}, '
+          'position: ${field.getPosition()}, type: Object, '
+          "linkDeclaration: StandardLinkDeclaration(name: '${escapeDartStringLiteral(fieldLink.getName())}', "
+          'type: Object, pointerType: Object, '
+          "qualifiedName: '${escapeDartStringLiteral(fieldLink.getPointerQualifiedName())}', "
+          'isPublic: true, isSynthetic: false), '
+          'isFinal: ${field.getIsFinal()}, isConst: ${field.getIsConst()}, '
+          'isNullable: ${field.isNullable()})';
+      return "'${escapeDartStringLiteral(field.getName())}': $fieldLiteral";
+    }).join(', ');
+    return '<String, AnnotationFieldDeclaration>{$entries}';
+  }
+
+  /// Renders an annotation argument value captured by the declaration
+  /// builder as a Dart literal. Values the builder could not evaluate are
+  /// source strings, which the annotation instance resolver normalizes the
+  /// same way it normalizes scanned-cache values.
+  String _dartLiteral(dynamic value) {
+    if (value == null) return 'null';
+    if (value is bool) return value ? 'true' : 'false';
+    if (value is int) return '$value';
+    if (value is double) return value.isFinite ? '$value' : "'$value'";
+    if (value is String) return "'${escapeDartStringLiteral(value)}'";
+    if (value is Duration) {
+      return 'Duration(microseconds: ${value.inMicroseconds})';
+    }
+    if (value is List) {
+      return '[${value.map(_dartLiteral).join(', ')}]';
+    }
+    if (value is Set) {
+      return '<dynamic>{${value.map(_dartLiteral).join(', ')}}';
+    }
+    if (value is Map) {
+      final entries = value.entries
+          .map((e) => "${_dartLiteral(e.key?.toString() ?? '')}: ${_dartLiteral(e.value)}")
+          .join(', ');
+      return '<String, dynamic>{$entries}';
+    }
+    return "'${escapeDartStringLiteral(value.toString())}'";
   }
 }

@@ -9,7 +9,7 @@ OAuth2 is a delegation framework: it lets a client obtain limited access to a pr
 
 OAuth2 answers an authorization question ("what may this client do with this resource?"), not an authentication question ("who is this user?"). OIDC supplies the second answer with an ID token and a user-info endpoint. Mixing the two up is the source of many broken integrations.
 
-The HTTP traces and JSON on this page are protocol illustrations, not a Jetleaf API. For the token format itself, read [JWT and JOSE](./jwt-and-jose.md).
+The HTTP traces and JSON on this page are protocol illustrations. Each section also shows how the same idea is expressed with Jetleaf types in Dart you can compile. For the token format itself, read [JWT and JOSE](./jwt-and-jose.md).
 
 ## Roles
 
@@ -21,6 +21,31 @@ OAuth2 defines four roles. A single deployment can play more than one, but each 
 | Client | The application requesting access | `client_id`, optionally a `client_secret` or private key | Starts flows, holds tokens, calls the resource server |
 | Authorization server | The identity platform that authenticates owners and clients | Signing keys, client registry, consent, scopes | Issues access tokens, refresh tokens and ID tokens |
 | Resource server | The API that protects the data | The ability to validate access tokens | Accepts a token and enforces what it allows |
+
+Jetleaf names the roles directly. `OAuth2ClientRegistration` describes a client (its id, secret, redirect URI, scopes and provider endpoints), `OAuth2ProviderConfiguration` describes an authorization server's endpoints, and `OAuth2ResourceServer` is the resource-server side that verifies bearer tokens.
+
+```dart title="lib/oauth2_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Registers the client identity and its provider endpoints.
+@Configuration()
+class OAuth2Config {
+  @Pod()
+  OAuth2ClientRegistration googleRegistration() =>
+      OAuth2ClientRegistration.google(
+        clientId: 'my-client.apps.googleusercontent.com',
+        clientSecret: 'secret',
+        redirectUri: Uri.parse('https://app.example.com/callback'),
+      );
+
+  @Pod()
+  OAuth2ClientRegistrationRepository registrationRepository(
+    OAuth2ClientRegistration googleRegistration,
+  ) =>
+      InMemoryOAuth2ClientRegistrationRepository([googleRegistration]);
+}
+```
 
 ### Resource owner
 
@@ -36,6 +61,8 @@ The client is the application that wants access. It has a registered `client_id`
 - A **public client** cannot keep a secret, such as a mobile app, a desktop app, or a single-page web app. Its binary or JavaScript is readable by the user, so any embedded secret is not a secret. Public clients rely on PKCE and exact redirect URI matching.
 
 Calling a client "public" is a statement about its ability to keep credentials, not about the sensitivity of its users.
+
+In Jetleaf, the client's authentication style is `OAuth2ClientAuthenticationMethod`: `clientSecretBasic`, `clientSecretPost`, or `none` for a public client. The preset registrations choose it for you; `OAuth2ClientRegistration.apple` and `.github` use `clientSecretPost`, and `.google` uses the default basic authentication.
 
 ### Authorization server
 
@@ -66,6 +93,89 @@ A grant type is the method a client uses to obtain a token. Each one fits a diff
 This is the default for anything that involves a user. The client sends the user to the authorization server, receives a short-lived authorization code, and exchanges that code at the token endpoint. The access token never travels through the browser redirect.
 
 PKCE (Proof Key for Code Exchange, RFC 7636) binds the code to the client that requested it. The client generates a random `code_verifier`, hashes it into a `code_challenge`, and sends the challenge with the authorization request. When it redeems the code, it sends the original verifier, and the server checks the hash. A stolen code is useless without the verifier.
+
+Jetleaf implements PKCE with `PkceGenerator` and its default, `DefaultPkceGenerator`, which returns a `PkceCode` carrying the verifier, the challenge and the `S256` method. The plain method is deliberately not offered.
+
+```dart title="lib/login_flow.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Wires the authorization-code flow with PKCE.
+@Configuration()
+class LoginConfig {
+  @Pod()
+  OAuth2ClientRegistration googleRegistration() =>
+      OAuth2ClientRegistration.google(
+        clientId: 'my-client.apps.googleusercontent.com',
+        clientSecret: 'secret',
+        redirectUri: Uri.parse('https://app.example.com/callback'),
+      );
+
+  @Pod()
+  OAuth2AuthorizationStateStore authorizationStateStore() =>
+      InMemoryOAuth2AuthorizationStateStore();
+
+  @Pod()
+  PkceGenerator pkceGenerator() => DefaultPkceGenerator();
+
+  @Pod()
+  OAuth2AuthorizationRequestBuilder authorizationRequestBuilder(
+    OAuth2ClientRegistration googleRegistration,
+    OAuth2AuthorizationStateStore authorizationStateStore,
+    PkceGenerator pkceGenerator,
+  ) =>
+      OAuth2AuthorizationRequestBuilder(
+        registration: googleRegistration,
+        stateStore: authorizationStateStore,
+        pkceGenerator: pkceGenerator,
+        additionalParameters: const {'access_type': 'offline'},
+      );
+
+  @Pod()
+  OAuth2AccessTokenResponseClient accessTokenResponseClient(
+    OAuth2ClientRegistration googleRegistration,
+  ) =>
+      DefaultOAuth2AccessTokenResponseClient(
+        idTokenValidator:
+            DefaultOAuth2IdTokenValidator.forRegistration(googleRegistration),
+      );
+}
+
+/// Starts the redirect and redeems the callback code.
+@Service()
+class LoginFlow {
+  const LoginFlow(
+    this._builder,
+    this._stateStore,
+    this._registration,
+    this._tokenClient,
+  );
+
+  final OAuth2AuthorizationRequestBuilder _builder;
+  final OAuth2AuthorizationStateStore _stateStore;
+  final OAuth2ClientRegistration _registration;
+  final OAuth2AccessTokenResponseClient _tokenClient;
+
+  Future<OAuth2AuthorizationRequest> start() =>
+      _builder.build(includeNonce: true);
+
+  Future<OAuth2TokenResponse> finish({
+    required String state,
+    required String code,
+  }) async {
+    final stored = await _stateStore.consume(state);
+    if (stored == null) {
+      throw StateError('unknown or expired OAuth2 state');
+    }
+    return _tokenClient.exchangeAuthorizationCode(
+      registration: _registration,
+      code: code,
+      codeVerifier: stored.codeVerifier,
+      expectedNonce: stored.nonce,
+    );
+  }
+}
+```
 
 ```mermaid
 sequenceDiagram
@@ -201,6 +311,57 @@ A token response carries all three:
 
 `expires_in` is a hint in seconds. The resource server still checks `exp` in the token; it does not trust the client's clock. `token_type` is `Bearer` for ordinary tokens, or `DPoP` for sender-constrained ones.
 
+Jetleaf models the exchange result as `OAuth2TokenResponse`, which keeps `accessToken`, `tokenType`, `expiresIn`, `refreshToken`, `scopes`, `idToken` and `issuedAt`, so you compute expiry from `issuedAt + expiresIn`. `OidcIdToken` wraps a verified ID token and exposes `obtainSubject()`, `obtainIssuer()`, `obtainEmail()`, `obtainEmailVerified()`, `obtainFullName()`, `obtainNonce()` and `obtainAuthorizedParty()`.
+
+```dart title="lib/token_response_parser.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Parses a token-endpoint reply and computes its expiry.
+@Service()
+class TokenResponseParser {
+  const TokenResponseParser();
+
+  OAuth2TokenResponse parse(Map<String, Object?> json) =>
+      OAuth2TokenResponse.fromJson(json);
+
+  DateTime? expiresAt(OAuth2TokenResponse response) {
+    final lifetime = response.expiresIn;
+    return lifetime == null ? null : response.issuedAt.add(lifetime);
+  }
+}
+```
+
+A provider ID token is verified against that provider's JWKS, issuer and your client id. `GoogleOAuth2Provider`, `AppleOAuth2Provider` and `GitHubOAuth2Provider` each pin those values; the first two verify OIDC ID tokens, while GitHub exchanges an access token for a user profile.
+
+```dart title="lib/id_token_verifier.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Wires the Google ID-token verifier.
+@Configuration()
+class OidcConfig {
+  @Pod()
+  GoogleOAuth2Provider googleProvider() => GoogleOAuth2Provider(
+        clientId: 'my-client.apps.googleusercontent.com',
+      );
+}
+
+/// Checks a provider ID token and keeps the authenticated user.
+@Service()
+class IdTokenVerifier {
+  const IdTokenVerifier(this._google);
+
+  final GoogleOAuth2Provider _google;
+
+  Future<OAuth2AuthenticationToken> verify(
+    String idToken, {
+    required String nonce,
+  }) =>
+      _google.authenticateIdToken(idToken, expectedNonce: nonce);
+}
+```
+
 ## Scopes are not roles
 
 A scope is a delegated permission: it describes what a client may do with a resource, as approved by the resource owner and the authorization server. A role is an attribute of a principal inside your application: what a user is allowed to do because of who they are or what your policy grants them.
@@ -219,6 +380,39 @@ A token with `scope=orders:read` allows reading orders. It says nothing about wh
 The `openid` scope is special in OIDC: requesting it asks for an ID token. `profile`, `email` and `address` request specific claims. `offline_access` asks for a refresh token in some providers. These are still scopes, not roles.
 
 Map scopes to operations in one place. Do not scatter string comparisons like `scope.contains('admin')` through handlers. See [Access control models](./access-control-models.md) for how scope checks combine with role and attribute checks.
+
+Jetleaf does the mapping in one place too. `OAuth2ResourceServer.extractAuthorities` turns `scope` (or `scp`) into `SCOPE_<value>` authorities and adds `roles` verbatim; `OAuth2TokenIntrospection.authorities` does the same for an introspection answer.
+
+```dart title="lib/authority_mapper.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Verifies bearer tokens with the issuer's published keys.
+@Configuration()
+class ResourceServerConfig {
+  @Pod()
+  OAuth2ResourceServer resourceServer() =>
+      OAuth2ResourceServer.withJwkSetUri(
+        Uri.parse('https://issuer.example.com/jwks'),
+        expectedIssuer: 'https://issuer.example.com',
+        expectedAudience: 'orders-api',
+      );
+}
+
+/// Maps scopes and roles to authorities in one place.
+@Service()
+class AuthorityMapper {
+  const AuthorityMapper(this._resourceServer);
+
+  final OAuth2ResourceServer _resourceServer;
+
+  Set<String> authoritiesOf(JwtClaimsSet claims) => _resourceServer
+      .extractAuthorities(claims)
+      .map((authority) => authority.obtainAuthority())
+      .toSet();
+}
+```
 
 ## Resource server vs client responsibilities
 
@@ -239,6 +433,39 @@ A service can be a resource server, a client, or both. The roles stay separate e
 A Jetleaf application is commonly a resource server. It receives `Authorization: Bearer`, verifies the token, maps the subject and scopes to a principal, and authorizes the request. It can also be a client when it calls another service: then it obtains its own token, by client credentials or by token exchange, and follows the client rules for that call. It is still not the authorization server, because it does not authenticate the user or issue tokens to other clients.
 
 Keep the two roles' tokens apart. An incoming access token is not a credential for calling downstream; use a token obtained for that downstream audience. Passing the incoming token through is a confused-deputy pattern, because the downstream service cannot tell who the token was meant for unless it checks the audience.
+
+```dart title="lib/orders_controller.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+import 'package:jetleaf_web/annotation.dart';
+
+/// Turns a bearer header into an authenticated principal.
+@RestController('/orders')
+class OrdersController {
+  const OrdersController(this._resourceServer);
+
+  final OAuth2ResourceServer _resourceServer;
+
+  @GetMapping(path: '/me')
+  Future<Map<String, Object?>> me(
+    @RequestHeader(value: 'Authorization') String authorization,
+  ) async {
+    final token = authorization.startsWith('Bearer ')
+        ? authorization.substring(7)
+        : authorization;
+    final authentication = await _resourceServer.authenticateBearer(token);
+    return {
+      'name': authentication.obtainName(),
+      'authorities': authentication
+          .obtainAuthorities()
+          .map((authority) => authority.obtainAuthority())
+          .toList(),
+    };
+  }
+}
+```
+
+The HTTP filter that places this provider in a request chain belongs to the web layer in `jetleaf_web_security`.
 
 ## Introspection and revocation
 
@@ -300,5 +527,59 @@ The server answers `200 OK` even when the token is unknown, so an attacker canno
 | Denylist by `jti` | One cache lookup | Near-immediate | Yes | Shared storage and cleanup |
 
 For a deployment that must revoke quickly, combine short access tokens with refresh-token rotation and a denylist. For one that can tolerate minutes of lag, local validation is enough.
+
+An opaque token carries no readable claims, so `DefaultOpaqueTokenIntrospector`
+asks the authorization server through `OAuth2TokenIntrospection`. Reject an
+inactive or expired answer before trusting any field. To revoke a token,
+`DefaultOAuth2TokenRevocationClient` posts it to the provider's revocation
+endpoint.
+
+```dart title="lib/opaque_token_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+/// Wires introspection and revocation against one authorization server.
+@Configuration()
+class OpaqueTokenConfig {
+  @Pod()
+  OpaqueTokenIntrospector opaqueTokenIntrospector() =>
+      DefaultOpaqueTokenIntrospector(
+        introspectionUri: Uri.parse('https://auth.example.com/introspect'),
+        clientId: 'orders-api',
+        clientSecret: 'secret',
+      );
+
+  @Pod()
+  OAuth2TokenRevocationClient tokenRevocationClient() =>
+      DefaultOAuth2TokenRevocationClient();
+}
+
+/// Rejects inactive tokens and revokes refresh tokens at sign-out.
+@Service()
+class OpaqueTokenService {
+  const OpaqueTokenService(this._introspector, this._revocationClient);
+
+  final OpaqueTokenIntrospector _introspector;
+  final OAuth2TokenRevocationClient _revocationClient;
+
+  Future<OAuth2TokenIntrospection> inspect(String token) async {
+    final introspection = await _introspector.introspect(token);
+    if (!introspection.active || introspection.isExpired()) {
+      throw StateError('token is not active');
+    }
+    return introspection;
+  }
+
+  Future<void> revoke(
+    OAuth2ClientRegistration registration,
+    String refreshToken,
+  ) =>
+      _revocationClient.revoke(
+        registration: registration,
+        token: refreshToken,
+        tokenTypeHint: 'refresh_token',
+      );
+}
+```
 
 Whatever the choice, keep the token flow on TLS, as described in [Transport security](./transport-security.md), and handle the browser-specific storage and redirect risks in [Browser security](./browser-security.md). For the abuse side of login and token endpoints, see [Abuse prevention](./abuse-prevention.md), and for the threat model behind these decisions, [Threat model](./threat-model.md).

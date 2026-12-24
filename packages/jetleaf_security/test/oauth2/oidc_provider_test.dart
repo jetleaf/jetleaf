@@ -24,7 +24,7 @@ void main() {
 
   final encoder = DartJwtEncoder(
     signingKey: JwtSecretKey.fromString(secret),
-    algorithm: JwsAlgorithms.hs256,
+    algorithm: JwsAlgorithms.HS256,
   );
 
   final expiresAt =
@@ -41,12 +41,12 @@ void main() {
     GoogleOAuth2Provider provider() => GoogleOAuth2Provider(
           clientId: clientId,
           jwkSetSource: jwks,
-          allowedAlgorithms: JwsAlgorithms.hmac,
+          allowedAlgorithms: JwsAlgorithms.HMAC,
         );
 
     Map<String, Object?> claims([Map<String, Object?> extra = const {}]) => {
           'sub': 'alice',
-          'iss': GoogleOAuth2Provider.issuer,
+          'iss': GoogleOAuth2Provider.ISSUER,
           'aud': clientId,
           ...extra,
         };
@@ -84,8 +84,8 @@ void main() {
       final authentication =
           await provider().authenticateIdToken(idToken, expectedNonce: 'expected');
 
-      expect(authentication.name, 'alice');
-      expect(authentication.isAuthenticated, isTrue);
+      expect(authentication.obtainName(), 'alice');
+      expect(authentication.isAuthenticated(), isTrue);
     });
 
     test('a hashed nonce is not accepted', () async {
@@ -157,12 +157,12 @@ void main() {
     AppleOAuth2Provider provider() => AppleOAuth2Provider(
           clientId: clientId,
           jwkSetSource: jwks,
-          allowedAlgorithms: JwsAlgorithms.hmac,
+          allowedAlgorithms: JwsAlgorithms.HMAC,
         );
 
     Map<String, Object?> claims([Map<String, Object?> extra = const {}]) => {
           'sub': 'alice',
-          'iss': AppleOAuth2Provider.issuer,
+          'iss': AppleOAuth2Provider.ISSUER,
           'aud': clientId,
           ...extra,
         };
@@ -182,7 +182,7 @@ void main() {
       final authentication =
           await provider().authenticateIdToken(idToken, expectedNonce: 'expected');
 
-      expect(authentication.name, 'alice');
+      expect(authentication.obtainName(), 'alice');
     });
 
     test('a nonce that matches neither form is rejected', () async {

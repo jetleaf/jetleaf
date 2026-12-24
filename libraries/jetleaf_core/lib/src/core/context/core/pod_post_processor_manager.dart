@@ -1,6 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
+import '../../aware.dart';
 import '../base/helpers.dart';
 
 /// {@template podPostProcessorManager}
@@ -39,6 +40,17 @@ final class PodPostProcessorManager {
   /// {@macro configurablePodFactory}
   /// The configurable pod factory to manage processors for.
   final ConfigurableListablePodFactory pf;
+
+  /// Entry application class delivered to [EntryApplicationAware]
+  /// post-processors before they run.
+  ///
+  /// Pod-fetched processors normally receive the entry class through the
+  /// factory's aware processor during instantiation. Setting this field
+  /// (as the application context does from its main application class)
+  /// guarantees delivery for processors supplied directly to
+  /// [invokePodFactoryPostProcessor] as well, whose instantiation bypasses
+  /// aware processing.
+  Class<Object>? entryApplicationClass;
 
   /// {@macro podPostProcessorManager}
   /// Creates a new pod post processor manager for the given pod factory.
@@ -124,13 +136,24 @@ final class PodPostProcessorManager {
       await _invoke(simpleProcessors);
     }
 
-    await _invoke(processors);
+    // Only directly supplied processors get explicit entry delivery:
+    // pod-fetched processors above were instantiated through the factory,
+    // whose aware processor already delivered the entry application class
+    // (and re-delivering would break processors holding it in a `late`
+    // field).
+    await _invoke(processors, deliverEntryApplication: true);
   }
 
   /// {@macro invokeProcessorList}
   /// Invokes a list of pod factory post-processors.
-  Future<void> _invoke(List<PodFactoryPostProcessor> processors) async {
+  Future<void> _invoke(List<PodFactoryPostProcessor> processors, {bool deliverEntryApplication = false}) async {
     for (final processor in processors) {
+      final entryApplication = entryApplicationClass;
+      if (deliverEntryApplication && entryApplication != null) {
+        if (processor case EntryApplicationAware awareProcessor) {
+          awareProcessor.setEntryApplication(entryApplication);
+        }
+      }
       await processor.postProcessFactory(pf);
     }
   }

@@ -257,8 +257,8 @@ class BCryptPasswordEncoder implements PasswordEncoder {
       key[i] = rawBytes[i];
     }
 
-    final p = Uint32List.fromList(_pOrig);
-    final s = Uint32List.fromList(_sOrig);
+    final p = Uint32List.fromList(_P_ORIG);
+    final s = Uint32List.fromList(_S_ORIG);
 
     _eksKey(p, s, key, saltBytes);
     final iterations = 1 << rounds;
@@ -428,11 +428,11 @@ class BCryptPasswordEncoder implements PasswordEncoder {
   }
 
   /// Character set used by the BCrypt-specific base64 encoding.
-  static const String _alphabet =
+  static const String _ALPHABET =
       './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-  /// Reverse lookup table for [_alphabet], indexed by character code.
-  static final List<int> _indexTable = _buildIndexTable();
+  /// Reverse lookup table for [_ALPHABET], indexed by character code.
+  static final List<int> _INDEX_TABLE = _buildIndexTable();
 
   /// {@template bcrypt_password_encoder_build_index_table}
   /// Builds the reverse lookup table used when decoding BCrypt base64 text.
@@ -444,8 +444,8 @@ class BCryptPasswordEncoder implements PasswordEncoder {
   /// {@macro bcrypt_password_encoder}
   static List<int> _buildIndexTable() {
     final table = List<int>.filled(128, -1);
-    for (var i = 0; i < _alphabet.length; i++) {
-      table[_alphabet.codeUnitAt(i)] = i;
+    for (var i = 0; i < _ALPHABET.length; i++) {
+      table[_ALPHABET.codeUnitAt(i)] = i;
     }
     return table;
   }
@@ -466,24 +466,24 @@ class BCryptPasswordEncoder implements PasswordEncoder {
     var off = 0;
     while (off < len) {
       var c1 = d[off++] & 0xff;
-      sb.write(_alphabet[(c1 >> 2) & 0x3f]);
+      sb.write(_ALPHABET[(c1 >> 2) & 0x3f]);
       c1 = (c1 & 0x03) << 4;
       if (off >= len) {
-        sb.write(_alphabet[c1 & 0x3f]);
+        sb.write(_ALPHABET[c1 & 0x3f]);
         break;
       }
       var c2 = d[off++] & 0xff;
       c1 |= (c2 >> 4) & 0x0f;
-      sb.write(_alphabet[c1 & 0x3f]);
+      sb.write(_ALPHABET[c1 & 0x3f]);
       c1 = (c2 & 0x0f) << 2;
       if (off >= len) {
-        sb.write(_alphabet[c1 & 0x3f]);
+        sb.write(_ALPHABET[c1 & 0x3f]);
         break;
       }
       c2 = d[off++] & 0xff;
       c1 |= (c2 >> 6) & 0x03;
-      sb.write(_alphabet[c1 & 0x3f]);
-      sb.write(_alphabet[c2 & 0x3f]);
+      sb.write(_ALPHABET[c1 & 0x3f]);
+      sb.write(_ALPHABET[c2 & 0x3f]);
     }
     return sb.toString();
   }
@@ -544,18 +544,18 @@ class BCryptPasswordEncoder implements PasswordEncoder {
   /// {@macro bcrypt_password_encoder}
   static int _char64(int code) {
     if (code < 0 || code >= 128) return -1;
-    return _indexTable[code];
+    return _INDEX_TABLE[code];
   }
 
   /// Initial P-array values for the Eksblowfish cipher.
-  static const List<int> _pOrig = [
+  static const List<int> _P_ORIG = [
     0x243f6a88, 0x85a308d3, 0x13198a2e, 0x03707344, 0xa4093822, 0x299f31d0,
     0x082efa98, 0xec4e6c89, 0x452821e6, 0x38d01377, 0xbe5466cf, 0x34e90c6c,
     0xc0ac29b7, 0xc97c50dd, 0x3f84d5b5, 0xb5470917, 0x9216d5d9, 0x8979fb1b,
   ];
 
   /// Initial S-box values for the Eksblowfish cipher.
-  static const List<int> _sOrig = [
+  static const List<int> _S_ORIG = [
     0xd1310ba6, 0x98dfb5ac, 0x2ffd72db, 0xd01adfb7, 0xb8e1afed, 0x6a267e96,
     0xba7c9045, 0xf12c7f99, 0x24a19947, 0xb3916cf7, 0x0801f2e2, 0x858efc16,
     0x636920d8, 0x71574e69, 0xa458fea3, 0xf4933d7e, 0x0d95748f, 0x728eb658,

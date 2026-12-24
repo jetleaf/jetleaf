@@ -227,7 +227,7 @@ void main() {
 
       expect(loaded, isNotNull);
       expect(loaded!.isInstance(_CuAnimal()), isTrue);
-      expect(loaded.isExactInstance(_CuDog()), isFalse);
+      expect(loaded.isExactly(_CuDog()), isFalse);
     });
 
     test('matches a generic subclass singleton', () {
@@ -252,12 +252,12 @@ void main() {
   });
 
   group('Class exact instance semantics', () {
-    test('isExactInstance rejects subclasses that isInstance accepts', () {
+    test('isExactly rejects subclasses that isInstance accepts', () {
       final animalClass = Class<_CuAnimal>();
 
       expect(animalClass.isInstance(_CuDog()), isTrue);
-      expect(animalClass.isExactInstance(_CuDog()), isFalse);
-      expect(animalClass.isExactInstance(_CuAnimal()), isTrue);
+      expect(animalClass.isExactly(_CuDog()), isFalse);
+      expect(animalClass.isExactly(_CuAnimal()), isTrue);
     });
   });
 

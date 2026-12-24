@@ -187,12 +187,12 @@ void main() {
 
     test('dir + A256GCM', () async {
       final key = JwtSecretKey(List<int>.filled(32, 7));
-      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.dir);
+      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.DIR);
       final token = encoder.encode(plaintext, keyId: 'shared');
 
       final decoder = DartJweDecoder.withKey(
         key,
-        allowedKeyManagementAlgorithms: {JweAlgorithms.dir},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.DIR},
       );
       expect(await decoder.decode(token), equals(plaintext));
       expect(_segments(token), hasLength(5));
@@ -203,37 +203,37 @@ void main() {
       final rsa = rsaKey();
       final encoder = DartJweEncoder(
         encryptionKey: JwtRsaKey(n: rsa.n, e: rsa.e),
-        algorithm: JweAlgorithms.rsaOaep256,
+        algorithm: JweAlgorithms.RSA_OAEP256,
       );
       final token = encoder.encode(plaintext);
 
       final decoder = DartJweDecoder.withKey(
         rsa,
-        allowedKeyManagementAlgorithms: {JweAlgorithms.rsaOaep256},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.RSA_OAEP256},
       );
       expect(await decoder.decode(token), equals(plaintext));
     });
 
     test('A256KW + A256GCM', () async {
       final key = JwtSecretKey(List<int>.filled(32, 9));
-      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.a256kw);
+      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.A256KW);
       final token = encoder.encode(plaintext);
 
       final decoder = DartJweDecoder.withKey(
         key,
-        allowedKeyManagementAlgorithms: {JweAlgorithms.a256kw},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.A256KW},
       );
       expect(await decoder.decode(token), equals(plaintext));
     });
 
     test('A128KW + A256GCM', () async {
       final key = JwtSecretKey(List<int>.filled(16, 3));
-      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.a128kw);
+      final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.A128KW);
       final token = encoder.encode(plaintext);
 
       final decoder = DartJweDecoder.withKey(
         key,
-        allowedKeyManagementAlgorithms: {JweAlgorithms.a128kw},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.A128KW},
       );
       expect(await decoder.decode(token), equals(plaintext));
     });
@@ -245,12 +245,12 @@ void main() {
       });
       final token = DartJweEncoder(
         encryptionKey: JwtSecretKey(keyBytes),
-        algorithm: JweAlgorithms.a256kw,
+        algorithm: JweAlgorithms.A256KW,
       ).encode(plaintext, keyId: 'kek');
 
       final decoder = DartJweDecoder.withJwkSource(
         source,
-        allowedKeyManagementAlgorithms: {JweAlgorithms.a256kw},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.A256KW},
       );
       expect(await decoder.decode(token), equals(plaintext));
     });
@@ -258,7 +258,7 @@ void main() {
     test('the JWS decoder still rejects a five-segment JWE', () async {
       final token = DartJweEncoder(
         encryptionKey: JwtSecretKey(List<int>.filled(32, 7)),
-        algorithm: JweAlgorithms.dir,
+        algorithm: JweAlgorithms.DIR,
       ).encode(plaintext);
       final decoder = DartJwtDecoder.withKey(JwtSecretKey(List<int>.filled(32, 7)));
       await expectLater(
@@ -271,11 +271,11 @@ void main() {
   group('Compact JWE rejections', () {
     final plaintext = utf8.encode('secret');
     final key = JwtSecretKey(List<int>.filled(32, 7));
-    final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.dir);
+    final encoder = DartJweEncoder(encryptionKey: key, algorithm: JweAlgorithms.DIR);
     final token = encoder.encode(plaintext);
     final decoder = DartJweDecoder.withKey(
       key,
-      allowedKeyManagementAlgorithms: {JweAlgorithms.dir},
+      allowedKeyManagementAlgorithms: {JweAlgorithms.DIR},
     );
 
     Future<void> expectRejected(String candidate) => expectLater(
@@ -320,7 +320,7 @@ void main() {
     test('an algorithm outside the allowlist is rejected', () async {
       final kwToken = DartJweEncoder(
         encryptionKey: JwtSecretKey(List<int>.filled(32, 9)),
-        algorithm: JweAlgorithms.a256kw,
+        algorithm: JweAlgorithms.A256KW,
       ).encode(plaintext);
       await expectRejected(kwToken);
     });
@@ -331,7 +331,7 @@ void main() {
           n: rsaKey().n,
           e: rsaKey().e,
         ),
-        algorithm: JweAlgorithms.rsaOaep256,
+        algorithm: JweAlgorithms.RSA_OAEP256,
       ).encode(plaintext);
       await expectRejected(rsaToken);
     });
@@ -343,11 +343,11 @@ void main() {
     test('a wrapped algorithm with an empty encrypted key is rejected', () async {
       final kwToken = DartJweEncoder(
         encryptionKey: JwtSecretKey(List<int>.filled(32, 9)),
-        algorithm: JweAlgorithms.a256kw,
+        algorithm: JweAlgorithms.A256KW,
       ).encode(plaintext);
       final kwDecoder = DartJweDecoder.withKey(
         JwtSecretKey(List<int>.filled(32, 9)),
-        allowedKeyManagementAlgorithms: {JweAlgorithms.a256kw},
+        allowedKeyManagementAlgorithms: {JweAlgorithms.A256KW},
       );
       await expectLater(
         kwDecoder.decode(_replace(kwToken, 1, '')),
@@ -386,7 +386,7 @@ void main() {
     test('dir requires a key of the content key length', () {
       final encoder = DartJweEncoder(
         encryptionKey: JwtSecretKey(List<int>.filled(16, 1)),
-        algorithm: JweAlgorithms.dir,
+        algorithm: JweAlgorithms.DIR,
       );
       expect(() => encoder.encode([1, 2, 3]), throwsA(isA<IllegalArgumentException>()));
     });
@@ -394,7 +394,7 @@ void main() {
     test('RSA-OAEP-256 requires an RSA key', () {
       final encoder = DartJweEncoder(
         encryptionKey: JwtSecretKey(List<int>.filled(32, 1)),
-        algorithm: JweAlgorithms.rsaOaep256,
+        algorithm: JweAlgorithms.RSA_OAEP256,
       );
       expect(() => encoder.encode([1, 2, 3]), throwsA(isA<IllegalArgumentException>()));
     });

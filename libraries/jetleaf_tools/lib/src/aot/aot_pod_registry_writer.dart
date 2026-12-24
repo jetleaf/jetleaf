@@ -732,9 +732,11 @@ ${definitionCascades.join('\n')}
 
         final preferredName = _podMethodPreferredName(method, classByName);
         final qualifiedName = '$configurationName.${method.getName()}';
-        if (usedPodNames.contains(preferredName) || usedPodNames.contains(qualifiedName)) continue;
-        usedPodNames.add(preferredName);
+        if (usedPodNames.contains(qualifiedName)) {
+          continue;
+        }
         usedPodNames.add(qualifiedName);
+        usedPodNames.add(preferredName);
 
         final methodIsPrimary = _methodHasAnnotation(method, {_primaryName}, classByName);
         final scopeDesign = _scopeDesignExpressionForMethod(method, classByName);
@@ -1300,8 +1302,10 @@ ${factoryMethodCascades.join('\n')}
   /// ### Behavior
   /// Profiles are read from `profiles`, `value` or the positional `$0` key. A
   /// list value is mapped to strings, skipping `null` entries; a scalar value
-  /// yields an empty list and is therefore ignored. `negate` is `true` only
-  /// when the annotation value is exactly `true`.
+  /// yields an empty list and is therefore ignored. `negate` is `true` when the
+  /// annotation value is `true`, when the annotation was constructed through
+  /// the `Profile.not(...)` named constructor, or when the resolved annotation
+  /// text contains `negate: true`.
   /// {@endtemplate}
   ({List<String> profiles, bool negate})? _profileCondition(
     ClassDeclaration component,
@@ -1326,7 +1330,13 @@ ${factoryMethodCascades.join('\n')}
           : const <String>[];
 
       if (profiles.isEmpty) continue;
-      return (profiles: profiles, negate: values['negate'] == true);
+
+      final annotationSource = annotation.toString();
+      final isNegated = values['negate'] == true ||
+          annotationSource.contains('.not(') ||
+          annotationSource.contains('negate: true') ||
+          annotationSource.contains('negate = true');
+      return (profiles: profiles, negate: isNegated);
     }
     return null;
   }

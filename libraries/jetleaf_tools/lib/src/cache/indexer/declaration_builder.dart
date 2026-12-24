@@ -1066,6 +1066,13 @@ final class DeclarationBuilder {
       }
     }
 
+    // Named redirecting constructors can encode field values that are not
+    // written as user arguments. Preserve the effective value for known cases
+    // the AOT registry generator relies on.
+    if (annName == 'Profile' && ctorName == 'not' && !initialUserValues.containsKey('negate')) {
+      initialUserValues['negate'] = true;
+    }
+
     final initialFields = <String, AnnotationFieldDeclaration>{};
     var pos = 0;
     for (final entry in initialUserValues.entries) {

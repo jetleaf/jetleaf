@@ -68,7 +68,7 @@ class RememberMeToken with EqualsAndHashCode {
 /// - [createNewToken] inserts a record; creating a duplicate series replaces it.
 /// - [updateToken] rotates the secret of an existing series and stamps the new
 ///   time; an unknown series is ignored.
-/// - [getTokenForSeries] returns `null` for an unknown series.
+/// - [obtainTokenForSeries] returns `null` for an unknown series.
 /// - [removeUserTokens] deletes every record of a user, for example on logout or
 ///   password change.
 /// - Implementations must be safe for concurrent requests, or document their
@@ -78,7 +78,7 @@ class RememberMeToken with EqualsAndHashCode {
 /// ```dart
 /// final repository = InMemoryTokenRepositoryImpl();
 /// await repository.createNewToken(token);
-/// final stored = await repository.getTokenForSeries(token.series);
+/// final stored = await repository.obtainTokenForSeries(token.series);
 /// ```
 ///
 /// ### See also
@@ -112,7 +112,7 @@ abstract interface class PersistentTokenRepository {
   ///
   /// ### Returns
   /// The stored token, or `null` when absent.
-  Future<RememberMeToken?> getTokenForSeries(String seriesId);
+  Future<RememberMeToken?> obtainTokenForSeries(String seriesId);
 
   /// Deletes every record belonging to [username].
   ///
@@ -169,7 +169,7 @@ final class InMemoryTokenRepositoryImpl implements PersistentTokenRepository {
   }
 
   @override
-  Future<RememberMeToken?> getTokenForSeries(String seriesId) async => _tokens[seriesId];
+  Future<RememberMeToken?> obtainTokenForSeries(String seriesId) async => _tokens[seriesId];
 
   @override
   Future<void> removeUserTokens(String username) async {

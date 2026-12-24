@@ -69,12 +69,12 @@ final class _RsaPrivateParam extends AsymmetricKeyParameter<RSAAsymmetricKey> {
 /// ### Example
 /// ```dart
 /// final signature = JwtCrypto.signHmac(
-///   JwsAlgorithms.hs256,
+///   JwsAlgorithms.HS256,
 ///   secretBytes,
 ///   signingInput,
 /// );
 /// final ok = JwtCrypto.verifyHmac(
-///   JwsAlgorithms.hs256,
+///   JwsAlgorithms.HS256,
 ///   secretBytes,
 ///   signingInput,
 ///   signature,
@@ -89,15 +89,15 @@ abstract final class JwtCrypto {
   ///
   /// Throws [IllegalArgumentException] when the identifier is not supported.
   static Digest _digest(String algorithm) => switch (algorithm) {
-    JwsAlgorithms.hs256 ||
-    JwsAlgorithms.rs256 ||
-    JwsAlgorithms.ps256 ||
-    JwsAlgorithms.es256 ||
-    JwsAlgorithms.es256k =>
+    JwsAlgorithms.HS256 ||
+    JwsAlgorithms.RS256 ||
+    JwsAlgorithms.PS256 ||
+    JwsAlgorithms.ES256 ||
+    JwsAlgorithms.ES256K =>
       SHA256Digest(),
-    JwsAlgorithms.hs384 || JwsAlgorithms.rs384 || JwsAlgorithms.ps384 || JwsAlgorithms.es384 =>
+    JwsAlgorithms.HS384 || JwsAlgorithms.RS384 || JwsAlgorithms.PS384 || JwsAlgorithms.ES384 =>
       SHA384Digest(),
-    JwsAlgorithms.hs512 || JwsAlgorithms.rs512 || JwsAlgorithms.ps512 || JwsAlgorithms.es512 =>
+    JwsAlgorithms.HS512 || JwsAlgorithms.RS512 || JwsAlgorithms.PS512 || JwsAlgorithms.ES512 =>
       SHA512Digest(),
     _ => throw IllegalArgumentException('algorithm: Unsupported (got $algorithm)'),
   };
@@ -121,8 +121,8 @@ abstract final class JwtCrypto {
   /// Throws [IllegalArgumentException] when [algorithm] is not an HMAC
   /// identifier.
   static int _hmacBlockSize(String algorithm) => switch (algorithm) {
-    JwsAlgorithms.hs256 => 64,
-    JwsAlgorithms.hs384 || JwsAlgorithms.hs512 => 128,
+    JwsAlgorithms.HS256 => 64,
+    JwsAlgorithms.HS384 || JwsAlgorithms.HS512 => 128,
     _ => throw IllegalArgumentException('algorithm: Not an HMAC algorithm (got $algorithm)'),
   };
 
@@ -132,9 +132,9 @@ abstract final class JwtCrypto {
   /// secret weakens the MAC regardless of the algorithm identifier, so it is
   /// rejected instead of silently accepted.
   static int _minimumHmacKeyLength(String algorithm) => switch (algorithm) {
-    JwsAlgorithms.hs256 => 32,
-    JwsAlgorithms.hs384 => 48,
-    JwsAlgorithms.hs512 => 64,
+    JwsAlgorithms.HS256 => 32,
+    JwsAlgorithms.HS384 => 48,
+    JwsAlgorithms.HS512 => 64,
     _ => throw IllegalArgumentException('algorithm: Not an HMAC algorithm (got $algorithm)'),
   };
 
@@ -159,8 +159,8 @@ abstract final class JwtCrypto {
   /// Computes an HMAC signature over [data] with [secret].
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [JwsAlgorithms.hs256], [JwsAlgorithms.hs384],
-  ///   or [JwsAlgorithms.hs512].
+  /// - [algorithm] — one of [JwsAlgorithms.HS256], [JwsAlgorithms.HS384],
+  ///   or [JwsAlgorithms.HS512].
   /// - [secret] — the shared secret bytes; must be kept confidential.
   /// - [data] — the exact signing input (`base64url(header).base64url(payload)`).
   ///
@@ -204,8 +204,8 @@ abstract final class JwtCrypto {
   /// is not sufficient and results in an error rather than a partial signature.
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [JwsAlgorithms.rs256], [JwsAlgorithms.rs384],
-  ///   or [JwsAlgorithms.rs512].
+  /// - [algorithm] — one of [JwsAlgorithms.RS256], [JwsAlgorithms.RS384],
+  ///   or [JwsAlgorithms.RS512].
   /// - [n] — the RSA modulus.
   /// - [d] — the private exponent.
   /// - [p] — the first prime factor.
@@ -281,8 +281,8 @@ abstract final class JwtCrypto {
   /// signatures over the same input differ.
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [JwsAlgorithms.ps256], [JwsAlgorithms.ps384], or
-  ///   [JwsAlgorithms.ps512].
+  /// - [algorithm] — one of [JwsAlgorithms.PS256], [JwsAlgorithms.PS384], or
+  ///   [JwsAlgorithms.PS512].
   /// - [n], [d], [p], [q] — the RSA modulus, private exponent, and both primes.
   /// - [data] — the exact signing input.
   ///
@@ -302,7 +302,7 @@ abstract final class JwtCrypto {
     required List<int> data,
   }) {
     _checkRsaModulus(n);
-    if (!JwsAlgorithms.rsaPss.contains(algorithm)) {
+    if (!JwsAlgorithms.RSA_PSS.contains(algorithm)) {
       throw IllegalArgumentException('algorithm: Not an RSA-PSS algorithm (got $algorithm)');
     }
     final digest = _digest(algorithm);
@@ -353,7 +353,7 @@ abstract final class JwtCrypto {
     required List<int> signature,
   }) {
     _checkRsaModulus(n);
-    if (!JwsAlgorithms.rsaPss.contains(algorithm)) {
+    if (!JwsAlgorithms.RSA_PSS.contains(algorithm)) {
       throw IllegalArgumentException('algorithm: Not an RSA-PSS algorithm (got $algorithm)');
     }
     final digest = _digest(algorithm);
@@ -380,18 +380,18 @@ abstract final class JwtCrypto {
   ///
   /// Throws [IllegalArgumentException] when [algorithm] is not an EC identifier.
   static ECDomainParameters _domain(String algorithm) => switch (algorithm) {
-    JwsAlgorithms.es256 => ECCurve_secp256r1(),
-    JwsAlgorithms.es384 => ECCurve_secp384r1(),
-    JwsAlgorithms.es512 => ECCurve_secp521r1(),
-    JwsAlgorithms.es256k => ECCurve_secp256k1(),
+    JwsAlgorithms.ES256 => ECCurve_secp256r1(),
+    JwsAlgorithms.ES384 => ECCurve_secp384r1(),
+    JwsAlgorithms.ES512 => ECCurve_secp521r1(),
+    JwsAlgorithms.ES256K => ECCurve_secp256k1(),
     _ => throw IllegalArgumentException('algorithm: Not an EC algorithm (got $algorithm)'),
   };
 
   /// Returns the fixed byte width of one ECDSA component for [algorithm].
   static int _componentLength(String algorithm) => switch (algorithm) {
-    JwsAlgorithms.es256 || JwsAlgorithms.es256k => 32,
-    JwsAlgorithms.es384 => 48,
-    JwsAlgorithms.es512 => 66,
+    JwsAlgorithms.ES256 || JwsAlgorithms.ES256K => 32,
+    JwsAlgorithms.ES384 => 48,
+    JwsAlgorithms.ES512 => 66,
     _ => throw IllegalArgumentException('algorithm: Not an EC algorithm (got $algorithm)'),
   };
 
@@ -439,8 +439,8 @@ abstract final class JwtCrypto {
   /// layout mandated for JWS (as opposed to a DER-encoded signature).
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [JwsAlgorithms.es256], [JwsAlgorithms.es384],
-  ///   or [JwsAlgorithms.es512].
+  /// - [algorithm] — one of [JwsAlgorithms.ES256], [JwsAlgorithms.ES384],
+  ///   or [JwsAlgorithms.ES512].
   /// - [d] — the private scalar for the matching curve.
   /// - [data] — the exact signing input.
   ///

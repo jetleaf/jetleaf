@@ -13,7 +13,7 @@ import '../../core/identity/authentication.dart';
 /// - It throws an [AuthenticationException] when the request cannot be
 ///   verified; it never signals failure by returning `null`.
 /// - The returned token must be safe to hand to authorization code: its
-///   [Authentication.isAuthenticated] flag is `true` and its authorities are
+///   [Authentication.isAuthenticated()] flag is `true` and its authorities are
 ///   populated.
 /// - Implementations must not mutate the supplied token; produce a fresh
 ///   result instead.

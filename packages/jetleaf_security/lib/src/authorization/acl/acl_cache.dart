@@ -151,8 +151,8 @@ final class CachingAclService implements AclService {
   }
 
   @override
-  void setParent(ObjectIdentity objectIdentity, ObjectIdentity? parent) {
-    delegate.setParent(objectIdentity, parent);
+  void updateParent(ObjectIdentity objectIdentity, ObjectIdentity? parent) {
+    delegate.updateParent(objectIdentity, parent);
     cache.evict(objectIdentity);
   }
 

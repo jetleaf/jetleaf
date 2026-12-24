@@ -30,7 +30,7 @@ bool _isUnresolved(Object? value) => identical(value, _unresolved);
 /// The context supplies everything an expression can read: the current
 /// [authentication], named method [arguments], the [returnObject] of a
 /// post-authorization check, an optional [roleHierarchy] for expanding implied
-/// authorities, the current [request] for URL rules, named [beans] for `@bean`
+/// authorities, the current [request] for URL rules, named [pods] for `@pod`
 /// references, and the [permissionEvaluator] behind `hasPermission(...)`.
 ///
 /// ### Contract
@@ -75,7 +75,7 @@ class SecurityExpressionContext {
   ///
   /// Applications populate this map with the objects they want an expression
   /// to reference. A missing name is an error, never a silent `null`.
-  final Map<String, Object?> beans;
+  final Map<String, Object?> pods;
 
   /// Strategy used by `hasPermission(target, permission)`.
   ///
@@ -93,7 +93,7 @@ class SecurityExpressionContext {
   /// - [returnObject]: the value returned by the guarded method, when known.
   /// - [roleHierarchy]: rules for expanding reachable authorities.
   /// - [request]: the HTTP request for URL-level expressions, when available.
-  /// - [beans]: objects addressable through `@name`.
+  /// - [pods]: objects addressable through `@name`.
   /// - [permissionEvaluator]: strategy for `hasPermission(...)`.
   const SecurityExpressionContext({
     this.authentication,
@@ -101,7 +101,7 @@ class SecurityExpressionContext {
     this.returnObject,
     this.roleHierarchy,
     this.request,
-    this.beans = const {},
+    this.pods = const {},
     this.permissionEvaluator = const DenyAllPermissionEvaluator(),
   });
 }
@@ -128,7 +128,7 @@ class SecurityExpressionContext {
 ///   @override
 ///   bool hasPermission(Object? authentication, Object? target, String permission) {
 ///     if (authentication is! Authentication) return false;
-///     return permission == 'read' && target == authentication.principal;
+///     return permission == 'read' && target == authentication.obtainPrincipal();
 ///   }
 /// }
 /// ```
@@ -209,7 +209,7 @@ class SecurityExpressionType with EqualsAndHashCode {
 /// 6. Multiplicative `*`, `/`, `%`.
 /// 7. Unary `!`, `not`, `-`, `+`.
 /// 8. Property access `a.b`, selection `a.?[filter]`, projection `a.![value]`.
-/// 9. Primary: literals, `#argument`, `@bean`, `T(Type)`, calls, lists, parens.
+/// 9. Primary: literals, `#argument`, `@pod`, `T(Type)`, calls, lists, parens.
 ///
 /// ### Authorizations and values
 /// - **Terminals** - `permitAll()`, `denyAll()`, `isAuthenticated()`,
@@ -226,7 +226,7 @@ class SecurityExpressionType with EqualsAndHashCode {
 ///   [SecurityExpressionContext.arguments].
 /// - **Arguments** - `#name` reads a named argument; `#name.property` walks a
 ///   nested path. `#this` is the current element inside selection/projection.
-/// - **Beans** - `@name` reads [SecurityExpressionContext.beans]; a missing
+/// - **Pods** - `@name` reads [SecurityExpressionContext.pods]; a missing
 ///   name is an error.
 ///
 /// ### Safety
@@ -279,12 +279,12 @@ class SecurityExpressionParser {
   /// Tokenised forms, keyed by expression source.
   ///
   /// Insertion order doubles as least-recently-used order: reading an entry
-  /// moves it to the end and inserting past [_maxTokenCacheEntries] evicts the
+  /// moves it to the end and inserting past [_MAX_TOKEN_CACHE_ENTRIES] evicts the
   /// oldest entry.
-  static final Map<String, List<String>> _tokenCache = {};
+  static final Map<String, List<String>> _TOKEN_CACHE = {};
 
   /// Upper bound on cached token lists.
-  static const int _maxTokenCacheEntries = 256;
+  static const int _MAX_TOKEN_CACHE_ENTRIES = 256;
 
   /// {@macro security_expression_parser}
   ///
@@ -305,7 +305,7 @@ class SecurityExpressionParser {
   /// - [expression]: the security expression to evaluate; see the class-level
   ///   grammar for supported syntax.
   /// - [context]: supplies authentication, arguments, return value, request,
-  ///   beans, permission evaluator, and role hierarchy.
+  ///   pods, permission evaluator, and role hierarchy.
   ///
   /// ### Returns
   /// `true` when the expression grants access, `false` otherwise. An
@@ -338,18 +338,18 @@ class SecurityExpressionParser {
   ///
   /// A hit is moved to the end of the insertion-ordered cache so the least
   /// recently used entry is always first; inserting beyond
-  /// [_maxTokenCacheEntries] evicts that first entry.
+  /// [_MAX_TOKEN_CACHE_ENTRIES] evicts that first entry.
   static List<String> _tokensFor(String expression) {
-    final cached = _tokenCache.remove(expression);
+    final cached = _TOKEN_CACHE.remove(expression);
     if (cached != null) {
-      _tokenCache[expression] = cached;
+      _TOKEN_CACHE[expression] = cached;
       return cached;
     }
 
     final tokens = List<String>.unmodifiable(_tokenize(expression));
-    _tokenCache[expression] = tokens;
-    if (_tokenCache.length > _maxTokenCacheEntries) {
-      _tokenCache.remove(_tokenCache.keys.first);
+    _TOKEN_CACHE[expression] = tokens;
+    if (_TOKEN_CACHE.length > _MAX_TOKEN_CACHE_ENTRIES) {
+      _TOKEN_CACHE.remove(_TOKEN_CACHE.keys.first);
     }
     return tokens;
   }
@@ -453,7 +453,7 @@ class SecurityExpressionParser {
           i++;
         }
         if (i == start + 1) {
-          throw ParserException('Expected a bean name after "@" in security expression');
+          throw ParserException('Expected a pod name after "@" in security expression');
         }
         tokens.add(input.substring(start, i));
         continue;
@@ -532,14 +532,14 @@ final class _ExpressionParser {
 
   _ExpressionParser(this._tokens, this._expression);
 
-  bool get isAtEnd => _pos >= _tokens.length;
+  bool isAtEnd() => _pos >= _tokens.length;
 
   String peek() => _tokens[_pos];
 
   String advance() => _tokens[_pos++];
 
   bool _match(String expected) {
-    if (!isAtEnd && _tokens[_pos] == expected) {
+    if (!isAtEnd() && _tokens[_pos] == expected) {
       _pos++;
       return true;
     }
@@ -547,7 +547,7 @@ final class _ExpressionParser {
   }
 
   bool _matchKeyword(String keyword) {
-    if (!isAtEnd && _tokens[_pos].toLowerCase() == keyword) {
+    if (!isAtEnd() && _tokens[_pos].toLowerCase() == keyword) {
       _pos++;
       return true;
     }
@@ -556,14 +556,14 @@ final class _ExpressionParser {
 
   void _expect(String expected) {
     if (_match(expected)) return;
-    if (isAtEnd) {
+    if (isAtEnd()) {
       throw ParserException('Expected "$expected" but reached the end of security expression "$_expression"');
     }
     throw ParserException('Expected "$expected" but found "${peek()}" in security expression "$_expression"');
   }
 
   String _expectPropertyName() {
-    if (isAtEnd) {
+    if (isAtEnd()) {
       throw ParserException('Expected a property name after "." in security expression "$_expression"');
     }
     final token = advance();
@@ -575,11 +575,11 @@ final class _ExpressionParser {
 
   /// Parses the whole token stream into one expression.
   _Expression parse() {
-    if (isAtEnd) {
+    if (isAtEnd()) {
       throw ParserException('Empty security expression');
     }
     final node = _parseTernary();
-    if (!isAtEnd) {
+    if (!isAtEnd()) {
       throw ParserException('Unexpected token "${peek()}" in security expression "$_expression"');
     }
     return node;
@@ -587,7 +587,7 @@ final class _ExpressionParser {
 
   _Expression _parseTernary() {
     var condition = _parseOr();
-    while (!isAtEnd) {
+    while (!isAtEnd()) {
       if (_match('?:')) {
         condition = _ElvisExpression(condition, _parseTernary());
         continue;
@@ -622,7 +622,7 @@ final class _ExpressionParser {
 
   _Expression _parseComparison() {
     var left = _parseAdditive();
-    while (!isAtEnd) {
+    while (!isAtEnd()) {
       final token = peek();
       final lower = token.toLowerCase();
       final String operator;
@@ -642,7 +642,7 @@ final class _ExpressionParser {
 
   _Expression _parseAdditive() {
     var left = _parseMultiplicative();
-    while (!isAtEnd && (peek() == '+' || peek() == '-')) {
+    while (!isAtEnd() && (peek() == '+' || peek() == '-')) {
       final operator = advance();
       left = _BinaryExpression(operator, left, _parseMultiplicative());
     }
@@ -651,7 +651,7 @@ final class _ExpressionParser {
 
   _Expression _parseMultiplicative() {
     var left = _parseUnary();
-    while (!isAtEnd && (peek() == '*' || peek() == '/' || peek() == '%')) {
+    while (!isAtEnd() && (peek() == '*' || peek() == '/' || peek() == '%')) {
       final operator = advance();
       left = _BinaryExpression(operator, left, _parseUnary());
     }
@@ -673,7 +673,7 @@ final class _ExpressionParser {
 
   _Expression _parsePostfix() {
     var node = _parsePrimary();
-    while (!isAtEnd) {
+    while (!isAtEnd()) {
       if (_match('.')) {
         node = _PropertyExpression(node, _expectPropertyName());
       } else if (_match('.?[')) {
@@ -709,7 +709,7 @@ final class _ExpressionParser {
       return _ListExpression(elements);
     }
 
-    if (isAtEnd) {
+    if (isAtEnd()) {
       throw ParserException('Unexpected end of security expression "$_expression"');
     }
 
@@ -723,15 +723,15 @@ final class _ExpressionParser {
     if (number != null) return _LiteralExpression(number);
 
     if (token.startsWith('#')) return _VariableExpression(token.substring(1));
-    if (token.startsWith('@')) return _BeanExpression(token.substring(1));
+    if (token.startsWith('@')) return _PodExpression(token.substring(1));
 
-    if (token == 'T' && !isAtEnd && peek() == '(') {
+    if (token == 'T' && !isAtEnd() && peek() == '(') {
       advance();
       return _TypeReferenceExpression(_readTypeName());
     }
 
     if (_isIdentifierToken(token)) {
-      if (!isAtEnd && peek() == '(') {
+      if (!isAtEnd() && peek() == '(') {
         advance();
         final arguments = _parseArgumentList();
         _expect(')');
@@ -748,11 +748,11 @@ final class _ExpressionParser {
 
   List<_Expression> _parseArgumentList() {
     final arguments = <_Expression>[];
-    if (!isAtEnd && peek() == ')') return arguments;
+    if (!isAtEnd() && peek() == ')') return arguments;
     while (true) {
       arguments.add(_parseTernary());
       if (_match(',')) {
-        if (!isAtEnd && peek() == ')') break;
+        if (!isAtEnd() && peek() == ')') break;
         continue;
       }
       break;
@@ -763,7 +763,7 @@ final class _ExpressionParser {
   String _readTypeName() {
     final buffer = StringBuffer();
     var depth = 0;
-    while (!isAtEnd) {
+    while (!isAtEnd()) {
       final token = advance();
       if (token == '(') {
         depth++;
@@ -845,7 +845,7 @@ final class _EvaluationContext {
   _EvaluationContext withThis(Object? value) =>
       _EvaluationContext(context, rolePrefix, expression, thisObject: value);
 
-  AuthenticationTrustResolver get trustResolver => const AuthenticationTrustResolverImpl();
+  AuthenticationTrustResolver obtainTrustResolver() => const AuthenticationTrustResolverImpl();
 }
 
 /// {@template _expression}
@@ -905,7 +905,7 @@ final class _IdentifierExpression extends _Expression {
         return environment.context.authentication ?? _unresolved;
       case 'principal':
         final authentication = environment.context.authentication;
-        return authentication == null ? _unresolved : authentication.principal;
+        return authentication == null ? _unresolved : authentication.obtainPrincipal();
       case 'returnObject':
         return environment.context.returnObject;
       case 'request':
@@ -921,20 +921,20 @@ final class _IdentifierExpression extends _Expression {
   }
 }
 
-final class _BeanExpression extends _Expression {
+final class _PodExpression extends _Expression {
   final String name;
 
-  const _BeanExpression(this.name);
+  const _PodExpression(this.name);
 
   @override
   Object? evaluate(_EvaluationContext environment) {
-    final beans = environment.context.beans;
-    if (!beans.containsKey(name)) {
+    final pods = environment.context.pods;
+    if (!pods.containsKey(name)) {
       throw ParserException(
-        'Unknown bean "@$name" in security expression "${environment.expression}"',
+        'Unknown pod "@$name" in security expression "${environment.expression}"',
       );
     }
-    return beans[name];
+    return pods[name];
   }
 }
 
@@ -1058,13 +1058,13 @@ final class _FunctionExpression extends _Expression {
         return _isAuthenticated(environment);
       case 'isAnonymous':
         _requireArity(0, values);
-        return environment.trustResolver.isAnonymous(environment.context.authentication);
+        return environment.obtainTrustResolver().isAnonymous(environment.context.authentication);
       case 'isFullyAuthenticated':
         _requireArity(0, values);
-        return environment.trustResolver.isFullyAuthenticated(environment.context.authentication);
+        return environment.obtainTrustResolver().isFullyAuthenticated(environment.context.authentication);
       case 'isRememberMe':
         _requireArity(0, values);
-        return environment.trustResolver.isRememberMe(environment.context.authentication);
+        return environment.obtainTrustResolver().isRememberMe(environment.context.authentication);
       case 'hasRole':
         _requireArity(1, values);
         final role = _stringOrNull(values.first);
@@ -1109,20 +1109,20 @@ final class _FunctionExpression extends _Expression {
   bool _isAuthenticated(_EvaluationContext environment) {
     final authentication = environment.context.authentication;
     return authentication != null &&
-        authentication.isAuthenticated &&
+        authentication.isAuthenticated() &&
         authentication is! AnonymousAuthenticationToken;
   }
 
   bool _hasAnyAuthority(_EvaluationContext environment, Iterable<String> required) {
     final authentication = environment.context.authentication;
-    if (authentication == null || !authentication.isAuthenticated) return false;
+    if (authentication == null || !authentication.isAuthenticated()) return false;
 
     final hierarchy = environment.context.roleHierarchy;
     final Iterable<GrantedAuthority> effective = hierarchy != null
-        ? hierarchy.getReachableGrantedAuthorities(authentication.authorities)
-        : authentication.authorities;
+        ? hierarchy.obtainReachableGrantedAuthorities(authentication.obtainAuthorities())
+        : authentication.obtainAuthorities();
 
-    final granted = effective.map((authority) => authority.authority).toSet();
+    final granted = effective.map((authority) => authority.obtainAuthority()).toSet();
     for (final authority in required) {
       if (granted.contains(authority)) return true;
     }
@@ -1157,11 +1157,11 @@ final class _FunctionExpression extends _Expression {
   bool _hasIpAddress(_EvaluationContext environment, String range) {
     final request = environment.context.request;
     if (request == null) return false;
-    final origin = request.getOrigin();
+    final origin = request.obtainOrigin();
     final parsed = Uri.tryParse(origin);
     final address = parsed != null && parsed.host.isNotEmpty
         ? parsed.host
-        : (origin.isNotEmpty ? origin : request.getRequestURI().host);
+        : (origin.isNotEmpty ? origin : request.obtainRequestURI().host);
     return _ipMatches(address, range);
   }
 }
@@ -1409,45 +1409,45 @@ Object? _resolveProperty(Object target, String property) {
   if (target is Authentication) {
     switch (property) {
       case 'name':
-        return target.name;
+        return target.obtainName();
       case 'principal':
-        return target.principal;
+        return target.obtainPrincipal();
       case 'credentials':
-        return target.credentials;
+        return target.obtainCredentials();
       case 'details':
-        return target.details;
+        return target.obtainDetails();
       case 'authorities':
-        return target.authorities.map((authority) => authority.authority).toList(growable: false);
+        return target.obtainAuthorities().map((authority) => authority.obtainAuthority()).toList(growable: false);
       case 'isAuthenticated':
       case 'authenticated':
-        return target.isAuthenticated;
+        return target.isAuthenticated();
     }
   }
 
   if (target is SecurityRequest) {
     switch (property) {
       case 'method':
-        return target.getMethod();
+        return target.obtainMethod();
       case 'path':
-        return target.getRequestURI().path;
+        return target.obtainRequestURI().path;
       case 'uri':
       case 'requestURI':
-        return target.getRequestURI();
+        return target.obtainRequestURI();
       case 'origin':
-        return target.getOrigin();
+        return target.obtainOrigin();
       case 'contextPath':
-        return target.getContextPath();
+        return target.obtainContextPath();
       case 'queryString':
-        return target.getQueryString();
+        return target.obtainQueryString();
       case 'parameterMap':
       case 'parameters':
-        return target.getParameterMap();
+        return target.obtainParameterMap();
       case 'attributes':
-        return target.getAttributes();
+        return target.obtainAttributes();
       case 'pathVariables':
-        return target.getPathVariables();
+        return target.obtainPathVariables();
       case 'contentLength':
-        return target.getContentLength();
+        return target.obtainContentLength();
     }
   }
 
@@ -1456,7 +1456,7 @@ Object? _resolveProperty(Object target, String property) {
   }
 
   final resolved = SecurityExpressionPropertyResolvers.resolve(target, property);
-  return identical(resolved, SecurityExpressionPropertyResolvers.notResolved) ? _unresolved : resolved;
+  return identical(resolved, SecurityExpressionPropertyResolvers.NOT_RESOLVED) ? _unresolved : resolved;
 }
 
 /// Matches [address] against [range], which is an exact address or CIDR block.

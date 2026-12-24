@@ -4,7 +4,45 @@ import 'package:jetleaf_security/authorization.dart';
 import 'package:jetleaf_security/core.dart';
 import 'package:test/test.dart';
 
-import '../helpers/mock_http.dart';
+
+class _RequestContext implements SecurityRequestContext {
+  const _RequestContext();
+
+  @override
+  SecurityRequest obtainRequest() => _FakeRequest();
+
+  @override
+  Map<String, String> obtainVariables() => const {};
+}
+
+class _FakeRequest implements SecurityRequest {
+  @override
+  String obtainMethod() => 'GET';
+
+  @override
+  Uri obtainRequestURI() => Uri.parse('/');
+
+  @override
+  String obtainOrigin() => '127.0.0.1';
+
+  @override
+  String obtainContextPath() => '';
+
+  @override
+  String? obtainQueryString() => null;
+
+  @override
+  Map<String, List<String>> obtainParameterMap() => const {};
+
+  @override
+  Map<String, Object> obtainAttributes() => const {};
+
+  @override
+  Map<String, String> obtainPathVariables() => const {};
+
+  @override
+  int obtainContentLength() => -1;
+}
 
 Authentication authenticated(String role) =>
     UsernamePasswordAuthenticationToken.authenticated(
@@ -17,7 +55,7 @@ void main() {
     final hierarchy = RoleHierarchy('ROLE_ADMIN > ROLE_USER');
 
     test('authority managers expand roles through the hierarchy', () {
-      final manager = AuthorityAuthorizationManager<RequestAuthorizationContext>.hasRole(
+      final manager = AuthorityAuthorizationManager<_RequestContext>.hasRole(
         'USER',
         roleHierarchy: hierarchy,
       );
@@ -25,15 +63,15 @@ void main() {
         manager
             .check(
               () => authenticated('ROLE_ADMIN'),
-              RequestAuthorizationContext(MockServerHttpRequest()),
+              const _RequestContext(),
             )
-            .isGranted,
+            .isGranted(),
         isTrue,
       );
     });
 
     test('expression managers honour the same hierarchy', () {
-      final manager = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final manager = ExpressionAuthorizationManager<_RequestContext>(
         "hasRole('USER')",
         roleHierarchy: hierarchy,
       );
@@ -41,15 +79,15 @@ void main() {
         manager
             .check(
               () => authenticated('ROLE_ADMIN'),
-              RequestAuthorizationContext(MockServerHttpRequest()),
+              const _RequestContext(),
             )
-            .isGranted,
+            .isGranted(),
         isTrue,
       );
     });
 
     test('withRoleHierarchy copies an expression manager', () {
-      final original = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final original = ExpressionAuthorizationManager<_RequestContext>(
         "hasRole('USER')",
       );
       final copy = original.withRoleHierarchy(hierarchy);
@@ -59,9 +97,9 @@ void main() {
         copy
             .check(
               () => authenticated('ROLE_ADMIN'),
-              RequestAuthorizationContext(MockServerHttpRequest()),
+              const _RequestContext(),
             )
-            .isGranted,
+            .isGranted(),
         isTrue,
         reason: 'the copied manager must use the new hierarchy at evaluation time',
       );
@@ -77,10 +115,10 @@ void main() {
       );
 
       final reachable = hierarchy
-          .getReachableGrantedAuthorities({
+          .obtainReachableGrantedAuthorities({
             const SimpleGrantedAuthority('ROLE_ADMIN'),
           })
-          .map((authority) => authority.authority)
+          .map((authority) => authority.obtainAuthority())
           .toSet();
 
       expect(
@@ -89,10 +127,10 @@ void main() {
       );
       expect(
         hierarchy
-            .getReachableGrantedAuthorities({
+            .obtainReachableGrantedAuthorities({
               const SimpleGrantedAuthority('ROLE_AUDITOR'),
             })
-            .map((authority) => authority.authority),
+            .map((authority) => authority.obtainAuthority()),
         contains('ROLE_READER'),
       );
     });
@@ -116,22 +154,22 @@ void main() {
       final hierarchy = RoleHierarchy('ROLE_ADMIN > ROLE_USER');
 
       expect(
-        () => hierarchy.setHierarchy('ROLE_ADMIN >'),
+        () => hierarchy.updateHierarchy('ROLE_ADMIN >'),
         throwsA(isA<IllegalArgumentException>()),
       );
       expect(
         hierarchy
-            .getReachableGrantedAuthorities({
+            .obtainReachableGrantedAuthorities({
               const SimpleGrantedAuthority('ROLE_ADMIN'),
             })
-            .map((authority) => authority.authority),
+            .map((authority) => authority.obtainAuthority()),
         contains('ROLE_USER'),
       );
     });
 
     test('reachable authorities are a non-growable list', () {
       final reachable = RoleHierarchy('ROLE_ADMIN > ROLE_USER')
-          .getReachableGrantedAuthorities({
+          .obtainReachableGrantedAuthorities({
         const SimpleGrantedAuthority('ROLE_ADMIN'),
       });
 

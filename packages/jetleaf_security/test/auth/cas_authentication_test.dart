@@ -198,11 +198,11 @@ void main() {
       final result = await provider().authenticate(token());
 
       expect(result, isA<CasServiceTicketAuthenticationToken>());
-      expect(result!.isAuthenticated, isTrue);
-      expect(result.name, 'alice');
-      expect(result.principal, isA<CasPrincipal>());
+      expect(result!.isAuthenticated(), isTrue);
+      expect(result.obtainName(), 'alice');
+      expect(result.obtainPrincipal(), isA<CasPrincipal>());
       expect(
-        result.authorities.map((authority) => authority.authority),
+        result.obtainAuthorities().map((authority) => authority.obtainAuthority()),
         containsAll(['ROLE_admin', 'ROLE_staff']),
       );
     });

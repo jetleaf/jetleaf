@@ -12,8 +12,8 @@ import './oidc_id_token.dart';
 /// which provider produced it. An OIDC flow additionally supplies an [idToken],
 /// while a pure OAuth2 flow may carry only an [accessToken].
 ///
-/// - **Trust:** the constructor grants trust explicitly; the `isAuthenticated`
-///   setter is revoke-only and throws when asked to grant it.
+/// - **Trust:** the constructor grants trust explicitly; `updateAuthenticated`
+///   is revoke-only and throws when asked to grant trust.
 /// - **Authority safety:** authorities are copied into an unmodifiable set,
 ///   defaulting to the authorities declared by [user].
 /// - **Credential erasure:** [eraseCredentials] clears the access token; the
@@ -45,19 +45,21 @@ class OAuth2AuthenticationToken with EqualsAndHashCode implements Authentication
   /// Optional OAuth2 access token; cleared by [eraseCredentials].
   String? accessToken;
 
-  @override
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -86,15 +88,15 @@ class OAuth2AuthenticationToken with EqualsAndHashCode implements Authentication
 
   /// The authenticated [user].
   @override
-  Object? get principal => user;
+  Object? obtainPrincipal() => user;
 
   /// The access token, or the raw ID token when no access token is present.
   @override
-  Object? get credentials => accessToken ?? idToken?.tokenValue;
+  Object? obtainCredentials() => accessToken ?? idToken?.tokenValue;
 
   /// The display name of the authenticated [user].
   @override
-  String get name => user.name;
+  String obtainName() => user.name;
 
   /// {@template oauth2_authentication_token.erase_credentials}
   /// Clears the access token from memory after authentication completes.
@@ -122,7 +124,7 @@ class OAuth2AuthenticationToken with EqualsAndHashCode implements Authentication
     user,
     authorizedClientRegistrationId,
     authorities,
-    isAuthenticated,
+    isAuthenticated(),
     details,
   ];
 }

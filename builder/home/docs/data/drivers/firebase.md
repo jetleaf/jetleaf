@@ -148,8 +148,7 @@ import 'package:jetleaf_data_firebase_driver/jetleaf_data_firebase_driver.dart';
 @EnableAutoConfiguration(exclude: [ClassType<FirebaseDriverAutoConfiguration>()])
 class FirebaseDataConfig {
   @Pod()
-  FirebaseConfig firebaseConfig(Environment environment) =>
-      FirebaseDriverConfig.from(environment);
+  FirebaseConfig firebaseConfig(Environment environment) => FirebaseDriverConfig.from(environment);
 }
 
 @Service()
@@ -217,7 +216,7 @@ import 'package:jetleaf_data_firebase_driver/jetleaf_data_firebase_driver.dart';
 class FirestoreDataConfig {
   @Pod()
   FirestoreDatabaseClient firestoreClient(FirebaseConfig config) =>
-      FirestoreDatabaseClient(FirestoreRestTransport(config: config));
+    FirestoreDatabaseClient(FirestoreRestTransport(config: config));
 }
 
 @Service()
@@ -278,7 +277,7 @@ import 'package:jetleaf_data_firebase_driver/jetleaf_data_firebase_driver.dart';
 class RealtimeDataConfig {
   @Pod()
   RealtimeDatabaseClient realtimeClient(FirebaseConfig config) =>
-      RealtimeDatabaseClient(RealtimeRestTransport(config: config));
+    RealtimeDatabaseClient(RealtimeRestTransport(config: config));
 }
 
 @Service()

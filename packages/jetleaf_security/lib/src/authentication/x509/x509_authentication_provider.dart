@@ -124,5 +124,5 @@ final class X509AuthenticationProvider implements AuthenticationProvider {
   /// ### Returns
   /// The common name, or the rendered subject.
   static String _principal(X509Certificate certificate) =>
-      certificate.subject.commonName ?? certificate.subject.rendered;
+      certificate.subject.obtainCommonName() ?? certificate.subject.obtainRendered();
 }

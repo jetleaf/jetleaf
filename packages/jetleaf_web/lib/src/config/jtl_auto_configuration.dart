@@ -66,6 +66,14 @@ final class JtlAutoConfiguration {
   /// {@endtemplate}
   static const String JTL_TEMPLATE_CACHE_POD_NAME = "jtl.template.cache";
 
+  /// {@template jtl.template_pod_name}
+  /// Pod name for the JTL template.
+  ///
+  /// Holds template for faster rendering and reduced
+  /// filesystem or parsing overhead.
+  /// {@endtemplate}
+  static const String JTL_TEMPLATE_POD_NAME = "jtl.template";
+
   /// {@template jtl.asset_builder_pod_name}
   /// Pod name for the JTL asset builder.
   ///
@@ -137,6 +145,16 @@ final class JtlAutoConfiguration {
   @ConditionalOnMissingPod(values: [TemplateFilterRegistry])
   TemplateFilterRegistry jtlFilterRegistry() => TemplateFilterRegistry();
 
+  /// {@template jtl_template_pod}
+  /// Provides a default template for JTL.
+  ///
+  /// Allows registering and managing template.
+  /// {@endtemplate}
+  @Role(DesignRole.INFRASTRUCTURE)
+  @Pod(value: JTL_TEMPLATE_POD_NAME)
+  @ConditionalOnMissingPod(values: [Template])
+  Template jtlTemplate() => JtlTemplate.create();
+
   /// {@template jtl_template_expression_evaluator_pod}
   /// Provides the default template expression evaluator.
   ///
@@ -146,8 +164,7 @@ final class JtlAutoConfiguration {
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: JTL_TEMPLATE_EXPRESSION_EVALUATOR_POD_NAME)
   @ConditionalOnMissingPod(values: [TemplateExpressionEvaluator])
-  TemplateExpressionEvaluator jtlTemplateExpressionEvaluator() =>
-      DefaultExpressionEvaluator();
+  TemplateExpressionEvaluator jtlTemplateExpressionEvaluator() => DefaultExpressionEvaluator();
 
   /// {@template jtl_template_variable_resolver_pod}
   /// Provides the default template variable resolver.
@@ -158,8 +175,7 @@ final class JtlAutoConfiguration {
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: JTL_TEMPLATE_VARIABLE_RESOLVER_POD_NAME)
   @ConditionalOnMissingPod(values: [TemplateVariableResolver])
-  TemplateVariableResolver jtlTemplateVariableResolver() =>
-      DefaultVariableResolver();
+  TemplateVariableResolver jtlTemplateVariableResolver() => DefaultVariableResolver();
 
   /// {@template jtl_template_renderer_pod}
   /// Provides the default template renderer.
@@ -170,10 +186,7 @@ final class JtlAutoConfiguration {
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: JTL_TEMPLATE_RENDERER_POD_NAME)
   @ConditionalOnMissingPod(values: [TemplateRenderer])
-  TemplateRenderer jtlTemplateRenderer(
-    AssetBuilder assetBuilder,
-    TemplateFilterRegistry filterRegistry
-  ) {
+  TemplateRenderer jtlTemplateRenderer(AssetBuilder assetBuilder, TemplateFilterRegistry filterRegistry) {
     return DefaultTemplateRenderer(filterRegistry, assetBuilder);
   }
 

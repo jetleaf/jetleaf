@@ -48,8 +48,6 @@
 /// - [Authentication] — request/principal token with revoke-only trust.
 /// - [GrantedAuthority], [SimpleGrantedAuthority] — authority representation.
 /// - [SecurityContext], [SecurityContextHolder] — per-request principal storage.
-/// - [SecurityContextRepository], [HttpSessionSecurityContextRepository],
-///   [NullSecurityContextRepository] — context persistence strategies.
 /// - [UserDetails], [UserDetailsService], [InMemoryUserDetailsManager] — user sources.
 /// - [AuthenticationTrustResolver], [AuthenticationTrustResolverImpl] — trust checks.
 /// - [SecurityException], [AuthenticationException], [BadCredentialsException],
@@ -84,8 +82,7 @@
 /// - [AppleOAuth2Provider], [GoogleOAuth2Provider], [GitHubOAuth2Provider] — provider verifiers.
 ///
 /// ### ✅ Authorization
-/// - [AuthorizationManager], [RequestAuthorizationContext],
-///   [AuthorizationDecision] — decision contracts.
+/// - [AuthorizationManager], [AuthorizationDecision] — decision contracts.
 /// - [AuthorityAuthorizationManager], [AuthenticatedAuthorizationManager],
 ///   [ExpressionAuthorizationManager], [AuthorizationManagers],
 ///   [RequestMatcherDelegatingAuthorizationManager] — decision strategies.
@@ -96,20 +93,10 @@
 /// - [MethodSecurityInterceptor], [PreAuthorizeAuthorizationManager],
 ///   [PostAuthorizeAuthorizationManager] — method interception.
 ///
-/// ### 🚿 Filters
-/// - [SecurityFilter], [SecurityFilterChain], [FilterChainProxy],
-///   [SecurityFilterOrders] — chain infrastructure.
-/// - [AuthenticationFilter], [BearerTokenAuthenticationConverter],
-///   [BasicAuthenticationConverter] — credential extraction.
-/// - [AuthorizationFilter], [AnonymousAuthenticationFilter],
-///   [SecurityContextHolderFilter] — identity and access filters.
-/// - [CsrfFilter], [CorsFilter], [RateLimitingFilter],
-///   [SecurityHeadersFilter], [ExceptionTranslationFilter] — request protection.
-///
 /// ### ⚙️ Configuration
-/// - [HttpSecurity], [SecurityFilterChainBuilder], [EnableWebSecurity] — chain assembly.
-/// - [CorsConfiguration], [CsrfConfiguration], [SessionCreationPolicy] — policy objects.
 /// - [SecurityAutoConfiguration], [MethodSecurityAutoConfiguration] — wiring entry points.
+/// - [PasswordEncoderFactories], [HttpSecurity] and the filter chain live in
+///   their own packages; web security lives in the web security package.
 ///
 /// ---
 ///
@@ -137,7 +124,7 @@
 ///     principal: claims.subject,
 ///     authorities: {SimpleGrantedAuthority('ROLE_USER')},
 ///   );
-///   SecurityContextHolder.getContext().authentication = authentication;
+///   SecurityContextHolder.obtainContext().authentication = authentication;
 /// }
 /// ```
 library;
@@ -153,7 +140,6 @@ export './authentication.dart';
 export './authorization.dart';
 export './annotation.dart';
 export './crypto.dart';
-export './filter.dart';
 export './config.dart';
 export './jwt.dart';
 export './oauth2.dart';

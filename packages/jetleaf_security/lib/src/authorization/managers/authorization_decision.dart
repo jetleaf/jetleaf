@@ -15,18 +15,18 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 /// - [isGranted] is `true` only for an explicit grant; abstention is not a grant.
 /// - [isDenied] is `true` only for an explicit denial.
 /// - [isAbstained] is `true` when the manager expressed no opinion.
-/// - [granted], [denied] and [abstained] are shared constants for the three
+/// - [GRANTED], [DENIED] and [ABSTAINED] are shared constants for the three
 ///   outcomes.
 ///
 /// ### Example
 /// ```dart
 /// AuthorizationDecision decide(bool? allowed) => switch (allowed) {
-///   true => AuthorizationDecision.granted,
-///   false => AuthorizationDecision.denied,
-///   null => AuthorizationDecision.abstained,
+///   true => AuthorizationDecision.GRANTED,
+///   false => AuthorizationDecision.DENIED,
+///   null => AuthorizationDecision.ABSTAINED,
 /// };
 ///
-/// print(decide(null).isGranted); // false
+/// print(decide(null).isGranted()); // false
 /// ```
 ///
 /// ### See also
@@ -60,28 +60,28 @@ final class AuthorizationDecision with EqualsAndHashCode {
   ///
   /// ### Returns
   /// `true` only when [outcome] is `true`.
-  bool get isGranted => outcome == true;
+  bool isGranted() => outcome == true;
 
   /// Whether the decision is an explicit denial.
   ///
   /// ### Returns
   /// `true` only when [outcome] is `false`.
-  bool get isDenied => outcome == false;
+  bool isDenied() => outcome == false;
 
   /// Whether the decision abstains.
   ///
   /// ### Returns
   /// `true` when [outcome] is `null`.
-  bool get isAbstained => outcome == null;
+  bool isAbstained() => outcome == null;
 
   /// Grants access.
-  static const AuthorizationDecision granted = AuthorizationDecision(true);
+  static const AuthorizationDecision GRANTED = AuthorizationDecision(true);
 
   /// Denies access.
-  static const AuthorizationDecision denied = AuthorizationDecision(false);
+  static const AuthorizationDecision DENIED = AuthorizationDecision(false);
 
   /// Abstains from deciding.
-  static const AuthorizationDecision abstained = AuthorizationDecision.abstain();
+  static const AuthorizationDecision ABSTAINED = AuthorizationDecision.abstain();
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, outcome];

@@ -26,7 +26,7 @@ void main() {
     test('an anonymous token is not fully authenticated', () {
       final token = AnonymousAuthenticationToken();
 
-      expect(token.isAuthenticated, isTrue);
+      expect(token.isAuthenticated(), isTrue);
       expect(resolver.isAnonymous(token), isTrue);
       expect(resolver.isFullyAuthenticated(token), isFalse);
     });
@@ -44,7 +44,7 @@ void main() {
       final token = UsernamePasswordAuthenticationToken.authenticated(
         principal: 'alice',
       );
-      token.isAuthenticated = false;
+      token.updateAuthenticated(false);
 
       expect(resolver.isFullyAuthenticated(token), isFalse);
     });

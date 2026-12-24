@@ -32,7 +32,7 @@ import './method_security_discovery.dart';
 ///   const MyMetadataSource();
 ///
 ///   @override
-///   List<Object> getAttributes(Method method) {
+///   List<Object> obtainAttributes(Method method) {
 ///     final annotation = method.getDirectAnnotation<PreAuthorize>();
 ///     return annotation == null ? const [] : [annotation];
 ///   }
@@ -55,7 +55,7 @@ abstract interface class MethodSecurityMetadataSource {
   /// An ordered list of attributes; an empty list when none apply. Implementers
   /// must not return `null`.
   /// {@endtemplate}
-  List<Object> getAttributes(Method method);
+  List<Object> obtainAttributes(Method method);
 }
 
 /// {@template pre_post_annotation_security_metadata_source}
@@ -83,7 +83,7 @@ abstract interface class MethodSecurityMetadataSource {
 /// ### Example
 /// ```dart
 /// const source = PrePostAnnotationSecurityMetadataSource();
-/// final attributes = source.getAttributes(method);
+/// final attributes = source.obtainAttributes(method);
 /// ```
 ///
 /// ### See also
@@ -103,8 +103,8 @@ final class PrePostAnnotationSecurityMetadataSource
   /// attributes to the other. The cache is cleared whenever
   /// [MaterializedLibrary] reports a new registration version, which happens
   /// when a runtime registers declarations after a lookup.
-  static final Map<Class, Map<Method, List<Object>>> _cache = {};
-  static int _cacheVersion = MaterializedLibrary.registrationVersion;
+  static final Map<Class, Map<Method, List<Object>>> _CACHE = {};
+  static int _CACHE_VERSION = MaterializedLibrary.registrationVersion;
 
   /// {@template pre_post_annotation_security_metadata_source_get_attributes}
   /// Collects the supported annotations for [method], method first and class
@@ -117,14 +117,14 @@ final class PrePostAnnotationSecurityMetadataSource
   /// An unmodifiable ordered list of attributes; possibly empty.
   /// {@endtemplate}
   @override
-  List<Object> getAttributes(Method method) {
+  List<Object> obtainAttributes(Method method) {
     final version = MaterializedLibrary.registrationVersion;
-    if (version != _cacheVersion) {
-      _cache.clear();
-      _cacheVersion = version;
+    if (version != _CACHE_VERSION) {
+      _CACHE.clear();
+      _CACHE_VERSION = version;
     }
     final declaringClass = method.getDeclaringClass();
-    return _cache
+    return _CACHE
         .putIfAbsent(declaringClass, () => {})
         .putIfAbsent(method, () => _collect(method));
   }

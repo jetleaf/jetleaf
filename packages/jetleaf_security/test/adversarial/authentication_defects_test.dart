@@ -33,7 +33,7 @@ class _StubUserDetailsService implements UserDetailsService {
 
   @override
   Future<UserDetails> loadUserByUsername(String username) async {
-    if (_user?.username == username) return _user!;
+    if (_user?.obtainUsername() == username) return _user!;
     throw UsernameNotFoundException(username);
   }
 }
@@ -46,8 +46,8 @@ void main() {
         credentials: 'secret',
       );
 
-      expect(token.isAuthenticated, isFalse);
-      expect(() => token.isAuthenticated = true, throwsA(anything));
+      expect(token.isAuthenticated(), isFalse);
+      expect(() => token.updateAuthenticated(true), throwsA(anything));
     });
 
     test('providers support subclasses of their token type', () {
@@ -84,7 +84,7 @@ void main() {
       );
 
       expect(result, isNotNull);
-      expect(result!.credentials, isNull,
+      expect(result!.obtainCredentials(), isNull,
           reason: 'A raw password must never leave the provider');
     });
   });

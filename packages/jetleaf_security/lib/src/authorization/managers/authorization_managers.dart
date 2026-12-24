@@ -87,13 +87,13 @@ abstract final class AuthorizationManagers {
 /// for public endpoints.
 ///
 /// ### Contract and invariants
-/// - [check] always returns [AuthorizationDecision.granted].
+/// - [check] always returns [AuthorizationDecision.GRANTED].
 /// - The class is stateless and has a `const` constructor.
 ///
 /// ### Example
 /// ```dart
 /// const manager = PermitAllAuthorizationManager<RequestAuthorizationContext>();
-/// assert(manager.check(() => null, context).isGranted);
+/// assert(manager.check(() => null, context).isGranted());
 /// ```
 ///
 /// ### See also
@@ -104,16 +104,16 @@ final class PermitAllAuthorizationManager<T> implements AuthorizationManager<T> 
   /// {@macro permit_all_authorization_manager}
   const PermitAllAuthorizationManager();
 
-  /// Returns [AuthorizationDecision.granted] without consulting its arguments.
+  /// Returns [AuthorizationDecision.GRANTED] without consulting its arguments.
   ///
   /// ### Parameters
   /// - [authentication] — ignored.
   /// - [context] — ignored.
   ///
   /// ### Returns
-  /// [AuthorizationDecision.granted].
+  /// [AuthorizationDecision.GRANTED].
   @override
-  AuthorizationDecision check(AuthenticationSupplier authentication, T context) => AuthorizationDecision.granted;
+  AuthorizationDecision check(AuthenticationSupplier authentication, T context) => AuthorizationDecision.GRANTED;
 }
 
 /// {@template deny_all_authorization_manager}
@@ -123,13 +123,13 @@ final class PermitAllAuthorizationManager<T> implements AuthorizationManager<T> 
 /// composed rules with an explicit deny fallback.
 ///
 /// ### Contract and invariants
-/// - [check] always returns [AuthorizationDecision.denied].
+/// - [check] always returns [AuthorizationDecision.DENIED].
 /// - The class is stateless and has a `const` constructor.
 ///
 /// ### Example
 /// ```dart
 /// const manager = DenyAllAuthorizationManager<RequestAuthorizationContext>();
-/// assert(!manager.check(() => null, context).isGranted);
+/// assert(!manager.check(() => null, context).isGranted());
 /// ```
 ///
 /// ### See also
@@ -140,16 +140,16 @@ final class DenyAllAuthorizationManager<T> implements AuthorizationManager<T> {
   /// {@macro deny_all_authorization_manager}
   const DenyAllAuthorizationManager();
 
-  /// Returns [AuthorizationDecision.denied] without consulting its arguments.
+  /// Returns [AuthorizationDecision.DENIED] without consulting its arguments.
   ///
   /// ### Parameters
   /// - [authentication] — ignored.
   /// - [context] — ignored.
   ///
   /// ### Returns
-  /// [AuthorizationDecision.denied].
+  /// [AuthorizationDecision.DENIED].
   @override
-  AuthorizationDecision check(AuthenticationSupplier authentication, T context) => AuthorizationDecision.denied;
+  AuthorizationDecision check(AuthenticationSupplier authentication, T context) => AuthorizationDecision.DENIED;
 }
 
 /// {@template authorization_managers._any_of_authorization_manager}
@@ -175,27 +175,27 @@ final class _AnyOfAuthorizationManager<T> implements AuthorizationManager<T> {
   /// - [context] — context forwarded to each delegate.
   ///
   /// ### Returns
-  /// [AuthorizationDecision.granted] on the first grant;
-  /// [AuthorizationDecision.abstained] when no delegate granted but one
-  /// abstained; [AuthorizationDecision.denied] otherwise.
+  /// [AuthorizationDecision.GRANTED] on the first grant;
+  /// [AuthorizationDecision.ABSTAINED] when no delegate granted but one
+  /// abstained; [AuthorizationDecision.DENIED] otherwise.
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, T context) {
     var sawAbstention = false;
     var sawDenial = false;
     for (final delegate in delegates) {
       final decision = delegate.check(authentication, context);
-      if (decision.isGranted) {
-        return AuthorizationDecision.granted;
+      if (decision.isGranted()) {
+        return AuthorizationDecision.GRANTED;
       }
-      if (decision.isDenied) {
+      if (decision.isDenied()) {
         sawDenial = true;
       } else {
         sawAbstention = true;
       }
     }
 
-    if (sawDenial) return AuthorizationDecision.denied;
-    return sawAbstention ? AuthorizationDecision.abstained : AuthorizationDecision.denied;
+    if (sawDenial) return AuthorizationDecision.DENIED;
+    return sawAbstention ? AuthorizationDecision.ABSTAINED : AuthorizationDecision.DENIED;
   }
 }
 
@@ -222,21 +222,21 @@ final class _AllOfAuthorizationManager<T> implements AuthorizationManager<T> {
   /// - [context] — context forwarded to each delegate.
   ///
   /// ### Returns
-  /// [AuthorizationDecision.denied] on the first denial;
-  /// [AuthorizationDecision.abstained] when none denied but one abstained;
-  /// [AuthorizationDecision.granted] otherwise.
+  /// [AuthorizationDecision.DENIED] on the first denial;
+  /// [AuthorizationDecision.ABSTAINED] when none denied but one abstained;
+  /// [AuthorizationDecision.GRANTED] otherwise.
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, T context) {
     var sawAbstention = false;
     for (final delegate in delegates) {
       final decision = delegate.check(authentication, context);
-      if (decision.isDenied) {
-        return AuthorizationDecision.denied;
+      if (decision.isDenied()) {
+        return AuthorizationDecision.DENIED;
       }
-      if (decision.isAbstained) {
+      if (decision.isAbstained()) {
         sawAbstention = true;
       }
     }
-    return sawAbstention ? AuthorizationDecision.abstained : AuthorizationDecision.granted;
+    return sawAbstention ? AuthorizationDecision.ABSTAINED : AuthorizationDecision.GRANTED;
   }
 }

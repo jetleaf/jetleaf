@@ -362,6 +362,11 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
     }
 
     if (obj is Class) {
+      final pair = 'class-pair:${identityHashCode(this)}:${identityHashCode(obj)}';
+      if (!visited.add(pair)) {
+        return getQualifiedName() == obj.getQualifiedName();
+      }
+
       if (obj.getClassDeclaration() is FunctionDeclaration) {
         return isAssignableFrom(obj);
       }
@@ -391,7 +396,7 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
                 return true;
               }
 
-              if (thisComp.isInstance(comp)) {
+              if (thisComp is _Class && thisComp._isInstance(comp, visited)) {
                 return true;
               }
             }
@@ -402,7 +407,7 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
               return true;
             }
 
-            if (thisKey.isInstance(key) && thisComp.isInstance(comp)) {
+            if ((thisKey is _Class && thisKey._isInstance(key, visited)) && (thisComp is _Class && thisComp._isInstance(comp, visited))) {
               return true;
             }
           }
@@ -432,8 +437,8 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
   }
 
   @override
-  bool isExactInstance(Object? obj) {
-    checkAccess("isExactInstance", DomainPermission.READ_TYPE_INFO);
+  bool isExactly(Object? obj) {
+    checkAccess("isExactly", DomainPermission.READ_TYPE_INFO);
 
     if (obj == null) return false;
 
@@ -1478,7 +1483,11 @@ final class _Class<T> extends Source with EqualsAndHashCode implements Class<T> 
   Iterable<Annotation> getAllDirectAnnotations() sync* {
     checkAccess('getAllAnnotations', DomainPermission.READ_ANNOTATIONS);
 
-    for (final annotation in _declaration.getAnnotations()) {
+    final annotations = MaterializedLibrary.mergedElementAnnotations(
+      _declaration.getAnnotations(),
+      MaterializedLibrary.classAnnotationKey(getQualifiedName()),
+    );
+    for (final annotation in annotations) {
       yield Annotation.declared(annotation, getProtectionDomain());
     }
   }

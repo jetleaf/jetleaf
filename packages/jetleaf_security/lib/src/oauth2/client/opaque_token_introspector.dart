@@ -416,7 +416,7 @@ final class DefaultOpaqueTokenIntrospector implements OpaqueTokenIntrospector {
 /// carries the server's [introspection] as principal and the authorities
 /// derived from it. Trust follows the same one-way rule as the other tokens in
 /// the package: only [OpaqueTokenAuthenticationToken.authenticated] grants it,
-/// and the `isAuthenticated` setter can only revoke.
+/// and the `updateAuthenticated` method can only revoke.
 ///
 /// ### See also
 /// - [OpaqueTokenAuthenticationProvider] — verifies it.
@@ -430,25 +430,28 @@ class OpaqueTokenAuthenticationToken with EqualsAndHashCode
   /// The introspection answer; `null` until verified.
   final OAuth2TokenIntrospection? introspection;
 
-  @override
   final Object? principal;
+  @override
+  Object? obtainPrincipal() => principal;
 
   @override
-  Object? get credentials => token;
+  Object? obtainCredentials() => token;
 
-  @override
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
@@ -487,7 +490,7 @@ class OpaqueTokenAuthenticationToken with EqualsAndHashCode
 
   /// The subject, username, client id or `'opaque'`.
   @override
-  String get name =>
+  String obtainName() =>
       introspection?.subject ??
       introspection?.username ??
       introspection?.clientId ??
@@ -510,7 +513,7 @@ class OpaqueTokenAuthenticationToken with EqualsAndHashCode
         principal,
         introspection,
         authorities,
-        isAuthenticated,
+        isAuthenticated(),
         details,
       ];
 }

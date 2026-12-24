@@ -52,14 +52,14 @@ void main() {
   group('JWK hardening', () {
     test('oct keys cannot verify asymmetric algorithms', () {
       final jwk = Jwk.fromJson({'kty': 'oct', 'k': 'AQID'});
-      expect(jwk.canVerify(JwsAlgorithms.hs256), isTrue);
-      expect(jwk.canVerify(JwsAlgorithms.rs256), isFalse);
-      expect(jwk.canVerify(JwsAlgorithms.es256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.HS256), isTrue);
+      expect(jwk.canVerify(JwsAlgorithms.RS256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.ES256), isFalse);
     });
 
     test('keys marked for encryption are rejected for signatures', () {
       final jwk = Jwk.fromJson({'kty': 'RSA', 'n': 'AQAB', 'e': 'AQAB', 'use': 'enc'});
-      expect(jwk.canVerify(JwsAlgorithms.rs256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.RS256), isFalse);
     });
 
     test('an alg-restricted key cannot verify another algorithm', () {
@@ -70,7 +70,7 @@ void main() {
         'y': 'AQAB',
         'alg': 'ES384',
       });
-      expect(jwk.canVerify(JwsAlgorithms.es256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.ES256), isFalse);
     });
 
     test('a key with the wrong curve is rejected', () {
@@ -80,22 +80,22 @@ void main() {
         'x': 'AQAB',
         'y': 'AQAB',
       });
-      expect(jwk.canVerify(JwsAlgorithms.es256), isFalse);
-      expect(jwk.canVerify(JwsAlgorithms.es384), isTrue);
+      expect(jwk.canVerify(JwsAlgorithms.ES256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.ES384), isTrue);
     });
 
     test('malformed integer members fail closed instead of throwing', () {
       final rsa = Jwk.fromJson({'kty': 'RSA', 'n': '!!!', 'e': 'AQAB'});
-      expect(() => rsa.canVerify(JwsAlgorithms.rs256), returnsNormally);
-      expect(rsa.canVerify(JwsAlgorithms.rs256), isFalse);
+      expect(() => rsa.canVerify(JwsAlgorithms.RS256), returnsNormally);
+      expect(rsa.canVerify(JwsAlgorithms.RS256), isFalse);
 
       final ec = Jwk.fromJson({'kty': 'EC', 'crv': 'P-256', 'x': 'A', 'y': 'AQAB'});
-      expect(() => ec.canVerify(JwsAlgorithms.es256), returnsNormally);
-      expect(ec.canVerify(JwsAlgorithms.es256), isFalse);
+      expect(() => ec.canVerify(JwsAlgorithms.ES256), returnsNormally);
+      expect(ec.canVerify(JwsAlgorithms.ES256), isFalse);
 
       final oct = Jwk.fromJson({'kty': 'oct', 'k': 'A'});
-      expect(() => oct.canVerify(JwsAlgorithms.hs256), returnsNormally);
-      expect(oct.canVerify(JwsAlgorithms.hs256), isFalse);
+      expect(() => oct.canVerify(JwsAlgorithms.HS256), returnsNormally);
+      expect(oct.canVerify(JwsAlgorithms.HS256), isFalse);
     });
 
     test('non-minimal leading-zero integers are rejected', () {
@@ -105,8 +105,8 @@ void main() {
         'n': JwtBase64Url.encode([1, 2, 3, 4]),
         'e': JwtBase64Url.encode([0x00, 0x01, 0x00, 0x01]),
       });
-      expect(jwk.e, isNull);
-      expect(jwk.canVerify(JwsAlgorithms.rs256), isFalse);
+      expect(jwk.obtainE(), isNull);
+      expect(jwk.canVerify(JwsAlgorithms.RS256), isFalse);
     });
 
     test('key_ops sign-only keys cannot verify', () {
@@ -122,8 +122,8 @@ void main() {
         'e': 'AQAB',
         'key_ops': ['verify'],
       });
-      expect(signOnly.canVerify(JwsAlgorithms.rs256), isFalse);
-      expect(verifier.canVerify(JwsAlgorithms.rs256), isTrue);
+      expect(signOnly.canVerify(JwsAlgorithms.RS256), isFalse);
+      expect(verifier.canVerify(JwsAlgorithms.RS256), isTrue);
     });
 
     test('x5c, x5t and x5t#S256 members are exposed', () {
@@ -133,9 +133,9 @@ void main() {
         'x5t': 'thumbprint',
         'x5t#S256': 'sha256-thumbprint',
       });
-      expect(jwk.x5c, equals(['MIIB', 'MIIC']));
-      expect(jwk.x5t, equals('thumbprint'));
-      expect(jwk.x5tS256, equals('sha256-thumbprint'));
+      expect(jwk.obtainX5c(), equals(['MIIB', 'MIIC']));
+      expect(jwk.obtainX5t(), equals('thumbprint'));
+      expect(jwk.obtainX5tS256(), equals('sha256-thumbprint'));
     });
 
     test('a PEM SubjectPublicKeyInfo imports as an RSA JWK', () {
@@ -154,10 +154,10 @@ void main() {
           '-----BEGIN PUBLIC KEY-----\n${base64.encode(spki)}\n-----END PUBLIC KEY-----';
 
       final jwk = Jwk.fromPem(pem);
-      expect(jwk.kty, equals('RSA'));
-      expect(jwk.n, equals(BigInt.from(modulus)));
-      expect(jwk.e, equals(BigInt.from(65537)));
-      expect(jwk.isUsable, isTrue);
+      expect(jwk.obtainKty(), equals('RSA'));
+      expect(jwk.obtainN(), equals(BigInt.from(modulus)));
+      expect(jwk.obtainE(), equals(BigInt.from(65537)));
+      expect(jwk.isUsable(), isTrue);
     });
 
     test('a JwkSet returns every candidate for a duplicated kid', () {

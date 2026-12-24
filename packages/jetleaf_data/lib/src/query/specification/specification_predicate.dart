@@ -55,8 +55,7 @@ final class SpecificationPredicate with EqualsAndHashCode {
   /// ### See Also
   /// - [SpecificationPredicate]
   /// {@endtemplate}
-  static final Class<SpecificationPredicate> CLASS =
-      Class<SpecificationPredicate>(null, PackageNames.DATA);
+  static final Class<SpecificationPredicate> CLASS = Class<SpecificationPredicate>(null, PackageNames.DATA);
 
   /// {@template jetleaf_query_specification_predicate_criterion_field}
   /// The root predicate, or `null` when the predicate is unrestricted.

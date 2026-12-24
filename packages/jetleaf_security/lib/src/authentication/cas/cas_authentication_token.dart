@@ -12,7 +12,7 @@ import './cas_assertion.dart';
 /// authenticated form carries the [CasAssertion] as principal and the mapped
 /// authorities. Trust is one-way: only
 /// [CasServiceTicketAuthenticationToken.authenticated] grants it and the
-/// [isAuthenticated] setter can only revoke it.
+/// [updateAuthenticated] method can only revoke it.
 ///
 /// ### Contract and invariants
 /// - [ticket] is the raw credential and is cleared by [eraseCredentials].
@@ -51,14 +51,17 @@ class CasServiceTicketAuthenticationToken
   /// The CAS assertion; `null` until validated.
   final CasAssertion? assertion;
 
-  @override
   final Object? principal;
-
   @override
+  Object? obtainPrincipal() => principal;
+
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
@@ -101,22 +104,22 @@ class CasServiceTicketAuthenticationToken
        _isAuthenticated = true;
 
   /// Whether this token asks for proxy-ticket validation.
-  bool get isProxy => targetService != null;
+  bool isProxy() => targetService != null;
 
   @override
-  Object? get credentials => ticket;
+  Object? obtainCredentials() => ticket;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
 
   @override
-  String get name {
+  String obtainName() {
     final identity = principal;
     if (identity is CasPrincipal) return identity.name;
     return identity?.toString() ?? '';

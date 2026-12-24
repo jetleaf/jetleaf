@@ -1,6 +1,5 @@
 import 'package:jetleaf_security/annotation.dart';
 import 'package:jetleaf_security/authorization.dart';
-import 'package:jetleaf_security/config.dart';
 import 'package:jetleaf_security/core.dart';
 import 'package:jetleaf_security/authentication.dart';
 import 'package:jetleaf_security/jwt.dart';
@@ -47,16 +46,8 @@ void main() {
         JwtClaimsSet({'sub': 'alice'}),
         equals(JwtClaimsSet({'sub': 'alice'})),
       );
-      expect(AuthorizationDecision.granted, equals(AuthorizationDecision(true)));
-      expect(AuthorizationDecision.granted, isNot(AuthorizationDecision.denied));
-    });
-
-    test('configuration objects compare by value', () {
-      const first = CorsConfiguration(allowedOrigins: ['https://app.example.com']);
-      const second = CorsConfiguration(allowedOrigins: ['https://app.example.com']);
-
-      expect(first, equals(second));
-      expect(first.hashCode, equals(second.hashCode));
+      expect(AuthorizationDecision.GRANTED, equals(AuthorizationDecision(true)));
+      expect(AuthorizationDecision.GRANTED, isNot(AuthorizationDecision.DENIED));
     });
 
     test('security context compares by its authentication', () {
@@ -73,7 +64,7 @@ void main() {
       );
       final hash = token.hashCode;
 
-      token.isAuthenticated = false;
+      token.updateAuthenticated(false);
 
       expect(token.hashCode, hash);
       expect(
@@ -98,7 +89,7 @@ void main() {
       final context = SecurityContext(authentication);
       final hash = context.hashCode;
 
-      authentication.isAuthenticated = false;
+      authentication.updateAuthenticated(false);
 
       expect(context.hashCode, hash);
     });
@@ -119,7 +110,7 @@ void main() {
       (first as SecurityUser).password = 'two';
       final second = await manager.loadUserByUsername('alice');
 
-      expect(second.password, 'one');
+      expect(second.obtainPassword(), 'one');
     });
 
     test('in-memory user manager persists upgraded passwords', () async {
@@ -132,8 +123,8 @@ void main() {
         'two',
       );
 
-      expect(updated.password, 'two');
-      expect((await manager.loadUserByUsername('alice')).password, 'two');
+      expect(updated.obtainPassword(), 'two');
+      expect((await manager.loadUserByUsername('alice')).obtainPassword(), 'two');
     });
   });
 }

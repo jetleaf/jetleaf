@@ -66,8 +66,7 @@ final class InMemoryMongoAggregationExecutor implements MongoAggregationExecutor
   /// It identifies the implementation to the Jetleaf runtime under
   /// [PackageNames.DATA].
   /// {@endtemplate}
-  static final Class<InMemoryMongoAggregationExecutor> CLASS =
-      Class<InMemoryMongoAggregationExecutor>(null, PackageNames.DATA);
+  static final Class<InMemoryMongoAggregationExecutor> CLASS = Class<InMemoryMongoAggregationExecutor>(null, PackageNames.DATA);
 
   /// {@template jetleaf_in_memory_mongo_aggregation_executor_constructor}
   /// Creates a stateless in-memory aggregation executor.

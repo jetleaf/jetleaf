@@ -44,8 +44,7 @@ abstract interface class PackageGraphService {
   /// ### See Also
   /// - [PackageGraphService]
   /// {@endtemplate}
-  static final Class<PackageGraphService> CLASS =
-      Class<PackageGraphService>(null, PackageNames.PLUGIN);
+  static final Class<PackageGraphService> CLASS = Class<PackageGraphService>(null, PackageNames.PLUGIN);
 
   /// {@template jetleaf_plugin_package_graph_service_resolve_root}
   /// Returns the root URI of [packageName].

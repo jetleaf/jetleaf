@@ -23,7 +23,7 @@ abstract interface class RememberMeAuthentication implements Authentication {}
 /// Distinguishes anonymous, remembered, and fully authenticated principals.
 ///
 /// Trust classification matters at the HTTP boundary: an anonymous token
-/// reports `isAuthenticated == true` so that requests can progress through the
+/// reports `isAuthenticated() == true` so that requests can progress through the
 /// filter chain, but it must never be mistaken for a fully authenticated user
 /// when deciding between an authentication challenge and an access-denied
 /// response.
@@ -92,8 +92,8 @@ abstract interface class AuthenticationTrustResolver {
 ///
 /// ### Example
 /// ```dart
-/// const resolver = AuthenticationTrustResolverImpl(
-///   rememberMeTokenMatchers: [isCustomRememberMeToken],
+/// final resolver = AuthenticationTrustResolverImpl(
+///   rememberMeTokenMatchers: [(token) => token is RememberMeAuthentication],
 /// );
 /// ```
 /// {@endtemplate}
@@ -136,7 +136,7 @@ final class AuthenticationTrustResolverImpl implements AuthenticationTrustResolv
 
   @override
   bool isFullyAuthenticated(Authentication? authentication) => authentication != null &&
-    authentication.isAuthenticated &&
+    authentication.isAuthenticated() &&
     !isAnonymous(authentication) &&
     !isRememberMe(authentication);
 }

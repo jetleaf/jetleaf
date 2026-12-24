@@ -70,8 +70,7 @@ abstract interface class SchemaSynchronizerFactory {
   /// - [SchemaSynchronizerFactory]
   /// - `DefaultSchemaSynchronizerFactory`
   /// {@endtemplate}
-  static final Class<SchemaSynchronizerFactory> CLASS =
-      Class<SchemaSynchronizerFactory>(null, PackageNames.DATA);
+  static final Class<SchemaSynchronizerFactory> CLASS = Class<SchemaSynchronizerFactory>(null, PackageNames.DATA);
 
   /// {@template jetleaf_schema_synchronizer_factory_create}
   /// Creates the [SchemaSynchronizer] that applies schema changes for one

@@ -12,50 +12,50 @@ import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
 ///
 /// | Kind | Constants | Mechanism |
 /// |------|-----------|-----------|
-/// | Key management | [rsaOaep256] | RSAES-OAEP with SHA-256 and MGF1-SHA-256 |
-/// | Key management | [dir] | the shared key is the content encryption key |
-/// | Key management | [a128kw], [a256kw] | AES key wrap (RFC 3394) |
-/// | Content encryption | [a128gcm], [a192gcm], [a256gcm] | AES-GCM with a 128-bit tag |
+/// | Key management | [RSA_OAEP256] | RSAES-OAEP with SHA-256 and MGF1-SHA-256 |
+/// | Key management | [DIR] | the shared key is the content encryption key |
+/// | Key management | [A128KW], [A256KW] | AES key wrap (RFC 3394) |
+/// | Content encryption | [A128GCM], [A192GCM], [A256GCM] | AES-GCM with a 128-bit tag |
 ///
 /// ### Example
 /// ```dart
-/// JweAlgorithms.checkAllowedKeyManagement('dir', JweAlgorithms.keyManagement);
-/// JweAlgorithms.checkAllowedEncryption('A256GCM', JweAlgorithms.encryption);
+/// JweAlgorithms.checkAllowedKeyManagement('dir', JweAlgorithms.KEY_MANAGEMENT);
+/// JweAlgorithms.checkAllowedEncryption('A256GCM', JweAlgorithms.ENCRYPTION);
 /// ```
 /// {@endtemplate}
 abstract final class JweAlgorithms {
   /// RSAES-OAEP with SHA-256 and MGF1-SHA-256 (`RSA-OAEP-256`). Requires an
   /// `RSA` key.
-  static const String rsaOaep256 = 'RSA-OAEP-256';
+  static const String RSA_OAEP256 = 'RSA-OAEP-256';
 
   /// Direct key agreement (`dir`): the shared key is used as the content
   /// encryption key. Requires an `oct` key of exactly the content cipher's key
   /// length and produces an empty encrypted-key segment.
-  static const String dir = 'dir';
+  static const String DIR = 'dir';
 
   /// AES-128 key wrap (`A128KW`). Requires a 16-byte `oct` key.
-  static const String a128kw = 'A128KW';
+  static const String A128KW = 'A128KW';
 
   /// AES-256 key wrap (`A256KW`). Requires a 32-byte `oct` key.
-  static const String a256kw = 'A256KW';
+  static const String A256KW = 'A256KW';
 
   /// AES-128-GCM content encryption (`A128GCM`). 16-byte content encryption key.
-  static const String a128gcm = 'A128GCM';
+  static const String A128GCM = 'A128GCM';
 
   /// AES-192-GCM content encryption (`A192GCM`). 24-byte content encryption key.
-  static const String a192gcm = 'A192GCM';
+  static const String A192GCM = 'A192GCM';
 
   /// AES-256-GCM content encryption (`A256GCM`). 32-byte content encryption key.
-  static const String a256gcm = 'A256GCM';
+  static const String A256GCM = 'A256GCM';
 
-  /// The symmetric key-management family: [dir], [a128kw], and [a256kw].
-  static const Set<String> symmetricKeyManagement = {dir, a128kw, a256kw};
+  /// The symmetric key-management family: [DIR], [A128KW], and [A256KW].
+  static const Set<String> SYMMETRIC_KEY_MANAGEMENT = {DIR, A128KW, A256KW};
 
   /// Every supported key-management identifier.
-  static const Set<String> keyManagement = {rsaOaep256, dir, a128kw, a256kw};
+  static const Set<String> KEY_MANAGEMENT = {RSA_OAEP256, DIR, A128KW, A256KW};
 
   /// Every supported content-encryption identifier.
-  static const Set<String> encryption = {a128gcm, a192gcm, a256gcm};
+  static const Set<String> ENCRYPTION = {A128GCM, A192GCM, A256GCM};
 
   /// {@macro jwe_algorithms}
   const JweAlgorithms._();
@@ -66,30 +66,30 @@ abstract final class JweAlgorithms {
   /// - [enc] — a content-encryption identifier.
   ///
   /// ### Returns
-  /// 16 for [a128gcm], 24 for [a192gcm], and 32 for [a256gcm].
+  /// 16 for [A128GCM], 24 for [A192GCM], and 32 for [A256GCM].
   ///
   /// ### Throws
   /// [IllegalArgumentException] when [enc] is not a supported identifier.
   static int contentKeyLength(String enc) => switch (enc) {
-    a128gcm => 16,
-    a192gcm => 24,
-    a256gcm => 32,
+    A128GCM => 16,
+    A192GCM => 24,
+    A256GCM => 32,
     _ => throw IllegalArgumentException('enc: Unsupported JWE content encryption (got $enc)'),
   };
 
   /// Returns the required key-wrap key length in bytes for [alg].
   ///
   /// ### Parameters
-  /// - [alg] — [a128kw] or [a256kw].
+  /// - [alg] — [A128KW] or [A256KW].
   ///
   /// ### Returns
-  /// 16 for [a128kw] and 32 for [a256kw].
+  /// 16 for [A128KW] and 32 for [A256KW].
   ///
   /// ### Throws
   /// [IllegalArgumentException] when [alg] is not a key-wrap identifier.
   static int keyWrapKeyLength(String alg) => switch (alg) {
-    a128kw => 16,
-    a256kw => 32,
+    A128KW => 16,
+    A256KW => 32,
     _ => throw IllegalArgumentException('alg: Not an AES key-wrap algorithm (got $alg)'),
   };
 

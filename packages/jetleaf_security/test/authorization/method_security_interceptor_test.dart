@@ -16,7 +16,7 @@ final class RecordingExpressionHandler implements MethodSecurityExpressionHandle
   RecordingExpressionHandler(this.decision);
 
   @override
-  SecurityExpressionParser get parser => const SecurityExpressionParser();
+  SecurityExpressionParser obtainParser() => const SecurityExpressionParser();
 
   @override
   bool evaluate(String expression, MethodSecurityExpressionContext context) {
@@ -54,11 +54,17 @@ R runAs<R>(Authentication authentication, R Function() body) =>
 
 void main() {
   group('bindMethodArguments', () {
-    test('binds positional and named parameters, honouring @P', () {
+    test('binds positional and named parameters, honouring '
+        '@SecurityParameter', () {
       final method = registerSyntheticMethod<SyntheticOwnerA>(
         name: 'transfer',
         parameters: [
-          syntheticParameter('from', String, index: 0, annotations: const [P('source')]),
+          syntheticParameter(
+            'from',
+            String,
+            index: 0,
+            annotations: const [SecurityParameter('source')],
+          ),
           syntheticParameter('to', String, index: 1),
           syntheticParameter('amount', int, index: 2, isNamed: true),
         ],
@@ -122,7 +128,7 @@ void main() {
       final bound = runAs(userAuthentication(), () => bindMethodArguments(invocation));
       expect(bound['actor'], 'alice');
       expect(bound['context'], isA<SecurityContext>());
-      expect((bound['context'] as SecurityContext).authentication?.name, 'alice');
+      expect((bound['context'] as SecurityContext).authentication?.obtainName(), 'alice');
     });
 
     test('binds the authentication itself for Authentication-typed parameters', () {
@@ -382,7 +388,7 @@ void main() {
         userAuthentication(),
         () => interceptor.afterReturning(invocation, const ['keep', 'drop'], Class<List>()),
       );
-      expect(invocation.result, ['keep']);
+      expect(invocation.obtainResult(), ['keep']);
     });
 
     test('@AuthorizeReturnObject is enforced against the returned object', () async {

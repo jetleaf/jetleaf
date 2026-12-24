@@ -15,9 +15,9 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 /// ```dart
 /// final info = SessionInformation('abc123', 'alice');
 /// info.touch();
-/// print(info.isExpired); // false
+/// print(info.isExpired()); // false
 /// info.expire();
-/// print(info.isExpired); // true
+/// print(info.isExpired()); // true
 /// ```
 ///
 /// ### See also
@@ -45,7 +45,7 @@ final class SessionInformation with EqualsAndHashCode {
     : lastRequest = DateTime.now().toUtc();
 
   /// Whether this session has been explicitly expired.
-  bool get isExpired => _expired;
+  bool isExpired() => _expired;
 
   /// Marks the session as expired.
   ///
@@ -65,7 +65,7 @@ final class SessionInformation with EqualsAndHashCode {
   /// ### Returns
   /// The ordered list of properties used by [EqualsAndHashCode].
   @override
-  List<Object?> equalizedProperties() => [runtimeType, sessionId, principal, isExpired];
+  List<Object?> equalizedProperties() => [runtimeType, sessionId, principal, isExpired()];
 }
 
 /// {@template session_registry}
@@ -80,7 +80,7 @@ final class SessionInformation with EqualsAndHashCode {
 /// - Registering the same session id again replaces its previous record.
 /// - Lookup by an unknown session id returns `null`.
 /// - Expired records are pruned opportunistically on [registerNewSession],
-///   [getSessionInformation] and [getAllSessions] (unless expired records were
+///   [obtainSessionInformation] and [obtainAllSessions] (unless expired records were
 ///   explicitly requested); [pruneExpired] does it on demand.
 /// - When [maxSessions] is set, registering beyond the limit evicts the record
 ///   with the oldest [SessionInformation.lastRequest].
@@ -100,7 +100,7 @@ final class SessionInformation with EqualsAndHashCode {
 /// final registry = SessionRegistry();
 /// registry.registerNewSession('abc123', 'alice');
 ///
-/// final sessions = registry.getAllSessions('alice');
+/// final sessions = registry.obtainAllSessions('alice');
 /// print(sessions.single.sessionId); // abc123
 /// ```
 ///
@@ -125,7 +125,7 @@ abstract interface class SessionRegistry {
   ///
   /// When the cap is reached, [registerNewSession] evicts the record whose
   /// [SessionInformation.lastRequest] is oldest.
-  int? get maxSessions;
+  int? obtainMaxSessions();
 
   /// Registers a newly created session for [principal].
   ///
@@ -152,7 +152,7 @@ abstract interface class SessionRegistry {
   /// ### Returns
   /// The matching [SessionInformation], or `null` when the session is unknown,
   /// expired or has been removed.
-  SessionInformation? getSessionInformation(String sessionId);
+  SessionInformation? obtainSessionInformation(String sessionId);
 
   /// Stops tracking [sessionId].
   ///
@@ -178,7 +178,7 @@ abstract interface class SessionRegistry {
   ///
   /// ### Returns
   /// A new list of matching [SessionInformation] records.
-  List<SessionInformation> getAllSessions(Object principal, {bool includeExpired = false});
+  List<SessionInformation> obtainAllSessions(Object principal, {bool includeExpired = false});
 }
 
 /// {@template in_memory_session_registry}
@@ -209,8 +209,9 @@ final class InMemorySessionRegistry implements SessionRegistry {
   /// {@endtemplate}
   final Map<String, SessionInformation> _sessions = {};
 
-  @override
   final int? maxSessions;
+  @override
+  int? obtainMaxSessions() => maxSessions;
 
   /// {@macro in_memory_session_registry}
   ///
@@ -234,9 +235,9 @@ final class InMemorySessionRegistry implements SessionRegistry {
   }
 
   @override
-  SessionInformation? getSessionInformation(String sessionId) {
+  SessionInformation? obtainSessionInformation(String sessionId) {
     final information = _sessions[sessionId];
-    if (information != null && information.isExpired) {
+    if (information != null && information.isExpired()) {
       _sessions.remove(sessionId);
       return null;
     }
@@ -248,7 +249,7 @@ final class InMemorySessionRegistry implements SessionRegistry {
 
   @override
   int pruneExpired() {
-    final expired = _sessions.entries.where((entry) => entry.value.isExpired).map((entry) => entry.key).toList();
+    final expired = _sessions.entries.where((entry) => entry.value.isExpired()).map((entry) => entry.key).toList();
     for (final id in expired) {
       _sessions.remove(id);
     }
@@ -256,13 +257,13 @@ final class InMemorySessionRegistry implements SessionRegistry {
   }
 
   @override
-  List<SessionInformation> getAllSessions(Object principal, {
+  List<SessionInformation> obtainAllSessions(Object principal, {
     bool includeExpired = false,
   }) {
     if (!includeExpired) pruneExpired();
 
     return _sessions.values
-        .where((info) => info.principal == principal && (includeExpired || !info.isExpired))
+        .where((info) => info.principal == principal && (includeExpired || !info.isExpired()))
         .toList();
   }
 

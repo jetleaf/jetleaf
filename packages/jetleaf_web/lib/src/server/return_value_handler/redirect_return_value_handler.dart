@@ -94,6 +94,12 @@ final class RedirectReturnValueHandler implements ReturnValueHandler {
   /// - Template inheritance and caching
   final Jtl _jtl;
 
+  /// The [Template] instance used by this renderer.
+  ///
+  /// Provides the template location and initial attribute bindings passed into
+  /// the rendering pipeline.
+  final Template _template;
+
   /// The asset builder responsible for resolving and validating templates.
   ///
   /// Handles:
@@ -103,7 +109,7 @@ final class RedirectReturnValueHandler implements ReturnValueHandler {
   final AssetBuilder _assetBuilder;
 
   /// {@macro redirect_return_value_handler}
-  RedirectReturnValueHandler(this._assetBuilder, this._jtl);
+  RedirectReturnValueHandler(this._assetBuilder, this._jtl, this._template);
 
   @override
   bool canHandle(Method? method, Object? returnValue, ServerHttpRequest request) {
@@ -153,7 +159,7 @@ final class RedirectReturnValueHandler implements ReturnValueHandler {
         // Build and validate the primary template asset
         AssetPathResource asset = _assetBuilder.build(value.getPath());
         if (asset.exists()) {
-          final template = JtlTemplate(value.getPath(), attributes);
+          final template = _template.create(value.getPath(), attributes);
       
           // Set response status with PageView priority
           response.setStatus(value.getStatus());

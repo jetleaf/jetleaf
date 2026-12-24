@@ -71,11 +71,11 @@ final class OAuth2TokenValidatorResult with EqualsAndHashCode {
       : errors = List.unmodifiable(errors);
 
   /// A shared successful result.
-  static final OAuth2TokenValidatorResult success =
+  static final OAuth2TokenValidatorResult SUCCESS =
       OAuth2TokenValidatorResult(const []);
 
   /// Whether at least one validator reported an error.
-  bool get hasErrors => errors.isNotEmpty;
+  bool hasErrors() => errors.isNotEmpty;
 
   /// Returns a failed result carrying one [error].
   ///
@@ -149,7 +149,7 @@ final class DelegatingOAuth2TokenValidator<T> implements OAuth2TokenValidator<T>
       errors.addAll(validator.validate(token).errors);
     }
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 }
@@ -162,7 +162,7 @@ final class DelegatingOAuth2TokenValidator<T> implements OAuth2TokenValidator<T>
 /// `nbf` and `iat` are accepted from `time - skew`.
 ///
 /// ### See Also
-/// - [JwtClaimsSet.isExpired] and the related helpers — the shared comparison
+/// - [JwtClaimsSet.isExpired()] and the related helpers — the shared comparison
 ///   logic this validator uses.
 /// {@endtemplate}
 final class JwtTimestampValidator implements OAuth2TokenValidator<JwtClaimsSet> {
@@ -183,7 +183,7 @@ final class JwtTimestampValidator implements OAuth2TokenValidator<JwtClaimsSet> 
     final reference = now ?? DateTime.now().toUtc();
     final errors = <OAuth2Error>[];
 
-    if (token.expiresAt == null) {
+    if (token.obtainExpiresAt() == null) {
       if (requireExpiration) {
         errors.add(const OAuth2Error('invalid_token', 'JWT token is missing the exp claim'));
       }
@@ -200,7 +200,7 @@ final class JwtTimestampValidator implements OAuth2TokenValidator<JwtClaimsSet> 
     }
 
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 }
@@ -228,19 +228,19 @@ final class JwtIssuerValidator implements OAuth2TokenValidator<JwtClaimsSet> {
 
   @override
   OAuth2TokenValidatorResult validate(JwtClaimsSet token) {
-    final issuer = token.issuer;
+    final issuer = token.obtainIssuer();
     if (issuer == null) {
       return requireIssuer || allowedIssuers.isNotEmpty
           ? OAuth2TokenValidatorResult.failure(
               const OAuth2Error('invalid_token', 'JWT token has no issuer'))
-          : OAuth2TokenValidatorResult.success;
+          : OAuth2TokenValidatorResult.SUCCESS;
     }
     if (allowedIssuers.isNotEmpty && !allowedIssuers.contains(issuer)) {
       return OAuth2TokenValidatorResult.failure(
         const OAuth2Error('invalid_token', 'Invalid JWT issuer'),
       );
     }
-    return OAuth2TokenValidatorResult.success;
+    return OAuth2TokenValidatorResult.SUCCESS;
   }
 }
 
@@ -267,12 +267,12 @@ final class JwtAudienceValidator implements OAuth2TokenValidator<JwtClaimsSet> {
 
   @override
   OAuth2TokenValidatorResult validate(JwtClaimsSet token) {
-    final audiences = token.audience;
+    final audiences = token.obtainAudience();
     if (audiences.isEmpty) {
       return requireAudience || expectedAudiences.isNotEmpty
           ? OAuth2TokenValidatorResult.failure(
               const OAuth2Error('invalid_token', 'JWT token has no audience'))
-          : OAuth2TokenValidatorResult.success;
+          : OAuth2TokenValidatorResult.SUCCESS;
     }
     if (expectedAudiences.isNotEmpty &&
         !expectedAudiences.any(audiences.contains)) {
@@ -280,7 +280,7 @@ final class JwtAudienceValidator implements OAuth2TokenValidator<JwtClaimsSet> {
         const OAuth2Error('invalid_token', 'Invalid JWT audience'),
       );
     }
-    return OAuth2TokenValidatorResult.success;
+    return OAuth2TokenValidatorResult.SUCCESS;
   }
 }
 
@@ -330,7 +330,7 @@ final class JwtNonceValidator implements OAuth2TokenValidator<JwtClaimsSet> {
     }
 
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 }
@@ -410,7 +410,7 @@ abstract final class JwtValidators {
 ///   clockSkew: const Duration(seconds: 30),
 /// );
 /// final result = validator.validate(claims);
-/// if (result.hasErrors) {
+/// if (result.hasErrors()) {
 ///   throw JwtValidationException(result.errors.first.description);
 /// }
 /// ```
@@ -478,7 +478,7 @@ class JwtValidator implements OAuth2TokenValidator<JwtClaimsSet> {
   /// The first expected audience, or `null` when no audience is configured.
   ///
   /// Provided for callers that only ever configure a single audience.
-  String? get expectedAudience => expectedAudiences.isEmpty ? null : expectedAudiences.first;
+  String? obtainExpectedAudience() => expectedAudiences.isEmpty ? null : expectedAudiences.first;
 
   @override
   OAuth2TokenValidatorResult validate(JwtClaimsSet claims, {DateTime? now}) {
@@ -524,7 +524,7 @@ class JwtValidator implements OAuth2TokenValidator<JwtClaimsSet> {
     }
 
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 }

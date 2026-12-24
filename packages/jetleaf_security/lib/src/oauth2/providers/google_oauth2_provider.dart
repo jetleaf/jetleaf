@@ -42,10 +42,10 @@ import '../core/oidc_id_token.dart';
 /// {@endtemplate}
 class GoogleOAuth2Provider implements OidcIdTokenVerifier {
   /// Google's OIDC issuer identifier.
-  static const String issuer = 'https://accounts.google.com';
+  static const String ISSUER = 'https://accounts.google.com';
 
   /// Google's public JWKS URI.
-  static final Uri defaultJwksUri = Uri.parse('https://www.googleapis.com/oauth2/v3/certs');
+  static final Uri DEFAULT_JWKS_URI = Uri.parse('https://www.googleapis.com/oauth2/v3/certs');
 
   /// Expected OAuth2 client ID, verified against `aud` and `azp`.
   final String clientId;
@@ -70,10 +70,10 @@ class GoogleOAuth2Provider implements OidcIdTokenVerifier {
     Set<String>? allowedAlgorithms,
     OidcIdTokenValidator? idTokenValidator,
   })  : _decoder = DartJwtDecoder.withJwkSet(
-          jwkSetSource ?? RemoteJwkSetSource(defaultJwksUri),
+          jwkSetSource ?? RemoteJwkSetSource(DEFAULT_JWKS_URI),
           allowedAlgorithms: allowedAlgorithms,
           validator: JwtValidator(
-            expectedIssuer: issuer,
+            expectedIssuer: ISSUER,
             expectedAudience: clientId,
             requireIssuer: true,
             requireAudience: true,
@@ -94,15 +94,15 @@ class GoogleOAuth2Provider implements OidcIdTokenVerifier {
       expectedNonce: expectedNonce,
       expectedAuthorizedParty: clientId,
     );
-    if (result.hasErrors) {
+    if (result.hasErrors()) {
       throw BadCredentialsException(result.errors.first.description);
     }
 
     final user = OAuth2User(
-      id: claims.subject ?? '',
-      name: idToken.fullName ?? idToken.email ?? claims.subject ?? '',
-      email: idToken.email,
-      emailVerified: idToken.emailVerified,
+      id: claims.obtainSubject() ?? '',
+      name: idToken.obtainFullName() ?? idToken.obtainEmail() ?? claims.obtainSubject() ?? '',
+      email: idToken.obtainEmail(),
+      emailVerified: idToken.obtainEmailVerified(),
       attributes: claims.claims,
       authorities: {SimpleGrantedAuthority('ROLE_USER')},
     );

@@ -32,7 +32,7 @@ import '../../core/identity/simple_granted_authority.dart';
 ///
 /// ### Notes
 /// A `RoleHierarchy` registered as a pod is shared by every request.
-/// [setHierarchy] mutates the receiver, so configure it at startup and do not
+/// [updateHierarchy] mutates the receiver, so configure it at startup and do not
 /// call it while requests are being authorized.
 ///
 /// ### Example
@@ -42,10 +42,10 @@ import '../../core/identity/simple_granted_authority.dart';
 ///   ROLE_MODERATOR > ROLE_USER
 /// ''');
 ///
-/// final effective = hierarchy.getReachableGrantedAuthorities({
+/// final effective = hierarchy.obtainReachableGrantedAuthorities({
 ///   const SimpleGrantedAuthority('ROLE_ADMIN'),
 /// });
-/// print(effective.map((a) => a.authority)); // ROLE_ADMIN, ROLE_MODERATOR, ROLE_USER
+/// print(effective.map((a) => a.obtainAuthority())); // ROLE_ADMIN, ROLE_MODERATOR, ROLE_USER
 /// ```
 /// {@endtemplate}
 class RoleHierarchy {
@@ -54,7 +54,7 @@ class RoleHierarchy {
   ///
   /// Transitive relationships are derived from these edges at query time rather
   /// than precomputed, so changing the hierarchy takes effect immediately. The
-  /// map and its value sets are unmodifiable; [setHierarchy] swaps the whole map
+  /// map and its value sets are unmodifiable; [updateHierarchy] swaps the whole map
   /// for a freshly parsed one so readers never observe a half-built hierarchy.
   /// {@endtemplate}
   Map<String, Set<String>> _directChildren = const {};
@@ -64,13 +64,13 @@ class RoleHierarchy {
   /// Parses [hierarchySpecification] when it is supplied and not blank.
   ///
   /// ### Parameters
-  /// - [hierarchySpecification]: optional rule text; see [setHierarchy].
+  /// - [hierarchySpecification]: optional rule text; see [updateHierarchy].
   ///
   /// ### Throws
   /// [IllegalArgumentException] when a rule is malformed.
   RoleHierarchy([String? hierarchySpecification]) {
     if (hierarchySpecification != null && hierarchySpecification.trim().isNotEmpty) {
-      setHierarchy(hierarchySpecification);
+      updateHierarchy(hierarchySpecification);
     }
   }
 
@@ -90,7 +90,7 @@ class RoleHierarchy {
   /// ### Throws
   /// [IllegalArgumentException] when a rule has no `>` or an empty role name
   /// (for example `ROLE_ADMIN`, `ROLE_ADMIN >`, or `ROLE_ADMIN >> ROLE_USER`).
-  void setHierarchy(String hierarchySpecification) {
+  void updateHierarchy(String hierarchySpecification) {
     _directChildren = _parse(hierarchySpecification);
   }
 
@@ -160,13 +160,13 @@ class RoleHierarchy {
   /// A non-growable list of [SimpleGrantedAuthority] objects containing the
   /// original role names and all roles reachable from them. Duplicate names are
   /// collapsed.
-  List<GrantedAuthority> getReachableGrantedAuthorities(Iterable<GrantedAuthority> authorities) {
+  List<GrantedAuthority> obtainReachableGrantedAuthorities(Iterable<GrantedAuthority> authorities) {
     final visited = <String>{};
     final queue = <String>[];
 
     for (final auth in authorities) {
-      if (visited.add(auth.authority)) {
-        queue.add(auth.authority);
+      if (visited.add(auth.obtainAuthority())) {
+        queue.add(auth.obtainAuthority());
       }
     }
 

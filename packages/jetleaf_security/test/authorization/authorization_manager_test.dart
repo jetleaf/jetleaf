@@ -44,11 +44,11 @@ void main() {
       final manager =
           AuthorityAuthorizationManager<Object?>.hasRole('ADMIN');
 
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
       expect(
         AuthorityAuthorizationManager<Object?>('READ_BILLING')
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isFalse,
       );
     });
@@ -61,7 +61,7 @@ void main() {
         roleHierarchy: hierarchy,
       );
 
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
     });
 
     test('anyOf short-circuits and allOf denies on first failure', () {
@@ -72,13 +72,13 @@ void main() {
       expect(
         AuthorizationManagers.anyOf([hasAdmin, hasUser])
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isTrue,
       );
       expect(
         AuthorizationManagers.allOf([hasUser, hasAdmin])
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isFalse,
       );
     });
@@ -88,7 +88,7 @@ void main() {
       final manager =
           AuthenticatedAuthorizationManager<Object?>.fullyAuthenticated();
 
-      expect(manager.check(() => current, null).isGranted, isFalse);
+      expect(manager.check(() => current, null).isGranted(), isFalse);
       expect(
         const AuthenticationTrustResolverImpl().isAnonymous(current),
         isTrue,
@@ -97,7 +97,7 @@ void main() {
 
     test('null authentication is denied', () {
       final manager = AuthorityAuthorizationManager<Object?>('ROLE_USER');
-      expect(manager.check(() => current, null).isGranted, isFalse);
+      expect(manager.check(() => current, null).isGranted(), isFalse);
     });
   });
 
@@ -106,18 +106,18 @@ void main() {
       final manager = AuthenticatedAuthorizationManager<Object?>.authenticated();
 
       current = authenticated('alice', ['ROLE_USER']);
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
 
       current = _RememberMeToken();
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
     });
 
     test('fullyAuthenticated() rejects remember-me principals', () {
       final manager = AuthenticatedAuthorizationManager<Object?>.fullyAuthenticated();
 
-      expect(manager.check(() => _RememberMeToken(), null).isGranted, isFalse);
+      expect(manager.check(() => _RememberMeToken(), null).isGranted(), isFalse);
       expect(
-        manager.check(() => authenticated('alice', ['ROLE_USER']), null).isGranted,
+        manager.check(() => authenticated('alice', ['ROLE_USER']), null).isGranted(),
         isTrue,
       );
     });
@@ -125,14 +125,14 @@ void main() {
     test('rememberMe() accepts only remember-me principals', () {
       final manager = AuthenticatedAuthorizationManager<Object?>.rememberMe();
 
-      expect(manager.check(() => _RememberMeToken(), null).isGranted, isTrue);
+      expect(manager.check(() => _RememberMeToken(), null).isGranted(), isTrue);
       expect(
-        manager.check(() => authenticated('alice', ['ROLE_USER']), null).isGranted,
+        manager.check(() => authenticated('alice', ['ROLE_USER']), null).isGranted(),
         isFalse,
         reason: 'a direct sign-in is not a remember-me principal',
       );
       expect(
-        manager.check(() => AnonymousAuthenticationToken(), null).isGranted,
+        manager.check(() => AnonymousAuthenticationToken(), null).isGranted(),
         isFalse,
       );
     });
@@ -143,11 +143,11 @@ void main() {
       current = authenticated('alice', ['ROLE_STAFF']);
       final manager = AuthorityAuthorizationManager<Object?>.hasAnyRole(['ADMIN', 'STAFF']);
 
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
       expect(
         AuthorityAuthorizationManager<Object?>.hasAnyRole(['ADMIN', 'AUDITOR'])
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isFalse,
       );
     });
@@ -157,13 +157,13 @@ void main() {
       expect(
         AuthorityAuthorizationManager<Object?>.hasAnyAuthority(['billing:read', 'billing:write'])
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isTrue,
       );
       expect(
         AuthorityAuthorizationManager<Object?>.hasAnyAuthority(const [])
             .check(() => current, null)
-            .isGranted,
+            .isGranted(),
         isFalse,
       );
     });
@@ -173,78 +173,78 @@ void main() {
       final manager = AuthorityAuthorizationManager<Object?>.hasAnyRole(['USER', 'AUDITOR'])
           .withHierarchy(RoleHierarchy('ROLE_ADMIN > ROLE_USER'));
 
-      expect(manager.check(() => current, null).isGranted, isTrue);
+      expect(manager.check(() => current, null).isGranted(), isTrue);
     });
   });
 
   group('AuthorizationDecision tri-state', () {
     test('grant, deny and abstain are distinguishable', () {
-      expect(AuthorizationDecision.granted.isGranted, isTrue);
-      expect(AuthorizationDecision.denied.isDenied, isTrue);
-      expect(AuthorizationDecision.abstained.isAbstained, isTrue);
-      expect(AuthorizationDecision.abstained.isGranted, isFalse);
-      expect(AuthorizationDecision(null).isAbstained, isTrue);
-      expect(AuthorizationDecision.granted, equals(AuthorizationDecision(true)));
+      expect(AuthorizationDecision.GRANTED.isGranted(), isTrue);
+      expect(AuthorizationDecision.DENIED.isDenied(), isTrue);
+      expect(AuthorizationDecision.ABSTAINED.isAbstained(), isTrue);
+      expect(AuthorizationDecision.ABSTAINED.isGranted(), isFalse);
+      expect(AuthorizationDecision(null).isAbstained(), isTrue);
+      expect(AuthorizationDecision.GRANTED, equals(AuthorizationDecision(true)));
       expect(
-        AuthorizationDecision.abstained,
-        isNot(equals(AuthorizationDecision.denied)),
+        AuthorizationDecision.ABSTAINED,
+        isNot(equals(AuthorizationDecision.DENIED)),
       );
     });
 
     test('anyOf propagates abstention but a grant wins', () {
       const abstain = _FixedAuthorizationManager(AuthorizationDecision.abstain());
-      const deny = _FixedAuthorizationManager(AuthorizationDecision.denied);
-      const grant = _FixedAuthorizationManager(AuthorizationDecision.granted);
+      const deny = _FixedAuthorizationManager(AuthorizationDecision.DENIED);
+      const grant = _FixedAuthorizationManager(AuthorizationDecision.GRANTED);
 
       expect(
-        AuthorizationManagers.anyOf<Object?>([abstain]).check(() => null, null).isAbstained,
+        AuthorizationManagers.anyOf<Object?>([abstain]).check(() => null, null).isAbstained(),
         isTrue,
       );
       expect(
-        AuthorizationManagers.anyOf<Object?>([abstain, deny]).check(() => null, null).isDenied,
+        AuthorizationManagers.anyOf<Object?>([abstain, deny]).check(() => null, null).isDenied(),
         isTrue,
       );
       expect(
-        AuthorizationManagers.anyOf<Object?>([abstain, grant]).check(() => null, null).isGranted,
+        AuthorizationManagers.anyOf<Object?>([abstain, grant]).check(() => null, null).isGranted(),
         isTrue,
       );
     });
 
     test('allOf propagates abstention but a denial wins', () {
       const abstain = _FixedAuthorizationManager(AuthorizationDecision.abstain());
-      const deny = _FixedAuthorizationManager(AuthorizationDecision.denied);
-      const grant = _FixedAuthorizationManager(AuthorizationDecision.granted);
+      const deny = _FixedAuthorizationManager(AuthorizationDecision.DENIED);
+      const grant = _FixedAuthorizationManager(AuthorizationDecision.GRANTED);
 
       expect(
-        AuthorizationManagers.allOf<Object?>([abstain, grant]).check(() => null, null).isAbstained,
+        AuthorizationManagers.allOf<Object?>([abstain, grant]).check(() => null, null).isAbstained(),
         isTrue,
       );
       expect(
-        AuthorizationManagers.allOf<Object?>([abstain, deny]).check(() => null, null).isDenied,
+        AuthorizationManagers.allOf<Object?>([abstain, deny]).check(() => null, null).isDenied(),
         isTrue,
       );
       expect(
-        AuthorizationManagers.allOf<Object?>([grant, grant]).check(() => null, null).isGranted,
+        AuthorizationManagers.allOf<Object?>([grant, grant]).check(() => null, null).isGranted(),
         isTrue,
       );
     });
 
     test('anyOf accepts a predicate that filters delegates', () {
-      const grant = _FixedAuthorizationManager(AuthorizationDecision.granted);
-      const deny = _FixedAuthorizationManager(AuthorizationDecision.denied);
+      const grant = _FixedAuthorizationManager(AuthorizationDecision.GRANTED);
+      const deny = _FixedAuthorizationManager(AuthorizationDecision.DENIED);
 
       expect(
         AuthorizationManagers.anyOf<Object?>(
           [deny, grant],
           (manager) => manager == grant,
-        ).check(() => null, null).isGranted,
+        ).check(() => null, null).isGranted(),
         isTrue,
       );
       expect(
         AuthorizationManagers.anyOf<Object?>(
           [deny, grant],
           (manager) => manager == deny,
-        ).check(() => null, null).isGranted,
+        ).check(() => null, null).isGranted(),
         isFalse,
       );
     });

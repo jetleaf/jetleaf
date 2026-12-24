@@ -241,7 +241,7 @@ final class RolesAllowed extends ReflectableAnnotation with EqualsAndHashCode {
   String toString() => 'RolesAllowed($value)';
 }
 
-/// {@template p}
+/// {@template security_parameter}
 /// Renames a method parameter for the security expression language.
 ///
 /// Parameter names are already bound as `#name`; this annotation exists for
@@ -254,7 +254,10 @@ final class RolesAllowed extends ReflectableAnnotation with EqualsAndHashCode {
 ///
 /// ### Example
 /// ```dart
-/// void transfer(@P('source') Account from, @P('destination') Account to) { ... }
+/// void transfer(
+///   @SecurityParameter('source') Account from,
+///   @SecurityParameter('destination') Account to,
+/// ) { ... }
 /// // expression: #source.id != #destination.id
 /// ```
 ///
@@ -263,21 +266,22 @@ final class RolesAllowed extends ReflectableAnnotation with EqualsAndHashCode {
 /// - [CurrentSecurityContext] — binds the current security context.
 /// {@endtemplate}
 @Target({TargetKind.parameter})
-final class P extends ReflectableAnnotation with EqualsAndHashCode {
+final class SecurityParameter extends ReflectableAnnotation
+    with EqualsAndHashCode {
   /// Expression name for the parameter, or `null` to keep the source name.
   final String? value;
 
-  /// {@macro p}
-  const P([this.value]);
+  /// {@macro security_parameter}
+  const SecurityParameter([this.value]);
 
   @override
-  Type get annotationType => P;
+  Type get annotationType => SecurityParameter;
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, value];
 
   @override
-  String toString() => 'P($value)';
+  String toString() => 'SecurityParameter($value)';
 }
 
 /// {@template authentication_principal}
@@ -295,12 +299,15 @@ final class P extends ReflectableAnnotation with EqualsAndHashCode {
 ///
 /// ### Example
 /// ```dart
-/// void audit(@AuthenticationPrincipal User user, @P('docId') String id) { ... }
+/// void audit(
+///   @AuthenticationPrincipal User user,
+///   @SecurityParameter('docId') String id,
+/// ) { ... }
 /// ```
 ///
 /// ### See also
 /// - [CurrentSecurityContext] — binds the whole context.
-/// - [P] — renames a parameter.
+/// - [SecurityParameter] — renames a parameter.
 /// {@endtemplate}
 @Target({TargetKind.parameter})
 final class AuthenticationPrincipal extends ReflectableAnnotation with EqualsAndHashCode {

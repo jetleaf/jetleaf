@@ -70,7 +70,14 @@ final class _Method extends Executable with EqualsAndHashCode implements Method 
   Iterable<Annotation> getAllDirectAnnotations() sync* {
     checkAccess('getAllAnnotations', DomainPermission.READ_ANNOTATIONS);
 
-    for (final annotation in _declaration.getAnnotations()) {
+    final owner = _parent?.getQualifiedName() ?? _declaration.getParentClass()?.getPointerQualifiedName();
+    final annotations = owner == null
+        ? _declaration.getAnnotations()
+        : MaterializedLibrary.mergedElementAnnotations(
+            _declaration.getAnnotations(),
+            MaterializedLibrary.methodAnnotationKey(owner, getName()),
+          );
+    for (final annotation in annotations) {
       yield Annotation.declared(annotation, getProtectionDomain());
     }
   }

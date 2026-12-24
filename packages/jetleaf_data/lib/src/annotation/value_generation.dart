@@ -122,8 +122,7 @@ final class ValueGenerationType extends ReflectableAnnotation with EqualsAndHash
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
   /// {@endtemplate}
-  static final Class<ValueGenerationType> CLASS =
-      Class<ValueGenerationType>(null, PackageNames.DATA);
+  static final Class<ValueGenerationType> CLASS = Class<ValueGenerationType>(null, PackageNames.DATA);
 
   /// {@template jetleaf_value_generation_type_generator_field}
   /// The generator class.

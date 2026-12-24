@@ -67,6 +67,43 @@ column, and a rule that disagrees with a cell is a bug in one of them. Keep the
 matrix next to the code that assigns roles, and test it as data rather than as
 scattered string comparisons.
 
+Jetleaf keeps the three ideas apart in its types.
+`AuthorityAuthorizationManager` matches an authority string exactly, its
+`hasRole` factory normalizes a bare name to `ROLE_`, and
+`AuthenticatedAuthorizationManager` answers only whether a principal is signed
+in. Every rule implements `AuthorizationManager<T>` and returns an
+`AuthorizationDecision`, which is granted, denied or abstained. Combine rules
+with `AuthorizationManagers.anyOf` or `allOf`.
+
+```dart title="lib/posts/post_access_policy.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+@Service()
+class PostAccessPolicy {
+  PostAccessPolicy(this._roles);
+
+  final RoleHierarchy _roles;
+
+  late final AuthorizationManager<Object?> _canEdit =
+      AuthorizationManagers.anyOf<Object?>([
+    AuthorityAuthorizationManager<Object?>('post:edit:any'),
+    AuthorityAuthorizationManager<Object?>.hasRole(
+      'EDITOR',
+      roleHierarchy: _roles,
+    ),
+  ]);
+
+  AuthorizationDecision canEdit(Authentication? user) =>
+      _canEdit.check(() => user, null);
+}
+```
+
+The `RoleHierarchy` is a pod, wired in the next section. `anyOf` stops at the
+first grant, so a holder of `post:edit:any` never evaluates the role rule.
+
 ## Role hierarchy
 
 Roles are rarely flat. A support lead can do everything an agent can, and an
@@ -107,6 +144,38 @@ itself: `ROLE_ADMIN` does not imply "may read every customer's invoice" unless
 you also write that rule. When you do write it, the hierarchy has become the
 authorization policy for the whole system and deserves the same review as one.
 
+Jetleaf implements the hierarchy as `RoleHierarchy`. You register it on a chain
+with `HttpSecurity.roleHierarchy`, or pass it to
+`AuthorityAuthorizationManager.hasRole(..., roleHierarchy: ...)` and the
+expression managers so role checks expand before they compare.
+
+```dart title="lib/security/role_hierarchy_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class RoleHierarchyConfig {
+  @Pod()
+  RoleHierarchy roleHierarchy() => RoleHierarchy(
+        'ROLE_ADMIN > ROLE_EDITOR > ROLE_AUTHOR > ROLE_READER',
+      );
+
+  @Pod()
+  SecurityFilterChain apiChain(RoleHierarchy hierarchy) => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/api/**'))
+        ..roleHierarchy(hierarchy)
+        ..authorizeHttpRequests((auth) => auth
+            .requestMatcher('/api/admin/**').hasRole('ADMIN')
+            .anyRequest().authenticated()))
+      .build();
+}
+```
+
+The same `RoleHierarchy` pod is injected into `PostAccessPolicy`, so the chain
+and the programmatic rule expand roles identically.
+
 ## ACLs and object-level permission
 
 An access control list attaches permissions to a specific object instead of to
@@ -131,16 +200,74 @@ The rules that make an ACL predictable:
 4. **Groups expand.** A `group:eng` entry applies to members, and membership
    can change after the entry was written.
 
-A check that implements the first two rules looks like this:
+Jetleaf implements this model with `Acl` (one object's entries, owner and
+optional parent), `AclEntry` (a SID, a `Permission` and a grant or deny),
+`AclService` for reads and writes, `AclAdminService` for grant and revoke
+intent, and `AclPermissionEvaluator` for the decision itself. The evaluator
+applies rules 1 and 2 and falls back to the owner when no entry matches.
 
-```dart title="lib/documents/acl.dart (illustrative)"
-// Illustrative: plain Dart, not a Jetleaf API.
-bool allowed(Document doc, User user, Action action) {
-  final entries = doc.acl.where((e) => e.matches(user, action));
+Register the pieces as pods so every consumer shares one ACL store:
 
-  if (entries.any((e) => !e.grant)) return false; // explicit deny wins
-  if (entries.any((e) => e.grant)) return true;   // explicit grant
-  return doc.ownerId == user.id;                  // fallback, then deny
+```dart title="lib/invoices/invoice_acl_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+
+@Configuration()
+class InvoiceAclConfig {
+  @Pod()
+  AclService aclService() => InMemoryAclService();
+
+  @Pod()
+  AclAdminService aclAdminService(AclService acls) =>
+      DefaultAclAdminService(aclService: acls);
+
+  @Pod()
+  AclPermissionEvaluator aclPermissionEvaluator(AclService acls) =>
+      AclPermissionEvaluator(aclService: acls);
+
+  @Pod()
+  AclAuthorizationCheck aclAuthorizationCheck(
+    AclPermissionEvaluator evaluator,
+  ) =>
+      AclAuthorizationCheck(evaluator);
+}
+```
+
+A service then grants and checks permissions through constructor injection:
+
+```dart title="lib/invoices/invoice_sharing.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+@Service()
+class InvoiceSharing {
+  InvoiceSharing(this._acls, this._admin, this._evaluator);
+
+  final AclService _acls;
+  final AclAdminService _admin;
+  final AclPermissionEvaluator _evaluator;
+
+  static const _invoice = SimpleObjectIdentity(
+    type: 'invoice',
+    identifier: 42,
+  );
+
+  void shareWithAuditors() {
+    if (_acls.findAcl(_invoice) == null) {
+      _acls.createAcl(_invoice, const PrincipalSid('finance'));
+    }
+    _admin.grant(
+      _invoice,
+      const AuthoritySid('ROLE_AUDITOR'),
+      const BasicPermission('approve'),
+      auditSuccess: true,
+    );
+  }
+
+  bool mayRead(Authentication user) =>
+      _evaluator.hasPermission(user, _invoice, 'read');
 }
 ```
 
@@ -157,31 +284,74 @@ identifier from the request, loads the object, and returns it without asking
 whether the caller is allowed to have it. The URL rule passes, because the URL
 is in the authenticated area. The object is not checked at all.
 
-```dart title="lib/orders/order_endpoint.dart (illustrative)"
-// Illustrative: a plain Dart HTTP handler. Not a Jetleaf API.
-Future<HttpResponse> getOrder(HttpRequest request, String orderId) async {
-  final principal = request.principal; // established by authentication
-  final order = await orderStore.findById(orderId);
-  if (order == null) return HttpResponse.notFound();
+```dart title="lib/orders/order_controller.dart"
+import 'package:jetleaf_web/jetleaf_web.dart';
 
-  // Vulnerable: any authenticated caller reads any order.
-  return HttpResponse.json(order.toJson());
+// OrderService and Order are page-local; only the annotations are Jetleaf.
+@RestController('/orders')
+class OrderController {
+  OrderController(this._orders);
+
+  final OrderService _orders;
+
+  @GetMapping(path: '/{id}')
+  Future<Map<String, Object?>> getOrder(
+    @PathVariable(value: 'id') String id,
+  ) async {
+    final order = await _orders.findById(id);
+    // Vulnerable: any authenticated caller reads any order.
+    return order.toJson();
+  }
 }
 ```
 
-The narrow fix is an ownership check after the load:
+The narrow fix is an ownership check after the load. Jetleaf's
+`AclAuthorizationCheck` turns an `AclPermissionEvaluator` result into an
+`AccessDeniedException`, and it includes the owner in the decision:
 
-```dart title="lib/orders/order_endpoint.dart (illustrative)"
-  if (order.ownerId != principal.id) {
-    return HttpResponse.forbidden();
+```dart title="lib/orders/order_controller.dart"
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@RestController('/orders')
+class OrderController {
+  OrderController(this._orders, this._acl);
+
+  final OrderService _orders;
+  final AclAuthorizationCheck _acl;
+
+  @GetMapping(path: '/{id}')
+  Future<Map<String, Object?>> getOrder(
+    @PathVariable(value: 'id') String id,
+  ) async {
+    final order = await _orders.findById(id);
+    final authentication = SecurityContextHolder.obtainContext().authentication;
+    _acl.enforce(
+      authentication,
+      SimpleObjectIdentity(type: 'order', identifier: id),
+      'read',
+    );
+    return order.toJson();
   }
+}
 ```
 
 The better fix moves the constraint into the query:
 
-```dart title="lib/orders/order_endpoint.dart (illustrative)"
-  final order = await orderStore.findByIdForOwner(orderId, principal.id);
-  if (order == null) return HttpResponse.notFound();
+```dart title="lib/orders/order_controller.dart"
+@GetMapping(path: '/{id}')
+Future<Map<String, Object?>> getOrder(
+  @PathVariable(value: 'id') String id,
+) async {
+  final authentication = SecurityContextHolder.obtainContext().authentication;
+  final order = await _orders.findByIdForOwner(
+    id,
+    authentication?.obtainName() ?? '',
+  );
+  if (order == null) throw NotFoundException('Order $id not found');
+  return order.toJson();
+}
 ```
 
 The difference is observable. With the post-fetch check, a caller learns that
@@ -213,15 +383,81 @@ subject, the resource, the action and the environment:
 | Action | read, write, approve, export | The route or method being called |
 | Environment | time, network zone, device posture, risk score | What the server observes about the request |
 
-A policy is a function over those attributes:
+A policy is a function over those attributes. Jetleaf expresses it either as a
+security expression, evaluated by `ExpressionAuthorizationManager` through
+`SecurityExpressionParser` with a `SecurityExpressionContext`, or as your own
+`AuthorizationManager<T>` when the decision needs typed domain objects.
 
-```dart title="lib/invoices/policy.dart (illustrative)"
-// Illustrative: a policy function, not a Jetleaf API.
-bool canReadInvoice(Subject s, Invoice i, Environment e) {
-  if (s.suspended) return false;
-  if (i.tenantId != s.tenantId) return false;
-  if (s.clearance < i.classification) return false;
-  return e.isBusinessHours || s.onCall;
+```dart title="lib/expenses/expense_approval_policy.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+@Service()
+class ExpenseApprovalPolicy {
+  ExpenseApprovalPolicy(this._permissions);
+
+  final PermissionEvaluator _permissions;
+
+  static const _parser = SecurityExpressionParser();
+
+  bool mayApprove(
+    Authentication manager, {
+    required String orgId,
+    required int amount,
+  }) {
+    final context = SecurityExpressionContext(
+      authentication: manager,
+      arguments: {'orgId': orgId, 'amount': amount},
+      permissionEvaluator: _permissions,
+    );
+    return _parser.evaluate(
+      "hasRole('MANAGER') and #orgId == 'acme' and #amount <= 10000",
+      context,
+    );
+  }
+}
+```
+
+When the policy needs typed domain objects, implement `AuthorizationManager`
+directly as a component. The authentication arrives as an
+`AuthenticationSupplier`, so the rule reads it only when it needs it. `Expense`
+below is a page-local domain type.
+
+```dart title="lib/expenses/approve_expense.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
+
+final class Expense {
+  const Expense({required this.owner, required this.amount});
+
+  final String owner;
+  final int amount;
+}
+
+@Component()
+class ApproveExpense implements AuthorizationManager<Expense> {
+  const ApproveExpense();
+
+  @override
+  AuthorizationDecision check(
+    AuthenticationSupplier authentication,
+    Expense expense,
+  ) {
+    final user = authentication();
+    if (user == null || !user.isAuthenticated()) {
+      return AuthorizationDecision.DENIED;
+    }
+    final isFinance = user
+        .obtainAuthorities()
+        .any((a) => a.obtainAuthority() == 'ROLE_FINANCE');
+    if (isFinance) return AuthorizationDecision.GRANTED;
+    return expense.owner == user.obtainName() && expense.amount <= 1000
+        ? AuthorizationDecision.GRANTED
+        : AuthorizationDecision.DENIED;
+  }
 }
 ```
 
@@ -281,6 +517,33 @@ a property often called the new enemy problem. And the tuple store becomes a
 security-critical database: back it up, audit writes to it, and treat a stray
 tuple as a grant.
 
+Jetleaf has no tuple-store engine. The closest built-in is `Acl` parent
+inheritance: an `Acl` names a `parent` `ObjectIdentity`, and
+`AclPermissionEvaluator` walks that chain nearest first. For a graph model you
+implement `AclRepository` or `PermissionEvaluator` over your own store.
+
+```dart title="lib/documents/document_acl_hierarchy.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authorization.dart';
+
+@Service()
+class DocumentAclHierarchy {
+  DocumentAclHierarchy(this._acls);
+
+  final AclService _acls;
+
+  void moveUnder(ObjectIdentity document, ObjectIdentity folder) {
+    if (_acls.findAcl(document) == null) {
+      _acls.createAcl(document, const PrincipalSid('owner'));
+    }
+    _acls.updateParent(document, folder);
+  }
+}
+```
+
+`AclService.updateParent` rejects a parent that would create a cycle, which is the
+depth limit the graph model needs at write time.
+
 ## Policy location
 
 A policy is only correct where the facts it needs exist. An application has
@@ -294,6 +557,32 @@ The rule runs in the filter chain before the handler:
 GET  /orders/{id}   → authenticated
 GET  /admin/**      → hasRole('ADMIN')
 POST /api/**        → authenticated, csrf token required
+```
+
+Jetleaf registers these rules with `HttpSecurity.authorizeHttpRequests`, which
+maps each `RequestMatcher` to a typed `AuthorizationManager`. The `HttpSecurity`
+DSL and the filter types are web-layer types from `jetleaf_web_security`.
+
+```dart title="lib/security/url_policy_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class UrlPolicyConfig {
+  @Pod()
+  SecurityFilterChain ordersChain(AuthenticationManager manager) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/orders/**'))
+            ..authenticationManager(manager)
+            ..authorizeHttpRequests((auth) => auth
+                .requestMatcher('/orders/admin/**').hasRole('ADMIN')
+                .requestMatcher('/orders/**', method: 'POST')
+                    .hasAuthority('orders:write')
+                .anyRequest().authenticated()))
+          .build();
+}
 ```
 
 The URL layer sees the method, the path, the headers and the principal. It does
@@ -327,6 +616,65 @@ like a server fault. Method checks are also bypassed by self-calls in languages
 where the check is applied by a generated proxy: calling `this.cancel()` from
 inside the same class skips the wrapper.
 
+Jetleaf implements method rules with `@PreAuthorize`, `@PostAuthorize`,
+`@Secured` and `@RolesAllowed`, enabled by `@EnableMethodSecurity` and applied
+through generated proxies.
+
+```dart title="lib/security/method_security_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+
+@Configuration()
+@EnableMethodSecurity(
+  prePostEnabled: true,
+  securedEnabled: true,
+  jsr250Enabled: true,
+)
+class MethodSecurityConfig {}
+```
+
+```dart title="lib/reports/report_controller.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+
+@RestController('/reports')
+class ReportController {
+  ReportController(this._reports);
+
+  final ReportService _reports;
+
+  @GetMapping(path: '/{orgId}')
+  @PreAuthorize("hasRole('ADMIN') or #orgId == authentication.name")
+  Report load(@PathVariable(value: 'orgId') String orgId) =>
+      _reports.load(orgId);
+
+  @GetMapping(path: '/{orgId}/audit')
+  @PostAuthorize('returnObject.ownerId == authentication.name')
+  Report audit(@PathVariable(value: 'orgId') String orgId) =>
+      _reports.loadForCaller(orgId);
+
+  @GetMapping(path: '/count')
+  @Secured(['ROLE_AUDITOR', 'reports:read'])
+  int count() => _reports.count();
+
+  @GetMapping(path: '/audit/count')
+  @RolesAllowed(['ADMIN', 'AUDITOR'])
+  int auditCount() => _reports.auditCount();
+}
+```
+
+`Report` and `ReportService` are page-local types, not Jetleaf API.
+`ReportService` is an ordinary `@Service()` pod with its own constructor
+dependencies. The annotations only take effect because the controller is a pod
+and its proxy is generated.
+
+:::caution
+Method annotations only take effect on a non-`final` class that is a Jetleaf pod
+and has been built with `jl build` or `jl proxy`. Without the generated proxy the
+annotations are inert.
+:::
+
 ### Data
 
 The data layer scopes the query itself:
@@ -341,6 +689,22 @@ may see" correctly, because it filters before pagination, counting and sorting.
 A method check that filters a list after the query has already returned the
 wrong page.
 
+In Jetleaf you express the predicate in the repository method itself, so the
+generated query carries the owner or tenant condition:
+
+```dart title="lib/orders/order_repository.dart"
+import 'package:jetleaf_data/jetleaf_data.dart';
+
+@Repository('orderRepository')
+abstract interface class OrderRepository extends JetleafRepository<Order, String> {
+  Future<List<Order>> findByOwnerIdOrderByIdAsc(String ownerId);
+}
+```
+
+The derived query becomes `WHERE owner_id = ? ORDER BY id ASC`, so another
+tenant's rows never leave the database. For per-object checks that need the
+loaded row, enforce the ACL with `AclAuthorizationCheck` before returning it.
+
 | Layer | Facts available | Filters collections | Typical failure | Where it runs |
 | --- | --- | --- | --- | --- |
 | URL | Path, method, headers, principal | No | 401 or 403 before the handler | Filter chain |
@@ -353,14 +717,14 @@ that needs a row should not be made where no row exists.
 
 ## Choosing a model
 
-| Situation | Start with | Because |
-| --- | --- | --- |
-| A small application with a few job functions | RBAC plus URL rules | Roles are few and easy to assign |
-| Resources users share individually (documents, files, projects) | ACL or ReBAC | Sharing is per object, not per person |
-| Rules that depend on context (clearance, region, time, amount) | ABAC | The decision needs attributes, not identity |
-| Nested resources, many tenants, team ownership | ReBAC | Relationships are the data model |
-| Regulated access with per-object audit | ACL with explicit deny plus audit | Every grant and revocation is attached to the object it concerns |
-| All of the above | RBAC for the gate, ACL or ABAC for the object | Each question is answered where its facts exist |
+| Situation | Start with | Because | Jetleaf entry point |
+| --- | --- | --- | --- |
+| A small application with a few job functions | RBAC plus URL rules | Roles are few and easy to assign | `HttpSecurity.authorizeHttpRequests` |
+| Resources users share individually (documents, files, projects) | ACL or ReBAC | Sharing is per object, not per person | `AclService` plus `AclPermissionEvaluator` |
+| Rules that depend on context (clearance, region, time, amount) | ABAC | The decision needs attributes, not identity | `ExpressionAuthorizationManager` or a custom manager |
+| Nested resources, many tenants, team ownership | ReBAC | Relationships are the data model | `Acl.parent` plus `ObjectIdentity` |
+| Regulated access with per-object audit | ACL with explicit deny plus audit | Every grant and revocation is attached to the object it concerns | `AclEntry` audit flags plus `AclAuditor` |
+| All of the above | RBAC for the gate, ACL or ABAC for the object | Each question is answered where its facts exist | `authorizeHttpRequests` then `AclAuthorizationCheck` |
 
 A combination is normal: a URL rule admits anyone with `ROLE_CUSTOMER` into
 `/orders/**`, the handler loads the order, an ACL or owner check decides whether

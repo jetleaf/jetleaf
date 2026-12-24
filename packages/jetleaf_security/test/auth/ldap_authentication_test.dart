@@ -27,19 +27,19 @@ void main() {
 
       expect(element.tag, 0x30);
       expect(element.children, hasLength(5));
-      expect(element.children[0].integerValue, 42);
-      expect(element.children[1].integerValue, 2);
-      expect(element.children[2].stringValue, 'dc=example');
-      expect(element.children[3].booleanValue, isTrue);
+      expect(element.children[0].obtainIntegerValue(), 42);
+      expect(element.children[1].obtainIntegerValue(), 2);
+      expect(element.children[2].obtainStringValue(), 'dc=example');
+      expect(element.children[3].obtainBooleanValue(), isTrue);
       expect(element.children[4].tag, 0x80);
-      expect(element.children[4].stringValue, 'secret');
+      expect(element.children[4].obtainStringValue(), 'secret');
     });
 
     test('encodes negative and boundary integers', () {
       for (final value in [0, 1, 127, 128, 255, 256, -1, -128, -129]) {
         final writer = LdapBerWriter()..writeInteger(value);
         expect(
-          LdapBerReader(writer.toBytes()).readElement().integerValue,
+          LdapBerReader(writer.toBytes()).readElement().obtainIntegerValue(),
           value,
         );
       }
@@ -100,9 +100,9 @@ void main() {
       final filter = LdapBerReader(writer.toBytes()).readElement();
       expect(filter.tag, 0xA0);
       expect(filter.children[0].tag, 0x87);
-      expect(filter.children[0].stringValue, 'objectClass');
+      expect(filter.children[0].obtainStringValue(), 'objectClass');
       expect(filter.children[1].tag, 0xA3);
-      expect(filter.children[1].children[1].stringValue, 'alice');
+      expect(filter.children[1].children[1].obtainStringValue(), 'alice');
     });
   });
 
@@ -127,7 +127,7 @@ void main() {
 
       expect(server.operations.single.tag, 0x60);
       expect(
-        server.operations.single.children[1].stringValue,
+        server.operations.single.children[1].obtainStringValue(),
         'uid=alice,dc=example',
       );
       expect(utf8.decode(server.operations.single.children[2].value), 's3cret');
@@ -215,7 +215,7 @@ void main() {
       server = await _FakeLdapServer.start((id, operation) => const []);
       final connection = await SocketLdapConnectionFactory(
         host: '127.0.0.1',
-        port: server.port,
+        port: server.obtainPort(),
         timeout: const Duration(milliseconds: 100),
       ).connect();
       addTearDown(connection.close);
@@ -258,7 +258,7 @@ void main() {
           ];
         }
         if (operation.tag == 0x60) {
-          final dn = operation.children[1].stringValue;
+          final dn = operation.children[1].obtainStringValue();
           final password = utf8.decode(operation.children[2].value);
           return [
             _bindResponse(
@@ -278,10 +278,10 @@ void main() {
       );
 
       expect(result, isA<LdapAuthenticationToken>());
-      expect(result!.isAuthenticated, isTrue);
-      expect(result.name, 'alice');
+      expect(result!.isAuthenticated(), isTrue);
+      expect(result.obtainName(), 'alice');
       expect(
-        result.authorities.map((authority) => authority.authority),
+        result.obtainAuthorities().map((authority) => authority.obtainAuthority()),
         contains('ROLE_admins'),
       );
     });
@@ -312,12 +312,12 @@ void main() {
           .toList();
       expect(binds, hasLength(2));
       expect(
-        binds.first.children[1].stringValue,
+        binds.first.children[1].obtainStringValue(),
         'cn=manager,dc=example,dc=com',
       );
       expect(utf8.decode(binds.first.children[2].value), 'manager-secret');
       expect(
-        binds.last.children[1].stringValue,
+        binds.last.children[1].obtainStringValue(),
         'uid=alice,ou=people,dc=example,dc=com',
       );
     });
@@ -391,7 +391,7 @@ void main() {
 SocketLdapConnectionFactory _factory(_FakeLdapServer server) =>
     SocketLdapConnectionFactory(
       host: '127.0.0.1',
-      port: server.port,
+      port: server.obtainPort(),
       timeout: const Duration(seconds: 5),
     );
 
@@ -470,7 +470,7 @@ class _FakeLdapServer {
             final message = buffer.sublist(0, length);
             buffer.removeRange(0, length);
             final element = LdapBerReader(message).readElement();
-            final id = element.children[0].integerValue;
+            final id = element.children[0].obtainIntegerValue();
             final operation = element.children[1];
             operations.add(operation);
             for (final response in handler(id, operation)) {
@@ -489,7 +489,7 @@ class _FakeLdapServer {
     return _FakeLdapServer._(server, handler);
   }
 
-  int get port => _server.port;
+  int obtainPort() => _server.port;
 
   Future<void> close() async {
     await _server.close();

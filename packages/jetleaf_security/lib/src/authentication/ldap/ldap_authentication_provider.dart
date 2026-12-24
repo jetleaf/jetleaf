@@ -16,7 +16,7 @@ import './ldap_filter.dart';
 /// The unauthenticated form holds the credentials; the authenticated form holds
 /// the mapped [UserDetails] as principal and the user's authorities. Trust is
 /// one-way: only [LdapAuthenticationToken.authenticated] grants it and the
-/// [isAuthenticated] setter can only revoke it.
+/// [updateAuthenticated] method can only revoke it.
 ///
 /// ### Contract and invariants
 /// - [password] is a mutable credential cleared by [eraseCredentials].
@@ -44,14 +44,17 @@ class LdapAuthenticationToken with EqualsAndHashCode implements Authentication {
   /// The password, or `null` after [eraseCredentials].
   String? password;
 
-  @override
   final Object? principal;
-
   @override
+  Object? obtainPrincipal() => principal;
+
   final Set<GrantedAuthority> authorities;
-
   @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
+
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   bool _isAuthenticated;
 
@@ -85,21 +88,21 @@ class LdapAuthenticationToken with EqualsAndHashCode implements Authentication {
        _isAuthenticated = true;
 
   @override
-  Object? get credentials => password;
+  Object? obtainCredentials() => password;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
 
   @override
-  String get name {
+  String obtainName() {
     final identity = principal;
-    if (identity is UserDetails) return identity.username;
+    if (identity is UserDetails) return identity.obtainUsername();
     return identity?.toString() ?? username;
   }
 
@@ -416,7 +419,7 @@ final class LdapAuthenticationProvider implements AuthenticationProvider {
       return LdapAuthenticationToken.authenticated(
         username: authentication.username,
         principal: user,
-        authorities: user.authorities,
+        authorities: user.obtainAuthorities(),
         details: authentication.details,
       );
     } finally {

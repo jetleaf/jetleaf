@@ -10,7 +10,7 @@ import 'package:jetleaf_core/lang.dart';
 ///
 /// ### Contract
 /// - Return the property value when the [property] is recognized on [target].
-/// - Return [SecurityExpressionPropertyResolvers.notResolved] when this
+/// - Return [SecurityExpressionPropertyResolvers.NOT_RESOLVED] when this
 ///   resolver cannot handle the pair, so the registry can try the next one.
 /// - Returning `null` is a valid resolved value and stops the search; it does
 ///   not mean "defer".
@@ -27,7 +27,7 @@ import 'package:jetleaf_core/lang.dart';
 ///     if (target is User && property == 'organizationId') {
 ///       return target.organization.id;
 ///     }
-///     return SecurityExpressionPropertyResolvers.notResolved;
+///     return SecurityExpressionPropertyResolvers.NOT_RESOLVED;
 ///   }
 /// }
 /// ```
@@ -39,14 +39,14 @@ import 'package:jetleaf_core/lang.dart';
 abstract interface class SecurityExpressionPropertyResolver {
   /// {@template security_expression_property_resolver_resolve}
   /// Returns the value of [property] on [target], or
-  /// [SecurityExpressionPropertyResolvers.notResolved] to defer.
+  /// [SecurityExpressionPropertyResolvers.NOT_RESOLVED] to defer.
   ///
   /// ### Parameters
   /// - [target]: the object whose property should be read.
   /// - [property]: the property name from the expression's value path.
   ///
   /// ### Returns
-  /// The resolved value (possibly `null`), or the `notResolved` sentinel to let
+  /// The resolved value (possibly `null`), or the `NOT_RESOLVED` sentinel to let
   /// another resolver try.
   /// {@endtemplate}
   Object? resolve(Object target, String property);
@@ -59,7 +59,7 @@ abstract interface class SecurityExpressionPropertyResolver {
 /// are indexed by key, each registered [SecurityExpressionPropertyResolver] is
 /// consulted in registration order, and finally the default reflective field
 /// lookup is attempted. The sentinel
-/// [SecurityExpressionPropertyResolvers.notResolved] tells the registry that a
+/// [SecurityExpressionPropertyResolvers.NOT_RESOLVED] tells the registry that a
 /// resolver declined to answer.
 ///
 /// ### Invariants
@@ -82,10 +82,10 @@ abstract final class SecurityExpressionPropertyResolvers {
   ///
   /// Compare with [identical] rather than `==`; the sentinel's identity, not
   /// its equality, signals that resolution should continue.
-  static final Object notResolved = Object();
+  static final Object NOT_RESOLVED = Object();
 
   /// Registered custom resolvers, in consultation order.
-  static final List<SecurityExpressionPropertyResolver> _resolvers = [];
+  static final List<SecurityExpressionPropertyResolver> _RESOLVERS = [];
 
   /// {@macro security_expression_property_resolvers}
   const SecurityExpressionPropertyResolvers._();
@@ -96,7 +96,7 @@ abstract final class SecurityExpressionPropertyResolvers {
   /// ### Parameters
   /// - [resolver]: the resolver to append to the chain.
   /// {@endtemplate}
-  static void register(SecurityExpressionPropertyResolver resolver) => _resolvers.add(resolver);
+  static void register(SecurityExpressionPropertyResolver resolver) => _RESOLVERS.add(resolver);
 
   /// {@template security_expression_property_resolvers_clear}
   /// Removes all custom resolvers (primarily for tests).
@@ -104,18 +104,18 @@ abstract final class SecurityExpressionPropertyResolvers {
   /// The default reflective field lookup is always available and is unaffected
   /// by this method.
   /// {@endtemplate}
-  static void clear() => _resolvers.clear();
+  static void clear() => _RESOLVERS.clear();
 
   /// {@template security_expression_property_resolvers_resolve}
   /// Resolves [property] on [target].
   ///
   /// A `null` [target] resolves to `null`. [Map] targets are indexed by the
   /// property name, and a key that is absent defers. Custom resolvers are then
-  /// tried until one returns a value other than [notResolved]. If all defer, a
+  /// tried until one returns a value other than [NOT_RESOLVED]. If all defer, a
   /// reflected field of the same name is read when available.
   ///
   /// A resolved property whose value is `null` is returned as `null`; only a
-  /// property that cannot be found at all yields [notResolved]. Callers can
+  /// property that cannot be found at all yields [NOT_RESOLVED]. Callers can
   /// therefore tell "the property exists and is null" from "there is no such
   /// property", which matters for fail-closed authorization.
   ///
@@ -125,12 +125,12 @@ abstract final class SecurityExpressionPropertyResolvers {
   ///
   /// ### Returns
   /// The property value (possibly `null`), `null` when the target is `null`,
-  /// or [notResolved] when no map key, resolver, or reflected field matches.
+  /// or [NOT_RESOLVED] when no map key, resolver, or reflected field matches.
   ///
   /// ### Example
   /// ```dart
   /// final value = SecurityExpressionPropertyResolvers.resolve(user, 'name');
-  /// if (identical(value, SecurityExpressionPropertyResolvers.notResolved)) {
+  /// if (identical(value, SecurityExpressionPropertyResolvers.NOT_RESOLVED)) {
   ///   // no such property
   /// }
   /// ```
@@ -138,15 +138,15 @@ abstract final class SecurityExpressionPropertyResolvers {
   static Object? resolve(Object? target, String property) {
     if (target == null) return null;
     if (target is Map) {
-      return target.containsKey(property) ? target[property] : notResolved;
+      return target.containsKey(property) ? target[property] : NOT_RESOLVED;
     }
 
-    for (final resolver in _resolvers) {
+    for (final resolver in _RESOLVERS) {
       final value = resolver.resolve(target, property);
-      if (!identical(value, notResolved)) return value;
+      if (!identical(value, NOT_RESOLVED)) return value;
     }
 
     final field = target.getClass().getField(property);
-    return field == null ? notResolved : field.getValue(target);
+    return field == null ? NOT_RESOLVED : field.getValue(target);
   }
 }

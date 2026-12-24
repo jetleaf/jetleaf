@@ -43,8 +43,7 @@ abstract interface class TailableDocumentClient implements TailableQueryClient {
   /// {@template jetleaf_tailable_document_client_class}
   /// Reflective [Class] handle for [TailableDocumentClient].
   /// {@endtemplate}
-  static final Class<TailableDocumentClient> CLASS =
-      Class<TailableDocumentClient>(null, PackageNames.DATA);
+  static final Class<TailableDocumentClient> CLASS = Class<TailableDocumentClient>(null, PackageNames.DATA);
 
   @override
   Stream<Map<String, Object?>> tailDocuments(

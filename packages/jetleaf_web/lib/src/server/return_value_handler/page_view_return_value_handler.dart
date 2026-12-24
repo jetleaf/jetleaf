@@ -113,6 +113,12 @@ final class PageViewReturnValueHandler implements ReturnValueHandler {
   /// - Managing template caching for performance
   final Jtl _jtl;
 
+  /// The [Template] instance used by this renderer.
+  ///
+  /// Provides the template location and initial attribute bindings passed into
+  /// the rendering pipeline.
+  final Template _template;
+
   /// The asset builder used to locate and validate template files.
   ///
   /// This component handles:
@@ -137,7 +143,7 @@ final class PageViewReturnValueHandler implements ReturnValueHandler {
   /// final jtl = Jtl(cacheTemplates: true);
   /// final handler = PageViewReturnValueHandler(assetBuilder, jtl);
   /// ```
-  PageViewReturnValueHandler(this._assetBuilder, this._jtl);
+  PageViewReturnValueHandler(this._assetBuilder, this._jtl, this._template);
 
   @override
   bool canHandle(Method? method, Object? returnValue, ServerHttpRequest request) {
@@ -186,7 +192,7 @@ final class PageViewReturnValueHandler implements ReturnValueHandler {
     AssetPathResource asset = _assetBuilder.build(pageView.getPath());
 
     if (asset.exists()) {
-      final template = JtlTemplate(pageView.getPath(), attributes);
+      final template = _template.create(pageView.getPath(), attributes);
   
       // Set response status with PageView priority
       response.setStatus(pageView.getStatus());
@@ -208,7 +214,7 @@ final class PageViewReturnValueHandler implements ReturnValueHandler {
           asset = _assetBuilder.build(pageView.getRedirectPath()!);
 
           if (asset.exists()) {
-          final template = JtlTemplate(pageView.getRedirectPath()!, attributes);
+          final template = _template.create(pageView.getRedirectPath()!, attributes);
       
           // Set redirect-specific status code
           response.setStatus(pageView.getRedirectStatus());

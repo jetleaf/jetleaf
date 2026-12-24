@@ -4,7 +4,8 @@
 /// infrastructure on and to guard individual methods. Annotations keep routing
 /// and authorization policy next to the code they protect.
 ///
-/// - **Enablement:** opt a configuration class into web and method security.
+/// - **Enablement:** opt a configuration class into method security. Web
+///   security enablement lives in the web security package.
 /// - **Expression Guards:** evaluate conditions before or after invocation.
 /// - **Authority Guards:** require named authorities or roles.
 ///
@@ -13,8 +14,9 @@
 /// ## 📦 Exports Categorization
 ///
 /// ### ⚙️ Enablement
-/// - [EnableWebSecurity] — installs the web security filter chain and configuration.
 /// - [EnableMethodSecurity] — activates method-level authorization processing.
+/// - `EnableWebSecurity` in the web security package — installs the web security
+///   filter chain and configuration.
 ///
 /// ### 🧪 Expression-Based Guards
 /// - [PreAuthorize] — evaluates an expression before the method runs.
@@ -31,7 +33,6 @@
 /// ```dart
 /// import 'package:jetleaf_security/annotation.dart';
 ///
-/// @EnableWebSecurity()
 /// @EnableMethodSecurity(securedEnabled: true)
 /// class SecurityConfiguration {
 ///   // Security Pods and policy configuration live here.
@@ -50,4 +51,4 @@
 library;
 
 export './src/annotation/security_annotations.dart';
-export './src/annotation/enable_web_security.dart';
+export './src/annotation/enable_method_security.dart';

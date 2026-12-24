@@ -57,8 +57,7 @@ final class MongoReferenceResolver with EqualsAndHashCode {
   /// {@template jetleaf_mongo_reference_resolver_class}
   /// Reflective [Class] handle for [MongoReferenceResolver].
   /// {@endtemplate}
-  static final Class<MongoReferenceResolver> CLASS =
-      Class<MongoReferenceResolver>(null, PackageNames.DATA);
+  static final Class<MongoReferenceResolver> CLASS = Class<MongoReferenceResolver>(null, PackageNames.DATA);
 
   /// {@template jetleaf_mongo_reference_resolver_loader}
   /// Loader used by [lazy], or `null` for a fresh [LazyLoader].

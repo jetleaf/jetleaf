@@ -30,6 +30,59 @@ with the public key. That difference matters for storage, because a shared
 secret must be kept by the server in some form, while a private key must not
 reach the server at all.
 
+In Jetleaf, the knowledge factor is carried by
+`UsernamePasswordAuthenticationToken` and checked by `DaoAuthenticationProvider`
+against a `UserDetails` record and a `PasswordEncoder`. Possession factors are
+separate `AuthenticationProvider` implementations: `X509AuthenticationProvider`
+for a client certificate, `Saml2AuthenticationProvider` for a signed assertion,
+`CasAuthenticationProvider` for a service ticket and `OAuth2ResourceServer` for a
+bearer token. A biometric check happens on the device; the server receives its
+outcome through one of these mechanisms, never as raw biometric data.
+
+The knowledge factor is wired from three pods: a `PasswordEncoder`, a
+`UserDetailsService`, and an `AuthenticationManager` built over
+`DaoAuthenticationProvider`.
+
+```dart title="lib/security/authentication_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class AuthenticationConfig {
+  @Pod()
+  PasswordEncoder passwordEncoder() =>
+      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+
+  @Pod()
+  UserDetailsService userDetailsService(PasswordEncoder encoder) =>
+      InMemoryUserDetailsManager(<UserDetails>[
+        SecurityUser.withRoles(
+          username: 'ada',
+          password: encoder.encode('correct horse battery staple'),
+          roles: ['USER'],
+        ),
+      ]);
+
+  @Pod()
+  AuthenticationManager authenticationManager(
+    UserDetailsService users,
+    PasswordEncoder encoder,
+  ) =>
+      ProviderManager([
+        DaoAuthenticationProvider(
+          userDetailsService: users,
+          passwordEncoder: encoder,
+        ),
+      ]);
+}
+```
+
+`DaoAuthenticationProvider` supports `UsernamePasswordAuthenticationToken`.
+`ProviderManager` asks each registered provider in turn and returns the first
+trusted token.
+
 Signals such as the network address, the device fingerprint, the time of day
 or the speed of typing are not factors. They are context. They can raise or
 lower risk, but an attacker who already holds the right credential can often
@@ -102,6 +155,45 @@ planning, rate limits or session hygiene. See
 [Sessions, cookies and tokens](./sessions-cookies-and-tokens.md) for what
 happens after the factors pass.
 
+Jetleaf has no separate MFA orchestrator. Each mechanism is an
+`AuthenticationProvider`, and `ProviderManager` tries the registered providers
+in order until one returns a trusted token. A multi-step login is an application
+flow assembled from those providers and the web filter chain, so the order and
+the binding between steps are yours to enforce.
+
+A service consumes the manager and issues the token after the factors pass. A
+second factor is another verified step you insert before the token is issued;
+Jetleaf does not bind the steps for you.
+
+```dart title="lib/security/sign_in_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+@Service()
+class SignInService {
+  SignInService(this._manager, this._tokens);
+
+  final AuthenticationManager _manager;
+  final JwtTokenProvider _tokens;
+
+  Future<String> signIn(String username, String password) async {
+    final attempt = UsernamePasswordAuthenticationToken.unauthenticated(
+      principal: username,
+      credentials: password,
+    );
+    final authenticated = await _manager.authenticate(attempt);
+    return _tokens.generateAccessToken(
+      subject: authenticated.obtainName(),
+      roles: authenticated
+          .obtainAuthorities()
+          .map((authority) => authority.obtainAuthority())
+          .toList(),
+    );
+  }
+}
+```
+
 ## Credential storage: hash, encrypt, or never store.
 
 The server's job is to check a credential, not to remember it. How you store it
@@ -147,6 +239,91 @@ salt).
 | Signed access token | No | Nothing; verify the signature | Not needed |
 | Client private key | Not applicable | Never on the server | Not applicable |
 
+Jetleaf's `PasswordEncoder` contract is the server side of this rule.
+`PasswordEncoderFactories.createDelegatingPasswordEncoder()` returns a
+`DelegatingPasswordEncoder` that writes `{argon2id}` hashes and can still verify
+`{bcrypt}`, `{pbkdf2}`, `{scrypt}`, `{sha256}`, `{md5}`, `{ldap-sha}` and `{noop}`
+hashes, so an existing store can move to a stronger algorithm without a
+coordinated rewrite. `Argon2idPasswordEncoder`, `BCryptPasswordEncoder` and
+`Pbkdf2PasswordEncoder` are the concrete algorithms. `upgradeEncoding` reports a
+stored hash that should be re-encoded, and `constantTimeEquals` is the shared
+comparison primitive used during verification.
+
+```dart title="lib/security/password_hashing_service.dart"
+import 'dart:convert';
+
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class PasswordHashingConfiguration {
+  @Pod()
+  PasswordEncoder passwordEncoder() =>
+      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+}
+
+@Service()
+class PasswordHashingService {
+  PasswordHashingService(this._encoder);
+
+  final PasswordEncoder _encoder;
+
+  Future<String> hash(String rawPassword) =>
+      _encoder.encodeAsync(rawPassword);
+
+  Future<bool> verify(String rawPassword, String storedHash) =>
+      _encoder.matchesAsync(rawPassword, storedHash);
+
+  /// Returns a replacement hash when the stored value is outdated.
+  Future<String?> upgrade(String rawPassword, String storedHash) async {
+    if (!_encoder.upgradeEncoding(storedHash)) return null;
+    return _encoder.encodeAsync(rawPassword);
+  }
+
+  /// Constant-time comparison for two secrets of equal length.
+  bool sameSecret(String presented, String stored) =>
+      constantTimeEquals(utf8.encode(presented), utf8.encode(stored));
+}
+```
+
+A comparison that returns at the first mismatched byte leaks, through timing,
+how much of a guess was correct. `constantTimeEquals` walks the whole input.
+Derive a password candidate with the stored algorithm first; compare directly
+only for values that are already the stored secret.
+
+If an existing store has hashes without an `{id}` prefix, build the delegating
+encoder yourself and give it a fallback. The fallback is used only for
+unprefixed values; a hash whose id is unknown still fails instead of being
+checked with the wrong algorithm.
+
+```dart title="lib/security/legacy_password_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class LegacyPasswordConfiguration {
+  @Pod()
+  PasswordEncoder passwordEncoder() => DelegatingPasswordEncoder(
+        PasswordEncoderFactories.ARGON2_ID,
+        {
+          PasswordEncoderFactories.ARGON2_ID: Argon2idPasswordEncoder(),
+          PasswordEncoderFactories.BCRYPT_ID: BCryptPasswordEncoder(),
+          PasswordEncoderFactories.PBKDF2_ID: Pbkdf2PasswordEncoder(),
+        },
+        // Applied only to hashes without an `{id}` prefix.
+        defaultPasswordEncoderForMatches: Pbkdf2PasswordEncoder(),
+      );
+}
+```
+
+The defaults are chosen so that a new deployment is safe without tuning:
+
+| Encoder | Constructor | Default cost |
+| --- | --- | --- |
+| `Argon2idPasswordEncoder` | `Argon2idPasswordEncoder({memoryKiB, iterations, parallelism})` | 64 MiB, 3 iterations, 4 lanes |
+| `BCryptPasswordEncoder` | `BCryptPasswordEncoder({strength})` | strength 12 |
+| `Pbkdf2PasswordEncoder` | `Pbkdf2PasswordEncoder({iterations})` | 600000 iterations, HMAC-SHA256 |
+
 For the algorithms, parameters and migration of password hashes, see
 [Password storage](./password-storage.md). For the structure and verification
 of signed tokens, see [JWT and JOSE](./jwt-and-jose.md).
@@ -178,6 +355,52 @@ Rate limiting and lockout need care. A hard lockout after five failures lets an
 attacker deny service to every account by name. Prefer increasing delays,
 per-account and per-address budgets, and a challenge instead of a lock. Details
 are in [Abuse prevention](./abuse-prevention.md).
+
+On the server, `DaoAuthenticationProvider` hides unknown-user failures by
+default (`hideUserNotFoundExceptions`) and reports `BadCredentialsException`, so
+an unknown name and a wrong password produce the same answer.
+`InMemoryUserDetailsManager` or your own `UserDetailsService` decides which
+accounts exist, and the rate-limit filter configured through
+`HttpSecurity.rateLimit` bounds online guessing in the web layer.
+
+```dart title="lib/security/login_chain.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_web_security/authorization.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class LoginChainConfiguration {
+  @Pod()
+  SecurityFilterChain loginChain(AuthenticationManager manager) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/login'))
+            ..csrf((csrf) => csrf.disable())
+            ..rateLimit(const RateLimitConfig(
+              capacity: 10,
+              refillTokens: 10,
+              refillPeriod: Duration(minutes: 1),
+            ))
+            ..authenticationManager(manager)
+            ..exceptionHandling((exceptions) {
+              exceptions.authenticationEntryPoint(
+                const BearerAuthenticationEntryPoint(realm: 'login'),
+              );
+              exceptions.accessDeniedHandler(
+                const JsonAccessDeniedHandler(),
+              );
+            })
+            ..authorizeHttpRequests(
+              (auth) => auth.anyRequest().permitAll(),
+            ))
+          .build();
+}
+```
+
+`HttpSecurity` and `SecurityFilterChain` are web-layer types from
+`jetleaf_web_security`.
 
 Enumeration is the quiet companion of these attacks. A login form that answers
 "no such user" or takes visibly longer for unknown accounts tells an attacker
@@ -230,6 +453,40 @@ Design rules that follow from the diagram:
   depend on a phone number.
 - Answer the same way for known and unknown accounts.
 
+In Jetleaf terms, a reset token is a credential you hash with a
+`PasswordEncoder`, the sessions to revoke are the records a `SessionRegistry`
+tracks, and remembered devices are removed with
+`PersistentTokenRepository.removeUserTokens`. `RememberMeServices.logout`
+clears the remember-me cookie and its server-side record.
+
+```dart title="lib/security/account_recovery_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Service()
+class AccountRecoveryService {
+  AccountRecoveryService(this._encoder, this._sessions, this._remembered);
+
+  final PasswordEncoder _encoder;
+  final SessionRegistry _sessions;
+  final PersistentTokenRepository _remembered;
+
+  /// Hashes a single-use reset token before it is stored.
+  Future<String> protectResetToken(String rawToken) =>
+      _encoder.encodeAsync(rawToken);
+
+  /// Revokes every session and remembered device after a reset.
+  Future<void> revokeAfterReset(String username) async {
+    for (final session in _sessions.obtainAllSessions(username)) {
+      session.expire();
+      _sessions.removeSessionInformation(session.sessionId);
+    }
+    await _remembered.removeUserTokens(username);
+  }
+}
+```
+
 ## Credentials in transit.
 
 Every credential must cross the network at least once, and each crossing is a
@@ -248,6 +505,45 @@ Beyond TLS:
 - Do not log headers or bodies that contain credentials. Redact at the
   serializer, not at the call site.
 - Avoid credentials in redirects and in error messages.
+
+The session transport in `jetleaf_web` writes the session cookie, and
+`RememberMeServices` writes the remember-me cookie as `HttpOnly` and
+`SameSite=Lax`, adding `Secure` when the request is HTTPS.
+`HttpSessionSecurityContextRepository` stores the security context inside that
+session under `JETLEAF_SECURITY_CONTEXT`.
+
+```dart title="lib/security/transport_chain.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class TransportSecurityConfiguration {
+  @Pod()
+  SecurityFilterChain transportChain(AuthenticationManager manager) =>
+      (HttpSecurity()
+            ..securityMatcher(const AnyRequestMatcher())
+            ..authenticationManager(manager)
+            ..headers(const SecurityHeadersConfig(
+              strictTransportSecurity:
+                  'max-age=31536000; includeSubDomains',
+              contentSecurityPolicy: "default-src 'self'",
+            ))
+            ..csrf((csrf) {
+              csrf.secure(true);
+              csrf.cookieSameSite('Lax');
+            })
+            ..sessionManagement((session) => session
+                .sessionCreationPolicy(SessionCreationPolicy.ifRequired))
+            ..authorizeHttpRequests(
+              (auth) => auth.anyRequest().authenticated(),
+            ))
+          .build();
+}
+```
+
+`HttpSecurity` is a web-layer type from `jetleaf_web_security`.
 
 A login exchange makes the choices visible. The same form can answer with a
 cookie or with a token:
@@ -323,73 +619,30 @@ A short set of rules covers most decisions:
   fast hash or encryption for tokens, nothing for private keys.
 - Treat recovery and logout as part of the mechanism, not as afterthoughts.
 
-The verifier below is illustrative, not a Jetleaf API. It shows the shape most
-credential checks share: a presented value, a stored value and a comparison
-that must not leak where they differ. All types it uses are defined in the same
-file.
+The rows map onto Jetleaf mechanisms: `OAuth2ResourceServer` and
+`JwtTokenProvider` for API tokens, `X509AuthenticationProvider` for
+certificates, and `HttpSessionSecurityContextRepository` for the cookie
+session. Passkeys and one-time codes are application-level flows.
 
-```dart title="lib/credential_verifier.dart"
-import 'dart:convert';
+A web security application opts in at the entry point. `@EnableWebSecurity`
+installs the filter chain, `@EnableMethodSecurity` activates authorization
+annotations, and `@JetleafApplicationStarter` marks the application for
+scanning.
 
-/// What a client sends on one request.
-final class PresentedCredential {
-  const PresentedCredential(this.kind, this.secret);
+```dart title="bin/main.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_web_security/annotation.dart';
 
-  final String kind;
-  final String secret;
-}
+@EnableWebSecurity()
+@EnableMethodSecurity(prePostEnabled: true)
+@JetleafApplicationStarter()
+class SecurityApplication {}
 
-/// What the server kept from registration.
-final class StoredCredential {
-  const StoredCredential(this.identifier, this.verifier, this.salt);
-
-  final String identifier;
-  final String verifier;
-  final String salt;
-}
-
-/// Decides whether a presented credential matches the stored one.
-abstract interface class CredentialVerifier {
-  Future<bool> verify(PresentedCredential presented, StoredCredential stored);
-}
-
-/// Compares two byte sequences without stopping at the first difference.
-///
-/// Every byte is visited and folded into one accumulator, so the running
-/// time depends on the length of the input, not on where the values differ.
-/// The length check returns early, which is fine: length is not a secret.
-bool constantTimeEquals(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  var difference = 0;
-  for (var i = 0; i < a.length; i++) {
-    difference |= a[i] ^ b[i];
-  }
-  return difference == 0;
-}
-
-/// Checks an opaque, high-entropy token against its stored hash.
-///
-/// A password verifier would have the same interface but derive the
-/// candidate with a slow, salted key-derivation function before comparing.
-final class TokenVerifier implements CredentialVerifier {
-  const TokenVerifier();
-
-  @override
-  Future<bool> verify(
-    PresentedCredential presented,
-    StoredCredential stored,
-  ) async {
-    final candidate = utf8.encode(presented.secret);
-    final expected = utf8.encode(stored.verifier);
-    return constantTimeEquals(candidate, expected);
-  }
+void main(List<String> args) async {
+  await JetleafApplication.run(SecurityApplication(), args);
 }
 ```
-
-The constant-time note is the point of the example: a comparison that returns
-at the first mismatched byte leaks, through timing, how much of a guess was
-correct, and that is enough to recover a secret one byte at a time. Use the
-same discipline anywhere a secret is compared.
 
 For the foundation these ideas rest on, read
 [Security fundamentals](./security-fundamentals.md) and

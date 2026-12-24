@@ -2,7 +2,6 @@ import 'package:jetleaf_core/utils.dart' show ParserException;
 import 'package:jetleaf_security/jetleaf_security.dart';
 import 'package:test/test.dart';
 
-import '../helpers/mock_http.dart';
 
 class _User {
   const _User(this.name, this.organization);
@@ -20,7 +19,7 @@ class _UserResolver implements SecurityExpressionPropertyResolver {
       if (property == 'name') return target.name;
       if (property == 'organization') return target.organization;
     }
-    return SecurityExpressionPropertyResolvers.notResolved;
+    return SecurityExpressionPropertyResolvers.NOT_RESOLVED;
   }
 }
 
@@ -58,31 +57,46 @@ class _FakeSecurityRequest implements SecurityRequest {
   final int contentLength;
 
   @override
-  String getMethod() => method;
+  String obtainMethod() => method;
 
   @override
-  Uri getRequestURI() => uri;
+  Uri obtainRequestURI() => uri;
 
   @override
-  String getOrigin() => origin;
+  String obtainOrigin() => origin;
 
   @override
-  String getContextPath() => contextPath;
+  String obtainContextPath() => contextPath;
 
   @override
-  String? getQueryString() => queryString;
+  String? obtainQueryString() => queryString;
 
   @override
-  Map<String, List<String>> getParameterMap() => parameters;
+  Map<String, List<String>> obtainParameterMap() => parameters;
 
   @override
-  Map<String, Object> getAttributes() => attributes;
+  Map<String, Object> obtainAttributes() => attributes;
 
   @override
-  Map<String, String> getPathVariables() => pathVariables;
+  Map<String, String> obtainPathVariables() => pathVariables;
 
   @override
-  int getContentLength() => contentLength;
+  int obtainContentLength() => contentLength;
+}
+
+class _TestRequestContext implements SecurityRequestContext {
+  _TestRequestContext({String path = '/', Map<String, String>? variables})
+      : _request = _FakeSecurityRequest(uri: Uri.parse(path)),
+        _variables = variables;
+
+  final SecurityRequest _request;
+  final Map<String, String>? _variables;
+
+  @override
+  SecurityRequest obtainRequest() => _request;
+
+  @override
+  Map<String, String> obtainVariables() => _variables ?? const {};
 }
 
 Authentication authenticated(String name, List<String> authorities) =>
@@ -258,8 +272,8 @@ void main() {
   });
 
   group('references and collections', () {
-    test('bean references resolve from the context', () {
-      const context = SecurityExpressionContext(beans: {'flag': true});
+    test('pod references resolve from the context', () {
+      const context = SecurityExpressionContext(pods: {'flag': true});
       expect(parser.evaluate('@flag', context), isTrue);
       expect(() => parser.evaluate('@nope', context), throwsA(isA<ParserException>()));
     });
@@ -370,17 +384,6 @@ void main() {
       expect(parser.evaluate("hasIpAddress('10.0.0.0/8')", context), isFalse);
     });
 
-    test('RequestAuthorizationContext exposes the neutral contracts', () {
-      final context = RequestAuthorizationContext(
-        MockServerHttpRequest(path: '/api/users'),
-        variables: {'id': '42'},
-      );
-
-      expect(context, isA<SecurityRequestContext>());
-      expect(context.request, isA<SecurityRequest>());
-      expect(context.request.getRequestURI().path, '/api/users');
-      expect(context.variables, {'id': '42'});
-    });
   });
 
   group('parse errors', () {
@@ -395,7 +398,7 @@ void main() {
 
   group('ExpressionAuthorizationManager', () {
     test('a context factory does not drop the manager role hierarchy', () {
-      final manager = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final manager = ExpressionAuthorizationManager<_TestRequestContext>(
         "hasRole('USER')",
         roleHierarchy: RoleHierarchy('ROLE_ADMIN > ROLE_USER'),
         contextFactory: (authentication, context) => SecurityExpressionContext(
@@ -405,13 +408,13 @@ void main() {
 
       final decision = manager.check(
         () => authenticated('admin', ['ROLE_ADMIN']),
-        RequestAuthorizationContext(MockServerHttpRequest()),
+        _TestRequestContext(),
       );
-      expect(decision.isGranted, isTrue);
+      expect(decision.isGranted(), isTrue);
     });
 
     test('a context factory hierarchy wins over the manager hierarchy', () {
-      final manager = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final manager = ExpressionAuthorizationManager<_TestRequestContext>(
         "hasRole('USER')",
         roleHierarchy: RoleHierarchy('ROLE_ADMIN > ROLE_USER'),
         contextFactory: (authentication, context) => SecurityExpressionContext(
@@ -422,36 +425,36 @@ void main() {
 
       final decision = manager.check(
         () => authenticated('admin', ['ROLE_ADMIN']),
-        RequestAuthorizationContext(MockServerHttpRequest()),
+        _TestRequestContext(),
       );
-      expect(decision.isGranted, isFalse);
+      expect(decision.isGranted(), isFalse);
     });
 
     test('URL rules expose request data', () {
-      final manager = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final manager = ExpressionAuthorizationManager<_TestRequestContext>(
         "request.method == 'GET' and request.path == '/api/users'",
       );
 
       final decision = manager.check(
         () => authenticated('alice', ['ROLE_USER']),
-        RequestAuthorizationContext(MockServerHttpRequest(path: '/api/users')),
+        _TestRequestContext(path: '/api/users'),
       );
-      expect(decision.isGranted, isTrue);
+      expect(decision.isGranted(), isTrue);
     });
 
     test('URL rules expose URI template variables as arguments', () {
-      final manager = ExpressionAuthorizationManager<RequestAuthorizationContext>(
+      final manager = ExpressionAuthorizationManager<_TestRequestContext>(
         "#id == '42'",
       );
 
       final decision = manager.check(
         () => authenticated('alice', ['ROLE_USER']),
-        RequestAuthorizationContext(
-          MockServerHttpRequest(path: '/api/users/42'),
+        _TestRequestContext(
+          path: '/api/users/42',
           variables: {'id': '42'},
         ),
       );
-      expect(decision.isGranted, isTrue);
+      expect(decision.isGranted(), isTrue);
     });
   });
 }

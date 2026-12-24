@@ -69,10 +69,10 @@ final class SubjectAttributeX509AuthorityMapper implements X509AuthorityMapper {
   ///
   /// ### Parameters
   /// - [attributeType] — the subject OID to read; defaults to
-  ///   [X509ObjectIdentifiers.organizationalUnit].
+  ///   [X509ObjectIdentifiers.ORGANIZATIONAL_UNIT].
   /// - [rolePrefix] — the authority prefix; defaults to `ROLE_`.
   const SubjectAttributeX509AuthorityMapper({
-    this.attributeType = X509ObjectIdentifiers.organizationalUnit,
+    this.attributeType = X509ObjectIdentifiers.ORGANIZATIONAL_UNIT,
     this.rolePrefix = 'ROLE_',
   });
 

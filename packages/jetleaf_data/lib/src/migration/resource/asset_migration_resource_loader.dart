@@ -70,8 +70,7 @@ final class AssetMigrationResourceLoader implements MigrationResourceLoader {
   /// ### See Also
   /// - [MigrationResourceLoader]
   /// {@endtemplate}
-  static final Class<AssetMigrationResourceLoader> CLASS =
-      Class<AssetMigrationResourceLoader>(null, PackageNames.DATA);
+  static final Class<AssetMigrationResourceLoader> CLASS = Class<AssetMigrationResourceLoader>(null, PackageNames.DATA);
 
   /// {@template jetleaf_data_migration_resource_asset_migration_resource_loader_asset_loader}
   /// Optional loader used to locate package assets on disk.

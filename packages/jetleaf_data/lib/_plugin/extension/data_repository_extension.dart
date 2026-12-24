@@ -53,8 +53,7 @@ final class DataRepositoryExtension extends AbstractPluginExtension {
   static const String ID = 'jetleaf.data.repository';
 
   /// Reflective [Class] handle for [DataRepositoryExtension].
-  static final Class<DataRepositoryExtension> CLASS =
-      Class<DataRepositoryExtension>(null, PackageNames.DATA);
+  static final Class<DataRepositoryExtension> CLASS = Class<DataRepositoryExtension>(null, PackageNames.DATA);
 
   /// {@template jetleaf_data_repository_extension_constructor}
   /// Creates the extension.

@@ -27,7 +27,7 @@ import '../../core/shared/exceptions.dart';
 /// void describe(AuthenticationEvent event) {
 ///   switch (event) {
 ///     case AuthenticationSuccessEvent():
-///       print('welcome ${event.authentication.name}');
+///       print('welcome ${event.authentication.obtainName()}');
 ///     case AuthenticationFailureEvent(:final exception):
 ///       print('denied: ${exception.message}');
 ///   }
@@ -264,7 +264,7 @@ final class AuthenticationFailureCredentialsExpiredEvent extends AuthenticationF
 ///
 ///   @override
 ///   void publishAuthenticationSuccess(Authentication authentication) {
-///     auditLog('login: ${authentication.name}');
+///     auditLog('login: ${authentication.obtainName()}');
 ///   }
 ///
 ///   @override

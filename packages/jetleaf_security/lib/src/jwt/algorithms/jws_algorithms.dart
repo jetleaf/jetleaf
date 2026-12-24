@@ -10,15 +10,15 @@ import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
 ///
 /// | Family | Constants | Signature mechanism | Digest / curve |
 /// |--------|-----------|---------------------|----------------|
-/// | HMAC | [hs256], [hs384], [hs512] | symmetric shared secret | SHA-256 / SHA-384 / SHA-512 |
-/// | RSA PKCS#1 | [rs256], [rs384], [rs512] | RSASSA-PKCS1-v1_5 | SHA-256 / SHA-384 / SHA-512 |
-/// | RSA-PSS | [ps256], [ps384], [ps512] | RSASSA-PSS with MGF1 | SHA-256 / SHA-384 / SHA-512 |
-/// | EC | [es256], [es384], [es512], [es256k] | ECDSA with raw R‖S encoding | P-256 / P-384 / P-521 / secp256k1 |
+/// | HMAC | [HS256], [HS384], [HS512] | symmetric shared secret | SHA-256 / SHA-384 / SHA-512 |
+/// | RSA PKCS#1 | [RS256], [RS384], [RS512] | RSASSA-PKCS1-v1_5 | SHA-256 / SHA-384 / SHA-512 |
+/// | RSA-PSS | [PS256], [PS384], [PS512] | RSASSA-PSS with MGF1 | SHA-256 / SHA-384 / SHA-512 |
+/// | EC | [ES256], [ES384], [ES512], [ES256K] | ECDSA with raw R‖S encoding | P-256 / P-384 / P-521 / secp256k1 |
 ///
 /// ### Example
 /// ```dart
 /// // Only accept asymmetric signatures from known issuers.
-/// const allowed = JwsAlgorithms.rsa;
+/// const allowed = JwsAlgorithms.RSA;
 /// JwsAlgorithms.checkAllowed('RS256', allowed); // ok
 /// // JwsAlgorithms.checkAllowed('HS256', allowed); // throws IllegalArgumentException
 /// ```
@@ -31,88 +31,88 @@ import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
 /// {@endtemplate}
 abstract final class JwsAlgorithms {
   /// HMAC with SHA-256 (`HS256`). Symmetric; requires an `oct` key.
-  static const String hs256 = 'HS256';
+  static const String HS256 = 'HS256';
 
   /// HMAC with SHA-384 (`HS384`). Symmetric; requires an `oct` key.
-  static const String hs384 = 'HS384';
+  static const String HS384 = 'HS384';
 
   /// HMAC with SHA-512 (`HS512`). Symmetric; requires an `oct` key.
-  static const String hs512 = 'HS512';
+  static const String HS512 = 'HS512';
 
   /// RSASSA-PKCS1-v1_5 with SHA-256 (`RS256`). Requires an `RSA` key.
-  static const String rs256 = 'RS256';
+  static const String RS256 = 'RS256';
 
   /// RSASSA-PKCS1-v1_5 with SHA-384 (`RS384`). Requires an `RSA` key.
-  static const String rs384 = 'RS384';
+  static const String RS384 = 'RS384';
 
   /// RSASSA-PKCS1-v1_5 with SHA-512 (`RS512`). Requires an `RSA` key.
-  static const String rs512 = 'RS512';
+  static const String RS512 = 'RS512';
 
   /// RSASSA-PSS with SHA-256 and MGF1-SHA-256 (`PS256`). Requires an `RSA`
   /// key and a salt as long as the digest.
-  static const String ps256 = 'PS256';
+  static const String PS256 = 'PS256';
 
   /// RSASSA-PSS with SHA-384 and MGF1-SHA-384 (`PS384`). Requires an `RSA`
   /// key and a salt as long as the digest.
-  static const String ps384 = 'PS384';
+  static const String PS384 = 'PS384';
 
   /// RSASSA-PSS with SHA-512 and MGF1-SHA-512 (`PS512`). Requires an `RSA`
   /// key and a salt as long as the digest.
-  static const String ps512 = 'PS512';
+  static const String PS512 = 'PS512';
 
   /// ECDSA with SHA-256 on the P-256 curve (`ES256`). Requires an `EC` key.
-  static const String es256 = 'ES256';
+  static const String ES256 = 'ES256';
 
   /// ECDSA with SHA-384 on the P-384 curve (`ES384`). Requires an `EC` key.
-  static const String es384 = 'ES384';
+  static const String ES384 = 'ES384';
 
   /// ECDSA with SHA-512 on the P-521 curve (`ES512`). Requires an `EC` key.
-  static const String es512 = 'ES512';
+  static const String ES512 = 'ES512';
 
   /// ECDSA with SHA-256 on the secp256k1 curve (`ES256K`). Requires an `EC`
   /// key whose `crv` is `secp256k1`.
-  static const String es256k = 'ES256K';
+  static const String ES256K = 'ES256K';
 
   /// Every algorithm supported by the engine.
   ///
   /// Prefer a narrower family set when the issuer is known.
-  static const Set<String> all = {
-    hs256, hs384, hs512,
-    rs256, rs384, rs512,
-    ps256, ps384, ps512,
-    es256, es384, es512, es256k,
+  static const Set<String> ALL = {
+    HS256, HS384, HS512,
+    RS256, RS384, RS512,
+    PS256, PS384, PS512,
+    ES256, ES384, ES512, ES256K,
   };
 
-  /// The symmetric HMAC family: [hs256], [hs384], and [hs512].
-  static const Set<String> hmac = {hs256, hs384, hs512};
+  /// The symmetric HMAC family: [HS256], [HS384], and [HS512].
+  static const Set<String> HMAC = {HS256, HS384, HS512};
 
-  /// The RSA PKCS#1 v1.5 family: [rs256], [rs384], and [rs512].
-  static const Set<String> rsa = {rs256, rs384, rs512};
+  /// The RSA PKCS#1 v1.5 family: [RS256], [RS384], and [RS512].
+  static const Set<String> RSA = {RS256, RS384, RS512};
 
-  /// The RSA-PSS family: [ps256], [ps384], and [ps512].
-  static const Set<String> rsaPss = {ps256, ps384, ps512};
+  /// The RSA-PSS family: [PS256], [PS384], and [PS512].
+  static const Set<String> RSA_PSS = {PS256, PS384, PS512};
 
   /// Every RSA identifier, PKCS#1 v1.5 and PSS.
   ///
   /// An RSA JWK can be used with both signature schemes, so key-based
-  /// allowlists use this union rather than [rsa].
-  static const Set<String> rsaAll = {
-    rs256, rs384, rs512,
-    ps256, ps384, ps512,
+  /// allowlists use this union rather than [RSA].
+  static const Set<String> RSA_ALL = {
+    RS256, RS384, RS512,
+    PS256, PS384, PS512,
   };
 
-  /// The elliptic-curve family: [es256], [es384], [es512], and [es256k].
-  static const Set<String> ec = {es256, es384, es512, es256k};
+  /// The elliptic-curve family: [ES256], [ES384], [ES512], and [ES256K].
+  static const Set<String> EC = {ES256, ES384, ES512, ES256K};
 
-  /// The asymmetric families, [rsaAll], [rsaPss], and [ec].
+  /// The asymmetric families, [RSA_ALL], [RSA_PSS], and [EC].
   ///
   /// A decoder backed by a public JWKS has no shared secret, so this is the
   /// safe default: it excludes every HMAC identifier and therefore cannot be
   /// tricked into treating a public key as an HMAC secret.
-  static const Set<String> asymmetric = {
-    rs256, rs384, rs512,
-    ps256, ps384, ps512,
-    es256, es384, es512, es256k,
+  static const Set<String> ASYMMETRIC = {
+    RS256, RS384, RS512,
+    PS256, PS384, PS512,
+    ES256, ES384, ES512, ES256K,
   };
 
   /// {@macro jws_algorithms}
@@ -124,13 +124,13 @@ abstract final class JwsAlgorithms {
   /// - [kty] — a JWK key type: `oct`, `RSA`, or `EC`.
   ///
   /// ### Returns
-  /// [hmac] for `oct`, [rsaAll] for `RSA`, [ec] for `EC`, and an empty set for
+  /// [HMAC] for `oct`, [RSA_ALL] for `RSA`, [EC] for `EC`, and an empty set for
   /// an unknown key type. An empty result means no algorithm may be used with
   /// that key, which keeps callers fail-closed.
   static Set<String> forKeyType(String kty) => switch (kty) {
-    'oct' => hmac,
-    'RSA' => rsaAll,
-    'EC' => ec,
+    'oct' => HMAC,
+    'RSA' => RSA_ALL,
+    'EC' => EC,
     _ => const {},
   };
 
@@ -150,7 +150,7 @@ abstract final class JwsAlgorithms {
   ///
   /// ### Example
   /// ```dart
-  /// JwsAlgorithms.checkAllowed(algorithmFromHeader, JwsAlgorithms.rsa);
+  /// JwsAlgorithms.checkAllowed(algorithmFromHeader, JwsAlgorithms.RSA);
   /// ```
   /// {@endtemplate}
   static void checkAllowed(String algorithm, Set<String> allowed) {
@@ -167,7 +167,7 @@ abstract final class JwsAlgorithms {
   /// verification input, so a mismatch rejects the signature.
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [rs256], [rs384], or [rs512].
+  /// - [algorithm] — one of [RS256], [RS384], or [RS512].
   ///
   /// ### Returns
   /// The lowercase hex digest identifier for SHA-256, SHA-384, or SHA-512.
@@ -177,9 +177,9 @@ abstract final class JwsAlgorithms {
   /// algorithm.
   /// {@endtemplate}
   static String rsaDigestIdentifier(String algorithm) => switch (algorithm) {
-    rs256 => '0609608648016503040201',
-    rs384 => '0609608648016503040202',
-    rs512 => '0609608648016503040203',
+    RS256 => '0609608648016503040201',
+    RS384 => '0609608648016503040202',
+    RS512 => '0609608648016503040203',
     _ => throw IllegalArgumentException('algorithm: Not an RSA PKCS#1 v1.5 algorithm (got $algorithm)'),
   };
 
@@ -190,7 +190,7 @@ abstract final class JwsAlgorithms {
   /// match the signature algorithm, preventing cross-curve key confusion.
   ///
   /// ### Parameters
-  /// - [algorithm] — one of [es256], [es384], [es512], or [es256k].
+  /// - [algorithm] — one of [ES256], [ES384], [ES512], or [ES256K].
   ///
   /// ### Returns
   /// `P-256`, `P-384`, `P-521`, or `secp256k1` respectively.
@@ -200,14 +200,14 @@ abstract final class JwsAlgorithms {
   ///
   /// ### Example
   /// ```dart
-  /// JwsAlgorithms.ecCurve(JwsAlgorithms.es256); // P-256
+  /// JwsAlgorithms.ecCurve(JwsAlgorithms.ES256); // P-256
   /// ```
   /// {@endtemplate}
   static String ecCurve(String algorithm) => switch (algorithm) {
-    es256 => 'P-256',
-    es384 => 'P-384',
-    es512 => 'P-521',
-    es256k => 'secp256k1',
+    ES256 => 'P-256',
+    ES384 => 'P-384',
+    ES512 => 'P-521',
+    ES256K => 'secp256k1',
     _ => throw IllegalArgumentException('algorithm: Not an EC algorithm (got $algorithm)'),
   };
 }

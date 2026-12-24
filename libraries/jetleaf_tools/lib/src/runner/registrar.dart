@@ -31,6 +31,28 @@ import '../utils/utils.dart';
 /// {@endtemplate}
 typedef AotRegistrar = FutureOr<void> Function([DefaultListablePodFactory? factory]);
 
+/// {@template profiled_aot_registrar}
+/// Profile-aware form of [AotRegistrar], matched by the generated
+/// `registerGeneratedArtifacts` / `registerTestGeneratedArtifacts`
+/// registrars.
+///
+/// Generated pod registration is gated on the active profiles (for example
+/// `@Profile.not(['custom'])` must not register when `custom` is active), so
+/// the second and third parameters carry the runtime-selection inputs:
+///
+/// - [force] rebinds materialized dispatch tables (hot reload) when `true`.
+/// - [activeProfiles] is the environment's active profile set; `null` means
+///   the caller did not supply profiles and the generated registrar falls
+///   back to no active profiles, exactly as a one-argument [AotRegistrar]
+///   call does.
+///
+/// Backward compatibility: registrars written against the one-argument
+/// [AotRegistrar] contract keep working. Call sites that have profiles to
+/// deliver narrow with `registrar is ProfiledAotRegistrar` (static narrowing,
+/// no dynamic invocation) and fall back to the one-argument call otherwise.
+/// {@endtemplate}
+typedef ProfiledAotRegistrar = FutureOr<void> Function([DefaultListablePodFactory? factory, bool? force, Set<String>? activeProfiles]);
+
 /// Isolate-local development registrar bound for production/main runs.
 AotRegistrar? _boundMainAotRegistrar;
 

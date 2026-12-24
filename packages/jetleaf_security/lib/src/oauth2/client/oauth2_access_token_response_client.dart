@@ -278,7 +278,7 @@ final class DefaultOAuth2AccessTokenResponseClient
         expectedAuthorizedParty:
             expectedAuthorizedParty ?? registration.clientId,
       );
-      if (result.hasErrors) {
+      if (result.hasErrors()) {
         throw OAuth2AuthorizationException(
           'invalid_token',
           description: result.errors.first.description,

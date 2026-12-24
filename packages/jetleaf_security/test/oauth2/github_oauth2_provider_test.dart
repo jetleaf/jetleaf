@@ -27,7 +27,7 @@ void main() {
         http.Response('{"id": 7, "login": "alice", "email": "alice@example.com"}', 200),
       ).authenticateAccessToken(accessToken);
 
-      expect(authentication.name, 'alice');
+      expect(authentication.obtainName(), 'alice');
       expect(authentication.user.email, 'alice@example.com');
       expect(authentication.user.emailVerified, isFalse);
     });
@@ -62,7 +62,7 @@ void main() {
         requiredScopes: {'read:user'},
       ).authenticateAccessToken(accessToken);
 
-      expect(authentication.name, 'alice');
+      expect(authentication.obtainName(), 'alice');
     });
 
     test('a non-string email is rejected without a cast error', () async {

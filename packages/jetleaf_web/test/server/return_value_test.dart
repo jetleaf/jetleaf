@@ -498,7 +498,7 @@ void main() {
     setUp(() {
       assetBuilder = AssetBuilder();
       jtl = JtlFactory();
-      handler = RedirectReturnValueHandler(assetBuilder, jtl);
+      handler = RedirectReturnValueHandler(assetBuilder, jtl, JtlTemplate.create());
     });
 
     test('getSupportedMediaTypes includes TEXT_HTML', () {
@@ -728,7 +728,7 @@ void main() {
         () async {
       final assetBuilder = AssetBuilder();
       final jtl = JtlFactory();
-      final handler = RedirectReturnValueHandler(assetBuilder, jtl);
+      final handler = RedirectReturnValueHandler(assetBuilder, jtl, JtlTemplate.create());
       final response = MockHttpResponse();
       final request = MockHttpRequest();
       // 'redirect:' with no path after it

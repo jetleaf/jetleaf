@@ -24,10 +24,10 @@ export '../encoder/sha256_password_encoder.dart';
 /// registered hashes from existing stores, so applications can migrate
 /// algorithms without a coordinated data rewrite.
 ///
-/// - [argon2Id] is the default and the recommended algorithm.
-/// - [bcryptId], [pbkdf2Id], [scryptId], [sha256Id], [md5Id], [ldapShaId] and
-///   [noOpId] exist for verification and migration of existing stores.
-/// - The legacy encoders ([sha256Id], [md5Id], [ldapShaId], [noOpId]) are
+/// - [ARGON2_ID] is the default and the recommended algorithm.
+/// - [BCRYPT_ID], [PBKDF2_ID], [SCRYPT_ID], [SHA256_ID], [MD5_ID], [LDAP_SHA_ID] and
+///   [NO_OP_ID] exist for verification and migration of existing stores.
+/// - The legacy encoders ([SHA256_ID], [MD5_ID], [LDAP_SHA_ID], [NO_OP_ID]) are
 ///   unsafe for new credentials; [upgradeEncoding] on the delegating encoder
 ///   reports them for re-encoding.
 /// - This utility has no state and is safe to call from any zone.
@@ -44,28 +44,28 @@ export '../encoder/sha256_password_encoder.dart';
 /// {@endtemplate}
 abstract final class PasswordEncoderFactories {
   /// Id used for the recommended default, Argon2id.
-  static const String argon2Id = 'argon2id';
+  static const String ARGON2_ID = 'argon2id';
 
   /// Id used for BCrypt hashes.
-  static const String bcryptId = 'bcrypt';
+  static const String BCRYPT_ID = 'bcrypt';
 
   /// Id used for PBKDF2 hashes.
-  static const String pbkdf2Id = 'pbkdf2';
+  static const String PBKDF2_ID = 'pbkdf2';
 
   /// Id used for scrypt hashes.
-  static const String scryptId = 'scrypt';
+  static const String SCRYPT_ID = 'scrypt';
 
   /// Id used for unsalted SHA-256 hashes.
-  static const String sha256Id = 'sha256';
+  static const String SHA256_ID = 'sha256';
 
   /// Id used for unsalted MD5 hashes.
-  static const String md5Id = 'md5';
+  static const String MD5_ID = 'md5';
 
   /// Id used for LDAP `{SHA}` hashes.
-  static const String ldapShaId = 'ldap-sha';
+  static const String LDAP_SHA_ID = 'ldap-sha';
 
   /// Id used for passwords stored without hashing.
-  static const String noOpId = 'noop';
+  static const String NO_OP_ID = 'noop';
 
   /// {@macro password_encoder_factories}
   const PasswordEncoderFactories._();
@@ -81,14 +81,14 @@ abstract final class PasswordEncoderFactories {
   /// final encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
   /// assert(encoder.matches('secret', encoder.encode('secret')));
   /// ```
-  static DelegatingPasswordEncoder createDelegatingPasswordEncoder() => DelegatingPasswordEncoder(argon2Id, {
-    argon2Id: Argon2idPasswordEncoder(),
-    bcryptId: BCryptPasswordEncoder(),
-    pbkdf2Id: Pbkdf2PasswordEncoder(),
-    scryptId: SCryptPasswordEncoder(),
-    sha256Id: const Sha256PasswordEncoder(),
-    md5Id: const Md5PasswordEncoder(),
-    ldapShaId: const LdapShaPasswordEncoder(),
-    noOpId: const NoOpPasswordEncoder(),
+  static DelegatingPasswordEncoder createDelegatingPasswordEncoder() => DelegatingPasswordEncoder(ARGON2_ID, {
+    ARGON2_ID: Argon2idPasswordEncoder(),
+    BCRYPT_ID: BCryptPasswordEncoder(),
+    PBKDF2_ID: Pbkdf2PasswordEncoder(),
+    SCRYPT_ID: SCryptPasswordEncoder(),
+    SHA256_ID: const Sha256PasswordEncoder(),
+    MD5_ID: const Md5PasswordEncoder(),
+    LDAP_SHA_ID: const LdapShaPasswordEncoder(),
+    NO_OP_ID: const NoOpPasswordEncoder(),
   });
 }

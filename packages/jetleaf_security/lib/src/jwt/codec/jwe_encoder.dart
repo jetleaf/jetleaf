@@ -55,9 +55,9 @@ abstract interface class JweEncoder {
 ///
 /// | `alg` | Key | Encrypted key |
 /// |-------|-----|---------------|
-/// | [JweAlgorithms.rsaOaep256] | [JwtRsaKey] with `n` and `e` | RSA-OAEP-256 of a random content key |
-/// | [JweAlgorithms.dir] | [JwtSecretKey] of the content key length | empty |
-/// | [JweAlgorithms.a128kw], [JweAlgorithms.a256kw] | [JwtSecretKey] of 16 or 32 bytes | AES key wrap of a random content key |
+/// | [JweAlgorithms.RSA_OAEP256] | [JwtRsaKey] with `n` and `e` | RSA-OAEP-256 of a random content key |
+/// | [JweAlgorithms.DIR] | [JwtSecretKey] of the content key length | empty |
+/// | [JweAlgorithms.A128KW], [JweAlgorithms.A256KW] | [JwtSecretKey] of 16 or 32 bytes | AES key wrap of a random content key |
 ///
 /// A key whose type or length does not match the algorithm is rejected rather
 /// than used with reduced security.
@@ -66,7 +66,7 @@ abstract interface class JweEncoder {
 /// ```dart
 /// final encoder = DartJweEncoder(
 ///   encryptionKey: JwtSecretKey(List<int>.filled(32, 7)),
-///   algorithm: JweAlgorithms.dir,
+///   algorithm: JweAlgorithms.DIR,
 /// );
 /// ```
 /// {@endtemplate}
@@ -87,12 +87,12 @@ final class DartJweEncoder implements JweEncoder {
   DartJweEncoder({
     required this.encryptionKey,
     required this.algorithm,
-    this.encryptionAlgorithm = JweAlgorithms.a256gcm,
+    this.encryptionAlgorithm = JweAlgorithms.A256GCM,
   }) {
-    if (!JweAlgorithms.keyManagement.contains(algorithm)) {
+    if (!JweAlgorithms.KEY_MANAGEMENT.contains(algorithm)) {
       throw IllegalArgumentException('algorithm: Unsupported JWE key management (got $algorithm)');
     }
-    if (!JweAlgorithms.encryption.contains(encryptionAlgorithm)) {
+    if (!JweAlgorithms.ENCRYPTION.contains(encryptionAlgorithm)) {
       throw IllegalArgumentException('encryptionAlgorithm: Unsupported JWE encryption (got $encryptionAlgorithm)');
     }
   }
@@ -111,14 +111,14 @@ final class DartJweEncoder implements JweEncoder {
     final Uint8List contentKey;
     final Uint8List encryptedKey;
     switch (algorithm) {
-      case JweAlgorithms.dir:
+      case JweAlgorithms.DIR:
         contentKey = Uint8List.fromList(_secretBytes(contentLength));
         encryptedKey = Uint8List(0);
-      case JweAlgorithms.a128kw || JweAlgorithms.a256kw:
+      case JweAlgorithms.A128KW || JweAlgorithms.A256KW:
         final kek = _secretBytes(JweAlgorithms.keyWrapKeyLength(algorithm));
         contentKey = JweCrypto.randomBytes(contentLength);
         encryptedKey = JweCrypto.aesKeyWrap(kek, contentKey);
-      case JweAlgorithms.rsaOaep256:
+      case JweAlgorithms.RSA_OAEP256:
         final (n, e) = _rsaPublicComponents();
         contentKey = JweCrypto.randomBytes(contentLength);
         encryptedKey = JweCrypto.rsaOaepEncrypt(n: n, e: e, message: contentKey);

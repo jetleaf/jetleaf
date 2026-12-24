@@ -11,35 +11,35 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 /// - [X509DistinguishedName] — the value object built from these OIDs.
 /// {@endtemplate}
 abstract final class X509ObjectIdentifiers {
-  /// `commonName` (`2.5.4.3`).
-  static const String commonName = '2.5.4.3';
+  /// `COMMON_NAME` (`2.5.4.3`).
+  static const String COMMON_NAME = '2.5.4.3';
 
   /// `countryName` (`2.5.4.6`).
-  static const String country = '2.5.4.6';
+  static const String COUNTRY = '2.5.4.6';
 
   /// `localityName` (`2.5.4.7`).
-  static const String locality = '2.5.4.7';
+  static const String LOCALITY = '2.5.4.7';
 
   /// `stateOrProvinceName` (`2.5.4.8`).
-  static const String state = '2.5.4.8';
+  static const String STATE = '2.5.4.8';
 
   /// `organizationName` (`2.5.4.10`).
-  static const String organization = '2.5.4.10';
+  static const String ORGANIZATION = '2.5.4.10';
 
   /// `organizationalUnitName` (`2.5.4.11`).
-  static const String organizationalUnit = '2.5.4.11';
+  static const String ORGANIZATIONAL_UNIT = '2.5.4.11';
 
-  /// `serialNumber` (`2.5.4.5`).
-  static const String serialNumber = '2.5.4.5';
+  /// `SERIAL_NUMBER` (`2.5.4.5`).
+  static const String SERIAL_NUMBER = '2.5.4.5';
 
-  /// `emailAddress` (`1.2.840.113549.1.9.1`).
-  static const String emailAddress = '1.2.840.113549.1.9.1';
+  /// `EMAIL_ADDRESS` (`1.2.840.113549.1.9.1`).
+  static const String EMAIL_ADDRESS = '1.2.840.113549.1.9.1';
 
-  /// `domainComponent` (`0.9.2342.19200300.100.1.25`).
-  static const String domainComponent = '0.9.2342.19200300.100.1.25';
+  /// `DOMAIN_COMPONENT` (`0.9.2342.19200300.100.1.25`).
+  static const String DOMAIN_COMPONENT = '0.9.2342.19200300.100.1.25';
 
-  /// `userId` (`0.9.2342.19200300.100.1.1`).
-  static const String userId = '0.9.2342.19200300.100.1.1';
+  /// `USER_ID` (`0.9.2342.19200300.100.1.1`).
+  static const String USER_ID = '0.9.2342.19200300.100.1.1';
 
   /// {@template x509_object_identifiers.short_name_of}
   /// Returns the conventional label for [oid], or [oid] itself when unknown.
@@ -51,16 +51,16 @@ abstract final class X509ObjectIdentifiers {
   /// A short label such as `CN`, `OU` or `O`, or the unchanged OID.
   /// {@endtemplate}
   static String shortNameOf(String oid) => switch (oid) {
-    commonName => 'CN',
-    country => 'C',
-    locality => 'L',
-    state => 'ST',
-    organization => 'O',
-    organizationalUnit => 'OU',
-    serialNumber => 'serialNumber',
-    emailAddress => 'emailAddress',
-    domainComponent => 'DC',
-    userId => 'UID',
+    COMMON_NAME => 'CN',
+    COUNTRY => 'C',
+    LOCALITY => 'L',
+    STATE => 'ST',
+    ORGANIZATION => 'O',
+    ORGANIZATIONAL_UNIT => 'OU',
+    SERIAL_NUMBER => 'serialNumber',
+    EMAIL_ADDRESS => 'emailAddress',
+    DOMAIN_COMPONENT => 'DC',
+    USER_ID => 'UID',
     _ => oid,
   };
 }
@@ -95,7 +95,7 @@ final class X509NameAttribute with EqualsAndHashCode {
   /// ### Returns
   /// A label such as `CN` or `OU`, or [type] when the OID is unknown.
   /// {@endtemplate}
-  String get shortName => X509ObjectIdentifiers.shortNameOf(type);
+  String obtainShortName() => X509ObjectIdentifiers.shortNameOf(type);
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, type, value];
@@ -114,7 +114,7 @@ final class X509NameAttribute with EqualsAndHashCode {
 ///   certificate.
 /// - A relative distinguished name with several values contributes several
 ///   attributes; no grouping is retained.
-/// - [rendered] joins `shortName=value` pairs in certificate order. It is a
+/// - [obtainRendered] joins `shortName=value` pairs in certificate order. It is a
 ///   presentation form, not a canonical RFC 4514 form with escaping.
 ///
 /// ### Example
@@ -168,24 +168,24 @@ final class X509DistinguishedName with EqualsAndHashCode {
   }
 
   /// Returns the `CN` value, or `null`.
-  String? get commonName => firstValueFor(X509ObjectIdentifiers.commonName);
+  String? obtainCommonName() => firstValueFor(X509ObjectIdentifiers.COMMON_NAME);
 
   /// Returns the first `OU` value, or `null`.
-  String? get organizationalUnit =>
-      firstValueFor(X509ObjectIdentifiers.organizationalUnit);
+  String? obtainOrganizationalUnit() =>
+      firstValueFor(X509ObjectIdentifiers.ORGANIZATIONAL_UNIT);
 
   /// Returns every `OU` value, in order.
-  List<String> get organizationalUnits =>
-      valuesFor(X509ObjectIdentifiers.organizationalUnit);
+  List<String> obtainOrganizationalUnits() =>
+      valuesFor(X509ObjectIdentifiers.ORGANIZATIONAL_UNIT);
 
   /// Returns the `O` value, or `null`.
-  String? get organization => firstValueFor(X509ObjectIdentifiers.organization);
+  String? obtainOrganization() => firstValueFor(X509ObjectIdentifiers.ORGANIZATION);
 
   /// Returns the `C` value, or `null`.
-  String? get country => firstValueFor(X509ObjectIdentifiers.country);
+  String? obtainCountry() => firstValueFor(X509ObjectIdentifiers.COUNTRY);
 
-  /// Returns the `emailAddress` value, or `null`.
-  String? get emailAddress => firstValueFor(X509ObjectIdentifiers.emailAddress);
+  /// Returns the `EMAIL_ADDRESS` value, or `null`.
+  String? obtainEmailAddress() => firstValueFor(X509ObjectIdentifiers.EMAIL_ADDRESS);
 
   /// {@template x509_distinguished_name.rendered}
   /// Renders the name as comma-separated `shortName=value` pairs.
@@ -193,8 +193,8 @@ final class X509DistinguishedName with EqualsAndHashCode {
   /// ### Returns
   /// The presentation string, or an empty string for an empty name.
   /// {@endtemplate}
-  String get rendered => attributes
-      .map((attribute) => '${attribute.shortName}=${attribute.value}')
+  String obtainRendered() => attributes
+      .map((attribute) => '${attribute.obtainShortName()}=${attribute.value}')
       .join(',');
 
   @override

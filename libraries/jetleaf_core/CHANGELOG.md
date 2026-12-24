@@ -2,7 +2,7 @@
 
 ### Added
 
-- `Class.isExactInstance(Object?)`: an exact runtime-type check that does not accept subclasses, alongside the existing assignability-based `isInstance`.
+- `Class.isExactly(Object?)`: an exact runtime-type check that does not accept subclasses, alongside the existing assignability-based `isInstance`.
 - `Class.forObject<T>(...)` and static runtime registration entry points on `Class`: `registerType`, `registerNamedConstructor`, `registerMethod`, `registerFieldGetter`, `registerFieldSetter`, `constructByName` and `registrationVersion`.
 - Top-level runtime registration helpers (`registerType`, `registerClassDeclaration(s)`) for generated AOT artifacts.
 - `PodInstantiationProcessor.isApplicable(Class, PodDefinition)` and the matching smart-instantiation hook, so a processor can opt into (or out of) individual pods - including infrastructure pods - instead of being gated by a hard-coded design-role check.

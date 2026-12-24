@@ -18,7 +18,7 @@ void main() {
       const expected = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 
       final signature = JwtCrypto.signHmac(
-        JwsAlgorithms.hs256,
+        JwsAlgorithms.HS256,
         JwtBase64Url.decode(key),
         utf8.encode(input),
       );
@@ -26,7 +26,7 @@ void main() {
       expect(JwtBase64Url.encode(signature), equals(expected));
       expect(
         JwtCrypto.verifyHmac(
-          JwsAlgorithms.hs256,
+          JwsAlgorithms.HS256,
           JwtBase64Url.decode(key),
           utf8.encode(input),
           signature,
@@ -54,7 +54,7 @@ void main() {
 
       expect(
         JwtCrypto.verifyRsa(
-          JwsAlgorithms.rs256,
+          JwsAlgorithms.RS256,
           n: JwtBase64Url.decodeInteger(n),
           e: JwtBase64Url.decodeInteger('AQAB'),
           data: input,
@@ -75,7 +75,7 @@ void main() {
 
       expect(
         JwtCrypto.verifyEc(
-          JwsAlgorithms.es256,
+          JwsAlgorithms.ES256,
           x: JwtBase64Url.decodeInteger(x),
           y: JwtBase64Url.decodeInteger(y),
           data: input,

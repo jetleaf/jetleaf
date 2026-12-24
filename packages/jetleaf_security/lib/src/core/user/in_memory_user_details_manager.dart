@@ -46,9 +46,9 @@ class InMemoryUserDetailsManager implements UserDetailsService, UserDetailsPassw
   /// [IllegalArgumentException] when a user with the same username already
   /// exists.
   void createUser(UserDetails user) {
-    final key = user.username.toLowerCase();
+    final key = user.obtainUsername().toLowerCase();
     if (_users.containsKey(key)) {
-      throw IllegalArgumentException('User "${user.username}" already exists.');
+      throw IllegalArgumentException('User "${user.obtainUsername()}" already exists.');
     }
     _users[key] = user;
   }
@@ -61,9 +61,9 @@ class InMemoryUserDetailsManager implements UserDetailsService, UserDetailsPassw
   /// ### Throws
   /// [UsernameNotFoundException] when no user with that username is registered.
   void updateUser(UserDetails user) {
-    final key = user.username.toLowerCase();
+    final key = user.obtainUsername().toLowerCase();
     if (!_users.containsKey(key)) {
-      throw UsernameNotFoundException('User "${user.username}" not found.');
+      throw UsernameNotFoundException('User "${user.obtainUsername()}" not found.');
     }
     _users[key] = user;
   }
@@ -97,10 +97,10 @@ class InMemoryUserDetailsManager implements UserDetailsService, UserDetailsPassw
 
   @override
   Future<UserDetails> updatePassword(UserDetails user, String newPassword) async {
-    final key = user.username.toLowerCase();
+    final key = user.obtainUsername().toLowerCase();
     final existing = _users[key];
     if (existing == null) {
-      throw UsernameNotFoundException('User "${user.username}" not found.');
+      throw UsernameNotFoundException('User "${user.obtainUsername()}" not found.');
     }
     final updated = existing is SecurityUser
         ? existing.copyWith(password: newPassword)
@@ -132,32 +132,39 @@ class InMemoryUserDetailsManager implements UserDetailsService, UserDetailsPassw
 final class _ImmutableUserDetails implements UserDetails {
   /// Captures [source], optionally replacing its [password].
   _ImmutableUserDetails(UserDetails source, {String? password})
-      : username = source.username,
-        password = password ?? source.password,
-        authorities = Set.unmodifiable(source.authorities),
-        isAccountNonExpired = source.isAccountNonExpired,
-        isAccountNonLocked = source.isAccountNonLocked,
-        isCredentialsNonExpired = source.isCredentialsNonExpired,
-        isEnabled = source.isEnabled;
+      : username = source.obtainUsername(),
+        password = password ?? source.obtainPassword(),
+        authorities = Set.unmodifiable(source.obtainAuthorities()),
+        _isAccountNonExpired = source.isAccountNonExpired(),
+        _isAccountNonLocked = source.isAccountNonLocked(),
+        _isCredentialsNonExpired = source.isCredentialsNonExpired(),
+        _isEnabled = source.isEnabled();
 
-  @override
   final String username;
-
   @override
+  String obtainUsername() => username;
+
   final String? password;
-
   @override
+  String? obtainPassword() => password;
+
   final Set<GrantedAuthority> authorities;
-
   @override
-  final bool isAccountNonExpired;
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
 
+  final bool _isAccountNonExpired;
   @override
-  final bool isAccountNonLocked;
+  bool isAccountNonExpired() => _isAccountNonExpired;
 
+  final bool _isAccountNonLocked;
   @override
-  final bool isCredentialsNonExpired;
+  bool isAccountNonLocked() => _isAccountNonLocked;
 
+  final bool _isCredentialsNonExpired;
   @override
-  final bool isEnabled;
+  bool isCredentialsNonExpired() => _isCredentialsNonExpired;
+
+  final bool _isEnabled;
+  @override
+  bool isEnabled() => _isEnabled;
 }

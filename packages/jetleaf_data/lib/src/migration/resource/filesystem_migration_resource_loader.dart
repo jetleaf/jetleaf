@@ -68,8 +68,7 @@ final class FileSystemMigrationResourceLoader implements MigrationResourceLoader
   /// ### See Also
   /// - [MigrationResourceLoader]
   /// {@endtemplate}
-  static final Class<FileSystemMigrationResourceLoader> CLASS =
-      Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
+  static final Class<FileSystemMigrationResourceLoader> CLASS = Class<FileSystemMigrationResourceLoader>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_data_migration_resource_filesystem_migration_resource_loader}
   const FileSystemMigrationResourceLoader();

@@ -22,7 +22,7 @@ class _TestPropertyResolver implements SecurityExpressionPropertyResolver {
     if (target is _Principal && property == 'organizationId') {
       return target.organizationId;
     }
-    return SecurityExpressionPropertyResolvers.notResolved;
+    return SecurityExpressionPropertyResolvers.NOT_RESOLVED;
   }
 }
 

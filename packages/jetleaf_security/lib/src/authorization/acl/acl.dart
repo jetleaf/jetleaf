@@ -95,7 +95,7 @@ final class Acl with EqualsAndHashCode {
   /// Finds an entry for [sid] whose permission name is [permissionName].
   ///
   /// The first matching entry in [entries] wins. Matching compares the SID by
-  /// value and the permission by [Permission.name], so a cumulative permission
+  /// value and the permission by [Permission.obtainName], so a cumulative permission
   /// and a basic permission with the same name are treated as the same slot.
   ///
   /// ### Parameters
@@ -106,7 +106,7 @@ final class Acl with EqualsAndHashCode {
   /// The matching entry, or `null` when none is stored.
   AclEntry? entryFor(Sid sid, String permissionName) {
     for (final entry in entries) {
-      if (entry.sid == sid && entry.permission.name == permissionName) {
+      if (entry.sid == sid && entry.permission.obtainName() == permissionName) {
         return entry;
       }
     }
@@ -114,10 +114,10 @@ final class Acl with EqualsAndHashCode {
   }
 
   /// Whether [entries] is empty.
-  bool get isEmpty => entries.isEmpty;
+  bool isEmpty() => entries.isEmpty;
 
   /// Whether [entries] is not empty.
-  bool get isNotEmpty => entries.isNotEmpty;
+  bool isNotEmpty() => entries.isNotEmpty;
 
   @override
   List<Object?> equalizedProperties() => [

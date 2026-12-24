@@ -59,8 +59,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
   ///
   /// It is registered under [PackageNames.DATA].
   /// {@endtemplate}
-  static final Class<MigrationVersionSupport> CLASS =
-      Class<MigrationVersionSupport>(null, PackageNames.DATA);
+  static final Class<MigrationVersionSupport> CLASS = Class<MigrationVersionSupport>(null, PackageNames.DATA);
 
   /// {@template jetleaf_data_migration_helpers_migration_version_support_constructor}
   /// Creates a stateless version helper.

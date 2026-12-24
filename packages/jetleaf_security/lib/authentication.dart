@@ -15,9 +15,9 @@
 ///   providers in order and return a fully populated token.
 /// - **Observability** through [AuthenticationEventPublisher] reports successes
 ///   and failures without changing the outcome.
-/// - **Sessions** through [SessionRegistry], [SessionInformation], and the
-///   session strategies keep stateful principals safe from fixation and
-///   trackable across requests.
+/// - **Sessions** through [SessionRegistry] and [SessionInformation] keep
+///   stateful principals trackable across requests. The HTTP-bound session
+///   strategies live in the web security package.
 ///
 /// ---
 ///
@@ -65,11 +65,6 @@
 ///   pluggable login-module stack.
 ///
 /// ### 🍪 Session Handling
-/// - [SessionAuthenticationStrategy] — hook run after a successful authentication in a stateful policy.
-/// - [NullAuthenticatedSessionStrategy] — no-op strategy for stateless flows.
-/// - [CompositeSessionAuthenticationStrategy] — runs several strategies in order.
-/// - [ChangeSessionIdAuthenticationStrategy] — migrates session state into a fresh session.
-/// - [SessionFixationProtectionStrategy] — convenience alias for session-fixation protection.
 /// - [SessionInformation] — record of one principal's session.
 /// - [SessionRegistry] — tracks sessions per principal for concurrency control.
 ///
@@ -94,7 +89,7 @@
 ///   );
 ///
 ///   final authenticated = await manager.authenticate(request);
-///   print('${authenticated.name} is trusted: ${authenticated.isAuthenticated}');
+///   print('${authenticated.name} is trusted: ${authenticated.isAuthenticated()}');
 /// }
 /// ```
 library;
@@ -106,10 +101,7 @@ export './src/authentication/core/authentication_provider.dart';
 export './src/authentication/core/dao_authentication_provider.dart';
 export './src/authentication/core/provider_manager.dart';
 export './src/authentication/remember_me/remember_me_authentication_token.dart';
-export './src/authentication/remember_me/remember_me_services.dart';
 export './src/authentication/remember_me/remember_me_token_repository.dart';
-export './src/authentication/session/session_authentication_strategy.dart';
-export './src/authentication/session/session_fixation_protection_strategy.dart';
 export './src/authentication/session/session_registry.dart';
 export './src/authentication/core/username_password_authentication_token.dart';
 
@@ -140,6 +132,5 @@ export './src/authentication/x509/x509_authority_mapper.dart';
 export './src/authentication/x509/x509_certificate.dart';
 export './src/authentication/x509/x509_certificate_decoder.dart';
 export './src/authentication/x509/x509_certificate_exception.dart';
-export './src/authentication/x509/x509_certificate_extractor.dart';
 export './src/authentication/x509/x509_distinguished_name.dart';
 export './src/authentication/x509/x509_revocation_checker.dart';

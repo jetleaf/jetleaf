@@ -27,7 +27,7 @@ abstract interface class CasAuthoritiesPopulator {
   /// ### Returns
   /// A possibly empty authority set.
   /// {@endtemplate}
-  Set<GrantedAuthority> getAuthorities(CasAssertion assertion);
+  Set<GrantedAuthority> obtainAuthorities(CasAssertion assertion);
 }
 
 /// {@template attribute_cas_authorities_populator}
@@ -41,7 +41,7 @@ abstract interface class CasAuthoritiesPopulator {
 /// ### Example
 /// ```dart
 /// final populator = AttributeCasAuthoritiesPopulator();
-/// final authorities = populator.getAuthorities(assertion);
+/// final authorities = populator.obtainAuthorities(assertion);
 /// ```
 ///
 /// ### See Also
@@ -67,7 +67,7 @@ final class AttributeCasAuthoritiesPopulator
   });
 
   @override
-  Set<GrantedAuthority> getAuthorities(CasAssertion assertion) {
+  Set<GrantedAuthority> obtainAuthorities(CasAssertion assertion) {
     final authorities = <GrantedAuthority>{};
     for (final attribute in roleAttributes) {
       for (final value in assertion.principal.valuesFor(attribute)) {
@@ -144,7 +144,7 @@ final class CasAuthenticationProvider implements AuthenticationProvider {
     }
 
     final CasAssertion assertion;
-    if (authentication.isProxy) {
+    if (authentication.isProxy()) {
       assertion = await ticketValidator.validateProxyTicket(
         ticket,
         targetService: authentication.targetService!,
@@ -159,7 +159,7 @@ final class CasAuthenticationProvider implements AuthenticationProvider {
 
     return CasServiceTicketAuthenticationToken.authenticated(
       assertion: assertion,
-      authorities: authoritiesPopulator.getAuthorities(assertion),
+      authorities: authoritiesPopulator.obtainAuthorities(assertion),
       ticket: ticket,
       serviceUrl: authentication.serviceUrl,
       targetService: authentication.targetService,

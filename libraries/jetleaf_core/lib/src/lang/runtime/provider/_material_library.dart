@@ -252,12 +252,18 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
   void _autoWarmFromCache() {
     if (isPopulated) return;
     try {
-      final startDirs = <Directory>[Directory.current];
+      final startDirs = <Directory>[];
+      Directory? scriptDir;
       try {
         if (Platform.script.isScheme('file')) {
-          startDirs.add(File(Platform.script.toFilePath()).parent);
+          scriptDir = File(Platform.script.toFilePath()).parent;
+          startDirs.add(scriptDir);
         }
       } catch (_) {}
+      final current = Directory.current;
+      if (startDirs.every((d) => p.normalize(d.path) != p.normalize(current.path))) {
+        startDirs.add(current);
+      }
 
       bool isTestScript = false;
       try {
@@ -270,8 +276,26 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
         ? [Constant.TEST_DIR_NAME, Constant.MAIN_DIR_NAME]
         : [Constant.MAIN_DIR_NAME, Constant.TEST_DIR_NAME];
 
-      for (var dir in startDirs) {
+      final scriptPath = scriptDir == null ? null : p.normalize(scriptDir.path);
+
+      for (var start in startDirs) {
+        var dir = start;
         for (int i = 0; i < 6; i++) {
+          // When warming from the process directory, ignore a cache whose
+          // workspace root does not contain the running script. This prevents a
+          // repo-root cache from shadowing the application package's own cache
+          // when a script is executed from a different working directory.
+          final isScriptStart = scriptPath != null && p.normalize(start.path) == scriptPath;
+          final workspaceContainsScript = scriptPath == null
+              || p.equals(scriptPath, p.normalize(dir.path))
+              || p.isWithin(p.normalize(dir.path), scriptPath);
+          if (!isScriptStart && !workspaceContainsScript) {
+            final parent = dir.parent;
+            if (parent.path == dir.path) break;
+            dir = parent;
+            continue;
+          }
+
           for (final targetName in targetOrder) {
             final cacheDir = Directory(p.join(dir.path, Constant.WORKSPACE_DIR_NAME, Constant.CACHE_DIR_NAME, targetName));
             if (cacheDir.existsSync()) {
@@ -371,7 +395,8 @@ abstract final class _MaterialLibrary with EqualsAndHashCode implements Material
 
   ClassDeclaration _synthesizeClassDeclaration(Type type, String typeString) {
     final simpleName = typeString.contains('.') ? typeString.split('.').last : typeString;
-    final registeredQualifiedName = MaterializedLibrary.qualifiedNameOfType(type);
+    final registeredQualifiedName = MaterializedLibrary.qualifiedNameOfType(type)
+        ?? MaterializedLibrary.qualifiedNameOfRegisteredType(type);
     final coreLibrary = _dartCoreLibraries[simpleName];
     final dartQualifiedPrefix = registeredQualifiedName != null && registeredQualifiedName.startsWith('dart:')
         ? registeredQualifiedName.substring(0, registeredQualifiedName.lastIndexOf('.'))

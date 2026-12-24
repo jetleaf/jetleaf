@@ -56,8 +56,7 @@ final class MongoDocumentReferenceConverter extends BaseTypeConverter {
   /// {@template jetleaf_mongo_document_reference_converter_class}
   /// Reflective [Class] handle for [MongoDocumentReferenceConverter].
   /// {@endtemplate}
-  static final Class<MongoDocumentReferenceConverter> CLASS =
-      Class<MongoDocumentReferenceConverter>(null, PackageNames.DATA);
+  static final Class<MongoDocumentReferenceConverter> CLASS = Class<MongoDocumentReferenceConverter>(null, PackageNames.DATA);
 
   /// {@template jetleaf_mongo_document_reference_converter_registry}
   /// Registry used to resolve target metadata, or `null` for the shared

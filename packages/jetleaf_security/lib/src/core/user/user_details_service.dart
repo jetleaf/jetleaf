@@ -10,7 +10,7 @@ import './user_details.dart';
 /// without changing the provider.
 ///
 /// ### Contract
-/// - [getUserFromCache] returns the cached user or `null` on a miss.
+/// - [obtainUserFromCache] returns the cached user or `null` on a miss.
 /// - [putUserInCache] stores or replaces the entry for the user's username.
 /// - [removeUserFromCache] drops the entry so the next lookup reloads it.
 /// - Implementations must never return the same mutable instance to two
@@ -22,7 +22,7 @@ import './user_details.dart';
 /// {@endtemplate}
 abstract interface class UserCache {
   /// Returns the cached user for [username], or `null` when absent.
-  UserDetails? getUserFromCache(String username);
+  UserDetails? obtainUserFromCache(String username);
 
   /// Stores [user] under its username, replacing any previous entry.
   void putUserInCache(UserDetails user);
@@ -46,7 +46,7 @@ final class NullUserCache implements UserCache {
   const NullUserCache();
 
   @override
-  UserDetails? getUserFromCache(String username) => null;
+  UserDetails? obtainUserFromCache(String username) => null;
 
   @override
   void putUserInCache(UserDetails user) {}

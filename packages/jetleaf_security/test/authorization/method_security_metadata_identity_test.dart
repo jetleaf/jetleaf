@@ -28,9 +28,9 @@ void main() {
       // compare equal. The metadata source must still distinguish them.
       expect(adminAudit, organizationAudit);
 
-      expect(source.getAttributes(adminAudit), [const Secured(['ROLE_ADMIN'])]);
+      expect(source.obtainAttributes(adminAudit), [const Secured(['ROLE_ADMIN'])]);
       expect(
-        source.getAttributes(organizationAudit),
+        source.obtainAttributes(organizationAudit),
         [const RolesAllowed(['USER'])],
       );
     });

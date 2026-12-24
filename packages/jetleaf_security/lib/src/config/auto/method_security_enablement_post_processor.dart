@@ -3,9 +3,8 @@ import 'package:jetleaf_core/core.dart' show EntryApplicationAware;
 import 'package:jetleaf_core/lang.dart' show Annotation, Class;
 import 'package:jetleaf_core/pod.dart' show ConfigurableListablePodFactory;
 
-import '../../annotation/enable_web_security.dart';
+import '../../annotation/enable_method_security.dart';
 import '../../authorization/managers/role_hierarchy.dart';
-import '../../filter/chain/security_filter_chain.dart';
 import './method_security_auto_configuration.dart';
 import './security_auto_configuration.dart';
 
@@ -47,12 +46,11 @@ final class MethodSecurityEnablementPodFactoryPostProcessor implements PodFactor
 
   @override
   Future<void> postProcessFactory(ConfigurableListablePodFactory podFactory) async {
-    _removeDefaultChainWhenUserChainExists(podFactory);
     _removeDefaultHierarchyWhenUserPodExists(podFactory);
 
     final enable = _findEnableMethodSecurity(podFactory);
     if (enable == null) {
-      await _remove(podFactory, _allMethodSecurityPods);
+      await _remove(podFactory, _ALL_METHOD_SECURITY_PODS);
       return;
     }
 
@@ -69,7 +67,7 @@ final class MethodSecurityEnablementPodFactoryPostProcessor implements PodFactor
   }
 
   /// Every Pod that exists only to enforce method security.
-  static const Set<String> _allMethodSecurityPods = {
+  static const Set<String> _ALL_METHOD_SECURITY_PODS = {
     MethodSecurityAutoConfiguration.METADATA_SOURCE,
     MethodSecurityAutoConfiguration.BEFORE_INTERCEPTOR,
     MethodSecurityAutoConfiguration.AFTER_INTERCEPTOR,
@@ -190,18 +188,6 @@ final class MethodSecurityEnablementPodFactoryPostProcessor implements PodFactor
       disabled.add(MethodSecurityAutoConfiguration.METADATA_SOURCE);
     }
     return disabled;
-  }
-
-  void _removeDefaultChainWhenUserChainExists(ConfigurableListablePodFactory podFactory) {
-    final chainType = Class<SecurityFilterChain>();
-    final hasUserChain = podFactory.getDefinitionNames().any((name) =>
-      name != SecurityAutoConfiguration.FILTER_CHAIN &&
-      podFactory.getDefinition(name).type.isSubclassOf(chainType),
-    );
-
-    if (hasUserChain && podFactory.containsDefinition(SecurityAutoConfiguration.FILTER_CHAIN)) {
-      podFactory.removeDefinition(SecurityAutoConfiguration.FILTER_CHAIN);
-    }
   }
 
   void _removeDefaultHierarchyWhenUserPodExists(ConfigurableListablePodFactory podFactory) {

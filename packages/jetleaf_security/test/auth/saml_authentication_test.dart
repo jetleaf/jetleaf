@@ -127,10 +127,10 @@ void main() {
       final result = await provider().authenticate(token());
 
       expect(result, isA<Saml2AuthenticationToken>());
-      expect(result!.isAuthenticated, isTrue);
-      expect(result.name, 'alice@example.com');
+      expect(result!.isAuthenticated(), isTrue);
+      expect(result.obtainName(), 'alice@example.com');
       expect(
-        result.authorities.map((authority) => authority.authority),
+        result.obtainAuthorities().map((authority) => authority.obtainAuthority()),
         contains('ROLE_admin'),
       );
     });

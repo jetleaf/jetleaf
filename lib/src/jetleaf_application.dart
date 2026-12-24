@@ -5,6 +5,7 @@ import 'package:jetleaf_tools/jetleaf_tools.dart' show
   ensureDevelopmentRuntime,
   getBoundAotRegistrar,
   AotRegistrar,
+  ProfiledAotRegistrar,
   RuntimeScannerConfiguration,
   RuntimeBuildMode;
 import 'package:jetleaf_core/convert.dart';

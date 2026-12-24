@@ -43,22 +43,22 @@ void main() {
         'crv': 'Ed25519',
         'x': JwtBase64Url.encode(rawKey),
       });
-      expect(jwk.kty, equals('OKP'));
-      expect(jwk.crv, equals('Ed25519'));
-      expect(jwk.xBytes, equals(rawKey));
-      expect(jwk.isUsable, isTrue);
+      expect(jwk.obtainKty(), equals('OKP'));
+      expect(jwk.obtainCrv(), equals('Ed25519'));
+      expect(jwk.obtainXBytes(), equals(rawKey));
+      expect(jwk.isUsable(), isTrue);
     });
 
     test('a leading zero octet is preserved for OKP x', () {
       final bytes = [0x00, ...List<int>.filled(31, 7)];
       final jwk = Jwk.fromJson({'kty': 'OKP', 'crv': 'Ed25519', 'x': JwtBase64Url.encode(bytes)});
-      expect(jwk.xBytes, equals(bytes));
-      expect(jwk.isUsable, isTrue);
+      expect(jwk.obtainXBytes(), equals(bytes));
+      expect(jwk.isUsable(), isTrue);
     });
 
     test('an OKP key without crv is not usable', () {
       final jwk = Jwk.fromJson({'kty': 'OKP', 'x': JwtBase64Url.encode(rawKey)});
-      expect(jwk.isUsable, isFalse);
+      expect(jwk.isUsable(), isFalse);
     });
 
     test('an Ed25519 PEM imports as an OKP JWK', () {
@@ -68,10 +68,10 @@ void main() {
           '-----BEGIN PUBLIC KEY-----\n${base64.encode(spki)}\n-----END PUBLIC KEY-----';
 
       final jwk = Jwk.fromPem(pem);
-      expect(jwk.kty, equals('OKP'));
-      expect(jwk.crv, equals('Ed25519'));
-      expect(jwk.xBytes, equals(rawKey));
-      expect(jwk.isUsable, isTrue);
+      expect(jwk.obtainKty(), equals('OKP'));
+      expect(jwk.obtainCrv(), equals('Ed25519'));
+      expect(jwk.obtainXBytes(), equals(rawKey));
+      expect(jwk.isUsable(), isTrue);
     });
 
     test('a remote JWKS keeps OKP keys', () async {
@@ -92,8 +92,8 @@ void main() {
 
       final keys = await source.resolveKeys('ed-1');
       expect(keys, hasLength(1));
-      expect(keys.single.kty, equals('OKP'));
-      expect(keys.single.xBytes, equals(rawKey));
+      expect(keys.single.obtainKty(), equals('OKP'));
+      expect(keys.single.obtainXBytes(), equals(rawKey));
     });
   });
 }

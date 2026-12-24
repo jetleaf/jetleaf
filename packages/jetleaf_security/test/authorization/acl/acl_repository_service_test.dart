@@ -122,15 +122,15 @@ void main() {
     test('sets parents and rejects cycles', () {
       service.createAcl(parent, owner);
       service.createAcl(child, owner);
-      service.setParent(child, parent);
+      service.updateParent(child, parent);
       expect(service.readAcl(child).parent, equals(parent));
 
       expect(
-        () => service.setParent(parent, child),
+        () => service.updateParent(parent, child),
         throwsA(isA<IllegalArgumentException>()),
       );
 
-      service.setParent(child, null);
+      service.updateParent(child, null);
       expect(service.readAcl(child).parent, isNull);
     });
 

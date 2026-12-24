@@ -48,10 +48,10 @@ import './jwt_validator.dart';
 /// {@endtemplate}
 class JwtTokenProvider implements AuthenticationProvider {
   /// The reserved `type` value of an access token.
-  static const String accessTokenType = 'access';
+  static const String ACCESS_TOKEN_TYPE = 'access';
 
   /// The reserved `type` value of a refresh token.
-  static const String refreshTokenType = 'refresh';
+  static const String REFRESH_TOKEN_TYPE = 'refresh';
 
   /// Encoder used to sign newly generated tokens.
   final JwtEncoder encoder;
@@ -137,14 +137,14 @@ class JwtTokenProvider implements AuthenticationProvider {
     return JwtTokenProvider(
       encoder: DartJwtEncoder(
         signingKey: key,
-        algorithm: JwsAlgorithms.hs256,
+        algorithm: JwsAlgorithms.HS256,
         issuer: issuer,
       ),
       decoder: DartJwtDecoder.withKey(
         key,
         // This factory only issues HS256, so it must not accept the wider
         // HMAC family on verification.
-        allowedAlgorithms: const {JwsAlgorithms.hs256},
+        allowedAlgorithms: const {JwsAlgorithms.HS256},
         validator: JwtValidator(
           expectedIssuer: issuer,
           expectedAudience: audience,
@@ -186,7 +186,7 @@ class JwtTokenProvider implements AuthenticationProvider {
     final claims = JwtClaimsSet({
       ...additionalClaims,
       'sub': subject,
-      'type': accessTokenType,
+      'type': ACCESS_TOKEN_TYPE,
       if (audience != null) 'aud': audience,
       if (roles.isNotEmpty) authoritiesClaimName: roles,
     });
@@ -221,7 +221,7 @@ class JwtTokenProvider implements AuthenticationProvider {
     final claims = JwtClaimsSet({
       ...additionalClaims,
       'sub': subject,
-      'type': refreshTokenType,
+      'type': REFRESH_TOKEN_TYPE,
       if (audience != null) 'aud': audience,
     });
     return encoder.encode(
@@ -275,7 +275,7 @@ class JwtTokenProvider implements AuthenticationProvider {
   ///
   /// Unsupported requests and empty tokens yield `null`, letting the provider
   /// manager try another provider. Only a token whose `type` is exactly
-  /// [accessTokenType] authenticates: refresh tokens, ID tokens, and tokens
+  /// [ACCESS_TOKEN_TYPE] authenticates: refresh tokens, ID tokens, and tokens
   /// with no type claim are rejected with [BadCredentialsException]. On success
   /// the configured [authenticationConverter] builds the authenticated token
   /// from the verified claims.
@@ -303,7 +303,7 @@ class JwtTokenProvider implements AuthenticationProvider {
     }
     final claims = await verifyToken(rawToken);
     final type = claims.getClaim<String>('type');
-    if (type != accessTokenType) {
+    if (type != ACCESS_TOKEN_TYPE) {
       throw BadCredentialsException('Token is not an access token');
     }
     final converter = authenticationConverter ??

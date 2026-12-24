@@ -108,7 +108,7 @@ final class GitHubScopeValidator implements GitHubUserInfoValidator {
 /// {@endtemplate}
 class GitHubOAuth2Provider {
   /// GitHub's user API endpoint.
-  static final Uri defaultUserInfoUri = Uri.parse('https://api.github.com/user');
+  static final Uri DEFAULT_USER_INFO_URI = Uri.parse('https://api.github.com/user');
 
   final Uri userInfoUri;
   final http.Client _httpClient;
@@ -117,7 +117,7 @@ class GitHubOAuth2Provider {
   /// {@macro github_oauth2_provider}
   ///
   /// ### Parameters
-  /// - [userInfoUri] — user-info endpoint; defaults to [defaultUserInfoUri].
+  /// - [userInfoUri] — user-info endpoint; defaults to [DEFAULT_USER_INFO_URI].
   /// - [httpClient] — optional client for injecting test transport.
   /// - [requiredScopes] — scopes the token must hold when [userInfoValidator]
   ///   is not supplied.
@@ -128,7 +128,7 @@ class GitHubOAuth2Provider {
     http.Client? httpClient,
     Set<String> requiredScopes = const {},
     GitHubUserInfoValidator? userInfoValidator,
-  })  : userInfoUri = userInfoUri ?? defaultUserInfoUri,
+  })  : userInfoUri = userInfoUri ?? DEFAULT_USER_INFO_URI,
         _httpClient = httpClient ?? http.Client(),
         _userInfoValidator =
             userInfoValidator ?? GitHubScopeValidator(requiredScopes);

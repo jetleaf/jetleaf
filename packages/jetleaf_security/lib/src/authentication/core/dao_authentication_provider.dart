@@ -25,7 +25,7 @@ const String _userNotFoundPassword = 'jetleafUserNotFoundPassword';
 /// - Only [UsernamePasswordAuthenticationToken] instances are supported; other
 ///   token types yield `null`.
 /// - The principal is unwrapped: when it is a [UserDetails] the lookup uses its
-///   [UserDetails.username], otherwise the principal's string form.
+///   [UserDetails.obtainUsername], otherwise the principal's string form.
 /// - A missing or empty raw password is rejected with [BadCredentialsException].
 /// - Unknown usernames are masked as [BadCredentialsException] by default so
 ///   callers cannot enumerate accounts; set [hideUserNotFoundExceptions] to
@@ -167,7 +167,7 @@ class DaoAuthenticationProvider implements AuthenticationProvider {
 
     preAuthenticationChecks.check(user);
 
-    final encodedPassword = user.password;
+    final encodedPassword = user.obtainPassword();
     if (encodedPassword == null) {
       _mitigateTimingAttack(rawPassword);
       throw BadCredentialsException('Invalid username or password');
@@ -185,7 +185,7 @@ class DaoAuthenticationProvider implements AuthenticationProvider {
       // Never let the raw password leave the provider. ProviderManager also
       // erases credentials as a defence in depth.
       credentials: null,
-      authorities: upgradedUser.authorities,
+      authorities: upgradedUser.obtainAuthorities(),
       details: authentication.details,
     );
   }
@@ -202,9 +202,9 @@ class DaoAuthenticationProvider implements AuthenticationProvider {
   /// The username, or the principal's string form, or an empty string when
   /// there is no principal.
   String _determineUsername(Authentication authentication) {
-    final principal = authentication.principal;
+    final principal = authentication.obtainPrincipal();
     if (principal is UserDetails) {
-      return principal.username;
+      return principal.obtainUsername();
     }
     return principal?.toString() ?? '';
   }
@@ -223,7 +223,7 @@ class DaoAuthenticationProvider implements AuthenticationProvider {
   /// ### Throws
   /// [UsernameNotFoundException] when the backing service cannot find the user.
   Future<UserDetails> _loadUser(String username) async {
-    final cached = userCache.getUserFromCache(username);
+    final cached = userCache.obtainUserFromCache(username);
     if (cached != null) {
       return cached;
     }

@@ -115,6 +115,12 @@ final class ViewNameReturnValueHandler implements ReturnValueHandler {
   /// - Support for different template locations (filesystem, resources, etc.)
   final AssetBuilder _assetBuilder;
 
+  /// The [Template] instance used by this renderer.
+  ///
+  /// Provides the template location and initial attribute bindings passed into
+  /// the rendering pipeline.
+  final Template _template;
+
   /// Creates a new [ViewNameReturnValueHandler] with the specified dependencies.
   ///
   /// ### Parameters
@@ -129,7 +135,7 @@ final class ViewNameReturnValueHandler implements ReturnValueHandler {
   /// ```
   /// 
   /// {@macro jetleaf_view_name_return_value_handler}
-  const ViewNameReturnValueHandler(this._jtl, this._assetBuilder);
+  const ViewNameReturnValueHandler(this._jtl, this._assetBuilder, this._template);
 
   @override
   bool canHandle(Method? method, Object? returnValue, ServerHttpRequest request) {
@@ -202,7 +208,7 @@ final class ViewNameReturnValueHandler implements ReturnValueHandler {
     final asset = _assetBuilder.build(value);
 
     if (asset.exists()) {
-      final template = JtlTemplate(value, attributes);
+      final template = _template.create(value, attributes);
   
       // Set response status with PageView priority, default to OK
       response.setStatus(pageView?.getStatus() ?? HttpStatus.OK);

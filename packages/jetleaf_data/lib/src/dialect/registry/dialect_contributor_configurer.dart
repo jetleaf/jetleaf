@@ -49,8 +49,7 @@ final class DialectContributorConfigurer extends DataConfigurer {
   /// [Class] is Jetleaf's mirror-free type descriptor, scoped here to
   /// [PackageNames.DATA] like the rest of the data family.
   /// {@endtemplate}
-  static final Class<DialectContributorConfigurer> CLASS =
-      Class<DialectContributorConfigurer>(null, PackageNames.DATA);
+  static final Class<DialectContributorConfigurer> CLASS = Class<DialectContributorConfigurer>(null, PackageNames.DATA);
 
   /// {@template jetleaf_dialect_contributor_configurer_contributors}
   /// The contributors applied by [configureDialects], in order.

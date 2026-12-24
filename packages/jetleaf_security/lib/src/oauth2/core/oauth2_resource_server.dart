@@ -64,7 +64,7 @@ class OAuth2ResourceServer implements AuthenticationProvider {
   ///
   /// Builds a [RemoteJwkSetSource] with the supplied cache lifetime, a
   /// [DartJwtDecoder] whose allowlist is explicitly the asymmetric families
-  /// ([JwsAlgorithms.asymmetric]) so a public document can never be used as an
+  /// ([JwsAlgorithms.ASYMMETRIC]) so a public document can never be used as an
   /// HMAC secret, and a [JwtValidator] enforcing the optional issuer and
   /// audience plus expiry.
   ///
@@ -93,7 +93,7 @@ class OAuth2ResourceServer implements AuthenticationProvider {
     final source = RemoteJwkSetSource(jwksUri, cacheTtl: cacheTtl);
     final decoder = DartJwtDecoder.withJwkSet(
       source,
-      allowedAlgorithms: JwsAlgorithms.asymmetric,
+      allowedAlgorithms: JwsAlgorithms.ASYMMETRIC,
       validator: JwtValidator(
         expectedIssuer: expectedIssuer,
         expectedAudience: expectedAudience,

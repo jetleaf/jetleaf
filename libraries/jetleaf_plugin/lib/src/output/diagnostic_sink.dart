@@ -84,8 +84,7 @@ final class PluginSourceLocation with EqualsAndHashCode {
   /// ### See Also
   /// - [Class]
   /// {@endtemplate}
-  static final Class<PluginSourceLocation> CLASS =
-      Class<PluginSourceLocation>(null, PackageNames.PLUGIN);
+  static final Class<PluginSourceLocation> CLASS = Class<PluginSourceLocation>(null, PackageNames.PLUGIN);
 
   /// {@template jetleaf_plugin_source_location_uri}
   /// File URI or path that the location points into.

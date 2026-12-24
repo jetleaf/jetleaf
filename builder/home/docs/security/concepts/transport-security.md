@@ -13,8 +13,9 @@ well. It does not answer most of the questions people assume it does.
 
 This page explains what TLS guarantees, how a certificate becomes trusted, why
 HSTS only makes sense over HTTPS, what a terminating proxy changes, and where
-the protection stops. It is framework-agnostic: the Dart, nginx and header
-examples illustrate the concepts and are not a Jetleaf API.
+the protection stops. The Dart, nginx and header examples illustrate the
+concepts; each section also names the Jetleaf types that apply, when the
+framework ships one.
 
 ## What TLS gives you
 
@@ -34,6 +35,11 @@ Modern TLS (1.2 with AEAD cipher suites, and all of TLS 1.3) also provides
 **forward secrecy**: the session keys are derived from an ephemeral key
 exchange, so stealing the server's long-term private key later does not decrypt
 traffic recorded earlier.
+
+Jetleaf does not implement TLS. The server, or the proxy in front of it, owns
+the handshake, and application code sees an already-decrypted request. Security
+filters that care about transport read `ServerHttpRequest.getUri().scheme`, so
+the scheme the server reports is the one they act on.
 
 | Property | What it means on the wire | What it does not cover |
 | --- | --- | --- |
@@ -93,29 +99,36 @@ Two related ideas are easy to confuse:
   narrows trust beyond the CA system, at the cost of breaking when the
   certificate rotates.
 
-The Dart `HttpClient` below rejects every certificate that the platform does not
-already trust. It compiles with only the standard library, and it is ordinary
-application code, not a framework feature:
+Jetleaf ships no certificate-validation type of its own; outbound trust comes
+from the Dart and platform TLS stack. The service below is ordinary application
+code, registered as a pod, that rejects every certificate the platform does not
+already trust:
 
-```dart title="lib/fetch_strict.dart"
+```dart title="lib/strict_tls_fetcher.dart"
 import 'dart:convert';
 import 'dart:io';
 
-/// Fetches [uri] over TLS and refuses any certificate the platform rejects.
-Future<String> fetchStrict(Uri uri) async {
-  final client = HttpClient();
+import 'package:jetleaf_core/annotation.dart';
 
-  // Runs only after the default validation has already failed.
-  // Returning false aborts the handshake before a request is sent.
-  client.badCertificateCallback =
-      (X509Certificate certificate, String host, int port) => false;
+/// Fetches a URL over TLS from inside the application container.
+@Service()
+class StrictTlsFetcher {
+  /// Fetches [uri] and refuses any certificate the platform rejects.
+  Future<String> fetch(Uri uri) async {
+    final client = HttpClient();
 
-  try {
-    final request = await client.getUrl(uri);
-    final response = await request.close();
-    return await response.transform(utf8.decoder).join();
-  } finally {
-    client.close(force: true);
+    // Runs only after the default validation has already failed.
+    // Returning false aborts the handshake before a request is sent.
+    client.badCertificateCallback =
+        (X509Certificate certificate, String host, int port) => false;
+
+    try {
+      final request = await client.getUrl(uri);
+      final response = await request.close();
+      return await response.transform(utf8.decoder).join();
+    } finally {
+      client.close(force: true);
+    }
   }
 }
 ```
@@ -166,6 +179,140 @@ Practical limits:
 Start with a short `max-age`, confirm HTTPS works everywhere including
 subdomains, then raise it. Add `preload` only when you are prepared for removal
 to take months.
+
+### HSTS in Jetleaf
+
+`SecurityHeadersConfig.strictTransportSecurity` carries the header value and
+already defaults to `max-age=31536000; includeSubDomains`; set it to `null` to
+omit the header. `SecurityHeadersFilter` turns the configuration into
+`HeaderWriter`s, and `HstsHeaderWriter` is the writer that emits
+`Strict-Transport-Security`, only when the request URI scheme is `https`.
+
+```dart title="lib/hsts_config.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class HstsConfig {
+  @Pod(value: 'hstsChain')
+  SecurityFilterChain hstsChain() => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/**'))
+        ..headers(const SecurityHeadersConfig(
+          strictTransportSecurity: 'max-age=31536000; includeSubDomains',
+        )))
+      .build();
+}
+```
+
+The header and CORS types are web-layer filters from
+`package:jetleaf_web_security/filter.dart`.
+
+:::warning
+`HstsHeaderWriter` reads `ServerHttpRequest.getUri().scheme`. A transport that
+exposes only a path, or a proxy that forwards plain HTTP without restoring the
+scheme, is treated as insecure and receives no HSTS header. Terminate TLS in the
+server or set the original scheme before the filter runs.
+:::
+
+## CORS in Jetleaf
+
+`CorsFilter` applies a `CorsConfiguration`, answers preflight requests, and
+rejects a disallowed origin with 403. On the `HttpSecurity` DSL, `cors` takes a
+callback that receives a `CorsConfigurer`.
+
+```dart title="lib/cors_config.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class CorsConfig {
+  @Pod(value: 'corsChain')
+  SecurityFilterChain corsChain() => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/api/**'))
+        ..cors((cors) => cors.configuration(const CorsConfiguration(
+              allowedOrigins: ['https://app.example.com'],
+              allowedMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+              allowCredentials: true,
+              maxAgeSeconds: 3600,
+            ))))
+      .build();
+}
+```
+
+`CorsConfiguration` rejects `allowedOrigins: ['*']` together with
+`allowCredentials: true`, because a browser does not accept a wildcard origin on
+a credentialed request. `CorsFilter` calls `validate()` when it is created, so
+that mistake fails at startup instead of at request time.
+
+## Writing your own security header
+
+`HeaderWriter` is the contract for one header, or a related group of headers.
+`SecurityHeadersFilter` runs a list of writers over every response, and the
+built-in `StaticHeaderWriter` and `HstsHeaderWriter` cover a fixed value and
+HSTS. Implement the interface for a header the built-ins do not cover.
+
+```dart title="lib/no_sniff_writer.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_web_security/filter.dart';
+import 'package:jetleaf_web/jetleaf_web.dart'
+    hide CorsConfiguration, CorsFilter;
+
+@Component()
+final class NoSniffWriter implements HeaderWriter {
+  const NoSniffWriter();
+
+  @override
+  void writeHeaders(ServerHttpRequest request, ServerHttpResponse response) {
+    final headers = response.getHeaders();
+    if (headers.getFirst('X-Content-Type-Options') == null) {
+      headers.set('X-Content-Type-Options', 'nosniff');
+    }
+  }
+}
+```
+
+This writer adds `X-Content-Type-Options` and leaves a value the application
+already set in place. Register it as a pod and inject it into the chain
+configuration:
+
+```dart title="lib/header_chain.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+import './no_sniff_writer.dart';
+
+@Configuration()
+class HeaderChainConfig {
+  @Pod(value: 'headerChain')
+  SecurityFilterChain headerChain(NoSniffWriter noSniffWriter) =>
+      SecurityFilterChain(
+        requestMatcher: PathPatternMatcher('/api/**'),
+        filters: [
+          CorsFilter(const CorsConfiguration(
+            allowedOrigins: ['https://app.example.com'],
+            allowCredentials: true,
+          )),
+          SecurityHeadersFilter(
+            const SecurityHeadersConfig(),
+            [
+              HstsHeaderWriter('max-age=31536000; includeSubDomains'),
+              noSniffWriter,
+              StaticHeaderWriter('X-Frame-Options', 'DENY'),
+            ],
+          ),
+        ],
+      );
+}
+```
+
+`SecurityFilterChain` sorts its filters by `SecurityFilter.order`, so the CORS
+filter runs before the header filter regardless of list order, and a request
+that matches no chain is denied. The framework's default `FilterChainProxy`
+discovers every `SecurityFilterChain` pod, so the chain needs no proxy of its
+own.
 
 ## Reverse proxies and forwarded headers
 
@@ -231,6 +378,31 @@ reachable directly, a client can forge `X-Forwarded-Proto: https` and convince
 it that an insecure request was secure.
 :::
 
+Jetleaf does not rewrite forwarded headers for you. The one place in
+`jetleaf_web_security` that deliberately reads `X-Forwarded-For` is
+`RateLimitingFilter`, and only when the immediate peer is listed in
+`RateLimitConfig.trustedProxies`; it never changes the request scheme.
+
+```dart title="lib/proxy_aware_rate_limit.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class ProxyAwareRateLimitConfig {
+  @Pod(value: 'proxyAwareChain')
+  SecurityFilterChain proxyAwareChain() => (HttpSecurity()
+        ..securityMatcher(PathPatternMatcher('/api/**'))
+        ..rateLimit(const RateLimitConfig(
+          capacity: 120,
+          refillTokens: 120,
+          refillPeriod: Duration(minutes: 1),
+          trustedProxies: {'10.0.0.10'},
+        )))
+      .build();
+}
+```
+
 Two more proxy details matter. If you can, re-encrypt between the proxy and the
 app (or use mTLS) so the inner hop is authenticated too. And set HSTS at the edge,
 where the TLS connection actually exists, rather than relying on the app to
@@ -269,6 +441,11 @@ message leaves that channel.
 The useful mental model: TLS protects a pipe, not a system. Treat it as one
 layer that you must combine with correct authentication, authorization, input
 handling and storage.
+
+Jetleaf covers some of these gaps once a request is inside the application:
+`PasswordEncoder` for stored passwords, the authentication and authorization
+layers for identity, and the header writers for browser policy. It cannot
+restore a property TLS did not provide.
 
 For the browser side of these limits, see
 [Browser security](./browser-security.md). For how cookies and tokens cross

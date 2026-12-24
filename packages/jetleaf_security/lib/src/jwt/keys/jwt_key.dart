@@ -80,8 +80,8 @@ final class JwtSecretKey extends JwtKey with EqualsAndHashCode {
 /// ### Example
 /// ```dart
 /// const publicKey = JwtRsaKey(n: modulus, e: exponent);
-/// print(publicKey.canVerify); // true
-/// print(publicKey.canSign);   // false
+/// print(publicKey.canVerify()); // true
+/// print(publicKey.canSign());   // false
 /// ```
 /// {@endtemplate}
 final class JwtRsaKey extends JwtKey with EqualsAndHashCode {
@@ -104,10 +104,10 @@ final class JwtRsaKey extends JwtKey with EqualsAndHashCode {
   const JwtRsaKey({this.n, this.e, this.d, this.p, this.q});
 
   /// Whether all private components needed to sign are present.
-  bool get canSign => n != null && d != null && p != null && q != null;
+  bool canSign() => n != null && d != null && p != null && q != null;
 
   /// Whether the public components needed to verify are present.
-  bool get canVerify => n != null && e != null;
+  bool canVerify() => n != null && e != null;
 
   /// Contributes the runtime type and all key components to equality and
   /// hashing.
@@ -130,7 +130,7 @@ final class JwtRsaKey extends JwtKey with EqualsAndHashCode {
 /// ### Example
 /// ```dart
 /// const key = JwtEcKey(crv: 'P-256', x: x, y: y);
-/// print(key.canVerify(JwsAlgorithms.es256)); // true when x and y are set
+/// print(key.canVerify(JwsAlgorithms.ES256)); // true when x and y are set
 /// ```
 /// {@endtemplate}
 final class JwtEcKey extends JwtKey with EqualsAndHashCode {
@@ -156,14 +156,14 @@ final class JwtEcKey extends JwtKey with EqualsAndHashCode {
   /// A missing coordinate fails closed by returning `false`.
   ///
   /// ### Parameters
-  /// - [algorithm] — a JWA EC identifier such as [JwsAlgorithms.es256].
+  /// - [algorithm] — a JWA EC identifier such as [JwsAlgorithms.ES256].
   ///
   /// ### Returns
   /// `true` only when [crv] matches the algorithm's required curve and both
   /// [x] and [y] are available.
   /// {@endtemplate}
   bool canVerify(String algorithm) {
-    if (!JwsAlgorithms.ec.contains(algorithm)) return false;
+    if (!JwsAlgorithms.EC.contains(algorithm)) return false;
     return crv == JwsAlgorithms.ecCurve(algorithm) && x != null && y != null;
   }
 

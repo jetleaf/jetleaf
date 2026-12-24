@@ -21,7 +21,7 @@ import './authentication_provider.dart';
 ///   throws [IllegalArgumentException] otherwise.
 /// - The provider list is copied into an unmodifiable list at construction.
 /// - A provider result is accepted only when
-///   [Authentication.isAuthenticated] is `true`; an unauthenticated token is
+///   [Authentication.isAuthenticated()] is `true`; an unauthenticated token is
 ///   treated as a failure so a faulty provider cannot plant one in the context.
 /// - A successfully returned token has its credentials erased when
 ///   [eraseCredentialsAfterAuthentication] is `true` (the default), and the
@@ -73,7 +73,7 @@ class ProviderManager implements AuthenticationManager {
   /// Authenticates [authentication] by trying each supporting provider in turn.
   ///
   /// Providers that return `null` allow the search to continue. A provider that
-  /// returns a token whose [Authentication.isAuthenticated] is `false` is
+  /// returns a token whose [Authentication.isAuthenticated()] is `false` is
   /// treated as a failure rather than a success. If none succeeds and a
   /// [parent] is configured, the parent is asked next. On success the result is
   /// sanitised and a success event is published unless the parent produced it;
@@ -115,7 +115,7 @@ class ProviderManager implements AuthenticationManager {
         if (candidate == null) {
           continue;
         }
-        if (!candidate.isAuthenticated) {
+        if (!candidate.isAuthenticated()) {
           lastException = AuthenticationException(
             'AuthenticationProvider ${provider.runtimeType} returned an unauthenticated token',
           );
@@ -136,7 +136,7 @@ class ProviderManager implements AuthenticationManager {
     if (result == null && parent != null) {
       try {
         final candidate = await parent!.authenticate(authentication);
-        if (!candidate.isAuthenticated) {
+        if (!candidate.isAuthenticated()) {
           lastException = AuthenticationException(
             'Parent AuthenticationManager returned an unauthenticated token',
           );

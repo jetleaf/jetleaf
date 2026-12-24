@@ -19,13 +19,13 @@ void main() {
     test('a token nonce is rejected when the caller expected none', () {
       final result = validator.validate(token({'nonce': 'server-nonce'}));
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('a missing token nonce is rejected when one is expected', () {
       final result = validator.validate(token({}), expectedNonce: 'expected');
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('a mismatched nonce is rejected', () {
@@ -34,7 +34,7 @@ void main() {
         expectedNonce: 'expected',
       );
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('a matching nonce is accepted', () {
@@ -43,7 +43,7 @@ void main() {
         expectedNonce: 'expected',
       );
 
-      expect(result.hasErrors, isFalse);
+      expect(result.hasErrors(), isFalse);
     });
 
     test('a hashed nonce is rejected when hashing is not enabled', () {
@@ -52,7 +52,7 @@ void main() {
         expectedNonce: 'expected',
       );
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('a hashed nonce is accepted when hashing is enabled', () {
@@ -62,7 +62,7 @@ void main() {
         expectedNonce: 'expected',
       );
 
-      expect(result.hasErrors, isFalse);
+      expect(result.hasErrors(), isFalse);
     });
   });
 
@@ -75,7 +75,7 @@ void main() {
         expectedAuthorizedParty: 'client',
       );
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('multiple audiences without azp are rejected', () {
@@ -84,7 +84,7 @@ void main() {
         expectedAuthorizedParty: 'client',
       );
 
-      expect(result.hasErrors, isTrue);
+      expect(result.hasErrors(), isTrue);
     });
 
     test('multiple audiences with a matching azp are accepted', () {
@@ -93,21 +93,21 @@ void main() {
         expectedAuthorizedParty: 'client',
       );
 
-      expect(result.hasErrors, isFalse);
+      expect(result.hasErrors(), isFalse);
     });
   });
 
   group('OidcIdToken.emailVerified', () {
     test('normalizes a boolean true and the string "true"', () {
-      expect(token({'email_verified': true}).emailVerified, isTrue);
-      expect(token({'email_verified': 'true'}).emailVerified, isTrue);
+      expect(token({'email_verified': true}).obtainEmailVerified(), isTrue);
+      expect(token({'email_verified': 'true'}).obtainEmailVerified(), isTrue);
     });
 
     test('treats every other shape as unverified', () {
-      expect(token({'email_verified': false}).emailVerified, isFalse);
-      expect(token({'email_verified': 'false'}).emailVerified, isFalse);
-      expect(token({'email_verified': 1}).emailVerified, isFalse);
-      expect(token({}).emailVerified, isFalse);
+      expect(token({'email_verified': false}).obtainEmailVerified(), isFalse);
+      expect(token({'email_verified': 'false'}).obtainEmailVerified(), isFalse);
+      expect(token({'email_verified': 1}).obtainEmailVerified(), isFalse);
+      expect(token({}).obtainEmailVerified(), isFalse);
     });
   });
 }

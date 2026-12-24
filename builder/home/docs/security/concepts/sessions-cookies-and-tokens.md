@@ -35,6 +35,57 @@ claims it carries.
 Neither model is inherently more secure. The difference is where you placed the
 state, and therefore what you can change after the fact.
 
+Jetleaf models the choice with `SecurityContextRepository`.
+`HttpSessionSecurityContextRepository` keeps the context in the HTTP session,
+`NullSecurityContextRepository` keeps nothing for stateless bearer-token
+chains, and `SessionCreationPolicy` selects between them when a chain is built.
+`SecurityContextHolder` exposes the bound context to the current request.
+
+The repository is a pod, and request code receives it through constructor
+injection. `loadDeferredContext` does no storage work until `get()` is called,
+so a request that never reads the context never pays for a session lookup.
+
+```dart title="lib/security/request_identity.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+import 'package:jetleaf_web_security/core.dart';
+
+@Configuration()
+class IdentityConfiguration {
+  @Pod()
+  SecurityContextRepository securityContextRepository() =>
+      const HttpSessionSecurityContextRepository(
+        allowSessionCreation: false,
+      );
+}
+
+@Service()
+class RequestIdentity {
+  RequestIdentity(this._sessions);
+
+  final SecurityContextRepository _sessions;
+
+  Future<void> bind(
+    ServerHttpRequest request,
+    ServerHttpResponse response,
+  ) async {
+    final context = await _sessions.loadDeferredContext(request).get();
+
+    SecurityContextHolder.runWithContext(() {
+      SecurityContextHolder.updateContext(context);
+      final authentication =
+          SecurityContextHolder.obtainContext().authentication;
+      if (authentication == null || !authentication.isAuthenticated()) {
+        throw InsufficientAuthenticationException();
+      }
+    }, context);
+
+    await _sessions.saveContext(context, request, response);
+  }
+}
+```
+
 ## Cookies
 
 A cookie is a small name and value pair that a server asks a browser to store
@@ -135,6 +186,85 @@ HTTP/1.1 200 OK
 Set-Cookie: __Host-remember=Zx8fR2vN6qL1sT5w; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000
 ```
 
+In Jetleaf, the session cookie is written by the `jetleaf_web` session
+transport, and `HttpSessionSecurityContextRepository` stores the context under
+`JETLEAF_SECURITY_CONTEXT`. `RememberMeServices` writes the longer-lived
+remember-me cookie as `HttpOnly` and `SameSite=Lax`, adding `Secure` when the
+request is HTTPS.
+
+```dart title="lib/security/cookie_chain.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class CookieChainConfiguration {
+  @Pod()
+  PersistentTokenRepository rememberMeTokens() =>
+      InMemoryTokenRepositoryImpl();
+
+  @Pod()
+  SecurityFilterChain browserChain(
+    UserDetailsService users,
+    PersistentTokenRepository tokens,
+  ) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/**'))
+            ..csrf((csrf) {
+              csrf.cookieName('XSRF-TOKEN');
+              csrf.headerName('X-XSRF-TOKEN');
+              csrf.secure(true);
+              csrf.cookieSameSite('Lax');
+            })
+            ..rememberMe((remember) {
+              remember.key('a-long-random-remember-me-key');
+              remember.tokenValidity(const Duration(days: 14));
+              remember.userDetailsService(users);
+              remember.tokenRepository(tokens);
+            })
+            ..logout((logout) {
+              logout.logoutUrl('/logout');
+              logout.deleteCookies(['JSESSIONID', 'remember-me']);
+            })
+            ..authorizeHttpRequests(
+              (auth) => auth.anyRequest().authenticated(),
+            ))
+          .build();
+}
+```
+
+`HttpSecurity` is a web-layer type from `jetleaf_web_security`.
+
+A remembered device is a series identifier plus a rotating secret. Rotate the
+secret on every use and delete the records when the account changes.
+
+```dart title="lib/security/remembered_device_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+
+@Service()
+class RememberedDeviceService {
+  RememberedDeviceService(this._tokens);
+
+  final PersistentTokenRepository _tokens;
+
+  Future<void> remember(String user, String series, String secret) =>
+      _tokens.createNewToken(RememberMeToken(
+        username: user,
+        series: series,
+        tokenValue: secret,
+        date: DateTime.now(),
+      ));
+
+  Future<void> rotate(String series, String nextSecret) =>
+      _tokens.updateToken(series, nextSecret, DateTime.now());
+
+  Future<void> forget(String username) => _tokens.removeUserTokens(username);
+}
+```
+
 :::caution
 `SameSite` is not CSRF protection by itself. It does not stop same-site
 forgeries, it is ignored by some clients, `Lax` still allows top-level `GET`
@@ -179,6 +309,52 @@ must be the only source. Bind the record to the context you can check safely
 breaks mobile clients. Add an absolute lifetime so a stolen session cannot live
 forever.
 
+Jetleaf applies rotation through a `SessionAuthenticationStrategy`:
+`ChangeSessionIdAuthenticationStrategy` copies the attributes into a fresh
+session and invalidates the old one, and `SessionFixationProtectionStrategy` is
+the convenience alias. `SessionRegistry` and `SessionInformation` track the
+sessions a principal holds.
+
+```dart title="lib/security/session_rotation.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_web/jetleaf_web.dart';
+import 'package:jetleaf_web_security/authentication.dart';
+
+@Configuration()
+class SessionRotationConfiguration {
+  @Pod()
+  SessionAuthenticationStrategy sessionAuthenticationStrategy() =>
+      const SessionFixationProtectionStrategy();
+
+  @Pod()
+  SessionRegistry sessionRegistry() => InMemorySessionRegistry();
+}
+
+@Service()
+class SessionRotationService {
+  SessionRotationService(this._rotation, this._sessions);
+
+  final SessionAuthenticationStrategy _rotation;
+  final SessionRegistry _sessions;
+
+  Future<void> rotate(
+    Authentication authentication,
+    ServerHttpRequest request,
+    ServerHttpResponse response,
+  ) =>
+      _rotation.onAuthentication(authentication, request, response);
+
+  void revokeAll(Object principal) {
+    for (final session in _sessions.obtainAllSessions(principal)) {
+      session.expire();
+      _sessions.removeSessionInformation(session.sessionId);
+    }
+  }
+}
+```
+
 ## Bearer tokens
 
 A bearer token is any credential where possession is the whole proof: the
@@ -199,6 +375,10 @@ Storage decides who can steal the token and whether it survives.
 | `sessionStorage` | Yes, from every script on the origin | Within the tab | Nothing security-sensitive |
 | Platform keystore | No, through the app | Yes | Mobile and desktop apps |
 | OS keychain | No, through the app | Yes | Command-line and desktop clients |
+
+In Jetleaf, the server side of this choice is `RememberMeServices` and its
+`PersistentTokenRepository` for long-lived records, while `JwtTokenProvider`
+issues the short-lived access token.
 
 `localStorage` and `sessionStorage` are the usual mistake. Any script on the
 origin can read them, so one cross-site scripting flaw hands over every token in
@@ -238,6 +418,82 @@ Access tokens often carry claims to avoid a lookup. Keep them small, keep
 nothing secret in them (a signed token is readable, not encrypted), and keep
 their lifetime short enough that revocation can wait for expiry.
 
+Jetleaf provides `JwtTokenProvider` for signed access and refresh tokens,
+`OAuth2ResourceServer` for verifying bearer JWTs, and `OpaqueTokenIntrospector`
+(with `DefaultOpaqueTokenIntrospector`) for opaque tokens. The access/refresh
+split is built in: the `type` claim distinguishes the two, and a refresh token
+is rejected as an authentication credential.
+
+```dart title="lib/security/token_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/jwt.dart';
+
+@Configuration()
+class TokenConfiguration {
+  @Pod()
+  JwtTokenProvider jwtTokenProvider() => JwtTokenProvider.hmac(
+        secret: 'a-long-random-signing-secret',
+        issuer: 'https://auth.example.com',
+        audience: 'orders-api',
+      );
+}
+
+@Service()
+class TokenService {
+  TokenService(this._provider);
+
+  final JwtTokenProvider _provider;
+
+  String issueAccess(String subject, List<String> roles) =>
+      _provider.generateAccessToken(subject: subject, roles: roles);
+
+  String issueRefresh(String subject) =>
+      _provider.generateRefreshToken(subject: subject);
+
+  Future<JwtClaimsSet> verify(String token) => _provider.verifyToken(token);
+}
+```
+
+### Introspect an opaque token
+
+An opaque token has no readable claims, so the resource server asks the
+authorization server. `DefaultOpaqueTokenIntrospector` implements RFC 7662 over
+HTTP.
+
+```dart title="lib/security/introspection.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/oauth2.dart';
+
+@Configuration()
+class IntrospectionConfiguration {
+  @Pod()
+  OpaqueTokenIntrospector opaqueTokenIntrospector() =>
+      DefaultOpaqueTokenIntrospector(
+        introspectionUri: Uri.parse('https://issuer.example.com/introspect'),
+        clientId: 'orders-api',
+        clientSecret: 'client-secret',
+      );
+}
+
+@Service()
+class OpaqueTokenVerifier {
+  OpaqueTokenVerifier(this._introspector);
+
+  final OpaqueTokenIntrospector _introspector;
+
+  Future<String> verify(String bearerToken) async {
+    final answer = await _introspector.introspect(bearerToken);
+    if (!answer.active) {
+      throw OAuth2AuthorizationException(
+        'invalid_token',
+        description: 'the authorization server rejected the token',
+      );
+    }
+    return answer.subject ?? answer.clientId ?? 'unknown';
+  }
+}
+```
+
 ## Revocation and logout
 
 Revocation is where the models differ most.
@@ -267,6 +523,50 @@ Set-Cookie: __Host-remember=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0
 Change the password on any credential reset and revoke all sessions at the same
 time. Otherwise an attacker who already holds a session keeps it after the
 victim "fixes" the account.
+
+In the web chain, `LogoutConfigurer` runs the logout handlers and clears the
+configured cookies. Server-side records are removed with
+`PersistentTokenRepository.removeUserTokens`; a signed token is revoked by a
+short lifetime or by a denylist your application owns.
+
+```dart title="lib/security/logout_configuration.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
+
+@Configuration()
+class LogoutConfiguration {
+  @Pod()
+  SecurityFilterChain logoutChain() => (HttpSecurity()
+        ..logout((logout) {
+          logout.logoutUrl('/logout');
+          logout.deleteCookies(['JSESSIONID', 'remember-me']);
+        })
+        ..authorizeHttpRequests(
+          (auth) => auth.anyRequest().authenticated(),
+        ))
+      .build();
+}
+
+@Service()
+class RevocationService {
+  RevocationService(this._sessions, this._remembered);
+
+  final SessionRegistry _sessions;
+  final PersistentTokenRepository _remembered;
+
+  Future<void> revokeAll(String username) async {
+    for (final session in _sessions.obtainAllSessions(username)) {
+      session.expire();
+      _sessions.removeSessionInformation(session.sessionId);
+    }
+    await _remembered.removeUserTokens(username);
+  }
+}
+```
+
+`HttpSecurity` is a web-layer type from `jetleaf_web_security`.
 
 ## Choosing a model
 
@@ -298,50 +598,72 @@ Use these rules to decide:
 - **When you need to scale verification without a shared store**, accept that
   revocation waits for expiry and set the lifetime accordingly.
 
-The client snippet below is illustrative and not a Jetleaf API. It defines its
-own storage interface so it compiles on its own, and shows the storage choice
-that most often goes wrong on the web.
+The table maps onto Jetleaf directly: `HttpSessionSecurityContextRepository`
+for the server session, `JwtTokenProvider` for the JWT access token and
+`OpaqueTokenIntrospector` for the opaque token.
 
-```dart title="web/auth_storage.dart"
-/// The browser's persistent storage, backed by localStorage on the web.
-abstract interface class KeyValueStore {
-  String? read(String key);
-  void write(String key, String value);
-  void remove(String key);
-}
+`SessionCreationPolicy.stateless` installs `NullSecurityContextRepository`;
+the other policies use `HttpSessionSecurityContextRepository`, and `always`
+also adds a session-creation filter. `ifRequired` is the default for stateful
+applications.
 
-/// What not to do: keep long-lived credentials where every script can read
-/// them. localStorage is available to all code on the origin, including an
-/// injected script, a compromised dependency and a browser extension. It also
-/// survives the tab, so a stolen refresh token outlives the visit.
-final class InsecureTokenStore {
-  InsecureTokenStore(this._storage);
+```dart title="lib/security/security_chains.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_security/oauth2.dart';
+import 'package:jetleaf_web_security/config.dart';
+import 'package:jetleaf_web_security/filter.dart';
 
-  final KeyValueStore _storage;
+@Configuration()
+class SecurityChainConfiguration {
+  /// Stateless API: no session is read or written.
+  @Pod()
+  SecurityFilterChain apiChain(OpaqueTokenIntrospector introspector) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/api/**'))
+            ..csrf((csrf) => csrf.disable())
+            ..sessionManagement((session) => session
+                .sessionCreationPolicy(SessionCreationPolicy.stateless))
+            ..oauth2ResourceServer(
+              (server) => server.opaqueToken(introspector),
+            )
+            ..authorizeHttpRequests(
+              (auth) => auth.anyRequest().authenticated(),
+            ))
+          .build();
 
-  void save({required String accessToken, required String refreshToken}) {
-    _storage.write('access_token', accessToken);
-    _storage.write('refresh_token', refreshToken);
-  }
-
-  Map<String, String?> load() => {
-    'access_token': _storage.read('access_token'),
-    'refresh_token': _storage.read('refresh_token'),
-  };
-}
-
-/// Prefer: the refresh token stays in an HttpOnly cookie that script cannot
-/// read, and the short-lived access token lives in memory only.
-final class InMemoryTokenStore {
-  String? _accessToken;
-
-  String? get accessToken => _accessToken;
-
-  void setAccessToken(String token) => _accessToken = token;
-
-  void clear() => _accessToken = null;
+  /// Browser application: a session only when one is needed.
+  @Pod()
+  SecurityFilterChain browserChain(
+    AuthenticationManager manager,
+    UserDetailsService users,
+  ) =>
+      (HttpSecurity()
+            ..securityMatcher(PathPatternMatcher('/**'))
+            ..authenticationManager(manager)
+            ..sessionManagement((session) => session
+                .sessionCreationPolicy(SessionCreationPolicy.ifRequired))
+            ..rememberMe((remember) {
+              remember.key('a-long-random-remember-me-key');
+              remember.tokenValidity(const Duration(days: 14));
+              remember.userDetailsService(users);
+              remember.tokenRepository(InMemoryTokenRepositoryImpl());
+            })
+            ..logout((logout) {
+              logout.logoutUrl('/logout');
+              logout.deleteCookies(['JSESSIONID']);
+            })
+            ..authorizeHttpRequests(
+              (auth) => auth.anyRequest().authenticated(),
+            ))
+          .build();
 }
 ```
+
+`HttpSecurity`, `SessionCreationPolicy` and `SecurityFilterChain` are web-layer
+types from `jetleaf_web_security`; the context, token and encoder types stay in
+`jetleaf_security`.
 
 For the foundation, read [Security fundamentals](./security-fundamentals.md)
 and [Threat model](./threat-model.md). For how credentials are proven in the

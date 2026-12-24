@@ -204,11 +204,10 @@ class DataConfiguration {
 
   /// A bounded pool over the driver's connection factory.
   @Pod()
-  ConnectionPool connectionPool(ConnectionFactory connectionFactory) =>
-      DefaultConnectionPool(
-        clientFactory: () async => connectionFactory.getConnection(),
-        configuration: const PoolConfiguration(maxConnections: 10),
-      );
+  ConnectionPool connectionPool(ConnectionFactory connectionFactory) => DefaultConnectionPool(
+    clientFactory: () async => connectionFactory.getConnection(),
+    configuration: const PoolConfiguration(maxConnections: 10),
+  );
 
   /// The relational half of the migration subsystem.
   @Pod()

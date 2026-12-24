@@ -23,19 +23,19 @@ import './sid.dart';
 /// {@endtemplate}
 abstract interface class AccessControlEntry {
   /// The security identity this entry applies to.
-  Sid get sid;
+  Sid obtainSid();
 
   /// The permission this entry grants or denies.
-  Permission get permission;
+  Permission obtainPermission();
 
   /// Whether this entry grants (`true`) or denies (`false`) [permission].
-  bool get granting;
+  bool obtainGranting();
 
   /// Whether successful uses of this entry should be audited.
-  bool get auditSuccess;
+  bool obtainAuditSuccess();
 
   /// Whether failed uses of this entry should be audited.
-  bool get auditFailure;
+  bool obtainAuditFailure();
 }
 
 /// {@template acl_entry}
@@ -59,20 +59,25 @@ abstract interface class AccessControlEntry {
 /// - [AccessControlEntry]
 /// {@endtemplate}
 final class AclEntry with EqualsAndHashCode implements AccessControlEntry {
-  @override
   final Sid sid;
-
   @override
+  Sid obtainSid() => sid;
+
   final Permission permission;
-
   @override
+  Permission obtainPermission() => permission;
+
   final bool granting;
-
   @override
+  bool obtainGranting() => granting;
+
   final bool auditSuccess;
-
   @override
+  bool obtainAuditSuccess() => auditSuccess;
+
   final bool auditFailure;
+  @override
+  bool obtainAuditFailure() => auditFailure;
 
   /// {@macro acl_entry}
   ///

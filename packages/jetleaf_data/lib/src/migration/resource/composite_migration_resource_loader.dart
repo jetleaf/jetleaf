@@ -65,8 +65,7 @@ final class CompositeMigrationResourceLoader implements MigrationResourceLoader 
   /// ### See Also
   /// - [MigrationResourceLoader]
   /// {@endtemplate}
-  static final Class<CompositeMigrationResourceLoader> CLASS =
-      Class<CompositeMigrationResourceLoader>(null, PackageNames.DATA);
+  static final Class<CompositeMigrationResourceLoader> CLASS = Class<CompositeMigrationResourceLoader>(null, PackageNames.DATA);
 
   /// {@template jetleaf_data_migration_resource_composite_migration_resource_loader_loaders}
   /// The delegate loaders, kept in the order given to the constructor.

@@ -112,7 +112,7 @@ final class ExpressionAuthorizationManager<T> implements AuthorizationManager<T>
   /// ### Example
   /// ```dart
   /// final decision = manager.check(
-  ///   () => SecurityContextHolder.getContext().authentication,
+  ///   () => SecurityContextHolder.obtainContext().authentication,
   ///   requestContext,
   /// );
   /// ```
@@ -126,9 +126,9 @@ final class ExpressionAuthorizationManager<T> implements AuthorizationManager<T>
     if (built == null) {
       evaluationContext = SecurityExpressionContext(
         authentication: authentication(),
-        arguments: requestContext?.variables ?? const {},
+        arguments: requestContext?.obtainVariables() ?? const {},
         roleHierarchy: roleHierarchy,
-        request: requestContext?.request,
+        request: requestContext?.obtainRequest(),
       );
     } else {
       // A factory may omit the hierarchy or the request; inherit both from the
@@ -138,8 +138,8 @@ final class ExpressionAuthorizationManager<T> implements AuthorizationManager<T>
         arguments: built.arguments,
         returnObject: built.returnObject,
         roleHierarchy: built.roleHierarchy ?? roleHierarchy,
-        request: built.request ?? requestContext?.request,
-        beans: built.beans,
+        request: built.request ?? requestContext?.obtainRequest(),
+        pods: built.pods,
         permissionEvaluator: built.permissionEvaluator,
       );
     }

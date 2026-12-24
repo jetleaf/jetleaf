@@ -45,7 +45,7 @@ class _StubUserDetailsService implements UserDetailsService {
     loads++;
     lastUsername = username;
     final stored = user;
-    if (stored == null || stored.username != username) {
+    if (stored == null || stored.obtainUsername() != username) {
       throw UsernameNotFoundException(username);
     }
     return stored;
@@ -56,10 +56,10 @@ class _MemoryUserCache implements UserCache {
   final Map<String, UserDetails> store = {};
 
   @override
-  UserDetails? getUserFromCache(String username) => store[username];
+  UserDetails? obtainUserFromCache(String username) => store[username];
 
   @override
-  void putUserInCache(UserDetails user) => store[user.username] = user;
+  void putUserInCache(UserDetails user) => store[user.obtainUsername()] = user;
 
   @override
   void removeUserFromCache(String username) => store.remove(username);
@@ -218,7 +218,7 @@ void main() {
       final result = await provider.authenticate(_attempt());
 
       expect(passwordService.lastPassword, 'strong:secret');
-      expect((result!.principal as UserDetails).password, 'strong:secret');
+      expect((result!.obtainPrincipal() as UserDetails).obtainPassword(), 'strong:secret');
     });
 
     test('does not upgrade without a password service', () async {
@@ -229,7 +229,7 @@ void main() {
 
       final result = await provider.authenticate(_attempt());
 
-      expect((result!.principal as UserDetails).password, 'enc:secret');
+      expect((result!.obtainPrincipal() as UserDetails).obtainPassword(), 'enc:secret');
     });
 
     test('rejects an empty password before loading a user', () async {

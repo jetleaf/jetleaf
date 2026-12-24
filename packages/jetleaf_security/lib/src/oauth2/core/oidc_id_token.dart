@@ -14,7 +14,7 @@ import '../../jwt/token/jwt_validator.dart';
 /// The claims have already passed signature verification and claim validation
 /// by the time this object is built. Accessors expose the registered OIDC
 /// claims and common profile fields; absent or wrongly typed values yield
-/// `null`, and [emailVerified] defaults to `false` so a missing claim is never
+/// `null`, and [obtainEmailVerified] defaults to `false` so a missing claim is never
 /// interpreted as a verified email.
 ///
 /// - [nonce] is exposed so a caller can compare it against the value stored at
@@ -55,32 +55,32 @@ class OidcIdToken with EqualsAndHashCode {
   });
 
   /// The `sub` (subject) claim.
-  String? get subject => claims.subject;
+  String? obtainSubject() => claims.obtainSubject();
 
   /// The `iss` (issuer) claim.
-  String? get issuer => claims.issuer;
+  String? obtainIssuer() => claims.obtainIssuer();
 
   /// The `email` claim, when present.
-  String? get email => claims.getClaim<String>('email');
+  String? obtainEmail() => claims.getClaim<String>('email');
 
   /// The `email_verified` claim, defaulting to `false` when absent.
   ///
   /// Providers disagree on the representation: some send a JSON boolean
   /// (`true`) and others send the string `"true"`. Both are treated as
   /// verified; every other shape, including a missing claim, is unverified.
-  bool get emailVerified {
+  bool obtainEmailVerified() {
     final raw = claims.claims['email_verified'];
     return raw == true || raw == 'true';
   }
 
   /// The `name` claim, when present.
-  String? get fullName => claims.getClaim<String>('name');
+  String? obtainFullName() => claims.getClaim<String>('name');
 
   /// The `nonce` claim used for replay protection.
-  String? get nonce => claims.getClaim<String>('nonce');
+  String? obtainNonce() => claims.getClaim<String>('nonce');
 
   /// The `azp` (authorized party) claim, when present.
-  String? get authorizedParty => claims.getClaim<String>('azp');
+  String? obtainAuthorizedParty() => claims.getClaim<String>('azp');
 
   /// Contributes the runtime type and [claims] to equality and hashing.
   ///
@@ -175,7 +175,7 @@ final class DefaultOidcIdTokenValidator implements OidcIdTokenValidator {
     String? expectedAuthorizedParty,
   }) {
     final errors = <OAuth2Error>[];
-    final nonce = token.nonce;
+    final nonce = token.obtainNonce();
 
     if (nonce != null) {
       if (expectedNonce == null) {
@@ -194,7 +194,7 @@ final class DefaultOidcIdTokenValidator implements OidcIdTokenValidator {
       );
     }
 
-    final authorizedParty = token.authorizedParty;
+    final authorizedParty = token.obtainAuthorizedParty();
     if (expectedAuthorizedParty != null) {
       if (authorizedParty != null) {
         if (authorizedParty != expectedAuthorizedParty) {
@@ -203,7 +203,7 @@ final class DefaultOidcIdTokenValidator implements OidcIdTokenValidator {
           );
         }
       } else if (requireAuthorizedPartyForMultipleAudiences &&
-          token.claims.audience.length > 1) {
+          token.claims.obtainAudience().length > 1) {
         errors.add(
           const OAuth2Error(
             'invalid_token',
@@ -214,7 +214,7 @@ final class DefaultOidcIdTokenValidator implements OidcIdTokenValidator {
     }
 
     return errors.isEmpty
-        ? OAuth2TokenValidatorResult.success
+        ? OAuth2TokenValidatorResult.SUCCESS
         : OAuth2TokenValidatorResult(errors);
   }
 

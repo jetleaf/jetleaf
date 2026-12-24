@@ -99,6 +99,7 @@ export './src/core/context/core/abstract_application_context.dart';
 export './src/core/context/core/annotation_config_application_context.dart';
 export './src/core/context/core/pod_post_processor_manager.dart';
 export './src/core/context/core/pod_spec.dart';
+export './src/core/context/discoverable_asset_builder.dart';
 export './src/core/context/processors/configuration_properties_binder.dart';
 
 export './src/core/context/event/application_event.dart';

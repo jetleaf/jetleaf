@@ -12,15 +12,16 @@ import './granted_authority.dart';
 /// ### Example
 /// ```dart
 /// const admin = SimpleGrantedAuthority('ROLE_ADMIN');
-/// print(admin.authority); // ROLE_ADMIN
+/// print(admin.obtainAuthority()); // ROLE_ADMIN
 /// ```
 ///
 /// ### See also
 /// - [GrantedAuthority] — the contract being implemented.
 /// {@endtemplate}
 class SimpleGrantedAuthority with EqualsAndHashCode implements GrantedAuthority {
-  @override
   final String authority;
+  @override
+  String obtainAuthority() => authority;
 
   /// {@macro simple_granted_authority}
   const SimpleGrantedAuthority(this.authority);

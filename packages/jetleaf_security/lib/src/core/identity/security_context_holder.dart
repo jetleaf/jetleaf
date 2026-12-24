@@ -9,9 +9,9 @@ import './security_context.dart';
 /// using a forked [Zone], so concurrent requests on one isolate never share
 /// mutable security state.
 ///
-/// There is deliberately no process-global fallback: [getContext] outside a
+/// There is deliberately no process-global fallback: [obtainContext] outside a
 /// bound zone returns a fresh empty context that refuses mutation. The only way
-/// to bind a mutable context is [runWithContext], and [setContext] refuses to
+/// to bind a mutable context is [runWithContext], and [updateContext] refuses to
 /// mutate a context that was not bound explicitly.
 ///
 /// ### Zone-safety
@@ -22,8 +22,8 @@ import './security_context.dart';
 /// ### Example
 /// ```dart
 /// SecurityContextHolder.runWithContext(() async {
-///   SecurityContextHolder.setContext(SecurityContext(token));
-///   final current = SecurityContextHolder.getContext();
+///   SecurityContextHolder.updateContext(SecurityContext(token));
+///   final current = SecurityContextHolder.obtainContext();
 ///   assert(current.authentication == token);
 /// });
 /// ```
@@ -33,10 +33,24 @@ import './security_context.dart';
 /// {@endtemplate}
 abstract final class SecurityContextHolder {
   /// Private zone key used to store the context.
-  static const Symbol _contextKey = #jetleafSecurityContext;
+  static const Symbol _CONTEXT_KEY = #jetleafSecurityContext;
 
   /// {@macro security_context_holder}
   const SecurityContextHolder._();
+
+  /// Returns the binding installed in the current [Zone], if any.
+  ///
+  /// The zone stores a mutable [_SecurityContextBinding] rather than the
+  /// [SecurityContext] directly, so [clearContext] can detach the context
+  /// without mutating an instance another owner (such as a repository) may
+  /// still hold.
+  ///
+  /// ### Returns
+  /// The binding created by [runWithContext], or `null` outside such a scope.
+  static _SecurityContextBinding? _currentBinding() {
+    final value = Zone.current[_CONTEXT_KEY];
+    return value is _SecurityContextBinding ? value : null;
+  }
 
   /// Returns the [SecurityContext] bound to the current [Zone].
   ///
@@ -46,16 +60,18 @@ abstract final class SecurityContextHolder {
   /// unbound call gets its own instance, and it is read-only: assigning
   /// [SecurityContext.authentication] on it throws [IllegalStateException]
   /// rather than silently discarding the value.
-  static SecurityContext getContext() {
-    final value = Zone.current[_contextKey];
-    return value is SecurityContext ? value : _UnboundSecurityContext();
+  static SecurityContext obtainContext() {
+    final binding = _currentBinding();
+    return binding?.context ?? _UnboundSecurityContext();
   }
 
   /// Whether a security context is bound to the current zone.
   ///
   /// ### Returns
-  /// `true` only when the current zone was created by [runWithContext].
-  static bool hasContext() => Zone.current[_contextKey] is SecurityContext;
+  /// `true` when the current zone was created by [runWithContext]. A context
+  /// remains bound after [clearContext]: the binding then holds a fresh empty
+  /// context, so later code in the zone can still authenticate.
+  static bool hasContext() => _currentBinding() != null;
 
   /// Executes [fn] in a forked zone bound to a context.
   ///
@@ -74,10 +90,10 @@ abstract final class SecurityContextHolder {
   /// await SecurityContextHolder.runWithContext(() => handler(request));
   /// ```
   static R runWithContext<R>(R Function() fn, [SecurityContext? context]) {
-    final inherited = context ?? Zone.current[_contextKey];
-    final bound = inherited is SecurityContext ? inherited : SecurityContext();
+    final inherited = context ?? _currentBinding()?.context;
+    final bound = inherited ?? SecurityContext();
 
-    return runZoned(fn, zoneValues: {_contextKey: bound});
+    return runZoned(fn, zoneValues: {_CONTEXT_KEY: _SecurityContextBinding(bound)});
   }
 
   /// Replaces the authentication of the currently bound context.
@@ -89,23 +105,31 @@ abstract final class SecurityContextHolder {
   /// ### Throws
   /// [IllegalStateException] when called outside a zone created by
   /// [runWithContext].
-  static void setContext(SecurityContext context) {
-    final value = Zone.current[_contextKey];
-    if (value is! SecurityContext) {
+  static void updateContext(SecurityContext context) {
+    final binding = _currentBinding();
+    if (binding == null) {
       throw IllegalStateException('No security context is bound to the current zone');
     }
 
-    value.authentication = context.authentication;
+    binding.context.authentication = context.authentication;
   }
 
-  /// Clears the authentication of the currently bound context.
+  /// Detaches the context bound to the current zone.
+  ///
+  /// The binding is repointed at a fresh empty [SecurityContext] instead of
+  /// nulling the fields of the current one. The previously bound instance is
+  /// deliberately left untouched: a repository may have stored that same
+  /// object, and mutating it here would erase the persisted authentication.
+  /// Later reads through [obtainContext] see the empty context, so nothing
+  /// leaks to work that runs afterwards in this zone, while that work can
+  /// still authenticate normally.
   ///
   /// Safe to call outside a zone: it becomes a no-op.
   static void clearContext() {
-    final value = Zone.current[_contextKey];
-    if (value is SecurityContext) {
-      value.authentication = null;
-    }
+    final binding = _currentBinding();
+    if (binding == null) return;
+
+    binding.context = SecurityContext();
   }
 
   /// Creates a new empty [SecurityContext].
@@ -116,7 +140,22 @@ abstract final class SecurityContextHolder {
   static SecurityContext createEmptyContext() => SecurityContext();
 }
 
-/// Empty context returned by [SecurityContextHolder.getContext] outside a zone.
+/// Mutable zone slot holding the context bound by [SecurityContextHolder.runWithContext].
+///
+/// Storing a slot instead of the [SecurityContext] itself lets
+/// [SecurityContextHolder.clearContext] repoint the binding at a fresh empty
+/// context. The old context object is not mutated, so any owner that kept it -
+/// a session-backed repository, for example - still reads the authentication
+/// that was saved.
+final class _SecurityContextBinding {
+  /// The context currently visible through this binding.
+  SecurityContext context;
+
+  /// Binds [context] as the initial value.
+  _SecurityContextBinding(this.context);
+}
+
+/// Empty context returned by [SecurityContextHolder.obtainContext] outside a zone.
 ///
 /// Reading [authentication] yields `null`; writing it throws
 /// [IllegalStateException] because there is no zone binding that could keep the

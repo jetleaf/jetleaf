@@ -12,13 +12,13 @@ import './x509_distinguished_name.dart';
 /// details; a provider validates the certificate and returns an authenticated
 /// form with a principal and authorities. Trust is one-way: only
 /// [X509AuthenticationToken.authenticated] establishes it and the
-/// [isAuthenticated] setter can only revoke it.
+/// [updateAuthenticated] method can only revoke it.
 ///
 /// ### Contract and invariants
 /// - [certificate] is never `null`; it is the credential being proven.
 /// - [principal] defaults to the certificate subject for an unverified token
 ///   and is supplied by the provider for a verified one.
-/// - [credentials] exposes the encoded certificate until
+/// - [obtainCredentials] exposes the encoded certificate until
 ///   [eraseCredentials] runs; the certificate itself stays available for
 ///   auditing.
 /// - Equality covers the certificate, principal, authorities and details but
@@ -39,16 +39,19 @@ class X509AuthenticationToken with EqualsAndHashCode implements Authentication {
   final X509Certificate certificate;
 
   /// The authenticated identity; the subject for an unverified token.
-  @override
   final Object? principal;
+  @override
+  Object? obtainPrincipal() => principal;
 
   /// The verified authorities; empty until authentication succeeds.
-  @override
   final Set<GrantedAuthority> authorities;
+  @override
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
 
   /// Optional request context.
-  @override
   final Object? details;
+  @override
+  Object? obtainDetails() => details;
 
   /// Encoded certificate exposed as the raw credential, or `null` after
   /// [eraseCredentials].
@@ -85,24 +88,24 @@ class X509AuthenticationToken with EqualsAndHashCode implements Authentication {
        _isAuthenticated = true;
 
   @override
-  Object? get credentials => _credentials;
+  Object? obtainCredentials() => _credentials;
 
   @override
-  bool get isAuthenticated => _isAuthenticated;
+  bool isAuthenticated() => _isAuthenticated;
 
   @override
-  set isAuthenticated(bool value) {
+  void updateAuthenticated(bool value) {
     checkAuthenticationRevocation(value);
     _isAuthenticated = false;
   }
 
   @override
-  String get name {
+  String obtainName() {
     final identity = principal;
     if (identity is X509DistinguishedName) {
-      return identity.commonName ?? identity.rendered;
+      return identity.obtainCommonName() ?? identity.obtainRendered();
     }
-    return identity?.toString() ?? certificate.subject.commonName ?? '';
+    return identity?.toString() ?? certificate.subject.obtainCommonName() ?? '';
   }
 
   @override

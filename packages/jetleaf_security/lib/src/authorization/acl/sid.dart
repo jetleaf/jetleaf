@@ -14,8 +14,8 @@ import '../../core/identity/authentication.dart';
 /// ### Contract and invariants
 /// - Implementations must be immutable and value-comparable so they can live in
 ///   sets and map keys.
-/// - [value] is the textual form used for display and diagnostics; equality is
-///   defined by the concrete subtype, not by [value] alone.
+/// - [obtainValue] is the textual form used for display and diagnostics; equality is
+///   defined by the concrete subtype, not by [obtainValue] alone.
 ///
 /// ### See Also
 /// - [PrincipalSid]
@@ -24,13 +24,13 @@ import '../../core/identity/authentication.dart';
 /// {@endtemplate}
 abstract interface class Sid {
   /// The textual value of this identity, such as a username or role name.
-  String get value;
+  String obtainValue();
 }
 
 /// {@template principal_sid}
 /// [Sid] identifying a single principal by name.
 ///
-/// The name is compared with [Authentication.name], so it is whatever the
+/// The name is compared with [Authentication.obtainName], so it is whatever the
 /// authentication token reports as its principal name.
 ///
 /// ### Example
@@ -50,7 +50,7 @@ final class PrincipalSid with EqualsAndHashCode implements Sid {
   const PrincipalSid(this.principal);
 
   @override
-  String get value => principal;
+  String obtainValue() => principal;
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, principal];
@@ -59,7 +59,7 @@ final class PrincipalSid with EqualsAndHashCode implements Sid {
 /// {@template authority_sid}
 /// [Sid] identifying everyone who holds a granted authority.
 ///
-/// The authority string is compared with `GrantedAuthority.authority`, so it
+/// The authority string is compared with `GrantedAuthority.obtainAuthority()`, so it
 /// matches roles such as `ROLE_ADMIN` and fine-grained permissions such as
 /// `invoice:approve` alike.
 ///
@@ -80,7 +80,7 @@ final class AuthoritySid with EqualsAndHashCode implements Sid {
   const AuthoritySid(this.authority);
 
   @override
-  String get value => authority;
+  String obtainValue() => authority;
 
   @override
   List<Object?> equalizedProperties() => [runtimeType, authority];
@@ -117,8 +117,8 @@ abstract interface class SidResolver {
 /// It returns no SIDs for a `null`, unauthenticated or anonymous
 /// authentication, which makes every ACL check deny those callers even when an
 /// ACL happens to grant `ROLE_ANONYMOUS`. Authenticated callers contribute
-/// [PrincipalSid] from [Authentication.name] plus an [AuthoritySid] for each
-/// entry in [Authentication.authorities].
+/// [PrincipalSid] from [Authentication.obtainName] plus an [AuthoritySid] for each
+/// entry in [Authentication.obtainAuthorities].
 ///
 /// ### Example
 /// ```dart
@@ -135,15 +135,15 @@ final class AuthenticationSidResolver implements SidResolver {
 
   @override
   Set<Sid> resolve(Authentication? authentication) {
-    if (authentication == null || !authentication.isAuthenticated) {
+    if (authentication == null || !authentication.isAuthenticated()) {
       return const <Sid>{};
     }
     if (authentication is AnonymousAuthenticationToken) {
       return const <Sid>{};
     }
-    final sids = <Sid>{PrincipalSid(authentication.name)};
-    for (final authority in authentication.authorities) {
-      sids.add(AuthoritySid(authority.authority));
+    final sids = <Sid>{PrincipalSid(authentication.obtainName())};
+    for (final authority in authentication.obtainAuthorities()) {
+      sids.add(AuthoritySid(authority.obtainAuthority()));
     }
     return Set.unmodifiable(sids);
   }

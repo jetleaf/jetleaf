@@ -12,16 +12,16 @@
 /// ### Example
 /// ```dart
 /// bool canEdit(Set<GrantedAuthority> authorities) =>
-///     authorities.any((a) => a.authority == 'articles:write');
+///     authorities.any((a) => a.obtainAuthority() == 'articles:write');
 /// ```
 ///
 /// ### See also
-/// - [GrantedAuthority.authority] — the value used in authorization checks.
+/// - [GrantedAuthority.obtainAuthority] — the value used in authorization checks.
 /// {@endtemplate}
 abstract interface class GrantedAuthority {
   /// Returns the string representation of this authority.
   ///
   /// ### Returns
   /// A non-null identifier whose spelling is defined by the application.
-  String get authority;
+  String obtainAuthority();
 }

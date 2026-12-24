@@ -12,8 +12,8 @@ void main() {
       final provider = OAuth2ProviderConfiguration.google();
 
       expect(provider.name, 'google');
-      expect(provider.issuerUri, GoogleOAuth2Provider.issuer);
-      expect(provider.jwkSetUri, GoogleOAuth2Provider.defaultJwksUri);
+      expect(provider.issuerUri, GoogleOAuth2Provider.ISSUER);
+      expect(provider.jwkSetUri, GoogleOAuth2Provider.DEFAULT_JWKS_URI);
       expect(provider.authorizationUri.toString(),
           'https://accounts.google.com/o/oauth2/v2/auth');
       expect(provider.tokenUri.toString(), 'https://oauth2.googleapis.com/token');
@@ -23,8 +23,8 @@ void main() {
     test('Apple carries the OIDC issuer and form_post response mode', () {
       final provider = OAuth2ProviderConfiguration.apple();
 
-      expect(provider.issuerUri, AppleOAuth2Provider.issuer);
-      expect(provider.jwkSetUri, AppleOAuth2Provider.defaultJwksUri);
+      expect(provider.issuerUri, AppleOAuth2Provider.ISSUER);
+      expect(provider.jwkSetUri, AppleOAuth2Provider.DEFAULT_JWKS_URI);
       expect(provider.authorizationRequestParameters['response_mode'],
           'form_post');
     });

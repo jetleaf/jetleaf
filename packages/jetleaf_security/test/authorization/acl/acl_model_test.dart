@@ -25,9 +25,9 @@ void main() {
     test('default resolver falls back to the runtime type', () {
       const resolver = DefaultObjectIdentityResolver();
       final identity = resolver.resolve(#symbol);
-      expect(identity.type, equals('Symbol'));
-      expect(identity.identifier, equals(#symbol));
-      expect(resolver.resolve(null).type, equals('null'));
+      expect(identity.obtainType(), equals('Symbol'));
+      expect(identity.obtainIdentifier(), equals(#symbol));
+      expect(resolver.resolve(null).obtainType(), equals('null'));
     });
   });
 
@@ -39,8 +39,8 @@ void main() {
         const PrincipalSid('ROLE_ADMIN'),
         isNot(equals(const AuthoritySid('ROLE_ADMIN'))),
       );
-      expect(const PrincipalSid('alice').value, equals('alice'));
-      expect(const AuthoritySid('ROLE_ADMIN').value, equals('ROLE_ADMIN'));
+      expect(const PrincipalSid('alice').obtainValue(), equals('alice'));
+      expect(const AuthoritySid('ROLE_ADMIN').obtainValue(), equals('ROLE_ADMIN'));
     });
   });
 
@@ -101,7 +101,7 @@ void main() {
 
     test('entries are unmodifiable and findable', () {
       final acl = Acl(objectIdentity: identity, owner: owner, entries: [entry]);
-      expect(acl.isNotEmpty, isTrue);
+      expect(acl.isNotEmpty(), isTrue);
       expect(acl.entryFor(const AuthoritySid('ROLE_AUDITOR'), 'read'), equals(entry));
       expect(acl.entryFor(const AuthoritySid('ROLE_AUDITOR'), 'write'), isNull);
       expect(() => acl.entries.add(entry), throwsUnsupportedError);

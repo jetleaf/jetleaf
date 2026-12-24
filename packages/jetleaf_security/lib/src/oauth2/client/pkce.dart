@@ -36,7 +36,7 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode, IllegalArgumentE
 /// {@endtemplate}
 final class PkceCode with EqualsAndHashCode {
   /// The `S256` challenge method defined by RFC 7636.
-  static const String s256 = 'S256';
+  static const String S256 = 'S256';
 
   /// The high-entropy verifier kept by the client until code redemption.
   final String codeVerifier;
@@ -44,7 +44,7 @@ final class PkceCode with EqualsAndHashCode {
   /// The base64url-encoded SHA-256 digest of [codeVerifier].
   final String codeChallenge;
 
-  /// The transformation used to derive [codeChallenge]; always [s256].
+  /// The transformation used to derive [codeChallenge]; always [S256].
   final String codeChallengeMethod;
 
   /// {@macro pkce_code}
@@ -52,11 +52,11 @@ final class PkceCode with EqualsAndHashCode {
   /// ### Parameters
   /// - [codeVerifier] — the 43-128 character verifier.
   /// - [codeChallenge] — the derived challenge.
-  /// - [codeChallengeMethod] — the derivation method; defaults to [s256].
+  /// - [codeChallengeMethod] — the derivation method; defaults to [S256].
   const PkceCode({
     required this.codeVerifier,
     required this.codeChallenge,
-    this.codeChallengeMethod = s256,
+    this.codeChallengeMethod = S256,
   });
 
   /// Contributes the non-secret parts to equality and hashing.

@@ -148,6 +148,18 @@ abstract class AssetPathResource implements Asset, InputStreamSource {
 /// - Can be extended or replaced with custom asset resolution strategies.
 /// {@endtemplate}
 abstract interface class AssetBuilder with EqualsAndHashCode {
+  /// {@template jetleaf_asset_builder_class}
+  /// Reflective [Class] handle for [AssetBuilder].
+  ///
+  /// [Class] is the runtime descriptor of a Dart type, carrying the type
+  /// argument and the owning package. It is used where an extension type has to
+  /// be passed as a value, such as registries and reflective lookups. The
+  /// handle is built with a `null` protection domain (the current one) and
+  /// [PackageNames.CORE] as its package.
+  ///
+  /// {@endtemplate}
+  static final Class<AssetBuilder> CLASS = Class<AssetBuilder>(null, PackageNames.CORE);
+
   /// Builds an [Asset] based on the provided [template] identifier.
   AssetPathResource build(String template);
 

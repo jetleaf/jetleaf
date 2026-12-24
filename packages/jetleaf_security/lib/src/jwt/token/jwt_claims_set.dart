@@ -29,8 +29,8 @@ import 'package:jetleaf_core/lang.dart' show EqualsAndHashCode;
 ///       .millisecondsSinceEpoch ~/ 1000,
 /// });
 ///
-/// print(claims.subject);                  // alice
-/// print(claims.audience);                 // [orders-api]
+/// print(claims.obtainSubject());         // alice
+/// print(claims.obtainAudience());        // [orders-api]
 /// print(claims.isExpired());              // false
 /// print(claims.getClaim<String>('sub'));  // alice
 /// ```
@@ -48,16 +48,16 @@ class JwtClaimsSet with EqualsAndHashCode {
       : claims = Map.unmodifiable(claims);
 
   /// The `sub` (subject) claim, or `null` when absent or not a string.
-  String? get subject => claims['sub'] as String?;
+  String? obtainSubject() => claims['sub'] as String?;
 
   /// The `iss` (issuer) claim, or `null` when absent or not a string.
-  String? get issuer => claims['iss'] as String?;
+  String? obtainIssuer() => claims['iss'] as String?;
 
   /// The `aud` (audience) claim, normalized to a list of strings.
   ///
   /// A single string is returned as a one-element list, a list is converted to
   /// strings, and any other shape yields an empty list.
-  List<String> get audience {
+  List<String> obtainAudience() {
     final aud = claims['aud'];
     if (aud is String) return [aud];
     if (aud is List) return aud.map((e) => e.toString()).toList();
@@ -65,16 +65,16 @@ class JwtClaimsSet with EqualsAndHashCode {
   }
 
   /// The `jti` (JWT ID) claim, or `null` when absent or not a string.
-  String? get id => claims['jti'] as String?;
+  String? obtainId() => claims['jti'] as String?;
 
   /// The `iat` (issued-at) claim as a UTC instant, or `null` when unusable.
-  DateTime? get issuedAt => _toDateTime(claims['iat']);
+  DateTime? obtainIssuedAt() => _toDateTime(claims['iat']);
 
   /// The `exp` (expiration) claim as a UTC instant, or `null` when unusable.
-  DateTime? get expiresAt => _toDateTime(claims['exp']);
+  DateTime? obtainExpiresAt() => _toDateTime(claims['exp']);
 
   /// The `nbf` (not-before) claim as a UTC instant, or `null` when unusable.
-  DateTime? get notBefore => _toDateTime(claims['nbf']);
+  DateTime? obtainNotBefore() => _toDateTime(claims['nbf']);
 
   /// {@template jwt_claims_set.get_claim}
   /// Returns the claim named [name] when it is assignable to [T].
@@ -126,7 +126,7 @@ class JwtClaimsSet with EqualsAndHashCode {
   /// ```
   /// {@endtemplate}
   bool isExpired({DateTime? now, Duration clockSkew = Duration.zero}) {
-    final exp = expiresAt;
+    final exp = obtainExpiresAt();
     if (exp == null) return false;
     final reference = now ?? DateTime.now().toUtc();
     return exp.add(clockSkew).isBefore(reference);
@@ -147,7 +147,7 @@ class JwtClaimsSet with EqualsAndHashCode {
   /// `true` when `nbf` exists and is later than `now - clockSkew`.
   /// {@endtemplate}
   bool isNotYetValid({DateTime? now, Duration clockSkew = Duration.zero}) {
-    final nbf = notBefore;
+    final nbf = obtainNotBefore();
     if (nbf == null) return false;
     return nbf.subtract(clockSkew).isAfter(now ?? DateTime.now().toUtc());
   }
@@ -166,7 +166,7 @@ class JwtClaimsSet with EqualsAndHashCode {
   /// `true` when `iat` exists and is later than `now - clockSkew`.
   /// {@endtemplate}
   bool isIssuedInFuture({DateTime? now, Duration clockSkew = Duration.zero}) {
-    final iat = issuedAt;
+    final iat = obtainIssuedAt();
     if (iat == null) return false;
     return iat.subtract(clockSkew).isAfter(now ?? DateTime.now().toUtc());
   }

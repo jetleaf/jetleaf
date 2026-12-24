@@ -49,8 +49,7 @@ final class MigrationRepositoryContextParticipant implements RepositoryContextPa
   /// ### See Also
   /// - [MigrationRepositoryContextParticipant]
   /// {@endtemplate}
-  static final Class<MigrationRepositoryContextParticipant> CLASS =
-      Class<MigrationRepositoryContextParticipant>(null, PackageNames.DATA);
+  static final Class<MigrationRepositoryContextParticipant> CLASS = Class<MigrationRepositoryContextParticipant>(null, PackageNames.DATA);
 
   /// {@template jetleaf_data_migration_configuration_migration_repository_context_participant_context}
   /// The application context injected through [setApplicationContext].

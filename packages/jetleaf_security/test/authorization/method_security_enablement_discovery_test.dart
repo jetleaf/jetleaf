@@ -28,8 +28,8 @@ void main() {
 
       source.setEntryApplication(entry);
 
-      expect(source.securedEnabled, isTrue);
-      expect(source.jsr250Enabled, isFalse);
+      expect(source.obtainSecuredEnabled(), isTrue);
+      expect(source.obtainJsr250Enabled(), isFalse);
     });
 
     test('reads an EnableMethodSecurity inherited from a supertype', () {
@@ -43,8 +43,8 @@ void main() {
 
       source.setEntryApplication(entry);
 
-      expect(source.jsr250Enabled, isTrue);
-      expect(source.securedEnabled, isFalse);
+      expect(source.obtainJsr250Enabled(), isTrue);
+      expect(source.obtainSecuredEnabled(), isFalse);
     });
 
     test('reads an EnableMethodSecurity reached through a meta-annotation', () {
@@ -60,9 +60,9 @@ void main() {
 
       source.setEntryApplication(entry);
 
-      expect(source.securedEnabled, isTrue);
-      expect(source.jsr250Enabled, isTrue);
-      expect(source.prePostEnabled, isTrue);
+      expect(source.obtainSecuredEnabled(), isTrue);
+      expect(source.obtainJsr250Enabled(), isTrue);
+      expect(source.obtainPrePostEnabled(), isTrue);
     });
 
     test('keeps the defaults when the entry declares nothing', () {
@@ -71,7 +71,7 @@ void main() {
 
       source.setEntryApplication(entry);
 
-      expect(source.enablement, const EnableMethodSecurity());
+      expect(source.obtainEnablement(), const EnableMethodSecurity());
     });
 
     test('a later setEntryApplication replaces the previous enablement', () {
@@ -84,11 +84,11 @@ void main() {
       final source = EnablementAwareMethodSecurityMetadataSource();
 
       source.setEntryApplication(first);
-      expect(source.securedEnabled, isTrue);
+      expect(source.obtainSecuredEnabled(), isTrue);
 
       source.setEntryApplication(second);
-      expect(source.securedEnabled, isFalse);
-      expect(source.jsr250Enabled, isTrue);
+      expect(source.obtainSecuredEnabled(), isFalse);
+      expect(source.obtainJsr250Enabled(), isTrue);
     });
   });
 }

@@ -42,8 +42,7 @@ final class MongoDataConfigurer extends DataConfigurer {
   /// {@template jetleaf_mongo_data_configurer_class}
   /// Reflective [Class] handle for [MongoDataConfigurer].
   /// {@endtemplate}
-  static final Class<MongoDataConfigurer> CLASS =
-      Class<MongoDataConfigurer>(null, PackageNames.DATA);
+  static final Class<MongoDataConfigurer> CLASS = Class<MongoDataConfigurer>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_mongo_data_configurer}
   const MongoDataConfigurer();

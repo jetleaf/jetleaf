@@ -57,8 +57,7 @@ final class MySqlConnectionPoolFactory implements ConnectionPoolFactory {
   /// [PackageNames.DATA]; registries use it to identify the factory without
   /// mirrors.
   /// {@endtemplate}
-  static final Class<MySqlConnectionPoolFactory> CLASS =
-      Class<MySqlConnectionPoolFactory>(null, PackageNames.DATA);
+  static final Class<MySqlConnectionPoolFactory> CLASS = Class<MySqlConnectionPoolFactory>(null, PackageNames.DATA);
 
   /// {@template jetleaf_mysql_connection_pool_factory_default_configuration}
   /// Policy used by [create] when the caller omits one.

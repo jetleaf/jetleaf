@@ -56,8 +56,7 @@ final class LazyRelationshipExtension extends AbstractPluginExtension {
   static const String ID = 'jetleaf.data.lazy';
 
   /// Reflective [Class] handle for [LazyRelationshipExtension].
-  static final Class<LazyRelationshipExtension> CLASS =
-      Class<LazyRelationshipExtension>(null, PackageNames.DATA);
+  static final Class<LazyRelationshipExtension> CLASS = Class<LazyRelationshipExtension>(null, PackageNames.DATA);
 
   /// {@macro jetleaf_data_lazy_relationship_extension}
   const LazyRelationshipExtension();

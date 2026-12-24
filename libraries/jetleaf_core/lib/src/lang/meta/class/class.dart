@@ -654,7 +654,7 @@ abstract final class Class<T> extends Source implements FieldAccess, QualifiedNa
   /// ```
   ///
   /// ### See Also
-  /// - [isExactInstance] when subtype matching must be excluded
+  /// - [isExactly] when subtype matching must be excluded
   bool isInstance(Object? obj);
 
   /// Checks whether [obj] has exactly this class as its runtime type.
@@ -679,10 +679,10 @@ abstract final class Class<T> extends Source implements FieldAccess, QualifiedNa
   /// class Dog extends Animal {}
   ///
   /// Class<Animal>().isInstance(Dog());      // true  - assignable
-  /// Class<Animal>().isExactInstance(Dog()); // false - runtime type differs
-  /// Class<Dog>().isExactInstance(Dog());    // true
+  /// Class<Animal>().isExactly(Dog()); // false - runtime type differs
+  /// Class<Dog>().isExactly(Dog());    // true
   /// ```
-  bool isExactInstance(Object? obj);
+  bool isExactly(Object? obj);
 
   /// Checks whether this class represents a **record type**.
   ///

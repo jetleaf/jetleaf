@@ -143,7 +143,7 @@ final class OAuth2TokenResponse with EqualsAndHashCode {
   }
 
   /// Expiry instant computed from [issuedAt] and [expiresIn], or `null`.
-  DateTime? get expiresAt {
+  DateTime? obtainExpiresAt() {
     final lifetime = expiresIn;
     return lifetime == null ? null : issuedAt.add(lifetime);
   }
@@ -156,7 +156,7 @@ final class OAuth2TokenResponse with EqualsAndHashCode {
         tokenValue: accessToken,
         tokenType: tokenType,
         issuedAt: issuedAt,
-        expiresAt: expiresAt,
+        expiresAt: obtainExpiresAt(),
         scopes: scopes,
       );
 

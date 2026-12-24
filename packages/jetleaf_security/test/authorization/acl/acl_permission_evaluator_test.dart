@@ -102,7 +102,7 @@ void main() {
     setUp(() {
       service.createAcl(parent, owner);
       service.createAcl(child, owner);
-      service.setParent(child, parent);
+      service.updateParent(child, parent);
     });
 
     test('a child without a matching entry inherits the parent grant', () {

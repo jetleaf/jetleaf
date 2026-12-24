@@ -15,50 +15,50 @@ import '../identity/simple_granted_authority.dart';
 ///
 /// ### See also
 /// - [SecurityUser] — a ready-to-use implementation.
-/// - [GrantedAuthority] — the permissions returned by [authorities].
+/// - [GrantedAuthority] — the permissions returned by [obtainAuthorities].
 /// {@endtemplate}
 abstract interface class UserDetails {
   /// Returns the authorities granted to the user.
   ///
   /// ### Returns
   /// A non-null set of authorities; callers should treat it as read-only.
-  Set<GrantedAuthority> get authorities;
+  Set<GrantedAuthority> obtainAuthorities();
 
   /// Returns the encoded password used to authenticate the user.
   ///
   /// ### Returns
   /// The hash, or `null` when the user cannot authenticate with a password.
-  String? get password;
+  String? obtainPassword();
 
   /// Returns the username used to authenticate the user.
   ///
   /// ### Returns
   /// The unique login identifier.
-  String get username;
+  String obtainUsername();
 
   /// Indicates whether the user's account has not expired.
   ///
   /// ### Returns
   /// `true` when the account is still valid.
-  bool get isAccountNonExpired;
+  bool isAccountNonExpired();
 
   /// Indicates whether the user's account is unlocked.
   ///
   /// ### Returns
   /// `false` when the account has been locked.
-  bool get isAccountNonLocked;
+  bool isAccountNonLocked();
 
   /// Indicates whether the user's credentials have not expired.
   ///
   /// ### Returns
   /// `false` when a password change is required.
-  bool get isCredentialsNonExpired;
+  bool isCredentialsNonExpired();
 
   /// Indicates whether the user is enabled.
   ///
   /// ### Returns
   /// `false` when the account has been disabled.
-  bool get isEnabled;
+  bool isEnabled();
 }
 
 /// {@template security_user}
@@ -75,7 +75,7 @@ abstract interface class UserDetails {
 ///   password: hash,
 ///   roles: ['ADMIN'],
 /// );
-/// print(user.authorities.first.authority); // ROLE_ADMIN
+/// print(user.obtainAuthorities().first.obtainAuthority()); // ROLE_ADMIN
 /// ```
 ///
 /// ### See also
@@ -83,26 +83,33 @@ abstract interface class UserDetails {
 /// - [SimpleGrantedAuthority] — used to build the authority set.
 /// {@endtemplate}
 class SecurityUser with EqualsAndHashCode implements UserDetails {
-  @override
   final String username;
-
   @override
+  String obtainUsername() => username;
+
   String? password;
-
   @override
+  String? obtainPassword() => password;
+
   final Set<GrantedAuthority> authorities;
-
   @override
-  final bool isAccountNonExpired;
+  Set<GrantedAuthority> obtainAuthorities() => authorities;
 
+  final bool _isAccountNonExpired;
   @override
-  final bool isAccountNonLocked;
+  bool isAccountNonExpired() => _isAccountNonExpired;
 
+  final bool _isAccountNonLocked;
   @override
-  final bool isCredentialsNonExpired;
+  bool isAccountNonLocked() => _isAccountNonLocked;
 
+  final bool _isCredentialsNonExpired;
   @override
-  final bool isEnabled;
+  bool isCredentialsNonExpired() => _isCredentialsNonExpired;
+
+  final bool _isEnabled;
+  @override
+  bool isEnabled() => _isEnabled;
 
   /// {@macro security_user}
   ///
@@ -111,11 +118,15 @@ class SecurityUser with EqualsAndHashCode implements UserDetails {
     required this.username,
     this.password,
     Set<GrantedAuthority> authorities = const {},
-    this.isAccountNonExpired = true,
-    this.isAccountNonLocked = true,
-    this.isCredentialsNonExpired = true,
-    this.isEnabled = true,
-  }) : authorities = Set.unmodifiable(authorities);
+    bool isAccountNonExpired = true,
+    bool isAccountNonLocked = true,
+    bool isCredentialsNonExpired = true,
+    bool isEnabled = true,
+  }) : authorities = Set.unmodifiable(authorities),
+       _isAccountNonExpired = isAccountNonExpired,
+       _isAccountNonLocked = isAccountNonLocked,
+       _isCredentialsNonExpired = isCredentialsNonExpired,
+       _isEnabled = isEnabled;
 
   /// {@template security_user_with_roles}
   /// Creates a [SecurityUser] from role names and plain authority strings.
@@ -179,14 +190,14 @@ class SecurityUser with EqualsAndHashCode implements UserDetails {
     username: username,
     password: password ?? this.password,
     authorities: authorities,
-    isAccountNonExpired: isAccountNonExpired,
-    isAccountNonLocked: isAccountNonLocked,
-    isCredentialsNonExpired: isCredentialsNonExpired,
-    isEnabled: isEnabled,
+    isAccountNonExpired: _isAccountNonExpired,
+    isAccountNonLocked: _isAccountNonLocked,
+    isCredentialsNonExpired: _isCredentialsNonExpired,
+    isEnabled: _isEnabled,
   );
 
   @override
-  String toString() => 'SecurityUser(username: $username, enabled: $isEnabled, authorities: $authorities)';
+  String toString() => 'SecurityUser(username: $username, enabled: ${isEnabled()}, authorities: $authorities)';
 
   /// Contributes the immutable identity fields to equality and hashing.
   ///
@@ -200,10 +211,10 @@ class SecurityUser with EqualsAndHashCode implements UserDetails {
     runtimeType,
     username,
     authorities,
-    isAccountNonExpired,
-    isAccountNonLocked,
-    isCredentialsNonExpired,
-    isEnabled,
+    _isAccountNonExpired,
+    _isAccountNonLocked,
+    _isCredentialsNonExpired,
+    _isEnabled,
   ];
 }
 
@@ -266,13 +277,13 @@ final class AccountStatusUserDetailsChecker implements UserDetailsChecker {
 
   @override
   void check(UserDetails user) {
-    if (!user.isAccountNonLocked) {
+    if (!user.isAccountNonLocked()) {
       throw LockedException();
     }
-    if (!user.isEnabled) {
+    if (!user.isEnabled()) {
       throw DisabledException();
     }
-    if (!user.isAccountNonExpired) {
+    if (!user.isAccountNonExpired()) {
       throw AccountExpiredException();
     }
   }
@@ -290,7 +301,7 @@ final class AccountStatusUserDetailsChecker implements UserDetailsChecker {
 /// ### Contract and invariants
 /// - The checker is stateless and can be shared across requests.
 /// - It throws [CredentialsExpiredException] when
-///   [UserDetails.isCredentialsNonExpired] is `false`.
+///   [UserDetails.isCredentialsNonExpired()] is `false`.
 /// {@endtemplate}
 final class CredentialsExpiredUserDetailsChecker implements UserDetailsChecker {
   /// {@macro credentials_expired_user_details_checker}
@@ -298,7 +309,7 @@ final class CredentialsExpiredUserDetailsChecker implements UserDetailsChecker {
 
   @override
   void check(UserDetails user) {
-    if (!user.isCredentialsNonExpired) {
+    if (!user.isCredentialsNonExpired()) {
       throw CredentialsExpiredException();
     }
   }

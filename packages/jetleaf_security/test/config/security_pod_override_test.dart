@@ -13,16 +13,16 @@ void main() {
       await factory.registerDefinition(
         'defaultRepository',
         RootPodDefinition(
-          type: Class<SecurityContextRepository>(),
-          instanceSupplier: (_) async => const NullSecurityContextRepository(),
+          type: Class<AuthenticationTrustResolver>(),
+          instanceSupplier: (_) async => const AuthenticationTrustResolverImpl(),
         )..name = 'defaultRepository',
       );
       if (userPod) {
         await factory.registerDefinition(
           'userRepository',
           RootPodDefinition(
-            type: Class<SecurityContextRepository>(),
-            instanceSupplier: (_) async => const NullSecurityContextRepository(),
+            type: Class<AuthenticationTrustResolver>(),
+            instanceSupplier: (_) async => const AuthenticationTrustResolverImpl(),
           )..name = 'userRepository',
         );
       }
@@ -34,7 +34,7 @@ void main() {
       final processor = SecurityPodOverridePostProcessor([
         PodOverride(
           defaultPodName: 'defaultRepository',
-          type: Class<SecurityContextRepository>(),
+          type: Class<AuthenticationTrustResolver>(),
         ),
       ]);
 
@@ -49,7 +49,7 @@ void main() {
       final processor = SecurityPodOverridePostProcessor([
         PodOverride(
           defaultPodName: 'defaultRepository',
-          type: Class<SecurityContextRepository>(),
+          type: Class<AuthenticationTrustResolver>(),
         ),
       ]);
 
@@ -63,7 +63,7 @@ void main() {
       final processor = SecurityPodOverridePostProcessor([
         PodOverride(
           defaultPodName: 'absent',
-          type: Class<SecurityContextRepository>(),
+          type: Class<AuthenticationTrustResolver>(),
         ),
       ]);
 

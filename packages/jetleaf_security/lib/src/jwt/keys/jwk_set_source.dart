@@ -19,7 +19,7 @@ import './jwk.dart';
 ///   it as a failed verification rather than a reason to skip signature
 ///   checking. Implementations fail closed on fetch or parse errors by
 ///   throwing an authentication exception.
-/// - Returned keys are untrusted until the decoder applies [Jwk.canVerify] for
+/// - Returned keys are untrusted until the decoder applies [Jwk.canVerify()] for
 ///   the token's algorithm. A source does not relax algorithm or key-type
 ///   filtering on the decoder's behalf.
 ///
@@ -148,15 +148,15 @@ final class RemoteJwkSetSource implements JwkSetSource {
   }) : _httpClient = httpClient ?? http.Client();
 
   /// The effective freshness window, honouring a server `max-age`.
-  Duration get _freshFor => _maxAge ?? cacheTtl;
+  Duration _obtainFreshFor() => _maxAge ?? cacheTtl;
 
   /// The effective staleness bound for serving cached keys after failures.
-  Duration get _staleFor => maxStaleness ?? cacheTtl * 4;
+  Duration _obtainStaleFor() => maxStaleness ?? cacheTtl * 4;
 
   @override
   Future<List<Jwk>> resolveKeys(String? keyId) async {
     final now = DateTime.now();
-    final stale = _lastFetched == null || now.difference(_lastFetched!) >= _freshFor;
+    final stale = _lastFetched == null || now.difference(_lastFetched!) >= _obtainFreshFor();
     final unknown = keyId != null && !_keysByKid.containsKey(keyId);
 
     if (stale) {
@@ -190,7 +190,7 @@ final class RemoteJwkSetSource implements JwkSetSource {
   bool _cacheUsable(DateTime now) =>
       _cachedKeys.isNotEmpty &&
       _lastFetched != null &&
-      now.difference(_lastFetched!) < _staleFor;
+      now.difference(_lastFetched!) < _obtainStaleFor();
 
   /// Returns `true` when the backoff window has elapsed.
   bool _mayAttemptRefresh(DateTime now) {
@@ -271,7 +271,7 @@ final class RemoteJwkSetSource implements JwkSetSource {
 
     final byKid = <String, List<Jwk>>{};
     for (final key in keys) {
-      byKid.putIfAbsent(key.kid!, () => []).add(key);
+      byKid.putIfAbsent(key.obtainKid()!, () => []).add(key);
     }
     _cachedKeys = List.unmodifiable(keys);
     _keysByKid = {
@@ -295,7 +295,7 @@ final class RemoteJwkSetSource implements JwkSetSource {
       final kid = entry['kid'];
       if (kid is! String || kid.isEmpty) continue;
       final jwk = Jwk.fromJson(Map<String, Object?>.from(entry));
-      if (!jwk.isUsable) continue;
+      if (!jwk.isUsable()) continue;
       keys.add(jwk);
     }
     return keys;

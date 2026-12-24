@@ -132,6 +132,6 @@ Never edit generated proxies. They are deleted and rewritten on each run.
 ## Where to go next
 
 - [AOT compilation](../core-concepts/aot.md) for how generated code is registered.
-- [Method security](../security/method-security.md) for the security advice.
+- [Method security interception](../security/jetleaf-security/method-security-interception.md) for the security advice.
 - [Transactions](../data/transactions.md) for the transactional interceptor.
 - [Annotation-driven features](../ecosystem/index.md) for `@Enable*` activation.

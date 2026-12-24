@@ -57,8 +57,7 @@ abstract interface class IdentifierGenerationContext {
   /// generic utilities refer to the context contract as a type rather than as an
   /// instance. The handle is stateless and shared.
   /// {@endtemplate}
-  static final Class<IdentifierGenerationContext> CLASS =
-      Class<IdentifierGenerationContext>(null, PackageNames.DATA);
+  static final Class<IdentifierGenerationContext> CLASS = Class<IdentifierGenerationContext>(null, PackageNames.DATA);
 
   /// {@template jetleaf_identifier_generation_context_get_metadata}
   /// Returns the mapped description of the entity being inserted.
@@ -174,8 +173,7 @@ abstract interface class IdentifierGenerator {
   /// utilities use them to inspect annotations. The handle is stateless and
   /// shared.
   /// {@endtemplate}
-  static final Class<IdentifierGenerator> CLASS =
-      Class<IdentifierGenerator>(null, PackageNames.DATA);
+  static final Class<IdentifierGenerator> CLASS = Class<IdentifierGenerator>(null, PackageNames.DATA);
 
   /// {@template jetleaf_identifier_generator_generate}
   /// Produces the identifier for [context].

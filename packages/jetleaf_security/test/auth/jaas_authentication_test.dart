@@ -24,7 +24,7 @@ void main() {
     final result = await jaas.authenticate(token);
 
     expect(result, isNotNull);
-    expect(result!.name, 'first');
+    expect(result!.obtainName(), 'first');
   });
 
   test('ignores an optional failure when another module succeeds', () async {
@@ -39,7 +39,7 @@ void main() {
       ),
     ]);
 
-    expect((await jaas.authenticate(token))!.name, 'sufficient');
+    expect((await jaas.authenticate(token))!.obtainName(), 'sufficient');
   });
 
   test(

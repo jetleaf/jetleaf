@@ -15,7 +15,7 @@ import './role_hierarchy.dart';
 /// implies holding its subordinates.
 ///
 /// ### Contract and invariants
-/// - A `null` authentication, or one whose `isAuthenticated` is `false`, is denied.
+/// - A `null` authentication, or one whose `isAuthenticated()` returns `false`, is denied.
 /// - The comparison is an exact string match; each required authority is used
 ///   verbatim, including any `ROLE_` prefix.
 /// - [hasRole] normalizes a bare role name by adding the `ROLE_` prefix, while
@@ -51,7 +51,7 @@ final class AuthorityAuthorizationManager<T> implements AuthorizationManager<T> 
   /// Optional role hierarchy used to expand granted authorities.
   ///
   /// When set, a principal holding a role also holds every role reachable from
-  /// it, as computed by [RoleHierarchy.getReachableGrantedAuthorities].
+  /// it, as computed by [RoleHierarchy.obtainReachableGrantedAuthorities].
   final RoleHierarchy? roleHierarchy;
 
   /// {@template authority_authorization_manager._any_authorities}
@@ -200,26 +200,26 @@ final class AuthorityAuthorizationManager<T> implements AuthorizationManager<T> 
   /// ### Example
   /// ```dart
   /// final decision = manager.check(() => currentAuthentication, context);
-  /// print(decision.isGranted); // true when ROLE_ADMIN is granted
+  /// print(decision.isGranted()); // true when ROLE_ADMIN is granted
   /// ```
   /// {@endtemplate}
   @override
   AuthorizationDecision check(AuthenticationSupplier authentication, T context) {
     final auth = authentication();
-    if (auth == null || !auth.isAuthenticated) {
-      return AuthorizationDecision.denied;
+    if (auth == null || !auth.isAuthenticated()) {
+      return AuthorizationDecision.DENIED;
     }
 
-    final effective = roleHierarchy?.getReachableGrantedAuthorities(auth.authorities) ?? auth.authorities;
+    final effective = roleHierarchy?.obtainReachableGrantedAuthorities(auth.obtainAuthorities()) ?? auth.obtainAuthorities();
     final anyAuthorities = _anyAuthorities;
     for (final granted in effective) {
       final matches = anyAuthorities == null
-          ? granted.authority == authority
-          : anyAuthorities.contains(granted.authority);
+          ? granted.obtainAuthority() == authority
+          : anyAuthorities.contains(granted.obtainAuthority());
       if (matches) {
-        return AuthorizationDecision.granted;
+        return AuthorizationDecision.GRANTED;
       }
     }
-    return AuthorizationDecision.denied;
+    return AuthorizationDecision.DENIED;
   }
 }

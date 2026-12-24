@@ -13,7 +13,8 @@ import '../managers/role_hierarchy.dart';
 ///
 /// ### Contract
 /// - [authentication] may be `null`, which expressions treat as unauthenticated.
-/// - [arguments] maps parameter names (or `@P` aliases) to their values.
+/// - [arguments] maps parameter names (or `@SecurityParameter` aliases) to
+///   their values.
 /// - [permissionEvaluator] backs `hasPermission(target, permission)`.
 ///
 /// ### Example
@@ -44,7 +45,7 @@ final class MethodSecurityExpressionContext {
   final Object? target;
 
   /// Named objects exposed as `@name`.
-  final Map<String, Object?> beans;
+  final Map<String, Object?> pods;
 
   /// Current element during a `@PreFilter` / `@PostFilter` evaluation.
   final Object? filterObject;
@@ -60,7 +61,7 @@ final class MethodSecurityExpressionContext {
     this.roleHierarchy,
     this.permissionEvaluator = const DenyAllPermissionEvaluator(),
     this.target,
-    this.beans = const {},
+    this.pods = const {},
     this.filterObject,
     this.hasFilterObject = false,
   });
@@ -76,7 +77,7 @@ final class MethodSecurityExpressionContext {
     roleHierarchy: roleHierarchy,
     permissionEvaluator: permissionEvaluator,
     target: target,
-    beans: beans,
+    pods: pods,
     filterObject: value,
     hasFilterObject: true,
   );
@@ -131,7 +132,7 @@ final class MethodSecurityExpressionRoot {
 /// {@template method_security_expression_handler}
 /// Extension seam for evaluating method-security expressions.
 ///
-/// Applications replace [MethodSecurityExpressionHandler.defaultHandler]
+/// Applications replace [MethodSecurityExpressionHandler.DEFAULT_HANDLER]
 /// through the interceptors' constructors to change how expressions are
 /// evaluated, for example to install a different parser or a domain-specific
 /// permission evaluator. The default implementation is
@@ -146,10 +147,10 @@ final class MethodSecurityExpressionRoot {
 /// {@endtemplate}
 abstract interface class MethodSecurityExpressionHandler {
   /// The default handler shared by the framework interceptors.
-  static const MethodSecurityExpressionHandler defaultHandler = DefaultMethodSecurityExpressionHandler();
+  static const MethodSecurityExpressionHandler DEFAULT_HANDLER = DefaultMethodSecurityExpressionHandler();
 
   /// Parser used by expression-backed authorization managers.
-  SecurityExpressionParser get parser;
+  SecurityExpressionParser obtainParser();
 
   /// Evaluates [expression] against [context].
   bool evaluate(String expression, MethodSecurityExpressionContext context);
@@ -173,8 +174,9 @@ abstract interface class MethodSecurityExpressionHandler {
 /// {@endtemplate}
 final class DefaultMethodSecurityExpressionHandler
     implements MethodSecurityExpressionHandler {
-  @override
   final SecurityExpressionParser parser;
+  @override
+  SecurityExpressionParser obtainParser() => parser;
 
   /// {@macro default_method_security_expression_handler}
   const DefaultMethodSecurityExpressionHandler({
@@ -201,7 +203,7 @@ final class DefaultMethodSecurityExpressionHandler
         arguments: arguments,
         returnObject: context.returnObject,
         roleHierarchy: context.roleHierarchy,
-        beans: context.beans,
+        pods: context.pods,
         permissionEvaluator: context.permissionEvaluator,
       ),
     );

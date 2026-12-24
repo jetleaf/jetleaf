@@ -72,7 +72,7 @@ void main() {
         ),
       );
 
-      expect(result.name, 'alice');
+      expect(result.obtainName(), 'alice');
       expect(publisher.events, hasLength(1));
       expect(publisher.events.single, isA<AuthenticationSuccessEvent>());
     });
@@ -113,7 +113,7 @@ void main() {
         ),
       );
 
-      expect(result.isAuthenticated, isTrue);
+      expect(result.isAuthenticated(), isTrue);
     });
 
     test('erases credentials on the returned token', () async {
@@ -126,7 +126,7 @@ void main() {
         ),
       );
 
-      expect(result.credentials, isNull);
+      expect(result.obtainCredentials(), isNull);
     });
 
     test('rejects a provider result that is not authenticated', () async {
@@ -183,7 +183,7 @@ void main() {
         ),
       );
 
-      expect(result.name, 'parent');
+      expect(result.obtainName(), 'parent');
     });
 
     test('does not publish a second success event for a parent result', () async {

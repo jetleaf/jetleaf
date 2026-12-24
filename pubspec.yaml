@@ -47,6 +47,7 @@ workspace:
   - packages/jetleaf_actuator
   - packages/jetleaf_web
   - packages/jetleaf_security
+  - packages/jetleaf_web_security
   - example
   - builder/server
   - sample_projects/ultimate
@@ -58,6 +59,8 @@ workspace:
   - sample_projects/cli_app
   - sample_projects/resource_app
   - sample_projects/scanner_app
+  - sample_projects/security_app
+  - sample_projects/web_security_app
 
 dependencies:
   meta: ^1.18.3

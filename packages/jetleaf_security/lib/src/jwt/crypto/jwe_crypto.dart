@@ -31,7 +31,7 @@ import '../../core/shared/exceptions.dart';
 /// {@endtemplate}
 abstract final class JweCrypto {
   /// The RFC 3394 default initial value for AES key wrap.
-  static const List<int> _keyWrapIv = [0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6];
+  static const List<int> _KEY_WRAP_IV = [0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6, 0xa6];
 
   /// {@macro jwe_crypto}
   const JweCrypto._();
@@ -252,7 +252,7 @@ abstract final class JweCrypto {
     _checkKeyWrapInputs(kek, key);
     final cipher = AESEngine()..init(true, KeyParameter(Uint8List.fromList(kek)));
     final blocks = key.length ~/ 8;
-    final a = Uint8List.fromList(_keyWrapIv);
+    final a = Uint8List.fromList(_KEY_WRAP_IV);
     final r = [
       for (var i = 0; i < blocks; i++)
         Uint8List.fromList(key.sublist(i * 8, i * 8 + 8)),
@@ -320,7 +320,7 @@ abstract final class JweCrypto {
         r[i] = Uint8List.fromList(b.sublist(8));
       }
     }
-    if (!_constantTimeEquals(a, _keyWrapIv)) {
+    if (!_constantTimeEquals(a, _KEY_WRAP_IV)) {
       throw BadCredentialsException('Invalid JWE encrypted key');
     }
     return Uint8List.fromList([for (final value in r) ...value]);

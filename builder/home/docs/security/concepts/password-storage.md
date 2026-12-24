@@ -13,9 +13,9 @@ and to verify a login by recomputing it.
 This page explains why hashing is not encryption, what salt, cost and memory
 hardness each defend against, how the common algorithm families compare, how to
 migrate records without a flag day, when a pepper or hardware-backed key helps,
-and which practices are never acceptable. It is framework-agnostic: the Dart is
-illustrative, compiles against the page-local definitions shown with it, and is
-not a Jetleaf API.
+and which practices are never acceptable. Each section pairs the general idea
+with the Jetleaf encoder or annotation that applies, and the samples build on
+one another.
 
 ## Hashing is not encryption
 
@@ -44,6 +44,29 @@ digest, so two users with `hunter2` would have identical stored values. An
 attacker who cracks one learns the other, and a dump reveals which accounts
 share a password. A **salt** removes that equality, and it is why every stored
 record includes unique random bytes.
+
+Jetleaf expresses the hashing side of that distinction with `PasswordEncoder`
+from `package:jetleaf_security/crypto.dart`: `encode` produces a one-way digest
+and `matches` verifies a candidate. There is no decrypt method. A service
+injects the contract and never constructs an algorithm itself.
+
+```dart title="lib/password_service.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Service()
+class PasswordService {
+  PasswordService(this._encoder);
+
+  final PasswordEncoder _encoder;
+
+  Future<String> hash(String rawPassword) =>
+      _encoder.encodeAsync(rawPassword);
+
+  Future<bool> verify(String rawPassword, String storedHash) =>
+      _encoder.matchesAsync(rawPassword, storedHash);
+}
+```
 
 ## Salt, cost and memory hardness
 
@@ -76,7 +99,7 @@ algorithms (Argon2, scrypt) from older ones (PBKDF2, bcrypt).
 
 A stored record therefore needs more than the digest:
 
-```text
+```text title="stored_record_format.txt"
 algorithm id | parameters | salt | digest
 $argon2id$v=19$m=65536,t=3,p=1$c29tZXNhbHQ$aGFzaGJ5dGVz
 ```
@@ -84,6 +107,25 @@ $argon2id$v=19$m=65536,t=3,p=1$c29tZXNhbHQ$aGFzaGJ5dGVz
 Every field is required to verify later. If you drop the parameters you can
 never re-check the password; if you drop the salt you reintroduce equality; if
 you drop the algorithm id you cannot migrate.
+
+Jetleaf's encoders generate a fresh random salt for every `encode`, store the
+parameters beside the digest, and bound the parameters they accept from a
+stored record before deriving. `PasswordEncoderFactories.createDelegatingPasswordEncoder()`
+gives you the default set, with Argon2id as the writer for new hashes. The
+returned `DelegatingPasswordEncoder` routes a stored hash to the encoder named
+by its `{id}` prefix.
+
+```dart title="lib/password_encoder_config.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class PasswordEncoderConfig {
+  @Pod()
+  PasswordEncoder passwordEncoder() =>
+      PasswordEncoderFactories.createDelegatingPasswordEncoder();
+}
+```
 
 ## Algorithm families
 
@@ -103,13 +145,15 @@ two you tune are `m` and `t`: raise `m` until memory is the limit, then `t` unti
 latency is. A 64 MiB hash is a common server default; lower it for mobile or
 memory-constrained environments and raise iterations to compensate. The encoded
 form is self-describing, so a record written with different parameters still
-verifies.
+verifies. Jetleaf's `Argon2idPasswordEncoder` is this variant, with 64 MiB of
+memory and three iterations by default.
 
 ### bcrypt
 
 bcrypt is built on the Blowfish key schedule and has been deployed for decades.
 Its cost factor is logarithmic: cost 12 means `2^12` rounds, and each increment
 doubles the work. It uses a 16-byte salt and produces a 24-byte value.
+`BCryptPasswordEncoder` implements it with a `strength` default of 12.
 
 Two limits matter. First, it is not memory-hard, so GPUs and FPGAs gain a large
 advantage. Second, the input is effectively capped at 72 bytes, and some
@@ -123,7 +167,8 @@ document that the stored value no longer matches the raw password.
 
 PBKDF2 is an iterative key-derivation function built on an HMAC. It is simple,
 widely available, and approved by standards bodies, which is why it appears in
-environments that require FIPS-validated primitives. It is also the least
+environments that require FIPS-validated primitives. `Pbkdf2PasswordEncoder`
+uses HMAC-SHA256 with 600,000 iterations by default. It is also the least
 resistant of the four to modern hardware: it uses almost no memory, so a GPU can
 test an enormous number of guesses in parallel.
 
@@ -139,6 +184,7 @@ scrypt is memory-hard by design. Its parameters are `N` (a power of two), `r`
 `128 * N * r` bytes, so `N = 2^15`, `r = 8` needs about 32 MiB. It predates
 Argon2 and is well supported, though it is somewhat harder to tune safely and
 can be vulnerable to cache-timing effects at low parameters.
+`SCryptPasswordEncoder` exposes `cost`, `blockSize` and `parallelism`.
 
 | Algorithm | Memory-hard | Tuning knobs | Encoded form (example) | Strength | Watch out |
 | --- | --- | --- | --- | --- | --- |
@@ -151,6 +197,27 @@ These formats are conventions, not a standard: different libraries emit
 different encodings for the same algorithm. What matters is that your verifier
 can parse what your writer wrote, and that the record carries the algorithm and
 parameters.
+
+Jetleaf names these algorithms `Argon2idPasswordEncoder`,
+`BCryptPasswordEncoder`, `Pbkdf2PasswordEncoder` and `SCryptPasswordEncoder`.
+It also ships legacy verifiers (`Sha256PasswordEncoder`, `Md5PasswordEncoder`,
+`LdapShaPasswordEncoder`, `NoOpPasswordEncoder`) for migration only. When you
+need to pin parameters, declare the concrete encoder as a pod:
+
+```dart title="lib/argon2_encoder_config.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class Argon2EncoderConfig {
+  @Pod()
+  Argon2idPasswordEncoder argon2idEncoder() => Argon2idPasswordEncoder(
+        memoryKiB: 65536,
+        iterations: 3,
+        parallelism: 4,
+      );
+}
+```
 
 ## Upgrading on login
 
@@ -179,58 +246,58 @@ flowchart TD
 
 *The raw password is available only during login, so that is where the upgrade happens.*
 
-The Dart below is illustrative and compiles with the page-local definitions it
-includes. It shows the shape of the flow, not a library you should copy
-wholesale:
+The service below shows the same flow in Jetleaf. `CredentialRecord` and
+`CredentialStore` are application contracts, not Jetleaf API; `PasswordEncoder`
+is the framework contract:
 
 ```dart title="lib/login.dart"
-/// One row of the credential store.
-class PasswordRecord {
-  PasswordRecord({required this.userId, required this.hash});
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+/// One row of the credential store. Application-defined, not Jetleaf API.
+class CredentialRecord {
+  CredentialRecord(this.userId, this.hash);
 
   final String userId;
   String hash;
 }
 
-/// The hashing contract the login path depends on.
-abstract class PasswordHasher {
-  Future<String> hash(String password);
-  Future<bool> verify(String password, String stored);
-  bool needsUpgrade(String stored);
+/// Persistence for credential records. Application-defined, not Jetleaf API.
+abstract interface class CredentialStore {
+  Future<CredentialRecord?> find(String userId);
+  Future<void> save(CredentialRecord record);
 }
 
-/// Persistence for password records.
-abstract class AccountStore {
-  Future<PasswordRecord?> find(String userId);
-  Future<void> save(PasswordRecord record);
-}
+/// Verifies a password and upgrades a stale hash in the same login.
+@Service()
+class LoginService {
+  LoginService(this._encoder, this._store);
 
-/// Authenticates [userId] and rehashes a stale record on success.
-Future<bool> login({
-  required String userId,
-  required String password,
-  required PasswordHasher hasher,
-  required AccountStore store,
-}) async {
-  final record = await store.find(userId);
-  if (record == null) {
-    return false;
+  final PasswordEncoder _encoder;
+  final CredentialStore _store;
+
+  Future<bool> login(String userId, String password) async {
+    final record = await _store.find(userId);
+    if (record == null) {
+      return false;
+    }
+
+    if (!await _encoder.matchesAsync(password, record.hash)) {
+      return false;
+    }
+
+    if (_encoder.upgradeEncoding(record.hash)) {
+      record.hash = await _encoder.encodeAsync(password);
+      await _store.save(record);
+    }
+
+    return true;
   }
-
-  if (!await hasher.verify(password, record.hash)) {
-    return false;
-  }
-
-  if (hasher.needsUpgrade(record.hash)) {
-    record.hash = await hasher.hash(password);
-    await store.save(record);
-  }
-
-  return true;
 }
 ```
 
-A `needsUpgrade` implementation typically returns `true` when any of these hold:
+`PasswordEncoder.upgradeEncoding` typically returns `true` when any of these
+hold:
 
 | Condition | Example | Action |
 | --- | --- | --- |
@@ -254,6 +321,51 @@ Details that make the upgrade safe:
 
 You can also upgrade on password change and on any administrative reset, which
 covers accounts that never log in again.
+
+### Let authentication upgrade the hash
+
+`DaoAuthenticationProvider` performs the same upgrade automatically. After a
+successful password match it asks `PasswordEncoder.upgradeEncoding` whether the
+stored hash is stale, re-encodes the presented password, and writes it back
+through a `UserDetailsPasswordService`.
+
+```dart title="lib/authentication_config.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class AuthenticationConfig {
+  @Pod()
+  InMemoryUserDetailsManager userDetailsManager(PasswordEncoder encoder) =>
+      InMemoryUserDetailsManager([
+        SecurityUser.withRoles(
+          username: 'alice',
+          password: encoder.encode('s3cret'),
+          roles: ['USER'],
+        ),
+      ]);
+
+  @Pod()
+  DaoAuthenticationProvider daoAuthenticationProvider(
+    InMemoryUserDetailsManager users,
+    PasswordEncoder encoder,
+  ) =>
+      DaoAuthenticationProvider(
+        userDetailsService: users,
+        passwordEncoder: encoder,
+        userDetailsPasswordService: users,
+      );
+}
+```
+
+`InMemoryUserDetailsManager` implements both `UserDetailsService` and
+`UserDetailsPasswordService`, so one instance can serve as both. In a persisted
+application the password service writes to your user repository instead, and
+the provider puts the updated record into the authenticated token.
+
+The `PasswordEncoder` pod comes from the configuration earlier on this page.
 
 ## Peppering and hardware-backed secrets
 
@@ -285,6 +397,31 @@ for high-value systems.
 
 Version your peppers. Store a key id beside each hash so a rotation can rehash
 records lazily on login instead of locking everyone out at once.
+
+`Pbkdf2PasswordEncoder` accepts `secret`, the pepper appended before
+derivation. Supply it from configuration or a key store, never from the
+credential database:
+
+```dart title="lib/peppered_encoder.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_security/crypto.dart';
+
+@Configuration()
+class PepperedEncoderConfig {
+  @Pod()
+  Pbkdf2PasswordEncoder pepperedEncoder(
+    @Value('#{security.password.pepper}') String pepper,
+  ) =>
+      Pbkdf2PasswordEncoder(
+        iterations: 600000,
+        secret: pepper,
+      );
+}
+```
+
+Jetleaf ships no HSM or KMS integration. The pepper is a string supplied by
+configuration, so hardware custody happens outside the framework, and pepper
+versioning belongs in the property name or the stored record.
 
 ## What never to do
 
@@ -344,6 +481,32 @@ Treat an unparseable record as a failed login, log the fact (not the value), and
 give the user a reset path. Never fall back to comparing the raw password
 against the stored string, and never "fix" the row by hashing the submitted
 password in place of a failed check.
+
+`DelegatingPasswordEncoder` throws `IllegalArgumentException` for an unknown
+`{id}`, and for an unprefixed hash when no fallback is configured. Catch it and
+fail the login:
+
+```dart title="lib/safe_credential_verifier.dart"
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_core/lang.dart' show IllegalArgumentException;
+import 'package:jetleaf_security/crypto.dart';
+
+@Service()
+class SafeCredentialVerifier {
+  SafeCredentialVerifier(this._encoder);
+
+  final PasswordEncoder _encoder;
+
+  Future<bool> verify(String rawPassword, String storedHash) async {
+    try {
+      return await _encoder.matchesAsync(rawPassword, storedHash);
+    } on IllegalArgumentException {
+      // Malformed or unknown-id record: fail the login, never compare raw.
+      return false;
+    }
+  }
+}
+```
 
 For where passwords sit among other factors, see
 [Credentials and factors](./credentials-and-factors.md). For the principles

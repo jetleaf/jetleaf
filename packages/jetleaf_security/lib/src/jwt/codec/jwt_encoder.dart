@@ -60,7 +60,7 @@ abstract interface class JwtEncoder {
 /// {@template dart_jwt_encoder}
 /// Built-in [JwtEncoder] backed by the in-house JWS signing engine.
 ///
-/// The configured [algorithm] is checked against [JwsAlgorithms.all] on every
+/// The configured [algorithm] is checked against [JwsAlgorithms.ALL] on every
 /// call, and the signing key must belong to the matching family: [JwtSecretKey]
 /// for HMAC, [JwtRsaKey] for RSA, and [JwtEcKey] for EC. A mismatch throws
 /// instead of producing a token that cannot be verified.
@@ -73,7 +73,7 @@ abstract interface class JwtEncoder {
 /// ```dart
 /// final encoder = DartJwtEncoder(
 ///   signingKey: JwtSecretKey.fromString('a-long-random-secret'),
-///   algorithm: JwsAlgorithms.hs256,
+///   algorithm: JwsAlgorithms.HS256,
 ///   issuer: 'https://issuer.example.com',
 /// );
 /// ```
@@ -91,7 +91,7 @@ final class DartJwtEncoder implements JwtEncoder {
   /// {@macro dart_jwt_encoder}
   const DartJwtEncoder({
     required this.signingKey,
-    this.algorithm = JwsAlgorithms.hs256,
+    this.algorithm = JwsAlgorithms.HS256,
     this.issuer,
   });
 
@@ -109,7 +109,7 @@ final class DartJwtEncoder implements JwtEncoder {
     Duration? expiresIn,
     String? keyId,
   }) {
-    if (!JwsAlgorithms.all.contains(algorithm)) {
+    if (!JwsAlgorithms.ALL.contains(algorithm)) {
       throw IllegalArgumentException('algorithm: Unsupported JWS algorithm (got $algorithm)');
     }
     final payload = Map<String, dynamic>.from(claims.toJson());
@@ -145,7 +145,7 @@ final class DartJwtEncoder implements JwtEncoder {
   /// of emitting an unverifiable token.
   Uint8List _sign(List<int> signingInput) {
     if (signingKey case JwtSecretKey(:final bytes)) {
-      if (!JwsAlgorithms.hmac.contains(algorithm)) {
+      if (!JwsAlgorithms.HMAC.contains(algorithm)) {
         throw IllegalArgumentException('HMAC key cannot be used with $algorithm');
       }
       return JwtCrypto.signHmac(algorithm, bytes, signingInput);
@@ -154,14 +154,14 @@ final class DartJwtEncoder implements JwtEncoder {
       if (n == null || d == null || p == null || q == null) {
         throw IllegalArgumentException('RSA key is not usable for $algorithm');
       }
-      if (JwsAlgorithms.rsaPss.contains(algorithm)) {
+      if (JwsAlgorithms.RSA_PSS.contains(algorithm)) {
         return JwtCrypto.signRsaPss(
           algorithm,
           n: n, d: d, p: p, q: q,
           data: signingInput,
         );
       }
-      if (!JwsAlgorithms.rsa.contains(algorithm)) {
+      if (!JwsAlgorithms.RSA.contains(algorithm)) {
         throw IllegalArgumentException('RSA key is not usable for $algorithm');
       }
       return JwtCrypto.signRsa(
@@ -171,7 +171,7 @@ final class DartJwtEncoder implements JwtEncoder {
       );
     }
     if (signingKey case JwtEcKey(:final d)) {
-      if (!JwsAlgorithms.ec.contains(algorithm) || d == null) {
+      if (!JwsAlgorithms.EC.contains(algorithm) || d == null) {
         throw IllegalArgumentException('EC key is not usable for $algorithm');
       }
       return JwtCrypto.signEc(algorithm, d: d, data: signingInput);

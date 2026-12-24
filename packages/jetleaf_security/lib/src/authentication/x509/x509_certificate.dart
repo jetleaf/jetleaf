@@ -26,7 +26,7 @@ import './x509_distinguished_name.dart';
 /// ### Notes
 /// This type describes a certificate; it does not verify one. Chain building,
 /// signature verification, name constraints and revocation are deliberately
-/// outside it. See [X509Certificate.isSelfIssued] for the one, clearly limited,
+/// outside it. See [X509Certificate.isSelfIssued()] for the one, clearly limited,
 /// observation it can make.
 ///
 /// ### Example
@@ -122,13 +122,13 @@ final class X509Certificate with EqualsAndHashCode {
   /// ### Returns
   /// `true` when [subject] equals [issuer].
   /// {@endtemplate}
-  bool get isSelfIssued => subject == issuer;
+  bool isSelfIssued() => subject == issuer;
 
   /// Returns the DER bytes as a typed view.
   ///
   /// ### Returns
   /// A new [Uint8List] backed by the unmodifiable [der] list.
-  Uint8List get derBytes => Uint8List.fromList(der);
+  Uint8List obtainDerBytes() => Uint8List.fromList(der);
 
   @override
   List<Object?> equalizedProperties() => [

@@ -44,8 +44,7 @@ final class SqlDialectAutoConfiguration {
   /// [Class] is Jetleaf's mirror-free type descriptor, scoped to
   /// [PackageNames.DATA] like the rest of the data family.
   /// {@endtemplate}
-  static final Class<SqlDialectAutoConfiguration> CLASS =
-      Class<SqlDialectAutoConfiguration>(null, PackageNames.DATA);
+  static final Class<SqlDialectAutoConfiguration> CLASS = Class<SqlDialectAutoConfiguration>(null, PackageNames.DATA);
 
   /// {@template jetleaf_sql_dialect_auto_configuration_name}
   /// The pod name of this configuration, `"jetleaf.data.sql.dialect.configuration"`.

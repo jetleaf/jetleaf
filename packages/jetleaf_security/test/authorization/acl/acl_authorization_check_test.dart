@@ -27,8 +27,8 @@ void main() {
   });
 
   test('decide maps the evaluator result to a decision', () {
-    expect(check.decide(user('alice'), identity, 'read').isGranted, isTrue);
-    expect(check.decide(user('bob'), identity, 'read').isDenied, isTrue);
+    expect(check.decide(user('alice'), identity, 'read').isGranted(), isTrue);
+    expect(check.decide(user('bob'), identity, 'read').isDenied(), isTrue);
   });
 
   test('denial returns null when granted and an exception otherwise', () {

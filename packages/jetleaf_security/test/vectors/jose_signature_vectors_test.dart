@@ -11,7 +11,7 @@ void main() {
     final key = rsaKey();
     final input = utf8.encode('the signing input');
 
-    for (final algorithm in JwsAlgorithms.rsaPss) {
+    for (final algorithm in JwsAlgorithms.RSA_PSS) {
       test('$algorithm signs and verifies', () {
         final signature = JwtCrypto.signRsaPss(
           algorithm,
@@ -36,7 +36,7 @@ void main() {
 
     test('a modified signature fails closed', () {
       final signature = JwtCrypto.signRsaPss(
-        JwsAlgorithms.ps256,
+        JwsAlgorithms.PS256,
         n: key.n!,
         d: key.d!,
         p: key.p!,
@@ -46,7 +46,7 @@ void main() {
       signature[0] ^= 0x01;
       expect(
         JwtCrypto.verifyRsaPss(
-          JwsAlgorithms.ps256,
+          JwsAlgorithms.PS256,
           n: key.n!,
           e: key.e!,
           data: input,
@@ -58,7 +58,7 @@ void main() {
 
     test('a different message fails closed', () {
       final signature = JwtCrypto.signRsaPss(
-        JwsAlgorithms.ps256,
+        JwsAlgorithms.PS256,
         n: key.n!,
         d: key.d!,
         p: key.p!,
@@ -67,7 +67,7 @@ void main() {
       );
       expect(
         JwtCrypto.verifyRsaPss(
-          JwsAlgorithms.ps256,
+          JwsAlgorithms.PS256,
           n: key.n!,
           e: key.e!,
           data: utf8.encode('another message'),
@@ -80,7 +80,7 @@ void main() {
     test('a PKCS#1 identifier is rejected by the PSS primitive', () {
       expect(
         () => JwtCrypto.signRsaPss(
-          JwsAlgorithms.rs256,
+          JwsAlgorithms.RS256,
           n: key.n!,
           d: key.d!,
           p: key.p!,
@@ -92,21 +92,21 @@ void main() {
     });
 
     test('the algorithm families separate PKCS#1 from PSS', () {
-      expect(JwsAlgorithms.rsa, isNot(contains(JwsAlgorithms.ps256)));
-      expect(JwsAlgorithms.rsaPss, contains(JwsAlgorithms.ps256));
-      expect(JwsAlgorithms.rsaAll, containsAll(JwsAlgorithms.rsa));
-      expect(JwsAlgorithms.rsaAll, containsAll(JwsAlgorithms.rsaPss));
-      expect(JwsAlgorithms.asymmetric, contains(JwsAlgorithms.ps512));
+      expect(JwsAlgorithms.RSA, isNot(contains(JwsAlgorithms.PS256)));
+      expect(JwsAlgorithms.RSA_PSS, contains(JwsAlgorithms.PS256));
+      expect(JwsAlgorithms.RSA_ALL, containsAll(JwsAlgorithms.RSA));
+      expect(JwsAlgorithms.RSA_ALL, containsAll(JwsAlgorithms.RSA_PSS));
+      expect(JwsAlgorithms.ASYMMETRIC, contains(JwsAlgorithms.PS512));
     });
 
     test('an RSA JWK can verify PS256', () {
       final jwk = Jwk.fromJson({'kty': 'RSA', 'n': rsaN, 'e': rsaE});
-      expect(jwk.canVerify(JwsAlgorithms.ps256), isTrue);
-      expect(jwk.canVerify(JwsAlgorithms.ps512), isTrue);
+      expect(jwk.canVerify(JwsAlgorithms.PS256), isTrue);
+      expect(jwk.canVerify(JwsAlgorithms.PS512), isTrue);
     });
 
     test('the encoder and decoder round-trip PS256', () async {
-      final encoder = DartJwtEncoder(signingKey: key, algorithm: JwsAlgorithms.ps256);
+      final encoder = DartJwtEncoder(signingKey: key, algorithm: JwsAlgorithms.PS256);
       final token = encoder.encode(
         JwtClaimsSet({'sub': 'alice'}),
         expiresIn: const Duration(minutes: 5),
@@ -115,7 +115,7 @@ void main() {
         JwtRsaKey(n: key.n, e: key.e),
       );
       final claims = await decoder.decode(token);
-      expect(claims.subject, equals('alice'));
+      expect(claims.obtainSubject(), equals('alice'));
     });
   });
 
@@ -124,14 +124,14 @@ void main() {
 
     test('signs and verifies on secp256k1', () {
       final signature = JwtCrypto.signEc(
-        JwsAlgorithms.es256k,
+        JwsAlgorithms.ES256K,
         d: secp256k1D,
         data: input,
       );
       expect(signature, hasLength(64));
       expect(
         JwtCrypto.verifyEc(
-          JwsAlgorithms.es256k,
+          JwsAlgorithms.ES256K,
           x: secp256k1X,
           y: secp256k1Y,
           data: input,
@@ -143,14 +143,14 @@ void main() {
 
     test('a modified signature fails closed', () {
       final signature = JwtCrypto.signEc(
-        JwsAlgorithms.es256k,
+        JwsAlgorithms.ES256K,
         d: secp256k1D,
         data: input,
       );
       signature[0] ^= 0x01;
       expect(
         JwtCrypto.verifyEc(
-          JwsAlgorithms.es256k,
+          JwsAlgorithms.ES256K,
           x: secp256k1X,
           y: secp256k1Y,
           data: input,
@@ -161,8 +161,8 @@ void main() {
     });
 
     test('the curve mapping is secp256k1', () {
-      expect(JwsAlgorithms.ecCurve(JwsAlgorithms.es256k), equals('secp256k1'));
-      expect(JwsAlgorithms.ec, contains(JwsAlgorithms.es256k));
+      expect(JwsAlgorithms.ecCurve(JwsAlgorithms.ES256K), equals('secp256k1'));
+      expect(JwsAlgorithms.EC, contains(JwsAlgorithms.ES256K));
     });
 
     test('a P-256 key cannot verify ES256K', () {
@@ -171,7 +171,7 @@ void main() {
         x: BigInt.one,
         y: BigInt.one,
       );
-      expect(key.canVerify(JwsAlgorithms.es256k), isFalse);
+      expect(key.canVerify(JwsAlgorithms.ES256K), isFalse);
     });
 
     test('a secp256k1 JWK is only usable for ES256K', () {
@@ -181,14 +181,14 @@ void main() {
         'x': JwtBase64Url.encodeInteger(secp256k1X),
         'y': JwtBase64Url.encodeInteger(secp256k1Y),
       });
-      expect(jwk.canVerify(JwsAlgorithms.es256k), isTrue);
-      expect(jwk.canVerify(JwsAlgorithms.es256), isFalse);
+      expect(jwk.canVerify(JwsAlgorithms.ES256K), isTrue);
+      expect(jwk.canVerify(JwsAlgorithms.ES256), isFalse);
     });
 
     test('the encoder and decoder round-trip ES256K', () async {
       final encoder = DartJwtEncoder(
         signingKey: JwtEcKey(crv: 'secp256k1', d: secp256k1D),
-        algorithm: JwsAlgorithms.es256k,
+        algorithm: JwsAlgorithms.ES256K,
       );
       final token = encoder.encode(
         JwtClaimsSet({'sub': 'alice'}),
@@ -198,7 +198,7 @@ void main() {
         JwtEcKey(crv: 'secp256k1', x: secp256k1X, y: secp256k1Y),
       );
       final claims = await decoder.decode(token);
-      expect(claims.subject, equals('alice'));
+      expect(claims.obtainSubject(), equals('alice'));
     });
   });
 }

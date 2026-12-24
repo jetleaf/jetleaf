@@ -34,7 +34,7 @@ import '../crypto/jwt_base64_url.dart';
 ///   'n': modulusBase64Url,
 ///   'e': 'AQAB',
 /// });
-/// print(jwk.canVerify(JwsAlgorithms.rs256)); // true
+/// print(jwk.canVerify(JwsAlgorithms.RS256)); // true
 /// ```
 /// {@endtemplate}
 final class Jwk with EqualsAndHashCode {
@@ -101,28 +101,28 @@ final class Jwk with EqualsAndHashCode {
   }
 
   /// Key type (`oct`, `RSA`, `EC`, or `OKP`), or `null` when absent.
-  String? get kty => _string('kty');
+  String? obtainKty() => _string('kty');
 
   /// Intended use. Only `sig` (or an absent `use`) may verify signatures.
-  String? get use => _string('use');
+  String? obtainUse() => _string('use');
 
   /// Algorithm restriction declared by the key, if any.
-  String? get alg => _string('alg');
+  String? obtainAlg() => _string('alg');
 
   /// Key identifier used to match a token's `kid` header.
-  String? get kid => _string('kid');
+  String? obtainKid() => _string('kid');
 
   /// Curve name, if present.
   ///
   /// For `EC` keys this is `P-256`, `P-384`, `P-521`, or `secp256k1`; for
   /// `OKP` keys it is the Edwards or Montgomery curve name such as `Ed25519`.
-  String? get crv => _string('crv');
+  String? obtainCrv() => _string('crv');
 
   /// The X.509 certificate chain (`x5c`) as unmodifiable base64 DER strings.
   ///
   /// Returns `null` when absent or not a list of strings. The chain is exposed
   /// for callers that pin certificates; this type does not validate it.
-  List<String>? get x5c {
+  List<String>? obtainX5c() {
     final value = values['x5c'];
     if (value is! List) return null;
     final chain = value.whereType<String>().toList();
@@ -130,16 +130,16 @@ final class Jwk with EqualsAndHashCode {
   }
 
   /// The base64url SHA-1 thumbprint of the X.509 certificate (`x5t`).
-  String? get x5t => _string('x5t');
+  String? obtainX5t() => _string('x5t');
 
   /// The base64url SHA-256 thumbprint of the X.509 certificate (`x5t#S256`).
-  String? get x5tS256 => _string('x5t#S256');
+  String? obtainX5tS256() => _string('x5t#S256');
 
   /// The permitted operations (`key_ops`) as an unmodifiable list.
   ///
   /// Returns `null` when absent. When present, [canVerify] requires the list
   /// to contain `verify`.
-  List<String>? get keyOps {
+  List<String>? obtainKeyOps() {
     final value = values['key_ops'];
     if (value is! List) return null;
     return List.unmodifiable(value.whereType<String>());
@@ -151,11 +151,11 @@ final class Jwk with EqualsAndHashCode {
   /// right check for a cache that has not yet seen a token: a key that fails it
   /// could never verify anything and must not be stored as if it could.
   /// Malformed members make it return `false` rather than throw.
-  bool get isUsable => switch (kty) {
-    'oct' => kBytes != null,
-    'RSA' => n != null && e != null,
-    'EC' => crv != null && x != null && y != null,
-    'OKP' => crv != null && xBytes != null,
+  bool isUsable() => switch (obtainKty()) {
+    'oct' => obtainKBytes() != null,
+    'RSA' => obtainN() != null && obtainE() != null,
+    'EC' => obtainCrv() != null && obtainX() != null && obtainY() != null,
+    'OKP' => obtainCrv() != null && obtainXBytes() != null,
     _ => false,
   };
 
@@ -175,32 +175,32 @@ final class Jwk with EqualsAndHashCode {
   }
 
   /// RSA modulus `n`.
-  BigInt? get n => _integer('n');
+  BigInt? obtainN() => _integer('n');
 
   /// RSA public exponent `e`.
-  BigInt? get e => _integer('e');
+  BigInt? obtainE() => _integer('e');
 
   /// RSA private exponent `d`.
-  BigInt? get d => _integer('d');
+  BigInt? obtainD() => _integer('d');
 
   /// RSA first prime `p`.
-  BigInt? get p => _integer('p');
+  BigInt? obtainP() => _integer('p');
 
   /// RSA second prime `q`.
-  BigInt? get q => _integer('q');
+  BigInt? obtainQ() => _integer('q');
 
   /// EC public x coordinate.
-  BigInt? get x => _integer('x');
+  BigInt? obtainX() => _integer('x');
 
   /// EC public y coordinate.
-  BigInt? get y => _integer('y');
+  BigInt? obtainY() => _integer('y');
 
   /// Raw public key material for an `OKP` key.
   ///
   /// Unlike [x], this is an opaque octet string, not an integer: an Ed25519
   /// public key is 32 raw bytes and may legitimately start with `0x00`. It
   /// returns `null` when `x` is missing or not canonical base64url.
-  List<int>? get xBytes {
+  List<int>? obtainXBytes() {
     final value = values['x'];
     if (value is! String || value.isEmpty) return null;
     try {
@@ -214,7 +214,7 @@ final class Jwk with EqualsAndHashCode {
   ///
   /// Returns `null` when `k` is missing or not canonical base64url, so a
   /// malformed secret is rejected by filtering rather than throwing.
-  List<int>? get kBytes {
+  List<int>? obtainKBytes() {
     final value = values['k'];
     if (value is! String || value.isEmpty) return null;
     try {
@@ -255,28 +255,28 @@ final class Jwk with EqualsAndHashCode {
   /// ```
   /// {@endtemplate}
   bool canVerify(String algorithm) {
-    if (use != null && use != 'sig') return false;
-    if (alg != null && alg != algorithm) return false;
-    final operations = keyOps;
+    if (obtainUse() != null && obtainUse() != 'sig') return false;
+    if (obtainAlg() != null && obtainAlg() != algorithm) return false;
+    final operations = obtainKeyOps();
     if (operations != null && !operations.contains('verify')) return false;
 
-    if (JwsAlgorithms.hmac.contains(algorithm)) {
-      return kty == 'oct' && kBytes != null;
+    if (JwsAlgorithms.HMAC.contains(algorithm)) {
+      return obtainKty() == 'oct' && obtainKBytes() != null;
     }
-    if (JwsAlgorithms.rsaAll.contains(algorithm)) {
-      return kty == 'RSA' && n != null && e != null;
+    if (JwsAlgorithms.RSA_ALL.contains(algorithm)) {
+      return obtainKty() == 'RSA' && obtainN() != null && obtainE() != null;
     }
-    if (JwsAlgorithms.ec.contains(algorithm)) {
-      return kty == 'EC' &&
-          crv == JwsAlgorithms.ecCurve(algorithm) &&
-          x != null &&
-          y != null;
+    if (JwsAlgorithms.EC.contains(algorithm)) {
+      return obtainKty() == 'EC' &&
+          obtainCrv() == JwsAlgorithms.ecCurve(algorithm) &&
+          obtainX() != null &&
+          obtainY() != null;
     }
     return false;
   }
 
   @override
-  String toString() => 'Jwk(kty: $kty, kid: $kid, alg: $alg, use: $use)';
+  String toString() => 'Jwk(kty: ${obtainKty()}, kid: ${obtainKid()}, alg: ${obtainAlg()}, use: ${obtainUse()})';
 
   /// Contributes the runtime type and [values] to equality and hashing.
   ///
@@ -285,14 +285,14 @@ final class Jwk with EqualsAndHashCode {
   @override
   List<Object?> equalizedProperties() => [runtimeType, values];
 
-  static const List<int> _rsaEncryptionOid = [
+  static const List<int> _RSA_ENCRYPTION_OID = [
     0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01,
   ];
-  static const List<int> _ecPublicKeyOid = [
+  static const List<int> _EC_PUBLIC_KEY_OID = [
     0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
   ];
-  static const List<int> _ed25519Oid = [0x2b, 0x65, 0x70];
-  static const Map<String, List<int>> _curveOids = {
+  static const List<int> _ED25519_OID = [0x2b, 0x65, 0x70];
+  static const Map<String, List<int>> _CURVE_OIDS = {
     'P-256': [0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07],
     'P-384': [0x2b, 0x81, 0x04, 0x00, 0x22],
     'P-521': [0x2b, 0x81, 0x04, 0x00, 0x23],
@@ -312,7 +312,7 @@ final class Jwk with EqualsAndHashCode {
 
     final algorithmReader = _DerReader(algorithm.value);
     final oid = algorithmReader.read(0x06).value;
-    if (_sameBytes(oid, _rsaEncryptionOid)) {
+    if (_sameBytes(oid, _RSA_ENCRYPTION_OID)) {
       final rsa = _DerReader(keyBytes).read(0x30);
       final rsaReader = _DerReader(rsa.value);
       final modulus = _unsignedInteger(rsaReader.read(0x02).value);
@@ -323,7 +323,7 @@ final class Jwk with EqualsAndHashCode {
         'e': JwtBase64Url.encodeInteger(exponent),
       });
     }
-    if (_sameBytes(oid, _ed25519Oid)) {
+    if (_sameBytes(oid, _ED25519_OID)) {
       if (keyBytes.length != 32) {
         throw IllegalArgumentException('SubjectPublicKeyInfo: Ed25519 key must be 32 bytes');
       }
@@ -333,10 +333,10 @@ final class Jwk with EqualsAndHashCode {
         'x': JwtBase64Url.encode(keyBytes),
       });
     }
-    if (_sameBytes(oid, _ecPublicKeyOid)) {
+    if (_sameBytes(oid, _EC_PUBLIC_KEY_OID)) {
       final curveOid = algorithmReader.read(0x06).value;
       String? crv;
-      for (final entry in _curveOids.entries) {
+      for (final entry in _CURVE_OIDS.entries) {
         if (_sameBytes(entry.value, curveOid)) {
           crv = entry.key;
           break;
@@ -408,7 +408,7 @@ final class JwkSet with EqualsAndHashCode {
   /// Parses the `keys` array of a decoded JWKS object.
   ///
   /// Non-object entries are ignored. No algorithm filtering happens here;
-  /// callers apply [Jwk.canVerify] per token algorithm.
+  /// callers apply [Jwk.canVerify()] per token algorithm.
   ///
   /// ### Parameters
   /// - [json] — a decoded JWKS document.
@@ -437,7 +437,7 @@ final class JwkSet with EqualsAndHashCode {
   /// An unmodifiable list of candidates, possibly empty.
   List<Jwk> keysForKid(String? kid) {
     if (kid == null) return keys;
-    return List.unmodifiable(keys.where((key) => key.kid == kid));
+    return List.unmodifiable(keys.where((key) => key.obtainKid() == kid));
   }
 
   @override

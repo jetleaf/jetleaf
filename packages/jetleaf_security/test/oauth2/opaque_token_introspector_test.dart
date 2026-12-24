@@ -70,7 +70,7 @@ void main() {
 
       final authorities = introspection
           .authorities()
-          .map((authority) => authority.authority)
+          .map((authority) => authority.obtainAuthority())
           .toSet();
 
       expect(authorities, {'SCOPE_read', 'SCOPE_write', 'ROLE_ADMIN'});
@@ -86,7 +86,7 @@ void main() {
         introspection
             .authorities(scopeAuthorityPrefix: 'PERM_')
             .single
-            .authority,
+            .obtainAuthority(),
         'PERM_read',
       );
     });
@@ -237,10 +237,10 @@ void main() {
       expect(introspector.seenToken, 'opaque');
       expect(result, isA<OpaqueTokenAuthenticationToken>());
       final authenticated = result! as OpaqueTokenAuthenticationToken;
-      expect(authenticated.isAuthenticated, isTrue);
-      expect(authenticated.name, 'alice');
+      expect(authenticated.isAuthenticated(), isTrue);
+      expect(authenticated.obtainName(), 'alice');
       expect(
-        authenticated.authorities.map((authority) => authority.authority),
+        authenticated.authorities.map((authority) => authority.obtainAuthority()),
         contains('SCOPE_read'),
       );
     });

@@ -107,7 +107,7 @@ abstract interface class X509CertificateDecoder {
 /// {@endtemplate}
 final class Asn1X509CertificateDecoder implements X509CertificateDecoder {
   /// Matches the first PEM certificate block and captures its base64 body.
-  static final RegExp _pemBlock = RegExp(
+  static final RegExp _PEM_BLOCK = RegExp(
     r'-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----',
   );
 
@@ -135,7 +135,7 @@ final class Asn1X509CertificateDecoder implements X509CertificateDecoder {
 
   @override
   X509Certificate decodePem(String pem) {
-    final match = _pemBlock.firstMatch(pem);
+    final match = _PEM_BLOCK.firstMatch(pem);
     if (match == null) {
       throw X509CertificateException(
         'No CERTIFICATE block found in the PEM text',

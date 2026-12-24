@@ -80,12 +80,12 @@ final class MethodSecurityAutoConfiguration {
   /// they need a different parser or evaluation strategy.
   ///
   /// ### Returns
-  /// [MethodSecurityExpressionHandler.defaultHandler] unless an application
+  /// [MethodSecurityExpressionHandler.DEFAULT_HANDLER] unless an application
   /// Pod of that type already exists.
   @Pod(value: EXPRESSION_HANDLER)
   @ConditionalOnMissingPod(values: [MethodSecurityExpressionHandler])
   MethodSecurityExpressionHandler methodSecurityExpressionHandler() =>
-      MethodSecurityExpressionHandler.defaultHandler;
+      MethodSecurityExpressionHandler.DEFAULT_HANDLER;
 
   /// Creates the default [PermissionEvaluator].
   ///
@@ -104,7 +104,8 @@ final class MethodSecurityAutoConfiguration {
   /// Creates the default [MethodSecurityArgumentResolver].
   ///
   /// The resolver binds invocation arguments to expression names and honours
-  /// `@P`, `@AuthenticationPrincipal` and `@CurrentSecurityContext` parameter
+  /// `@SecurityParameter`, `@AuthenticationPrincipal` and
+  /// `@CurrentSecurityContext` parameter
   /// annotations. Applications replace it to bind extra values or read custom
   /// parameter annotations.
   ///
@@ -142,7 +143,7 @@ final class MethodSecurityAutoConfiguration {
   }) => AuthorizationManagerBeforeMethodInterceptor(
     metadataSource: metadataSource,
     roleHierarchy: roleHierarchy,
-    expressionHandler: expressionHandler ?? MethodSecurityExpressionHandler.defaultHandler,
+    expressionHandler: expressionHandler ?? MethodSecurityExpressionHandler.DEFAULT_HANDLER,
     permissionEvaluator: permissionEvaluator ?? const DenyAllPermissionEvaluator(),
     argumentResolver: argumentResolver ?? const DefaultMethodSecurityArgumentResolver(),
   );
@@ -173,7 +174,7 @@ final class MethodSecurityAutoConfiguration {
   }) => AuthorizationManagerAfterMethodInterceptor(
     metadataSource: metadataSource,
     roleHierarchy: roleHierarchy,
-    expressionHandler: expressionHandler ?? MethodSecurityExpressionHandler.defaultHandler,
+    expressionHandler: expressionHandler ?? MethodSecurityExpressionHandler.DEFAULT_HANDLER,
     permissionEvaluator: permissionEvaluator ?? const DenyAllPermissionEvaluator(),
     argumentResolver: argumentResolver ?? const DefaultMethodSecurityArgumentResolver(),
   );

@@ -27,7 +27,7 @@ void main() {
     test('filter and binding annotations are reflectable', () {
       const preFilter = PreFilter('filterObject.owner == authentication.name');
       const postFilter = PostFilter('filterObject.owner == authentication.name');
-      const p = P('userId');
+      const p = SecurityParameter('userId');
       const principal = AuthenticationPrincipal();
       const context = CurrentSecurityContext();
       const returnObject = AuthorizeReturnObject('returnObject != null');
@@ -45,14 +45,13 @@ void main() {
 
       expect(preFilter.annotationType, PreFilter);
       expect(postFilter.annotationType, PostFilter);
-      expect(p.annotationType, P);
+      expect(p.annotationType, SecurityParameter);
       expect(principal.annotationType, AuthenticationPrincipal);
       expect(context.annotationType, CurrentSecurityContext);
       expect(returnObject.annotationType, AuthorizeReturnObject);
     });
 
     test('enable annotations are reflectable', () {
-      expect(const EnableWebSecurity(), isA<ReflectableAnnotation>());
       expect(const EnableMethodSecurity(), isA<ReflectableAnnotation>());
       expect(const EnableMethodSecurity().annotationType, EnableMethodSecurity);
     });
@@ -73,7 +72,10 @@ void main() {
       expect(const Secured(['A']), isNot(equals(const Secured(['B']))));
       expect(const PreFilter('a', filterTarget: 'ids'), equals(const PreFilter('a', filterTarget: 'ids')));
       expect(const PreFilter('a'), isNot(equals(const PreFilter('a', filterTarget: 'ids'))));
-      expect(const P('a'), equals(const P('a')));
+      expect(
+        const SecurityParameter('a'),
+        equals(const SecurityParameter('a')),
+      );
       expect(const AuthenticationPrincipal(expression: 'name'), equals(const AuthenticationPrincipal(expression: 'name')));
       expect(const EnableMethodSecurity(filterEnabled: false), isNot(equals(const EnableMethodSecurity())));
     });
@@ -88,7 +90,7 @@ void main() {
       );
 
       expect(
-        manager.check(() => authentication, const MethodAuthorizationContext()).isGranted,
+        manager.check(() => authentication, const MethodAuthorizationContext()).isGranted(),
         isFalse,
       );
     });
@@ -101,7 +103,7 @@ void main() {
       );
 
       expect(
-        manager.check(() => authentication, const MethodAuthorizationContext()).isGranted,
+        manager.check(() => authentication, const MethodAuthorizationContext()).isGranted(),
         isTrue,
       );
     });

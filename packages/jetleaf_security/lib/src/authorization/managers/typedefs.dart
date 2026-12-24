@@ -1,12 +1,5 @@
-import 'package:jetleaf_web/jetleaf_web.dart';
-
 import '../../core/shared/typedefs.dart';
 import '../expression/expression_parser.dart';
-
-/// {@template request_predicate}
-/// Tests whether a request matches a configured rule or matcher.
-/// {@endtemplate}
-typedef RequestPredicate = bool Function(ServerHttpRequest request);
 
 /// {@template expression_context_factory}
 /// Builds the evaluation context for a security expression.

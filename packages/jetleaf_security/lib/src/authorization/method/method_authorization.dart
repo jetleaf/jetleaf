@@ -57,12 +57,12 @@ final class MethodAuthorizationContext {
   ///
   /// Expressions reach it as the `target` root; it is `null` for manual checks
   /// that do not carry an invocation.
-  Object? get target => invocation?.getTarget();
+  Object? obtainTarget() => invocation?.getTarget();
 
   /// Arguments plus the invocation roots merged in without overriding a
   /// caller-supplied argument of the same name.
-  Map<String, Object?> get expressionArguments {
-    final target = this.target;
+  Map<String, Object?> obtainExpressionArguments() {
+    final target = obtainTarget();
     if (target == null) return arguments;
     return {
       'target': target,
@@ -146,7 +146,7 @@ final class PreAuthorizeAuthorizationManager implements AuthorizationManager<Met
       expression,
       SecurityExpressionContext(
         authentication: authentication(),
-        arguments: context.expressionArguments,
+        arguments: context.obtainExpressionArguments(),
         roleHierarchy: _roleHierarchy,
         permissionEvaluator: _permissionEvaluator,
       ),
@@ -227,7 +227,7 @@ final class PostAuthorizeAuthorizationManager implements AuthorizationManager<Me
       expression,
       SecurityExpressionContext(
         authentication: authentication(),
-        arguments: context.expressionArguments,
+        arguments: context.obtainExpressionArguments(),
         returnObject: context.returnObject,
         roleHierarchy: _roleHierarchy,
         permissionEvaluator: _permissionEvaluator,
@@ -292,12 +292,12 @@ final class SecuredAuthorizationManager
     MethodAuthorizationContext context,
   ) {
     final auth = authentication();
-    if (auth == null || !auth.isAuthenticated) {
-      return AuthorizationDecision.denied;
+    if (auth == null || !auth.isAuthenticated()) {
+      return AuthorizationDecision.DENIED;
     }
-    final effective = roleHierarchy?.getReachableGrantedAuthorities(auth.authorities) ??
-        auth.authorities;
-    final granted = effective.map((a) => a.authority).toSet();
+    final effective = roleHierarchy?.obtainReachableGrantedAuthorities(auth.obtainAuthorities()) ??
+        auth.obtainAuthorities();
+    final granted = effective.map((a) => a.obtainAuthority()).toSet();
     return AuthorizationDecision(
       authorities.any((authority) => granted.contains(authority)),
     );
@@ -360,12 +360,12 @@ final class Jsr250AuthorizationManager
     MethodAuthorizationContext context,
   ) {
     final auth = authentication();
-    if (auth == null || !auth.isAuthenticated) {
-      return AuthorizationDecision.denied;
+    if (auth == null || !auth.isAuthenticated()) {
+      return AuthorizationDecision.DENIED;
     }
-    final effective = roleHierarchy?.getReachableGrantedAuthorities(auth.authorities) ??
-        auth.authorities;
-    final granted = effective.map((a) => a.authority).toSet();
+    final effective = roleHierarchy?.obtainReachableGrantedAuthorities(auth.obtainAuthorities()) ??
+        auth.obtainAuthorities();
+    final granted = effective.map((a) => a.obtainAuthority()).toSet();
     return AuthorizationDecision(
       roles.any((role) {
         final normalized = role.startsWith('ROLE_') ? role : 'ROLE_$role';
@@ -394,7 +394,7 @@ final class Jsr250AuthorizationManager
 /// ```dart
 /// final manager = MethodSecurityExpressionAuthorizationManager(
 ///   "hasPermission(#doc, 'read')",
-///   MethodSecurityExpressionHandler.defaultHandler,
+///   MethodSecurityExpressionHandler.DEFAULT_HANDLER,
 /// );
 /// final decision = manager.check(() => authentication, context);
 /// ```
@@ -436,11 +436,11 @@ final class MethodSecurityExpressionAuthorizationManager
       expression,
       MethodSecurityExpressionContext(
         authentication: authentication(),
-        arguments: context.expressionArguments,
+        arguments: context.obtainExpressionArguments(),
         returnObject: context.returnObject,
         roleHierarchy: roleHierarchy,
         permissionEvaluator: permissionEvaluator,
-        target: context.target,
+        target: context.obtainTarget(),
       ),
     ),
   );

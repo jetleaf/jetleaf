@@ -264,16 +264,16 @@ class PeopleService {
   }
 
   Future<List<Map<String, Object?>>> admins() => _template.find(
-        'people',
-        criteria: MongoCriteria().eq('role', 'admin'),
-        sort: {'age': -1},
-      );
+    'people',
+    criteria: MongoCriteria().eq('role', 'admin'),
+    sort: {'age': -1},
+  );
 
   Future<int> promoteAdmins() => _template.update(
-        'people',
-        MongoCriteria().eq('role', 'admin'),
-        MongoUpdate().inc('age', 1).push('tags', 'promoted'),
-      );
+    'people',
+    MongoCriteria().eq('role', 'admin'),
+    MongoUpdate().inc('age', 1).push('tags', 'promoted'),
+  );
 
   Future<int> count() => _template.count('people');
 
@@ -283,9 +283,9 @@ class PeopleService {
       _template.delete('people', MongoCriteria().gte('age', age));
 
   Future<List<Map<String, Object?>>> roleCounts() => _template.aggregate(
-        'people',
-        MongoAggregation().group(null, {'count': {r'$sum': 1}}),
-      );
+    'people',
+    MongoAggregation().group(null, {'count': {r'$sum': 1}}),
+  );
 }
 
 @Service()
@@ -351,10 +351,10 @@ import 'package:jetleaf_data_mongo/mongo.dart';
 class CatalogConfig {
   @Pod()
   MongoIndexSpecification userEmailIndex() => MongoIndexSpecification.indexed(
-        'users',
-        'email',
-        const Indexed(name: 'idx_email', unique: true, sparse: true),
-      );
+    'users',
+    'email',
+    const Indexed(name: 'idx_email', unique: true, sparse: true),
+  );
 }
 ```
 
