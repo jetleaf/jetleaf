@@ -5,7 +5,7 @@ import 'package:jetleaf_actuator/jetleaf_actuator.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
 import '../models/package_group.dart';
-import 'package_service.dart';
+import './package_service.dart';
 import '../models/package.dart';
 
 /// {@template jetleaf_package_implementation}

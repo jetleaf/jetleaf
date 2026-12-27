@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:jetleaf_core/lang.dart';
 import 'package:yaml/yaml.dart';
 
-import 'parser.dart';
+import './parser.dart';
 import '../exceptions.dart';
 
 /// {@template yaml_parser}

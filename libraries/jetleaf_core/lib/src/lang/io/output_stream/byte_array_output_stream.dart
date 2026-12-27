@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import '../../exceptions.dart';
-import 'output_stream.dart';
+import './output_stream.dart';
 
 /// {@template byte_array_output_stream}
 /// An [OutputStream] that writes to a growable internal byte buffer.

@@ -2,9 +2,8 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
-import 'package:jetleaf_data/mysql.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 
 import '../support/ensure_registry.dart';
 import '../support/fake_database_client.dart';
@@ -387,83 +386,6 @@ void main() {
 
       final all = await classRepo.findAll();
       expect(all, hasLength(1));
-    });
-  });
-
-  group('document dialect path', () {
-    SimpleJetleafRepository<TestUser, int> mongoRepo(FakeDatabaseClient client) =>
-        SimpleJetleafRepository<TestUser, int>(users, client, const MongoDialect());
-
-    test('insertDocument stores the mapped document', () async {
-      final client = FakeDatabaseClient();
-      final repo = mongoRepo(client);
-
-      final entity = ada();
-      await repo.save(entity);
-
-      expect(client.collections['users'], hasLength(1));
-      expect(client.collections['users']!.single['email_address'], 'ada@example.com');
-    });
-
-    test('findById reads through the document client', () async {
-      final client = FakeDatabaseClient();
-      final repo = mongoRepo(client);
-
-      client.collections['users'] = [
-        {
-          'id': 7,
-          'email_address': 'ada@example.com',
-          'first_name': 'Ada',
-          'last_name': 'Lovelace',
-          'user_age': 36,
-          'is_active': true,
-          'version': 1,
-        },
-      ];
-
-      final found = await repo.findById(7);
-      expect(found, isNotNull);
-      expect(found!.email, 'ada@example.com');
-      expect(found.active, isTrue);
-    });
-
-    test('countDocuments is used for count()', () async {
-      final client = FakeDatabaseClient();
-      final repo = mongoRepo(client);
-
-      client.collections['users'] = [
-        {'id': 1, 'email_address': 'a@example.com'},
-        {'id': 2, 'email_address': 'b@example.com'},
-      ];
-
-      expect(await repo.count(), 2);
-    });
-
-    test('deleteById deletes through the document client', () async {
-      final client = FakeDatabaseClient();
-      final repo = mongoRepo(client);
-
-      client.collections['users'] = [
-        {'id': 7, 'email_address': 'ada@example.com'},
-      ];
-
-      await repo.deleteById(7);
-      expect(client.collections['users'], isEmpty);
-    });
-
-    test('derived findByEmail renders a mongo filter', () async {
-      final client = FakeDatabaseClient();
-      final repo = mongoRepo(client);
-
-      client.collections['users'] = [
-        {'id': 1, 'email_address': 'ada@example.com'},
-      ];
-
-      final tree = PartTree.parse('findByEmail', metadata: users);
-      final found = await repo.executeQueryList(tree, ['ada@example.com']);
-
-      expect(found, hasLength(1));
-      expect(client.recorded.map((statement) => statement.sql).join(), contains('find'));
     });
   });
 }

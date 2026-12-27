@@ -13,9 +13,9 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../exception/path_exception.dart';
-import 'path_pattern.dart';
-import 'path_match.dart';
-import 'path_segment.dart';
+import './path_pattern.dart';
+import './path_match.dart';
+import './path_segment.dart';
 
 part '_path_pattern_parser.dart';
 

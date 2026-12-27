@@ -18,9 +18,9 @@ import '../helpers/utils.dart';
 import '../lifecycle/lifecycle.dart';
 import '../lifecycle/pod_processors.dart';
 import '../scope/_scope.dart';
-import 'abstract_autowire_pod_factory.dart';
-import 'factory_aware_order_source_provider.dart';
-import 'pod_factory.dart';
+import './abstract_autowire_pod_factory.dart';
+import './factory_aware_order_source_provider.dart';
+import './pod_factory.dart';
 
 /// {@template default_listable_pod_factory}
 /// Default implementation of [ConfigurableListablePodFactory] that provides

@@ -1,7 +1,7 @@
 import 'dart:collection';
 
 import '../exceptions.dart';
-import 'mime_type_utils.dart';
+import './mime_type_utils.dart';
 
 /// {@template mime_type}
 /// An immutable, industry-standard value object representing a Multipurpose Internet Mail Extensions (MIME) 

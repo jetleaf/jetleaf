@@ -23,7 +23,7 @@ import '../../utils/web_utils.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../handler_method.dart';
-import 'method_argument_resolver.dart';
+import './method_argument_resolver.dart';
 
 /// {@template jetleaf_composite_handler_method_argument_resolver}
 /// Composite implementation of [MethodArgumentResolver] that delegates

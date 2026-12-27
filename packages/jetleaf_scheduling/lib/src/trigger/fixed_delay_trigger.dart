@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../task/task_execution_context.dart';
-import 'trigger.dart';
+import './trigger.dart';
 
 /// {@template fixedDelayTrigger}
 /// Trigger for fixed-delay task execution.

@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'key_generator.dart';
-import 'simple_key.dart';
+import './key_generator.dart';
+import './simple_key.dart';
 
 /// {@template jetleaf_simple_key_generator}
 /// A lightweight [KeyGenerator] implementation that delegates directly to the

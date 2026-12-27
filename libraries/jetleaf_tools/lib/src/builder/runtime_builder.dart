@@ -1,5 +1,5 @@
 import 'package:jetleaf_core/lang.dart';
-import 'build_arg.dart';
+import './build_arg.dart';
 
 /// {@template on_logged}
 /// Signature for logging callbacks used to report runtime scanning messages.

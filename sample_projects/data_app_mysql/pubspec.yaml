@@ -1,0 +1,19 @@
+name: data_app_mysql
+description: End-to-end verification app for jetleaf_data using the MySQL dialect.
+publish_to: "none"
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  jetleaf: ^2.1.5
+  jetleaf_core: ^2.3.0
+  jetleaf_data: ^2.4.0
+  jetleaf_data_sql: ^1.0.0
+
+dev_dependencies:
+  test: ^1.31.1
+  lints: ^6.1.0
+  jetleaf_tools: ^1.3.0

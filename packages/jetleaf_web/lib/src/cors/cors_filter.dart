@@ -23,7 +23,7 @@ import '../path/path_segment.dart';
 import '../server/filter/filter.dart';
 import '../server/server_http_request.dart';
 import '../server/server_http_response.dart';
-import 'cors_configuration.dart';
+import './cors_configuration.dart';
 
 /// {@template cors_filter}
 /// Jetleaf’s standard **CORS enforcement filter**, responsible for applying

@@ -16,7 +16,7 @@ import 'dart:convert';
 
 import '../json_token.dart';
 import '../json_validator.dart';
-import 'json_parser.dart';
+import './json_parser.dart';
 
 /// {@template string_json_parser}
 /// A **string-based streaming JSON parser** that reads and tokenizes JSON input.

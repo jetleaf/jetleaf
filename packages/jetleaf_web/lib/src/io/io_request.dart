@@ -54,6 +54,15 @@ import '../path/path_pattern_parser.dart';
 /// - Provides access to the underlying [io.HttpRequest] for low-level operations.
 /// - Supports request lifecycle tracking for monitoring and debugging.
 ///
+/// ### Session behavior
+/// [getSession] shares storage with the native `dart:io` session and caches one
+/// wrapper per request. With `create: false` it never asks `dart:io` for a
+/// session unless the client already sent a [HttpSession.DARTSESSID] cookie,
+/// and it rolls back a session that `dart:io` mints for a stale cookie. Because
+/// `dart:io` exposes no non-creating accessor, a session created earlier in the
+/// same request by code that bypassed this [IoRequest] is not visible to a
+/// read-only call.
+///
 /// ### Example
 /// ```dart
 /// final ioRequest = IoRequest(httpRequest, '/api/v1');
@@ -62,7 +71,7 @@ import '../path/path_pattern_parser.dart';
 /// ioRequest.setAttribute('userId', 123);
 /// ```
 /// {@endtemplate}
-base class IoRequest implements ServerHttpRequest {
+base class IoRequest implements ServerHttpRequest, ClientAddressAware {
   /// The resolved handler method associated with this request.
   ///
   /// This is set by the dispatcher after the request path has been matched
@@ -123,6 +132,16 @@ base class IoRequest implements ServerHttpRequest {
   /// Can be set via [setRequestUrl] and is used for route resolution
   /// and extracting path variables.
   String? _requestUrl;
+
+  /// Cached Jetleaf wrapper around the native `dart:io` session.
+  ///
+  /// `dart:io` hands out a fresh [io.HttpSession] object for the same stored
+  /// session on every request, and attribute storage lives in the native
+  /// session. Caching the wrapper for this request keeps one identity per
+  /// native session and lets a later [getSession] call with `create: false`
+  /// return the session created earlier in the same request without touching
+  /// the native accessor (which would create one).
+  HttpSession? _session;
 
   /// Creates a new [IoRequest] wrapping a [HttpRequest] and its context path.
   ///
@@ -208,7 +227,41 @@ base class IoRequest implements ServerHttpRequest {
   String? getRequestUrl() => _requestUrl;
   
   @override
-  HttpSession? getSession([bool create = true]) => HttpSession.fromIoHttpSession(_request.session);
+  HttpSession? getSession([bool create = true]) {
+    final cached = _session;
+    if (cached != null && cached.isValid()) {
+      // Reuse the wrapper created earlier in this request: it already points at
+      // the native session, so a read-only access needs no further native call.
+      return cached;
+    }
+
+    if (!create) {
+      // dart:io has no public non-creating session accessor, so avoid the
+      // native accessor entirely when the client never presented a session id.
+      if (!_hasNativeSessionCookie()) return null;
+    }
+
+    final native = _request.session;
+    if (!create && native.isNew) {
+      // The presented id was unknown or expired and dart:io minted a fresh
+      // session. Roll it back so a read-only access never creates one; the
+      // response writer skips destroyed sessions, so no Set-Cookie is emitted.
+      native.destroy();
+      return null;
+    }
+
+    return _session = HttpSession.fromIoHttpSession(native);
+  }
+
+  /// Whether the client sent the `dart:io` session cookie.
+  ///
+  /// `dart:io` resolves a request's session from the [HttpSession.DARTSESSID]
+  /// cookie when the request is constructed. The public request API exposes no
+  /// way to read that resolved session without creating one, so the cookie is
+  /// the only signal available before touching `request.session`.
+  bool _hasNativeSessionCookie() => _request.cookies.any(
+    (cookie) => cookie.name.toUpperCase() == HttpSession.DARTSESSID,
+  );
   
   @override
   Uri getUri() => _request.uri;
@@ -298,6 +351,34 @@ base class IoRequest implements ServerHttpRequest {
   /// print('Remote port: ${conn?.remotePort}');
   /// ```
   io.HttpConnectionInfo? getConnection() => _request.connectionInfo;
+
+  /// Returns the network address of the direct peer that opened this request.
+  ///
+  /// This is the address of the client (or the nearest proxy) from the
+  /// underlying socket, not a value parsed from a header. Headers such as
+  /// `Origin` or `X-Forwarded-For` are client-controlled and must not be used
+  /// as a rate-limiting or audit key on their own; combine this address with a
+  /// trusted-proxy policy before honouring forwarded values.
+  ///
+  /// ### Returns
+  /// The peer address as a string (for example `127.0.0.1` or `::1`), or
+  /// `null` when the transport does not expose connection information.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final peer = ioRequest.getRemoteAddress();
+  /// if (peer == null) {
+  ///   print('No peer address available');
+  /// }
+  /// ```
+  ///
+  /// ### See Also
+  /// - [getConnection] — the full connection info, including the peer port.
+  /// - [getOrigin] — the request origin, which may come from a header.
+  String? getRemoteAddress() => _request.connectionInfo?.remoteAddress.address;
+
+  @override
+  String? getClientAddress() => _request.connectionInfo?.remoteAddress.address;
 
   /// Returns the underlying [io.HttpRequest] instance associated with this request.
   /// 

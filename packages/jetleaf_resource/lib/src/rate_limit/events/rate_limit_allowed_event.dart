@@ -1,4 +1,4 @@
-import 'rate_limit_event.dart';
+import './rate_limit_event.dart';
 
 /// {@template rate_limit_allowed_event}
 /// Event published when a request is **allowed** under the configured rate limit.

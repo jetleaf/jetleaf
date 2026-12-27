@@ -436,7 +436,19 @@ abstract base class _JetleafApplicationLifecycle extends _JetleafApplicationSupp
     final podFactory = context.getPodFactory();
 
     if (_aotRegistrar case AotRegistrar registrar when podFactory is DefaultListablePodFactory) {
-      await registrar(podFactory);
+      // Generated registrars gate pod definitions on the active profiles
+      // (for example `@Profile.not(['custom'])` must stay unregistered under
+      // the `custom` profile). Deliver the environment's profiles when the
+      // registrar accepts them; one-argument registrars keep the old call.
+      if (registrar is ProfiledAotRegistrar) {
+        await registrar(
+          podFactory,
+          false,
+          context.getEnvironment().getActiveProfiles().toSet(),
+        );
+      } else {
+        await registrar(podFactory);
+      }
     }
 
     if (_primarySource is! Type && _primarySource is! Class) {

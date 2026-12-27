@@ -19,7 +19,7 @@ import '../handler_mapping/abstract_annotated_handler_mapping.dart';
 import '../handler_method.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'abstract_url_handler_adapter.dart';
+import './abstract_url_handler_adapter.dart';
 
 /// {@template annotated_handler_adapter}
 /// Adapter that supports annotation-based controller handlers.

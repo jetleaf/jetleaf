@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'naming_strategy.dart';
+import './naming_strategy.dart';
 
 /// {@template snake_case_naming_strategy}
 /// Converts field names from camelCase to snake_case and vice versa.

@@ -22,7 +22,7 @@ import '../server/multipart/multipart_server_http_request.dart';
 import '../server/multipart/part.dart';
 import '../utils/matrix_variable_utils.dart';
 import '../server/server_http_request.dart';
-import 'request_parameter.dart';
+import './request_parameter.dart';
 
 /// {@template jetleaf_matrix_variable_resolver}
 /// Resolves method parameters annotated with [MatrixVariable] by extracting

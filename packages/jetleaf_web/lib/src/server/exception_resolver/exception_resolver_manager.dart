@@ -21,7 +21,7 @@ import '../content_negotiation/content_negotiation_resolver.dart';
 import '../handler_method.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'exception_resolver.dart';
+import './exception_resolver.dart';
 
 /// {@template exception_resolver_manager}
 /// Central registry and lifecycle coordinator for all [ExceptionResolver] instances

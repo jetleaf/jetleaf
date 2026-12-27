@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../base/node.dart';
-import 'yaml_node_type.dart';
+import './yaml_node_type.dart';
 
 /// {@template yaml_node}
 /// Represents a **node in a YAML document tree** (DOM-like structure).

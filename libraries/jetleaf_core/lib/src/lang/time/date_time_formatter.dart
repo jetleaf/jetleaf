@@ -1,10 +1,10 @@
 import '../exceptions.dart';
 import '../locale/locale.dart';
-import 'local_date.dart';
-import 'local_date_time.dart';
-import 'local_time.dart';
-import 'zone_id.dart';
-import 'zoned_date_time.dart';
+import './local_date.dart';
+import './local_date_time.dart';
+import './local_time.dart';
+import './zone_id.dart';
+import './zoned_date_time.dart';
 
 /// {@template date_time_formatter}
 /// A formatter and parser for date-time objects based on patterns, similar to Java's DateTimeFormatter.

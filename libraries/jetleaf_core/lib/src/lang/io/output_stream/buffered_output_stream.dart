@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'output_stream.dart';
+import './output_stream.dart';
 import '../../exceptions.dart';
 
 /// {@template buffered_output_stream}

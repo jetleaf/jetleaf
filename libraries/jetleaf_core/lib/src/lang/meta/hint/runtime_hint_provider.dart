@@ -1,4 +1,4 @@
-import 'runtime_hint.dart';
+import './runtime_hint.dart';
 
 /// {@template runtime_hint_provider}
 /// A factory interface responsible for producing concrete [RuntimeHint]

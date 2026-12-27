@@ -18,7 +18,7 @@ import 'package:jetson/jetson.dart';
 
 import '../http/http_message.dart';
 import '../http/media_type.dart';
-import 'abstract_http_message_converter.dart';
+import './abstract_http_message_converter.dart';
 
 /// {@template jetson2_http_message_converter}
 /// A high-priority HTTP message converter that uses Jetson’s [ObjectMapper]

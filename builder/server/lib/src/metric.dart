@@ -1,7 +1,7 @@
 import 'package:jetleaf/core.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'metric/metric_statistics.dart';
+import './metric/metric_statistics.dart';
 
 /// {@template metric}
 /// Represents the metrics of generated items within the Jetleaf framework.

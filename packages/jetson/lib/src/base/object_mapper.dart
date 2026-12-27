@@ -22,7 +22,7 @@ import '../serialization/object_deserializer.dart';
 import '../serialization/object_serialization_adapter.dart';
 import '../serialization/object_serializer.dart';
 import '../serialization/serialization_context.dart';
-import 'object_mapper_type.dart';
+import './object_mapper_type.dart';
 
 /// {@template object_mapper}
 /// Provides a unified abstraction for **object serialization and deserialization**

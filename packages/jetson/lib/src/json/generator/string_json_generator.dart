@@ -15,7 +15,7 @@
 import 'dart:async';
 
 import '../../exceptions.dart';
-import 'json_generator.dart';
+import './json_generator.dart';
 
 /// {@template string_json_generator}
 /// Internal [JsonGenerator] implementation that writes JSON into a [StringBuffer].

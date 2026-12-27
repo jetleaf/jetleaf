@@ -1,4 +1,4 @@
-import 'jl_command.dart';
+import './jl_command.dart';
 
 /// {@template help_command}
 /// Prints general or per-command help.

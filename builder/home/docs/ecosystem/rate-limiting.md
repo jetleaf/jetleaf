@@ -150,4 +150,4 @@ The security filter chain also uses rate limiting through `RateLimitConfig(capac
 | The limit is per instance, not global | In-process storage | Use shared storage |
 | No `Retry-After` in the response | Advice does not set it | Set it from `retryAfter` |
 
-For caching, see [Caching](./caching.md). For the security chain, see [Authorization](../security/authorization.md).
+For caching, see [Caching](./caching.md). For the security chain, see [Authorization rules](../security/jetleaf-web-security/authorization-rules.md).

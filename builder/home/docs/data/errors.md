@@ -1,19 +1,28 @@
 ---
 title: Data exceptions
-description: The jetleaf_data exception hierarchy, when each error is thrown, and how to catch and handle them.
+description: "The jetleaf_data exception hierarchy, when each error is thrown, and how to catch and handle them."
 ---
 
 # Data exceptions
 
 Every persistence error in `jetleaf_data` derives from `DataAccessException`. That gives you one catch-all across SQL and document stores while preserving the driver error as the `cause`.
 
-```dart
-try {
-  await users.save(user);
-} on OptimisticLockException catch (error) {
-  // reload and retry
-} on DataAccessException catch (error, stackTrace) {
-  // log the cause, return a generic failure
+```dart title="lib/user_service.dart"
+@Service()
+class UserService {
+  UserService(this._users);
+
+  final UserRepository _users;
+
+  Future<void> save(User user) async {
+    try {
+      await _users.save(user);
+    } on OptimisticLockException catch (error) {
+      // reload and retry
+    } on DataAccessException catch (error, stackTrace) {
+      // log the cause, return a generic failure
+    }
+  }
 }
 ```
 
@@ -24,17 +33,20 @@ Two rules:
 
 ## The hierarchy
 
-```
+```text
 DataAccessException
 ├─ BadSqlGrammarException
 ├─ DuplicateKeyException
 ├─ OptimisticLockException
+├─ PessimisticLockingFailureException
 ├─ EntityNotFoundException
 ├─ IncorrectResultSizeDataAccessException
 ├─ EmptyResultDataAccessException
 ├─ CannotGetDatabaseConnectionException   (alias CannotGetJdbcConnectionException)
 ├─ DataAccessResourceFailureException
 ├─ QueryTimeoutException
+├─ DynamicProjectionException
+├─ RepositoryMetadataVersionException
 ├─ TransactionException
 │  ├─ MandatoryTransactionException
 │  ├─ NestedTransactionException
@@ -69,6 +81,12 @@ A write violated a primary-key or unique-index constraint.
 A versioned `UPDATE` or `DELETE` affected no row because another writer changed the entity first, or the row disappeared.
 
 - **Handle**: reload the entity, reapply the change, retry, or surface the conflict. Never ignore it: the write did not happen.
+
+### `PessimisticLockingFailureException`
+
+A row could not be locked - a lock wait timed out or a deadlock was detected.
+
+- **Handle**: retry the whole transaction with backoff, or shorten the lock scope. Do not retry inside a transaction that is already doomed.
 
 ## Result cardinality
 
@@ -162,6 +180,18 @@ A repository method name could not be parsed or referenced an unmapped property 
 
 - **Handle**: rename the method, fix the operator or property, or replace it with an explicit `@Query`.
 
+### `DynamicProjectionException`
+
+A dynamic projection parameter could not be resolved: more than one projection parameter, a missing argument, a `Type` that is not registered, or `dynamic`.
+
+- **Handle**: declare exactly one `Class`/`Type` parameter and pass a concrete projection type.
+
+### `RepositoryMetadataVersionException`
+
+A generated repository descriptor has a schema version the runtime does not support.
+
+- **Handle**: rebuild the project with the matching `jl build` and toolchain versions.
+
 ## Migrations
 
 ### `MigrationException`
@@ -172,22 +202,33 @@ A migration failed validation, checksum verification, locking, or execution. The
 
 ## Catching correctly
 
-```dart
-try {
-  await unitOfWork.run();
-} on OptimisticLockException {
-  // retryable
-} on DuplicateKeyException {
-  // conflict
-} on DataAccessResourceFailureException {
-  // connection lost: retry the whole unit of work
-} on UnexpectedRollbackException {
-  // an inner transaction failed and was swallowed: do not report success
-} on MigrationException catch (error) {
-  // schema/deployment problem: surface it with its cause
-  rethrow;
-} on DataAccessException catch (error) {
-  // last resort
+```dart title="lib/import_service.dart"
+@Service()
+class ImportService {
+  ImportService(this._unitOfWork);
+
+  final UnitOfWork _unitOfWork;
+
+  Future<void> importAll() async {
+    try {
+      await _unitOfWork.run((context) async {
+        // repository calls that share the context
+      });
+    } on OptimisticLockException {
+      // retryable
+    } on DuplicateKeyException {
+      // conflict
+    } on DataAccessResourceFailureException {
+      // connection lost: retry the whole unit of work
+    } on UnexpectedRollbackException {
+      // an inner transaction failed and was swallowed: do not report success
+    } on MigrationException catch (error) {
+      // schema/deployment problem: surface it with its cause
+      rethrow;
+    } on DataAccessException catch (error) {
+      // last resort
+    }
+  }
 }
 ```
 

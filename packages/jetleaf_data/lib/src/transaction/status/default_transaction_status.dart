@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../definition/transaction_definition.dart';
-import 'transaction_context.dart';
-import 'transaction_status.dart';
+import './transaction_context.dart';
+import './transaction_status.dart';
 
 /// {@template jetleaf_default_transaction_status_type}
 /// Standard [TransactionStatus] implementation produced by the transaction
@@ -71,6 +71,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// Never `null`.
   /// {@endtemplate}
   final TransactionDefinition _definition;
+
   /// {@template jetleaf_default_transaction_status_context_field}
   /// The shared context of the physical transaction, or `null` when unbound.
   ///
@@ -79,6 +80,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// and used by `isRollbackOnly` and `setRollbackOnly`.
   /// {@endtemplate}
   final TransactionContext? _context;
+
   /// {@template jetleaf_default_transaction_status_new_transaction_field}
   /// Whether this participant started the physical transaction.
   ///
@@ -86,6 +88,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// and unbound statuses.
   /// {@endtemplate}
   final bool _newTransaction;
+
   /// {@template jetleaf_default_transaction_status_nested_transaction_field}
   /// Whether this participant created a savepoint inside an existing
   /// transaction.
@@ -94,6 +97,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// constructor.
   /// {@endtemplate}
   final bool _nestedTransaction;
+
   /// {@template jetleaf_default_transaction_status_savepoint_field}
   /// The savepoint name owned by this participant, or `null`.
   ///
@@ -101,6 +105,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// `null`.
   /// {@endtemplate}
   final String? _savepoint;
+
   /// {@template jetleaf_default_transaction_status_suspended_resources_field}
   /// Resources suspended for this transaction, or `null`.
   ///
@@ -109,6 +114,7 @@ final class DefaultTransactionStatus with EqualsAndHashCode implements Transacti
   /// necessarily a [TransactionContext].
   /// {@endtemplate}
   final Object? _suspendedResources;
+  
   /// {@template jetleaf_default_transaction_status_completed_field}
   /// Whether commit or rollback already processed this status.
   ///

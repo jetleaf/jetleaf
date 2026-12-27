@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'scheduling_task_name_generator.dart';
+import './scheduling_task_name_generator.dart';
 
 /// {@template DefaultSchedulingTaskNameGenerator}
 /// Default implementation of [SchedulingTaskNameGenerator] that creates

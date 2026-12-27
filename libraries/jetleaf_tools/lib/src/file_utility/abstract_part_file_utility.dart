@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'abstract_file_loader_utility.dart';
+import './abstract_file_loader_utility.dart';
 
 /// {@template abstract_part_file_utility}
 /// Provides common functionality for detecting whether a Dart source file

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'rate_limit_metrics.dart';
+import './rate_limit_metrics.dart';
 
 /// {@template rate_limit_metrics_impl}
 /// Concrete implementation of [RateLimitMetrics] that tracks operational

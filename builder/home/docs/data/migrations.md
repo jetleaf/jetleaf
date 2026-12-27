@@ -1,6 +1,6 @@
 ---
 title: Migrations and schema management
-description: Evolve schemas with versioned Migration classes and SQL files, run them through MigrationEngine or MigrationRunner, generate migrations from entity changes, and choose between migrations, ddl-auto, and SQL initialization.
+description: "Evolve schemas with versioned migrations, the migration engine, entity-driven generation and ddl-auto."
 ---
 
 # Migrations and schema management
@@ -75,7 +75,7 @@ final result = await engine.execute(MigrationMode.validate);
 
 `MigrationRunner` is a convenience facade; `MigrationEngine` is the extension point. The engine is itself a hierarchy:
 
-```
+```text
 MigrationEngine
   ├─ MigrationExecutorEngine      migrate
   ├─ MigrationMaintenanceEngine   baseline, repair, clean, undo
@@ -211,7 +211,7 @@ All keys live under `jetleaf.data.migration` unless noted. Kebab-case and camelC
 | `placeholder-prefix` / `placeholder-suffix` | `${` / `}` | Delimiters. |
 | `placeholders` | `{}` | Values available to scripts. |
 | `sql-migration-prefix` | `V` | Versioned prefix. |
-| `repeatable-migration-prefix` | `R` | Repeatable prefix. |
+| `repeatable-sql-migration-prefix` | `R` | Repeatable prefix. |
 | `undo-migration-prefix` | `U` | Undo prefix. |
 | `separator` | `__` | Version/description separator. |
 | `suffixes` | `[.sql]` | Recognized file suffixes. |
@@ -396,13 +396,17 @@ Destructive changes (dropping a table or column, altering a column) are refused 
 | Mode | Startup behavior |
 | --- | --- |
 | `none` | No synchronization. |
-| `validate` | Verifies tables, columns, and indexes exist; throws `MigrationException` on mismatch. |
-| `update` | Creates missing tables and indexes and adds new columns. Skips existing indexes. |
+| `validate` | Verifies tables, columns, and indexes exist; throws `MigrationException` on mismatch. Executes no DDL. |
+| `update` | Creates missing tables and indexes, adds new columns, and alters a changed type or nullability where the dialect supports it. |
+| `update-drop` | Like `update`, and drops unmapped indexes, columns and tables. Destructive. |
 | `create` | Drops and recreates entity tables. Destructive. |
 | `create-drop` | Like `create`, then drops on shutdown. Destructive. |
 | `generate` | Writes and applies a versioned migration from the entity diff instead of altering directly. |
 
-After startup, `create`/`create-drop` are downgraded to `update` during hot reload to avoid silently deleting data. `update` still cannot rename or drop columns, change types, or detect all index changes; use a migration for those.
+After startup, `create`, `create-drop` and `update-drop` are downgraded to
+`update` during hot reload to avoid silently deleting data. `update` still
+cannot rename objects or reconstruct every constraint; use a migration for
+those.
 
 ```dart
 final synchronizer = AutoSchemaSynchronizer(
@@ -491,6 +495,96 @@ final class _ExampleConfigurer implements MigrationConfigurer {
 
 `MigrationCustomization` is the mutable bag assembled before the engine is built; a `MigrationConfigurer` can replace any collaborator or append sources and callbacks.
 
+## A complete application
+
+The short snippets above show one API at a time; this section wires them into a Jetleaf application.
+
+```dart title="lib/data_config.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
+import 'package:jetleaf_data_sqlite_driver/sqlite.dart';
+
+@Configuration()
+class DataConfig {
+  @Pod()
+  DatabaseDialect databaseDialect() => const SqliteDialect();
+
+  @Pod()
+  DatabaseClient databaseClient() => SqliteDatabaseClient.open(
+        SqliteConnectionConfig.file('.jetleaf/app.sqlite'),
+      );
+}
+```
+
+```dart title="lib/migration_service.dart"
+import 'package:jetleaf/jetleaf.dart';
+import 'package:jetleaf_data/jetleaf_data.dart';
+import 'package:jetleaf_data_sql/migration.dart';
+
+@Service()
+class MigrationService {
+  MigrationService(this._client, this._dialect);
+
+  final DatabaseClient _client;
+  final DatabaseDialect _dialect;
+
+  Future<void> migrate() async {
+    final runner = DefaultMigrationRunner(
+      _client,
+      _dialect,
+      platform: const SqlMigrationPlatform(),
+    );
+
+    final result = await runner.migrate([
+      SqlMigration(
+        MigrationVersion.parse('V1__create_users'),
+        [
+          'CREATE TABLE IF NOT EXISTS users ('
+              'id TEXT PRIMARY KEY, '
+              'email_address TEXT NOT NULL UNIQUE)',
+        ],
+        undoStatements: ['DROP TABLE users'],
+      ),
+    ]);
+
+    print('applied: ${result.getApplied()}');
+    print('skipped: ${result.getSkipped()}');
+  }
+}
+```
+
+```dart title="bin/main.dart"
+import 'package:jetleaf/jetleaf.dart';
+
+import 'package:my_app/data_config.dart';
+import 'package:my_app/migration_service.dart';
+
+@JetleafApplicationStarter()
+class MigrationApplication implements CommandLineRunner {
+  MigrationApplication(this._migrations);
+
+  final MigrationService _migrations;
+
+  @override
+  int getOrder() => 0;
+
+  @override
+  Future<void> run(List<String> args) => _migrations.migrate();
+}
+
+Future<void> main(List<String> args) async {
+  final context = await JetleafApplication.run(
+    MigrationApplication,
+    [...args, '--jetleaf.application.type=none'],
+  );
+  await context?.close();
+}
+```
+
+For startup migrations, drop the runner and configure
+`jetleaf.data.migration.*`; `MigrationInitializer` runs them before `ddl-auto`.
+
 ## A safe release sequence
 
 1. Write a backward-compatible migration (add a nullable column, backfill, enforce later).
@@ -514,3 +608,8 @@ Rolling deployments run old and new code together; a destructive migration break
 | Data disappeared | `ddl-auto: create` in production | Use `validate` or `none` |
 | Generated migration is empty | Entities and snapshot already agree | Expected; nothing to apply |
 | Generated migration is refused | It contains destructive changes | Review and enable `allow-destructive-changes`, or write it by hand |
+
+For the automatic synchronizer modes in isolation, see
+[Schema management](./schema-management.md). For the SQL-specific history and
+locking classes, see [Dialects](./dialects.md) and the `jetleaf_data_sql`
+barrel.

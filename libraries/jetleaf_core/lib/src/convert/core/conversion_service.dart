@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'converter_registry.dart';
-import 'converters.dart';
+import './converter_registry.dart';
+import './converters.dart';
 
 /// {@template conversion_service}
 /// A strategy interface for type conversion.

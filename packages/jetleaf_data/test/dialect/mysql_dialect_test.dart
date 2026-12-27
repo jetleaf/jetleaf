@@ -2,7 +2,7 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mysql.dart';
+import 'package:jetleaf_data_sql/mysql.dart';
 
 import '../support/ensure_registry.dart';
 import '../support/test_entities.dart';

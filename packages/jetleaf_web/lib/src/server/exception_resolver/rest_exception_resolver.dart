@@ -31,7 +31,7 @@ import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../exception_adviser/exception_adviser.dart';
 import '../../utils/web_utils.dart';
-import 'exception_resolver.dart';
+import './exception_resolver.dart';
 import '../exception_adviser/method_exception_adviser.dart';
 
 /// {@template rest_controller_advice_exception_resolver}

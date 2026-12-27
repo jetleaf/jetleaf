@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'application_context.dart';
+import './application_context.dart';
 
 /// {@template jetleaf_class_ApplicationModule}
 /// An **interface** in Jetleaf that defines a configurable application module.

@@ -4,7 +4,7 @@ import 'dart:io' as io;
 import 'dart:typed_data';
 
 import '../../exceptions.dart';
-import 'output_stream.dart';
+import './output_stream.dart';
 
 /// {@template jetleaf_sink_output_stream}
 /// A **concrete implementation** of [OutputStream] that wraps a Dart [IOSink],

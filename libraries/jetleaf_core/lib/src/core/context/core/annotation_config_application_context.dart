@@ -9,15 +9,17 @@ import '../base/application_conversion_service.dart';
 import '../base/application_environment.dart';
 import '../base/application_module.dart';
 import '../base/application_type.dart';
+import '../discoverable_asset_builder.dart';
 import '../processors/autowired_annotation_pod_processor.dart';
 import '../processors/common_annotation_pod_processor.dart';
+import '../processors/configuration_properties_binder.dart';
 import '../processors/configuration_property_pod_processor.dart';
 import '../processors/event_listener_method_processor.dart';
 import '../scanning/annotated_pod_definition_reader.dart';
 import '../scanning/class_path_pod_definition_scanner.dart';
 import '../scanning/configuration_class_post_processor.dart';
-import 'abstract_application_context.dart';
-import 'generic_application_context.dart';
+import './abstract_application_context.dart';
+import './generic_application_context.dart';
 
 /// {@template annotation_config_application_context}
 /// ApplicationContext implementation that supports annotation-based configuration.
@@ -118,6 +120,19 @@ class AnnotationConfigApplicationContext extends GenericApplicationContext imple
   /// binding in Jetleaf applications.
   /// {@endtemplate}
   static final String CONFIGURATION_PROPERTY_ANNOTATION_PROCESSOR_POD_NAME = "jetleaf.annotation.internalConfigurationPropertyAnnotationProcessor";
+
+  /// {@template annotation_config_application_context.configuration_properties_binder_pod_name}
+  /// Pod name for the configuration properties binder.
+  ///
+  /// The binder is the shared engine that resolves environment values,
+  /// converts them and writes them into `@ConfigurationProperty` objects. The
+  /// configuration property processor uses it, and `@Pod` factory methods can
+  /// request it to bind an object they construct themselves.
+  ///
+  /// Used internally by the framework to support declarative configuration
+  /// binding in Jetleaf applications.
+  /// {@endtemplate}
+  static final String CONFIGURATION_PROPERTIES_BINDER_POD_NAME = "jetleaf.annotation.internalConfigurationPropertiesBinder";
 
   /// {@template annotation_config_application_context.event_listener_method_processor_pod_name}
   /// Pod name for the internal event listener method processor.
@@ -402,6 +417,16 @@ class AnnotationConfigApplicationContext extends GenericApplicationContext imple
       await podFactory.registerDefinition(CONFIGURATION_PROPERTY_ANNOTATION_PROCESSOR_POD_NAME, def);
     }
 
+    if (!podFactory.containsDefinition(CONFIGURATION_PROPERTIES_BINDER_POD_NAME)) {
+      RootPodDefinition def = RootPodDefinition(
+        type: Class<ConfigurationPropertiesBinder>(null, PackageNames.CORE),
+        instanceSupplier: (f) async => ConfigurationPropertiesBinder(),
+      );
+      def.instance = source;
+      def.design.role = DesignRole.INFRASTRUCTURE;
+      await podFactory.registerDefinition(CONFIGURATION_PROPERTIES_BINDER_POD_NAME, def);
+    }
+
     if (!podFactory.containsDefinition(EVENT_LISTENER_METHOD_PROCESSOR_POD_NAME)) {
       RootPodDefinition def = RootPodDefinition(
         type: Class<EventListenerMethodProcessor>(null, PackageNames.CORE),
@@ -430,6 +455,16 @@ class AnnotationConfigApplicationContext extends GenericApplicationContext imple
       def.instance = source;
       def.design.role = DesignRole.INFRASTRUCTURE;
       await podFactory.registerDefinition(AbstractApplicationContext.JETLEAF_CONVERSION_SERVICE_POD_NAME, def);
+    }
+
+    if (!podFactory.containsDefinition(DiscoverableAssetBuilder.POD_NAME)) {
+      RootPodDefinition def = RootPodDefinition(
+        type: Class<DiscoverableAssetBuilder>(null, PackageNames.CORE),
+        instanceSupplier: (f) async => DiscoverableAssetBuilder(),
+      );
+      def.instance = source;
+      def.design.role = DesignRole.INFRASTRUCTURE;
+      await podFactory.registerDefinition(DiscoverableAssetBuilder.POD_NAME, def);
     }
 
     return Future.value();

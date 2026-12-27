@@ -133,44 +133,44 @@
 /// ```
 library;
 
-export 'src/pod/alias/alias_registry.dart';
-export 'src/pod/alias/simple_alias_registry.dart';
+export './src/pod/alias/alias_registry.dart';
+export './src/pod/alias/simple_alias_registry.dart';
 
-export 'src/pod/core/pod_factory.dart';
-export 'src/pod/core/abstract_autowire_pod_factory.dart';
-export 'src/pod/core/abstract_pod_factory.dart';
-export 'src/pod/core/abstract_pod_provider_factory.dart';
-export 'src/pod/core/default_listable_pod_factory.dart';
-export 'src/pod/core/factory_aware_order_source_provider.dart';
+export './src/pod/core/pod_factory.dart';
+export './src/pod/core/abstract_autowire_pod_factory.dart';
+export './src/pod/core/abstract_pod_factory.dart';
+export './src/pod/core/abstract_pod_provider_factory.dart';
+export './src/pod/core/default_listable_pod_factory.dart';
+export './src/pod/core/factory_aware_order_source_provider.dart';
 
-export 'src/pod/definition/pod_definition_registry.dart';
-export 'src/pod/definition/pod_definition.dart';
-export 'src/pod/definition/commons.dart';
-export 'src/pod/definition/simple_pod_definition_registry.dart';
+export './src/pod/definition/pod_definition_registry.dart';
+export './src/pod/definition/pod_definition.dart';
+export './src/pod/definition/commons.dart';
+export './src/pod/definition/simple_pod_definition_registry.dart';
 
-export 'src/pod/expression/pod_expression.dart';
+export './src/pod/expression/pod_expression.dart';
 
-export 'src/pod/helpers/enums.dart';
-export 'src/pod/helpers/nullable_pod.dart';
-export 'src/pod/helpers/object.dart';
+export './src/pod/helpers/enums.dart';
+export './src/pod/helpers/nullable_pod.dart';
+export './src/pod/helpers/object.dart';
 
-export 'src/pod/instantiation/executable_strategy.dart';
-export 'src/pod/instantiation/argument_value_holder.dart';
+export './src/pod/instantiation/executable_strategy.dart';
+export './src/pod/instantiation/argument_value_holder.dart';
 
-export 'src/pod/lifecycle/pod_processors.dart';
-export 'src/pod/lifecycle/lifecycle.dart';
+export './src/pod/lifecycle/pod_processors.dart';
+export './src/pod/lifecycle/lifecycle.dart';
 
-export 'src/pod/name_generator/pod_name_generator.dart';
-export 'src/pod/name_generator/simple_pod_name_generator.dart';
+export './src/pod/name_generator/pod_name_generator.dart';
+export './src/pod/name_generator/simple_pod_name_generator.dart';
 
-export 'src/pod/scope/scope.dart';
+export './src/pod/scope/scope.dart';
 
-export 'src/pod/singleton/singleton_pod_registry.dart';
+export './src/pod/singleton/singleton_pod_registry.dart';
 
-export 'src/pod/startup/startup.dart';
-export 'src/pod/startup/application_startup.dart';
+export './src/pod/startup/startup.dart';
+export './src/pod/startup/application_startup.dart';
 
-export 'src/pod/resolver/embedded_value_resolver.dart';
-export 'src/pod/resolver/string_value_resolver.dart';
+export './src/pod/resolver/embedded_value_resolver.dart';
+export './src/pod/resolver/string_value_resolver.dart';
 
-export 'src/pod/exceptions.dart';
+export './src/pod/exceptions.dart';

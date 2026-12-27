@@ -113,6 +113,9 @@ class FakeDatabaseClient extends DatabaseClient {
   bool supportsDocuments() => true;
 
   @override
+  bool hasTransactionSupport() => true;
+
+  @override
   Future<QueryResult> query(
     String sql, {
     List<Object?> parameters = const [],

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'parser.dart';
+import './parser.dart';
 import '../exceptions.dart';
 
 /// {@template properties_parser}

@@ -22,7 +22,7 @@ import '../handler_method.dart';
 import '../routing/router.dart';
 import '../routing/router_registrar.dart';
 import '../routing/router_spec.dart';
-import 'abstract_framework_handler_mapping.dart';
+import './abstract_framework_handler_mapping.dart';
 
 /// {@template abstract_route_dsl_handler_mapping}
 /// A specialized [AbstractFrameworkHandlerMapping] that supports

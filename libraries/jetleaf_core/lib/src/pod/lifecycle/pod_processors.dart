@@ -1,6 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../core/context/hot_reload.dart';
+import '../definition/pod_definition.dart';
 import '../helpers/object.dart';
 
 /// {@template PodProcessor}
@@ -265,6 +266,38 @@ abstract class PodInitializationProcessor implements PodProcessor {
 /// ```
 /// {@endtemplate}
 abstract class PodInstantiationProcessor extends PodProcessor {
+  /// {@template isApplicable}
+  /// Decides whether this processor applies to [podClass] under [definition].
+  ///
+  /// The container calls this before every hook so a processor only pays the
+  /// cost of its logic for the pods it is meant to handle. It is the
+  /// fine-grained counterpart of the lifecycle guards: a pod marked with
+  /// `DesignRole.INFRASTRUCTURE` is skipped by default because infrastructure
+  /// pods have their own wiring, but a processor that explicitly targets such a
+  /// type can opt back in by returning `true`.
+  ///
+  /// ### Parameters
+  /// - [podClass]: the class metadata of the pod being created.
+  /// - [definition]: the definition describing the pod, including its design
+  ///   role, scope and factory method.
+  ///
+  /// ### Returns
+  /// `true` when the processor's hooks should run for this pod. The default is
+  /// `!definition.design.isInfrastructure`, which preserves the historical
+  /// behaviour: application pods are processed, infrastructure pods are not.
+  ///
+  /// ### Notes
+  /// Override this instead of adding another infrastructure check inside
+  /// [processBeforeInstantiation]; the container asks once and skips the hook
+  /// for you. A processor must not claim a pod it cannot handle: returning
+  /// `true` lets [processBeforeInstantiation] replace the pod instance.
+  ///
+  /// ### See Also
+  /// - [processBeforeInstantiation]
+  /// - [PodSmartInstantiationProcessor.getEarlyPodReference]
+  /// {@endtemplate}
+  Future<bool> isApplicable(Class podClass, PodDefinition definition) async => !definition.design.isInfrastructure;
+
   /// {@template processBeforeInstantiation}
   /// Intercepts pod instantiation before the default instantiation process begins.
   /// 

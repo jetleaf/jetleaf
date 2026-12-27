@@ -3,7 +3,7 @@ import 'dart:isolate';
 
 import '../annotation/reflectable_annotations.dart';
 import '../exceptions.dart';
-import 'local_thread.dart';
+import './local_thread.dart';
 
 part 'thread_registry.dart';
 part 'thread_message.dart';

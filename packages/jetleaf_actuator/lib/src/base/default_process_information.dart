@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'process_information.dart';
+import './process_information.dart';
 
 /// {@template default_process_information}
 /// Default implementation of [ProcessInformation] that provides

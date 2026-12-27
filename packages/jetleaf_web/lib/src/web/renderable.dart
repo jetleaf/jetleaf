@@ -12,8 +12,8 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'view.dart';
-import 'view_context.dart';
+import './view.dart';
+import './view_context.dart';
 
 /// {@template jetleaf_renderable}
 /// Marker interface for components capable of rendering content in response to HTTP requests.

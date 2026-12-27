@@ -16,7 +16,7 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'retry_context.dart';
+import './retry_context.dart';
 
 /// Defines a recovery strategy that executes **after all retry attempts fail**.
 ///

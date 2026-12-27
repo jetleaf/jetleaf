@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../annotation_aware_order_comparator.dart';
-import 'interceptable.dart';
-import 'method_interceptor.dart';
-import 'method_invocation.dart';
+import './interceptable.dart';
+import './method_interceptor.dart';
+import './method_invocation.dart';
 
 /// {@template abstract_method_dispatcher}
 /// A foundational implementation of [MethodInterceptorDispatcher] and [MethodInterceptor]

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -66,8 +66,9 @@ enum TransactionOutcome {
 /// callbacks are invoked in registration order by the transaction machinery.
 ///
 /// ### Ordering
-/// For a successful transaction: [beforeCommit], [afterCommit], then
-/// [afterCompletion] with [TransactionOutcome.committed]. On failure:
+/// For a successful transaction: [beforeCommit], [beforeCompletion],
+/// [afterCommit], then [afterCompletion] with [TransactionOutcome.committed].
+/// On failure:
 /// [beforeCompletion], then [afterCompletion] with
 /// [TransactionOutcome.rolledBack] (or [TransactionOutcome.unknown] when the
 /// outcome cannot be determined). [suspend] and [resume] fire when an outer
@@ -88,7 +89,7 @@ abstract interface class TransactionSynchronization {
   /// {@template jetleaf_transaction_synchronization_class_handle}
   /// Reflective [Class] handle for [TransactionSynchronization].
   ///
-  /// A [Class] descriptor is JetLeaf's runtime type token, pairing the type
+  /// A [Class] descriptor is Jetleaf's runtime type token, pairing the type
   /// with its package ([PackageNames.DATA]) for reflection. It is declared on
   /// the contract so implementations share one identity.
   /// {@endtemplate}
@@ -190,13 +191,7 @@ abstract interface class TransactionSynchronization {
 /// - [TransactionSynchronization]
 /// {@endtemplate}
 abstract class AbstractTransactionSynchronization implements TransactionSynchronization {
-  /// {@template jetleaf_abstract_transaction_synchronization_constructor}
-  /// Creates a no-op synchronization base.
-  ///
-  /// The constructor is `const` and takes no arguments, so a subclass can be a
-  /// compile-time constant when it holds no mutable state. All hooks are
-  /// inherited from this class as no-ops until a subclass overrides them.
-  /// {@endtemplate}
+  /// {@macro jetleaf_abstract_transaction_synchronization}
   const AbstractTransactionSynchronization();
 
   @override

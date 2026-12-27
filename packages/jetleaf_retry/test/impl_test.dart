@@ -153,12 +153,20 @@ void main() {
       expect(policy.shouldRetryForException(Exception('test'), context), isFalse);
     });
 
-    test('should return false when retryableExceptions is empty', () {
-      // When _retryableExceptions is empty, Set.any() returns false
-      // This means shouldRetryForException returns false
+    test('should retry any exception when retryableExceptions is empty', () {
+      // An empty inclusion list means all exceptions are retryable.
       final context = SimpleRetryContext();
       context.registerException(Exception('error'));
-      expect(policy.shouldRetryForException(Exception('test'), context), isFalse);
+      expect(policy.shouldRetryForException(Exception('test'), context), isTrue);
+    });
+
+    test('should not retry exceptions excluded via noRetryFor', () {
+      final policy = SimpleRetryPolicy()
+        ..retryable(const Retryable(noRetryFor: [FormatException]));
+      final context = SimpleRetryContext();
+      context.registerException(Exception('error'));
+      expect(policy.shouldRetryForException(FormatException('bad input'), context), isFalse);
+      expect(policy.shouldRetryForException(Exception('transient'), context), isTrue);
     });
   });
 
@@ -274,8 +282,8 @@ void main() {
     test('should throw RetryExhaustedException when retries exhausted', () async {
       final context = SimpleRetryContext();
       final callback = _AlwaysFailCallback();
-      expect(
-        () => executor.execute<String>(callback, null, context),
+      await expectLater(
+        executor.execute<String>(callback, null, context),
         throwsA(isA<RetryExhaustedException>()),
       );
       expect(statistics.getExhaustedCount(), equals(1));

@@ -2,7 +2,7 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_core/lang.dart';
-import 'runtime_hint_implementations.dart';
+import './runtime_hint_implementations.dart';
 import '../helpers/aot_test_setup.dart';
 
 @JetleafTest()

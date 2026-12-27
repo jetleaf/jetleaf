@@ -54,14 +54,20 @@ import 'package:jetleaf_core/lang.dart';
 ///
 /// ### Lifecycle
 /// - A session is **created** when a user connects and no valid session ID exists
-/// - It is **maintained** across requests via a session cookie (e.g., `JSESSIONID`)
+/// - It is **maintained** across requests via a session cookie (e.g., `JSESSIONID`
+///   for servlet-style transports or [DARTSESSID] for `dart:io`)
 /// - It is **accessed** when handling client requests with valid session identifiers
 /// - It is **invalidated** manually via [invalidate()] or automatically after exceeding [getMaxInactiveInterval()]
 ///
 /// ### Integration with Dart IO
 /// This class can wrap existing [io.HttpSession] instances from `dart:io`
 /// using the [HttpSession.fromIoHttpSession] constructor, allowing seamless
-/// integration with native Dart HTTP servers.
+/// integration with native Dart HTTP servers. A native-backed wrapper
+/// delegates attribute storage, identifier and invalidation to the native
+/// session, so every wrapper over the same native session observes the same
+/// attributes. Timestamps and the maximum inactive interval remain local to
+/// the wrapper because `dart:io` does not expose them; `dart:io`'s own
+/// server-wide timeout governs native session expiry.
 ///
 /// ### Thread Safety
 /// This implementation is **not thread-safe** by itself. External synchronization
@@ -99,6 +105,16 @@ class HttpSession with EqualsAndHashCode {
   ///   for cookie operations within the framework.
   static const String JSESSIONID = 'JSESSIONID';
 
+  /// HTTP cookie name `DARTSESSID` used by the `dart:io` HTTP server.
+  ///
+  /// `dart:io` stores its native [io.HttpSession] under this cookie name
+  /// (`dart-sdk/lib/_http/http_session.dart`). It is distinct from
+  /// [JSESSIONID], so code that inspects cookies directly must check the name
+  /// used by the transport it runs on. [HttpSession.fromIoHttpSession] and
+  /// `IoRequest.getSession` use this constant when they decide whether a
+  /// client presented a native session identifier.
+  static const String DARTSESSID = 'DARTSESSID';
+
   /// Unique identifier for this session
   final String _id;
   
@@ -120,12 +136,21 @@ class HttpSession with EqualsAndHashCode {
   /// Storage for session attributes (key-value pairs)
   final Map<String, Object?> _attributes = HashMap();
 
+  /// The native `dart:io` session this wrapper delegates to, or `null` for a
+  /// Jetleaf-owned in-memory session.
+  ///
+  /// When set, attribute reads and writes, the identifier, the new-session flag
+  /// and invalidation all go through the native session so multiple wrappers
+  /// created for the same native session share their state.
+  final io.HttpSession? _nativeSession;
+
   /// Private constructor for creating new sessions
   HttpSession._(this._id)
-      : _creationTime = DateTime.now().millisecondsSinceEpoch,
-        _lastAccessedTime = DateTime.now().millisecondsSinceEpoch,
-        _maxInactiveInterval = const Duration(minutes: 30),
-        _isNew = true;
+    : _nativeSession = null,
+      _creationTime = DateTime.now().millisecondsSinceEpoch,
+      _lastAccessedTime = DateTime.now().millisecondsSinceEpoch,
+      _maxInactiveInterval = const Duration(minutes: 30),
+      _isNew = true;
 
   /// Creates a new [HttpSession] with a randomly generated ID.
   ///
@@ -158,9 +183,9 @@ class HttpSession with EqualsAndHashCode {
   ///
   /// This constructor allows Jetleaf Web to integrate seamlessly with the native
   /// `dart:io` server APIs by wrapping an existing [io.HttpSession] instance.
-  /// The wrapped session's ID and new-session status are preserved, while
-  /// other session state (attributes, timestamps, etc.) are managed independently
-  /// by the Jetleaf session implementation.
+  /// The wrapper delegates attribute access, the identifier, the new-session
+  /// flag and invalidation to [session], so it shares state with every other
+  /// wrapper over the same native session.
   ///
   /// ### Parameters
   /// - [session]: The native `dart:io` [io.HttpSession] to wrap
@@ -182,15 +207,19 @@ class HttpSession with EqualsAndHashCode {
   /// ```
   ///
   /// ### Integration Notes
-  /// - The session ID and new-session status are derived from the native session
-  /// - Attribute storage is managed separately by Jetleaf (not shared with native session)
-  /// - Session expiration and validation are handled by Jetleaf's logic
+  /// - The session ID and new-session status are derived from the native session.
+  /// - Attribute storage is shared with the native session.
+  /// - Creation time, last-access time and maximum inactive interval are local
+  ///   to the wrapper because `dart:io` does not expose them; native expiry is
+  ///   controlled by the server's session timeout.
+  /// - [invalidate] calls [io.HttpSession.destroy] on the native session.
   HttpSession.fromIoHttpSession(io.HttpSession session)
-      : _id = session.id,
-        _creationTime = DateTime.now().millisecondsSinceEpoch,
-        _lastAccessedTime = DateTime.now().millisecondsSinceEpoch,
-        _maxInactiveInterval = const Duration(minutes: 30),
-        _isNew = session.isNew;
+    : _id = session.id,
+      _nativeSession = session,
+      _creationTime = DateTime.now().millisecondsSinceEpoch,
+      _lastAccessedTime = DateTime.now().millisecondsSinceEpoch,
+      _maxInactiveInterval = const Duration(minutes: 30),
+      _isNew = session.isNew;
 
   /// Returns the unique session identifier.
   ///
@@ -207,7 +236,12 @@ class HttpSession with EqualsAndHashCode {
   /// final sessionId = session.getId();
   /// print('Session ID: $sessionId'); // e.g., "a1b2c3d4e5f6..."
   /// ```
-  String getId() => _id;
+  ///
+  /// ### Notes
+  /// For a wrapper created with [HttpSession.fromIoHttpSession], the value is
+  /// read from the native session, so it matches the identifier `dart:io`
+  /// writes into its [DARTSESSID] cookie.
+  String getId() => _nativeSession?.id ?? _id;
 
   /// Returns the time when this session was created, in milliseconds since epoch.
   ///
@@ -250,7 +284,11 @@ class HttpSession with EqualsAndHashCode {
   /// - Determining if a session cookie needs to be set
   /// - Tracking first-time user visits
   /// - Implementing session fixation protection
-  bool isNew() => _isNew;
+  ///
+  /// ### Notes
+  /// For a wrapper created with [HttpSession.fromIoHttpSession], the value is
+  /// read from the native session.
+  bool isNew() => _nativeSession?.isNew ?? _isNew;
 
   /// Marks this session as accessed (e.g., when handling a new request).
   ///
@@ -302,6 +340,11 @@ class HttpSession with EqualsAndHashCode {
   /// // Disable automatic expiration
   /// session.setMaxInactiveInterval(Duration.zero);
   /// ```
+  ///
+  /// ### Notes
+  /// For a wrapper created with [HttpSession.fromIoHttpSession] this value only
+  /// affects the Jetleaf-side [isExpired] check, which is disabled for native
+  /// sessions; `dart:io`'s server-wide session timeout still governs expiry.
   void setMaxInactiveInterval(Duration interval) {
     _maxInactiveInterval = interval;
   }
@@ -332,7 +375,8 @@ class HttpSession with EqualsAndHashCode {
   /// - [IllegalStateException] if the session has expired
   Object? getAttribute(String name) {
     _ensureValid();
-    return _attributes[name];
+    final native = _nativeSession;
+    return native != null ? native[name] : _attributes[name];
   }
 
   /// Returns all attribute names stored in this session.
@@ -357,7 +401,8 @@ class HttpSession with EqualsAndHashCode {
   /// - [IllegalStateException] if the session has expired
   Iterable<String> getAttributeNames() {
     _ensureValid();
-    return _attributes.keys;
+    final native = _nativeSession;
+    return native != null ? native.keys.whereType<String>() : _attributes.keys;
   }
 
   /// Adds or replaces a session attribute with the specified [name] and [value].
@@ -386,6 +431,16 @@ class HttpSession with EqualsAndHashCode {
   /// - [IllegalStateException] if the session has expired
   void setAttribute(String name, Object? value) {
     _ensureValid();
+    final native = _nativeSession;
+    if (native != null) {
+      if (value == null) {
+        native.remove(name);
+      } else {
+        native[name] = value;
+      }
+      return;
+    }
+
     if (value == null) {
       _attributes.remove(name);
     } else {
@@ -413,6 +468,11 @@ class HttpSession with EqualsAndHashCode {
   /// - [IllegalStateException] if the session has expired
   void removeAttribute(String name) {
     _ensureValid();
+    final native = _nativeSession;
+    if (native != null) {
+      native.remove(name);
+      return;
+    }
     _attributes.remove(name);
   }
 
@@ -432,10 +492,15 @@ class HttpSession with EqualsAndHashCode {
   ///   session.invalidate();
   /// }
   /// ```
+  ///
+  /// ### Notes
+  /// A wrapper created with [HttpSession.fromIoHttpSession] always reports
+  /// `false` here: `dart:io` owns native session expiry through the server's
+  /// session timeout and does not expose the remaining time.
   bool isExpired() {
+    if (_nativeSession != null) return false;
     final now = DateTime.now().millisecondsSinceEpoch;
-    return _maxInactiveInterval > Duration.zero &&
-        (now - _lastAccessedTime) > _maxInactiveInterval.inMilliseconds;
+    return _maxInactiveInterval > Duration.zero && (now - _lastAccessedTime) > _maxInactiveInterval.inMilliseconds;
   }
 
   /// Invalidates this session, removing all attributes and marking it as invalid.
@@ -457,7 +522,12 @@ class HttpSession with EqualsAndHashCode {
   /// - All session attributes are cleared
   /// - The session is marked as invalid
   /// - Subsequent operations on the session will throw [IllegalStateException]
+  /// - For a wrapper created with [HttpSession.fromIoHttpSession], the native
+  ///   `dart:io` session is destroyed as well, so later access through the
+  ///   request mints a new identifier
   void invalidate() {
+    if (!_isValid) return;
+    _nativeSession?.destroy();
     _attributes.clear();
     _isValid = false;
   }

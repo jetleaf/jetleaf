@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'availability_event.dart';
-import 'availability_state.dart';
+import './availability_event.dart';
+import './availability_state.dart';
 
 /// {@template application_availability}
 /// Defines the contract for accessing and tracking an application's

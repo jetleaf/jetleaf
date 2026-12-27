@@ -14,8 +14,8 @@
 
 // ignore_for_file: prefer_final_fields
 
-import 'yaml_node.dart';
-import 'yaml_node_type.dart';
+import './yaml_node.dart';
+import './yaml_node_type.dart';
 
 /// Implementation of [YamlNode] representing a YAML mapping (object).
 final class YamlMappingNode implements YamlNode<Map<String, dynamic>> {

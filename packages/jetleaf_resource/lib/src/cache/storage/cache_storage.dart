@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'cache.dart';
+import './cache.dart';
 
 /// {@template cache}
 /// The core abstraction representing a single named cache.

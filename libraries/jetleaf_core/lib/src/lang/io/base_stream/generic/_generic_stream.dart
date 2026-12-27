@@ -3,7 +3,7 @@ import '../../../exceptions.dart';
 import '../../../commons/typedefs.dart';
 import '../int/int_stream.dart';
 import '../double/double_stream.dart';
-import 'generic_stream.dart';
+import './generic_stream.dart';
 import '../../../commons/optional.dart';
 import '../../../collectors/collector.dart';
 import '../int/_int_stream.dart';

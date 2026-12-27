@@ -25,8 +25,8 @@
 /// and validating requests.
 library;
 
-export 'src/csrf/csrf_filter.dart';
-export 'src/csrf/csrf_token.dart';
-export 'src/csrf/csrf_token_repository.dart';
-export 'src/csrf/csrf_token_repository_manager.dart';
-export 'src/csrf/default_csrf_token_repository_manager.dart';
+export './src/csrf/csrf_filter.dart';
+export './src/csrf/csrf_token.dart';
+export './src/csrf/csrf_token_repository.dart';
+export './src/csrf/csrf_token_repository_manager.dart';
+export './src/csrf/default_csrf_token_repository_manager.dart';

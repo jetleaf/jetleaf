@@ -2,7 +2,7 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/printers.dart';
 import 'package:test/test.dart';
 
-import '_dependencies.dart';
+import './_dependencies.dart';
 import '../lang/meta/test_data.dart' show ensureTestAotRegisteredSync;
 
 void main() {

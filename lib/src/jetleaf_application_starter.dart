@@ -2,8 +2,8 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
-import 'entry/application_import_selector.dart';
-import 'entry/application_type_filter.dart';
+import './entry/application_import_selector.dart';
+import './entry/application_type_filter.dart';
 
 /// {@template jetleaf_class_JetleafApplication}
 /// A **meta-annotation** in Jetleaf used to bootstrap and configure the

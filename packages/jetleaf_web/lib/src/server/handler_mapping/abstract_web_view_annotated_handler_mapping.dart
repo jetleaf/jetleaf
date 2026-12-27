@@ -24,8 +24,8 @@ import '../../http/media_type.dart';
 import '../../utils/web_utils.dart';
 import '../../web/renderable.dart';
 import '../handler_method.dart';
-import 'abstract_handler_mapping.dart';
-import 'handler_mapping.dart';
+import './abstract_handler_mapping.dart';
+import './handler_mapping.dart';
 
 /// {@template abstract_web_view_annotated_handler_mapping}
 /// Base class for annotation-based handler mappings that discover and

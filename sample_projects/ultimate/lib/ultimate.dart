@@ -5,16 +5,16 @@
 
 import 'package:jetleaf/jetleaf.dart';
 
-import 'src/config/app_config.dart';
-import 'src/events/custom_event.dart';
-import 'src/events/event_service.dart';
-import 'src/services/billing_service.dart';
-import 'src/services/custom_service.dart';
-import 'src/services/items_repository.dart';
-import 'src/services/task_scheduler_service.dart';
+import './src/config/app_config.dart';
+import './src/events/custom_event.dart';
+import './src/events/event_service.dart';
+import './src/services/billing_service.dart';
+import './src/services/custom_service.dart';
+import './src/services/items_repository.dart';
+import './src/services/task_scheduler_service.dart';
 
 // Import generated AOT pod registrar
-import '_jetleaf/main.dart';
+import './_jetleaf/main.dart';
 
 Future<void> main(List<String> args) async {
   final context = await JetleafApplication.run(

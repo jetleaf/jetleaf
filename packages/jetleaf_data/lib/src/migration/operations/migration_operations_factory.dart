@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import '../../driver/client/database_client.dart';
 import '../helpers/placeholder_replacer.dart';
 import '../core/migration.dart';
 
-/// {@template jetleaf_migration_operations_factory}
+/// {@template jetleaf_data_migration_operations_migration_operations_factory}
 /// SPI that creates the [MigrationOperations] handed to [Migration.up] and
 /// [Migration.down].
 ///
@@ -46,7 +46,7 @@ import '../core/migration.dart';
 /// - [PlaceholderReplacer] for the expansion the operations apply.
 /// {@endtemplate}
 abstract interface class MigrationOperationsFactory {
-  /// {@template jetleaf_migration_operations_factory_class_handle}
+  /// {@template jetleaf_data_migration_operations_migration_operations_factory_class_handle}
   /// Reflective [Class] handle for [MigrationOperationsFactory].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -65,7 +65,7 @@ abstract interface class MigrationOperationsFactory {
   /// {@endtemplate}
   static final Class<MigrationOperationsFactory> CLASS = Class<MigrationOperationsFactory>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_operations_factory_create}
+  /// {@template jetleaf_data_migration_operations_migration_operations_factory_create}
   /// Creates the operations for one migration run.
   ///
   /// It is called once per run, after the client is connected and inside

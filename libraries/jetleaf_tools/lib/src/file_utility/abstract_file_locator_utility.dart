@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import 'abstract_file_utility.dart';
+import './abstract_file_utility.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../utils/must_avoid.dart';
-import 'located_files.dart';
+import './located_files.dart';
 
 /// {@template abstract_file_locator_utility}
 /// A high-level file discovery utility that extends [AbstractFileUtility] with

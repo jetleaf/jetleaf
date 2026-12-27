@@ -2,7 +2,7 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 
 import '../support/ensure_registry.dart';
 import '../support/test_entities.dart';
@@ -62,5 +62,60 @@ void main() {
     final sql = dialect.buildCreateTableQuery(uuids);
     expect(sql, contains('"id" VARCHAR(36)'));
     expect(sql, contains('"label" TEXT'));
+  });
+
+  test('pessimistic lock renders after pagination', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      limit: 5,
+      offset: 2,
+      lockMode: LockModeType.pessimisticWrite,
+    );
+
+    expect(dialect.renderQuery(criteria).getSql(), endsWith('LIMIT 5 OFFSET 2 FOR UPDATE'));
+  });
+
+  test('shared lock renders FOR SHARE and optimistic renders nothing', () {
+    final shared = QueryCriteria.select(metadata: users, lockMode: LockModeType.pessimisticRead);
+    final optimistic = QueryCriteria.select(metadata: users, lockMode: LockModeType.optimistic);
+
+    expect(dialect.renderQuery(shared).getSql(), endsWith('FOR SHARE'));
+    expect(dialect.renderQuery(optimistic).getSql(), isNot(contains('FOR ')));
+  });
+
+  test('near renders a SpatiaLite distance predicate', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.near)),
+      values: [const GeoCircle(GeoPoint(13.4, 52.5), 500)],
+    );
+
+    final rendered = dialect.renderQuery(criteria);
+    expect(
+      rendered.getSql(),
+      contains('Distance(GeomFromGeoJSON("email_address"), MakePoint(?, ?, 4326)) <= ?'),
+    );
+    expect(rendered.getParameters(), [13.4, 52.5, 500.0]);
+  });
+
+  test('within renders a SpatiaLite containment predicate', () {
+    final criteria = QueryCriteria.select(
+      metadata: users,
+      predicate: PartCriterion(Part(property: 'email', operator_: PartOperator.within)),
+      values: [
+        GeoPolygon([
+          const GeoPoint(0, 0),
+          const GeoPoint(0, 1),
+          const GeoPoint(1, 1),
+        ]),
+      ],
+    );
+
+    final rendered = dialect.renderQuery(criteria);
+    expect(
+      rendered.getSql(),
+      contains('Within(GeomFromGeoJSON("email_address"), GeomFromGeoJSON(?))'),
+    );
+    expect(rendered.getParameters().single, contains('"type":"Polygon"'));
   });
 }

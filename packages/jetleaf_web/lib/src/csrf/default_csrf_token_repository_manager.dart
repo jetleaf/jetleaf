@@ -16,8 +16,8 @@ import 'package:jetleaf_core/core.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'csrf_token_repository.dart';
-import 'csrf_token_repository_manager.dart';
+import './csrf_token_repository.dart';
+import './csrf_token_repository_manager.dart';
 
 /// {@template default_csrf_token_repository_manager}
 /// Default implementation of [CsrfTokenRepositoryManager] responsible for

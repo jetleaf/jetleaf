@@ -1,12 +1,12 @@
 import 'package:jetleaf_core/lang.dart';
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,12 +14,12 @@ import 'package:jetleaf_core/lang.dart';
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../../driver/client/database_client.dart';
-import 'migration_operations_factory.dart';
+import './migration_operations_factory.dart';
 import '../helpers/placeholder_replacer.dart';
 import '../core/migration.dart';
-import 'client_migration_operations.dart';
+import './client_migration_operations.dart';
 
-/// {@template jetleaf_client_migration_operations_factory}
+/// {@template jetleaf_data_migration_operations_client_migration_operations_factory}
 /// Default [MigrationOperationsFactory] that builds [ClientMigrationOperations].
 ///
 /// It is the bridge between the migration engine and a concrete
@@ -53,7 +53,7 @@ import 'client_migration_operations.dart';
 /// - [MigrationOperations] for what a migration can call.
 /// {@endtemplate}
 final class ClientMigrationOperationsFactory implements MigrationOperationsFactory {
-  /// {@template jetleaf_client_migration_operations_factory_class_handle}
+  /// {@template jetleaf_data_migration_operations_client_migration_operations_factory_class_handle}
   /// Reflective [Class] handle for [ClientMigrationOperationsFactory].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -72,22 +72,7 @@ final class ClientMigrationOperationsFactory implements MigrationOperationsFacto
   /// {@endtemplate}
   static final Class<ClientMigrationOperationsFactory> CLASS = Class<ClientMigrationOperationsFactory>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_client_migration_operations_factory_constructor}
-  /// Creates a stateless factory.
-  ///
-  /// Because the factory keeps no state, the constructor is `const` and the
-  /// container can share a single instance. It takes no arguments: the client
-  /// and the replacer are supplied per run to [create].
-  ///
-  /// ### Example
-  /// ```dart
-  /// const factory = ClientMigrationOperationsFactory();
-  /// final operations = factory.create(client, placeholders);
-  /// ```
-  ///
-  /// ### See Also
-  /// - [ClientMigrationOperations]
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_migration_operations_client_migration_operations_factory}
   const ClientMigrationOperationsFactory();
 
   @override

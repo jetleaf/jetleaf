@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,11 +14,12 @@
 
 import 'package:jetleaf_core/lang.dart';
 
+import '../../mapping/column_metadata.dart';
 import '../../mapping/default_entity_metadata_registry.dart';
 import '../../mapping/entity_metadata.dart';
 import '../../mapping/entity_metadata_registry.dart';
 import '../../query/query_criteria.dart';
-import 'type_mapper.dart';
+import './type_mapper.dart';
 
 /// {@template jetleaf_rendered_query}
 /// Immutable container holding the rendered output of a [DatabaseDialect] for
@@ -153,14 +154,11 @@ final class RenderedQuery with EqualsAndHashCode {
 
   @override
   List<Object?> equalizedProperties() => [_sql, _parameters, _document];
-
-  @override
-  String toString() => _sql;
 }
 
 /// {@template jetleaf_database_dialect}
 /// Unified persistence dialect contract implemented by every relational SQL
-/// and NoSQL/document database engine in JetLeaf Data.
+/// and NoSQL/document database engine in Jetleaf Data.
 ///
 /// A [DatabaseDialect] encapsulates everything engine-specific - query
 /// rendering, identifier escaping, DDL statement generation and type mapping -
@@ -168,7 +166,7 @@ final class RenderedQuery with EqualsAndHashCode {
 /// descriptors: the same instance can render statements for many connections
 /// and entities.
 ///
-/// Two families extend it: [SqlDialect] for relational engines and
+/// Two families extend it: `SqlDialect` for relational engines and
 /// [DocumentDialect] for document stores. Repository executors and schema
 /// generators depend on this contract rather than on a concrete engine, so
 /// swapping the dialect swaps the storage family.
@@ -193,7 +191,7 @@ final class RenderedQuery with EqualsAndHashCode {
 /// - Rendering methods are side-effect free; they never touch a connection.
 ///
 /// ### See Also
-/// - [SqlDialect]
+/// - `SqlDialect`
 /// - [DocumentDialect]
 /// - [DialectRegistry]
 /// - [RenderedQuery]
@@ -272,19 +270,19 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// `false` for document/key-value stores.
   ///
   /// ### Returns
-  /// The storage family of the dialect. [SqlDialect] fixes it to `true` and
+  /// The storage family of the dialect. `SqlDialect` fixes it to `true` and
   /// [DocumentDialect] to `false`. Callers use it to choose between SQL and
   /// document execution paths.
   /// {@endtemplate}
   bool isRelational();
 
   /// {@template jetleaf_database_dialect_get_type_mapper}
-  /// Returns the engine-specific type mapper ([SqlTypeMapper] or
+  /// Returns the engine-specific type mapper (`SqlTypeMapper` or
   /// [DocumentTypeMapper]).
   ///
   /// ### Returns
   /// A mapper consistent with [isRelational]: SQL dialects return a
-  /// [SqlTypeMapper], document dialects a [DocumentTypeMapper]. The static
+  /// `SqlTypeMapper`, document dialects a [DocumentTypeMapper]. The static
   /// type is [TypeMapper]; downcast when family-specific methods are needed.
   /// {@endtemplate}
   TypeMapper getTypeMapper();
@@ -304,6 +302,57 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// - [SqlDialect.escapeIdentifier]
   /// {@endtemplate}
   String escapeIdentifier(String identifier);
+
+  /// {@template jetleaf_database_dialect_get_placeholder}
+  /// Returns the bind placeholder at zero-based [index].
+  ///
+  /// Relational dialects override it for their parameter style (`?` or `$n`).
+  /// The default is a question mark, also used by document dialects that build
+  /// statements by hand.
+  ///
+  /// ### Parameters
+  /// - [index]: zero-based position of the bound value.
+  /// {@endtemplate}
+  String getPlaceholder(int index) => '?';
+
+  /// {@template jetleaf_database_dialect_supports_returning}
+  /// Reports whether the dialect supports an `INSERT ... RETURNING` clause.
+  ///
+  /// Engines differ: some return generated or inserted columns directly from
+  /// an insert, while others need a follow-up query. Executors consult this
+  /// before appending a `RETURNING` clause or falling back to reading the
+  /// generated key separately.
+  ///
+  /// ### Returns
+  /// `false` by default. Relational dialects override it per engine and return
+  /// `true` only when the engine accepts the clause.
+  ///
+  /// ### See Also
+  /// - [buildInsertQuery]
+  /// {@endtemplate}
+  bool supportsReturning() => false;
+
+  /// {@template jetleaf_database_dialect_get_qualified_table}
+  /// Returns the escaped, optionally catalog/schema-qualified table name.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity whose table is addressed.
+  /// {@endtemplate}
+  String getQualifiedTable(EntityMetadata<dynamic> metadata) {
+    final table = escapeIdentifier(metadata.getTableName());
+    final schema = metadata.getSchema();
+    final catalog = metadata.getCatalog();
+    final prefix = [
+      if (catalog != null && catalog.isNotEmpty) escapeIdentifier(catalog),
+      if (schema != null && schema.isNotEmpty) escapeIdentifier(schema),
+    ].join('.');
+    return prefix.isEmpty ? table : '$prefix.$table';
+  }
+
+  /// Alias of [getQualifiedTable].
+  ///
+  /// {@macro jetleaf_database_dialect_get_qualified_table}
+  String qualifiedTable(EntityMetadata<dynamic> metadata) => getQualifiedTable(metadata);
 
   /// {@template jetleaf_database_dialect_render_query}
   /// Renders [criteria] into an executable [RenderedQuery] containing the
@@ -368,6 +417,99 @@ abstract class DatabaseDialect with EqualsAndHashCode {
   /// The engine-specific delete statement.
   /// {@endtemplate}
   String buildDeleteQuery(EntityMetadata<dynamic> metadata);
+
+  /// {@template jetleaf_database_dialect_build_insert_query_for}
+  /// Renders an `INSERT` for an explicit column subset and optional table.
+  ///
+  /// It is the hierarchy-aware counterpart of [buildInsertQuery]: a joined
+  /// inheritance hierarchy stores one entity across several tables, so the
+  /// persistence layer decides which columns belong to which table and asks
+  /// the dialect to render just that statement.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being written; supplies the identifier for a
+  ///   `RETURNING` clause and the catalog/schema qualifiers.
+  /// - [columns]: the columns to write, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null` for the entity's own table.
+  ///
+  /// ### Returns
+  /// The rendered statement. Values are not included; the executor binds them.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default. Relational dialects that mix
+  /// in `SqlDmlSupport` implement it; document dialects have no table split
+  /// and keep the default.
+  /// {@endtemplate}
+  String buildInsertQueryFor(
+    EntityMetadata<dynamic> metadata,
+    List<ColumnMetadata> columns, {
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level INSERT rendering',
+    );
+  }
+
+  /// {@template jetleaf_database_dialect_build_update_query_for}
+  /// Renders an `UPDATE` for an explicit assignment subset and predicate.
+  ///
+  /// A joined hierarchy stores one entity across several tables, so an update
+  /// is grouped per owning table: [columns] are the assignments that table
+  /// owns and [whereColumns] is its predicate (the shared identifier and,
+  /// only for the table that owns it, the optimistic-lock version).
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being updated.
+  /// - [columns]: the columns to assign, in bind order.
+  /// - [whereColumns]: the predicate columns, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null`.
+  ///
+  /// ### Returns
+  /// The rendered statement.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default; see [buildInsertQueryFor].
+  /// {@endtemplate}
+  String buildUpdateQueryFor(
+    EntityMetadata<dynamic> metadata,
+    List<ColumnMetadata> columns, {
+    required List<ColumnMetadata> whereColumns,
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level UPDATE rendering',
+    );
+  }
+
+  /// {@template jetleaf_database_dialect_build_delete_query_for}
+  /// Renders a `DELETE` for an explicit predicate and optional table.
+  ///
+  /// Used to remove one row of an inheritance hierarchy table by table,
+  /// deepest table first, keyed by the shared identifier.
+  ///
+  /// ### Parameters
+  /// - [metadata]: the entity being deleted.
+  /// - [whereColumns]: the predicate columns, in bind order.
+  /// - [tableOverride]: an unqualified table name replacing
+  ///   [EntityMetadata.getTableName], or `null`.
+  ///
+  /// ### Returns
+  /// The rendered statement.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] by default; see [buildInsertQueryFor].
+  /// {@endtemplate}
+  String buildDeleteQueryFor(
+    EntityMetadata<dynamic> metadata, {
+    required List<ColumnMetadata> whereColumns,
+    String? tableOverride,
+  }) {
+    throw UnsupportedOperationException(
+      '$runtimeType does not support table-level DELETE rendering',
+    );
+  }
 
   /// {@template jetleaf_database_dialect_build_create_table_query}
   /// Renders a `CREATE TABLE IF NOT EXISTS` (or collection creation) statement

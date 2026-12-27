@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,10 +14,10 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'migration_customization.dart';
-import 'migration_properties.dart';
+import './migration_customization.dart';
+import './migration_properties.dart';
 
-/// {@template jetleaf_migration_configurer}
+/// {@template jetleaf_data_migration_configuration_migration_configurer_migration_configurer}
 /// Hook for customizing the migration engine before it is created.
 ///
 /// The migration initializer assembles a mutable [MigrationCustomization] and
@@ -50,20 +50,25 @@ import 'migration_properties.dart';
 /// }
 /// ```
 /// {@endtemplate}
-abstract interface class MigrationConfigurer {
+abstract interface class MigrationConfigurer implements Ordered {
+  /// {@template jetleaf_data_migration_configuration_migration_configurer_class}
   /// Reflective [Class] handle for [MigrationConfigurer].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
-  /// the type in the materialized runtime registry so `Class<T>()`
-  /// comparisons and lookups work without mirrors.
+  /// the type in the materialized runtime registry so `Class<T>()` comparisons
+  /// and lookups work without mirrors.
+  ///
+  /// The initializer uses it to resolve every registered configurer.
+  ///
+  /// ### See Also
+  /// - [MigrationConfigurer]
+  /// {@endtemplate}
   static final Class<MigrationConfigurer> CLASS = Class<MigrationConfigurer>(null, PackageNames.DATA);
 
-  /// Returns the execution order (lower runs first).
-  ///
-  /// ### Returns
-  /// The sort key. The default is `0`; ties are not guaranteed an order.
+  @override
   int getOrder() => 0;
 
+  /// {@template jetleaf_data_migration_configuration_migration_configurer_configure}
   /// Applies changes to [customization] using the bound [properties].
   ///
   /// ### Parameters
@@ -77,5 +82,6 @@ abstract interface class MigrationConfigurer {
   /// ### Throws
   /// Any exception propagates out of the initializer and aborts startup, so
   /// only throw for a configuration that genuinely cannot run.
+  /// {@endtemplate}
   void configure(MigrationProperties properties, MigrationCustomization customization);
 }

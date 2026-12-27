@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 
-import 'base.dart' as equalizer;
+import './base.dart' as equalizer;
 
 /// {@template equals_and_hash_code}
 /// Mixin-style contract for value-based equality, `hashCode`, and `toString`.

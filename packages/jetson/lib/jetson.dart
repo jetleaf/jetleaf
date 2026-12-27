@@ -112,24 +112,24 @@
 /// © 2025 Hapnium & Jetleaf Contributors
 library;
 
-export 'src/base/generator.dart';
-export 'src/base/node.dart';
-export 'src/base/object_mapper.dart';
-export 'src/base/object_mapper_type.dart';
-export 'src/base/parser.dart';
+export './src/base/generator.dart';
+export './src/base/node.dart';
+export './src/base/object_mapper.dart';
+export './src/base/object_mapper_type.dart';
+export './src/base/parser.dart';
 
-export 'src/common/time_serialization_adapters.dart';
-export 'src/common/standard_deserializers.dart';
-export 'src/common/standard_serializers.dart';
+export './src/common/time_serialization_adapters.dart';
+export './src/common/standard_deserializers.dart';
+export './src/common/standard_serializers.dart';
 
 // XML
-export 'xml.dart';
-export 'serialization.dart';
-export 'yaml.dart';
-export 'json.dart';
-export 'mapper.dart';
-export 'naming_strategy.dart';
+export './xml.dart';
+export './serialization.dart';
+export './yaml.dart';
+export './json.dart';
+export './mapper.dart';
+export './naming_strategy.dart';
 
-export 'src/annotations.dart';
-export 'src/exceptions.dart';
-export 'src/jetson_utils.dart';
+export './src/annotations.dart';
+export './src/exceptions.dart';
+export './src/jetson_utils.dart';

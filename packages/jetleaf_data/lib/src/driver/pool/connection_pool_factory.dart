@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,9 +14,9 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'connection_pool.dart';
+import './connection_pool.dart';
 import '../client/database_client.dart';
-import 'default_connection_pool.dart';
+import './default_connection_pool.dart';
 
 /// {@template jetleaf_connection_pool_factory}
 /// Creates [ConnectionPool]s from a client factory.
@@ -89,12 +89,7 @@ final class DefaultConnectionPoolFactory implements ConnectionPoolFactory {
   /// {@endtemplate}
   static final Class<DefaultConnectionPoolFactory> CLASS = Class<DefaultConnectionPoolFactory>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_default_connection_pool_factory_constructor}
-  /// Creates the stateless default factory.
-  ///
-  /// The constructor takes no arguments and allocates nothing, so the factory
-  /// is usable as a `const` value shared by the pod container.
-  /// {@endtemplate}
+  /// {@macro jetleaf_default_connection_pool_factory}
   const DefaultConnectionPoolFactory();
 
   @override

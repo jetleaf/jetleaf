@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import '../../exceptions.dart';
-import 'input_stream.dart';
+import './input_stream.dart';
 
 /// {@template byte_array_input_stream}
 /// A byte-based input stream that reads from a [Uint8List] buffer.

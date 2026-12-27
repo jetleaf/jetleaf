@@ -7,10 +7,10 @@ import 'package:jetleaf_core/pod.dart';
 import '../annotation_aware_order_comparator.dart';
 import '../annotations/intercept.dart';
 import '../aware.dart';
-import 'abstract_method_dispatcher.dart';
-import 'intercept_registry.dart';
-import 'interceptable.dart';
-import 'method_interceptor.dart';
+import './abstract_method_dispatcher.dart';
+import './intercept_registry.dart';
+import './interceptable.dart';
+import './method_interceptor.dart';
 
 /// {@template default_interceptor_registry}
 /// Default implementation of [MethodInterceptorRegistry] and related intercept processing.

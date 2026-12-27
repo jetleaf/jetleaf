@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'path_pattern_parser.dart';
+import './path_pattern_parser.dart';
 
 /// {@template path_pattern_parser_registry}
 /// Registry interface for managing the [PathPatternParser] used by Jetleaf.

@@ -18,7 +18,7 @@ import 'package:jetleaf_core/property.dart';
 
 import '../context/server_context.dart';
 import '../web/web.dart';
-import 'environment.dart';
+import './environment.dart';
 
 /// {@template standard_web_environment}
 /// A standard implementation of [ConfigurableWebEnvironment] that uses

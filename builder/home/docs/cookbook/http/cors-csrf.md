@@ -90,4 +90,4 @@ class PublicController {}
 | API client breaks after enabling CSRF | It does not send the token | Disable CSRF for token APIs |
 | Works in curl, not in the browser | curl does not enforce CORS | Test in the browser |
 
-For filters and interceptors see [Middleware](../../web/middleware.md), and for the chain model see [Authorization](../../security/authorization.md).
+For filters and interceptors see [Middleware](../../web/middleware.md), and for the chain model see [Authorization rules](../../security/jetleaf-web-security/authorization-rules.md).

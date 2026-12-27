@@ -3,17 +3,17 @@ import 'dart:io';
 
 import '../builder/runtime_builder.dart';
 import '../file_utility/file_utility.dart';
-import 'source_manifest.dart';
+import './source_manifest.dart';
 import 'package:jetleaf_core/lang.dart';
 import '../scanner/default_runtime_scanner_summary.dart';
 import '../scanner/application_runtime_scanner.dart';
 import '../scanner/runtime_scanner.dart';
 import '../scanner/runtime_scanner_configuration.dart';
 import '../scanner/runtime_scanner_summary.dart';
-import 'manager/cacheable_manager.dart';
-import 'indexer/declaration_builder.dart';
-import 'indexer/file_discovery.dart';
-import 'writer/cacheable_writer.dart';
+import './manager/cacheable_manager.dart';
+import './indexer/declaration_builder.dart';
+import './indexer/file_discovery.dart';
+import './writer/cacheable_writer.dart';
 
 /// {@template cache_aware_scanner}
 /// A pure Dart AOT caching decorator around [RuntimeScanner].
@@ -87,7 +87,7 @@ class CacheAwareScanner implements RuntimeScanner {
       }
 
       if (configuration.buildMode == RuntimeBuildMode.strict) {
-        throw StateError('Jetleaf runtime cache is missing for the manifest. Run `jl build` again.');
+        throw IllegalStateException('Jetleaf runtime cache is missing for the manifest. Run `jl build` again.');
       }
 
       // 2. Cache miss — run AST builder

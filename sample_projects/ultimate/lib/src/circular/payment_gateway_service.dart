@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import 'package:jetleaf/jetleaf.dart';
-import 'audit_trail_service.dart';
+import './audit_trail_service.dart';
 
 abstract class PaymentGatewayService {
   String charge(String orderId, double amount);

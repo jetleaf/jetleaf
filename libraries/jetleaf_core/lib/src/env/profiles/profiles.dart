@@ -1,4 +1,4 @@
-import '_profiles_parser.dart';
+import './_profiles_parser.dart';
 
 /// {@template profiles}
 /// A profile predicate used by [Environment] to determine if given profile

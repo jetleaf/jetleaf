@@ -1,3 +1,25 @@
+## Unreleased
+
+### Added
+
+- **`ClientAddressAware`**: an opt-in capability on `ServerHttpRequest` exposing the direct transport peer address without trusting headers. `IoRequest` implements it from the socket connection info (`getRemoteAddress()`), so security filters can key on the real client instead of a spoofable `Origin` header. `ServerHttpRequest` itself is unchanged, so existing implementers keep compiling.
+
+### Fixed
+
+- **HTTP sessions**: `HttpSession.fromIoHttpSession` now shares attribute storage, identifier, new-session status and invalidation with the native `dart:io` session instead of keeping a private attribute map. A value written through one wrapper is visible through the next one, and `invalidate()` destroys the real session.
+- **Request sessions**: `IoRequest.getSession(create: false)` no longer creates a session, and one wrapper is cached per request. `dart:io` has no public non-creating accessor; when a stale session cookie causes it to mint a session, that session is destroyed and `null` returned. Added `HttpSession.DARTSESSID` for the real cookie name.
+- **Tests**: added `dart_test.yaml` selecting the `vm:source` compiler. The default kernel compiler shares an incremental cache between suites, which produced spurious `Lookup failed` load errors against the generated test registry; with the source compiler all 2014 web tests pass.
+
+## [2.1.3] - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the web module guide was rewritten and condensed.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0`, `jetson ^2.1.1` and `jtl ^2.1.0` (compatible with the current workspace versions).
+
 ## [2.1.2]
 
 ### Fixed

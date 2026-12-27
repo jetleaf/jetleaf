@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../storage/cache_storage.dart';
-import 'cache_error_handler.dart';
+import './cache_error_handler.dart';
 
 /// {@template jetleaf_cache_error_handler_throwable}
 /// A strict [CacheErrorHandler] implementation that immediately rethrows any

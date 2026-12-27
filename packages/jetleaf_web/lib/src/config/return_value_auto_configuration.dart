@@ -163,8 +163,8 @@ final class ReturnValueAutoConfiguration {
   /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: VIEW_NAME_RETURN_VALUE_HANDLER_POD_NAME)
-  ReturnValueHandler viewNameReturnValueHandler(Jtl jtl, AssetBuilder builder) {
-    return ViewNameReturnValueHandler(jtl, builder);
+  ReturnValueHandler viewNameReturnValueHandler(Jtl jtl, Template template, AssetBuilder builder) {
+    return ViewNameReturnValueHandler(jtl, builder, template);
   }
 
   /// {@template page_view_return_value_handler_pod}
@@ -175,8 +175,8 @@ final class ReturnValueAutoConfiguration {
   /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: PAGE_VIEW_RETURN_VALUE_HANDLER_POD_NAME)
-  ReturnValueHandler pageViewReturnValueHandler(Jtl jtl, AssetBuilder builder) {
-    return PageViewReturnValueHandler(builder, jtl);
+  ReturnValueHandler pageViewReturnValueHandler(Jtl jtl, Template template, AssetBuilder builder) {
+    return PageViewReturnValueHandler(builder, jtl, template);
   }
 
   /// {@template redirect_return_value_handler_pod}
@@ -187,8 +187,8 @@ final class ReturnValueAutoConfiguration {
   /// {@endtemplate}
   @Role(DesignRole.INFRASTRUCTURE)
   @Pod(value: REDIRECT_RETURN_VALUE_HANDLER_POD_NAME)
-  ReturnValueHandler redirectReturnValueHandler(Jtl jtl, AssetBuilder builder) {
-    return RedirectReturnValueHandler(builder, jtl);
+  ReturnValueHandler redirectReturnValueHandler(Jtl jtl, Template template, AssetBuilder builder) {
+    return RedirectReturnValueHandler(builder, jtl, template);
   }
 
   /// {@template response_body_return_value_handler_pod}

@@ -18,9 +18,9 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
 import '../trigger/trigger.dart';
-import 'default_task_execution_context.dart';
-import 'scheduled_task.dart';
-import 'task_execution_context.dart';
+import './default_task_execution_context.dart';
+import './scheduled_task.dart';
+import './task_execution_context.dart';
 
 /// {@template SimpleScheduledTask}
 /// Default implementation of [ScheduledTask] that manages the complete task execution lifecycle.

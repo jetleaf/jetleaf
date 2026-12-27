@@ -20,7 +20,7 @@ import 'package:jetleaf_core/pod.dart';
 
 import '../../utils/web_utils.dart';
 import '../handler_method.dart';
-import 'handler_adapter.dart';
+import './handler_adapter.dart';
 
 /// {@template handler_adapter_manager}
 /// Central registry and lifecycle coordinator for all [HandlerAdapter] instances

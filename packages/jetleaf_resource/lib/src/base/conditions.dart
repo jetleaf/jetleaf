@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'operation_context.dart';
-import 'when_matching.dart';
+import './operation_context.dart';
+import './when_matching.dart';
 
 /// {@template resource_condition}
 /// Defines a generalized conditional policy for applying resource-level operations.

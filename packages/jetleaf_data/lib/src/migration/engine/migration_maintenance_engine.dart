@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -13,9 +13,9 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../core/migration_models.dart';
-import 'migration_engine.dart';
+import './migration_engine.dart';
 
-/// {@template jetleaf_migration_maintenance_engine}
+/// {@template jetleaf_data_migration_engine_migration_maintenance_engine_type}
 /// Engine capability that maintains the schema history instead of applying
 /// migrations.
 ///
@@ -43,11 +43,12 @@ import 'migration_engine.dart';
 ///
 /// ### See Also
 /// - [MigrationEngine]
-/// - [MigrationExecutorEngine]
+/// - `MigrationExecutorEngine`
 /// - [AppliedMigration]
 /// - [MigrationResult]
 /// {@endtemplate}
 abstract interface class MigrationMaintenanceEngine implements MigrationEngine {
+  /// {@template jetleaf_data_migration_engine_migration_maintenance_engine_baseline}
   /// Marks the database as already migrated up to the configured baseline
   /// version by writing a single baseline row.
   ///
@@ -67,8 +68,14 @@ abstract interface class MigrationMaintenanceEngine implements MigrationEngine {
   /// ### Throws
   /// `MigrationException` when the schema history already has rows, or when the
   /// migration lock cannot be acquired.
+  ///
+  /// ### See Also
+  /// - [MigrationMode.baseline] for the mode that dispatches to it.
+  /// - [AppliedMigration] for the row it writes.
+  /// {@endtemplate}
   Future<MigrationResult> baseline();
 
+  /// {@template jetleaf_data_migration_engine_migration_maintenance_engine_repair}
   /// Reconciles the schema history with the supplied migrations.
   ///
   /// Failed history rows are removed so their migrations can run again, and
@@ -84,8 +91,14 @@ abstract interface class MigrationMaintenanceEngine implements MigrationEngine {
   /// ### Throws
   /// `MigrationException` when two supplied migrations share an id, or when the
   /// migration lock cannot be acquired.
+  ///
+  /// ### See Also
+  /// - [MigrationMode.repair] for the mode that dispatches to it.
+  /// - [MigrationResult.getReverted] for the removed rows.
+  /// {@endtemplate}
   Future<MigrationResult> repair();
 
+  /// {@template jetleaf_data_migration_engine_migration_maintenance_engine_clean}
   /// Drops the schema history.
   ///
   /// This is the destructive reset: afterwards the history is empty and every
@@ -103,8 +116,13 @@ abstract interface class MigrationMaintenanceEngine implements MigrationEngine {
   /// ### Throws
   /// `MigrationException` when `clean-disabled` is true, or when the migration
   /// lock cannot be acquired.
+  ///
+  /// ### See Also
+  /// - [MigrationMode.clean] for the mode that dispatches to it.
+  /// {@endtemplate}
   Future<MigrationResult> clean();
 
+  /// {@template jetleaf_data_migration_engine_migration_maintenance_engine_undo}
   /// Reverses applied versioned migrations in descending version order.
   ///
   /// For each successful versioned history row, newest first, it runs the
@@ -125,5 +143,10 @@ abstract interface class MigrationMaintenanceEngine implements MigrationEngine {
   /// `MigrationException` when an applied version has neither a migration nor
   /// an undo script, when `down()` fails, or when the migration lock cannot be
   /// acquired.
+  ///
+  /// ### See Also
+  /// - [MigrationMode.undo] for the mode that dispatches to it.
+  /// - [MigrationType.undo] for compensating scripts.
+  /// {@endtemplate}
   Future<MigrationResult> undo();
 }

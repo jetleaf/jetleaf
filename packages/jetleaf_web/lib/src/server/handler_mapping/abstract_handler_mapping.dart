@@ -20,7 +20,7 @@ import '../../context/server_context.dart';
 import '../../path/path_pattern.dart';
 import '../../path/path_pattern_parser_manager.dart';
 import '../handler_method.dart';
-import 'handler_mapping.dart';
+import './handler_mapping.dart';
 
 @Author("Evaristus Adimonyemma")
 /// {@template abstract_handler_mapping}

@@ -1,4 +1,4 @@
-import 'runtime_scanner_summary.dart';
+import './runtime_scanner_summary.dart';
 
 /// {@template default_runtime_scan_summary}
 /// A default implementation of [ConfigurableRuntimeScannerSummary] that

@@ -2,8 +2,8 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/utils.dart';
 
-import 'dart_config_parser.dart';
-import 'models.dart';
+import './dart_config_parser.dart';
+import './models.dart';
 
 /// {@template environment_parser}
 /// Base interface for parsing configuration files into environment data.

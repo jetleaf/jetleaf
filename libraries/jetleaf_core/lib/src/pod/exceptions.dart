@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'helpers/object.dart';
+import './helpers/object.dart';
 
 /// {@template pods_exception}
 /// Base exception type for all pod-related errors in Jetleaf.

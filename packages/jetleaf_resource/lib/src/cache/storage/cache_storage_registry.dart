@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'cache_storage.dart';
+import './cache_storage.dart';
 
 /// {@template jetleaf_cache_storage_registry}
 /// Defines a registry contract for managing [CacheStorage] instances.

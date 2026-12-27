@@ -135,7 +135,7 @@ class _AssetScanner extends CacheableScanner {
     required String fingerprint,
     bool forTests = false,
   }) {
-    throw UnsupportedError('Use _CacheableWriter.write() instead');
+    throw UnsupportedOperationException('Use _CacheableWriter.write() instead');
   }
 
   /// Asset scanning is not a complete cache writer.
@@ -148,7 +148,7 @@ class _AssetScanner extends CacheableScanner {
     bool forTests = false,
     Map<String, int>? fileEntries,
   }) {
-    throw UnsupportedError('Use _CacheableWriter.writeWithComponents() instead');
+    throw UnsupportedOperationException('Use _CacheableWriter.writeWithComponents() instead');
   }
 }
 

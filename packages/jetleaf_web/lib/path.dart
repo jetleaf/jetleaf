@@ -26,8 +26,8 @@
 /// extensions and advanced applications.
 library;
 
-export 'src/path/path_match.dart';
-export 'src/path/path_pattern.dart';
-export 'src/path/path_pattern_parser.dart';
-export 'src/path/path_pattern_parser_registry.dart';
-export 'src/path/path_segment.dart';
+export './src/path/path_match.dart';
+export './src/path/path_pattern.dart';
+export './src/path/path_pattern_parser.dart';
+export './src/path/path_pattern_parser_registry.dart';
+export './src/path/path_segment.dart';

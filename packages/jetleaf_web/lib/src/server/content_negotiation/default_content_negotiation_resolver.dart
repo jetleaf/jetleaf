@@ -22,8 +22,8 @@ import '../../http/media_type.dart';
 import '../../utils/web_utils.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'content_negotiation_resolver.dart';
-import 'content_negotiation_strategy.dart';
+import './content_negotiation_resolver.dart';
+import './content_negotiation_strategy.dart';
 
 /// {@template default_content_negotiation_resolver}
 /// Default implementation of [ContentNegotiationResolver] that automatically

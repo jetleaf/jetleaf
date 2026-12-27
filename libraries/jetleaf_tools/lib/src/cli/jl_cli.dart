@@ -1,13 +1,13 @@
 import 'dart:io';
 
-import 'build_command.dart';
-import 'daemon_command.dart';
-import 'dev_command.dart';
-import 'entry_commands.dart';
-import 'help_command.dart';
-import 'jl_command.dart';
-import 'proxy_command.dart';
-import 'version_command.dart';
+import './build_command.dart';
+import './daemon_command.dart';
+import './dev_command.dart';
+import './entry_commands.dart';
+import './help_command.dart';
+import './jl_command.dart';
+import './proxy_command.dart';
+import './version_command.dart';
 
 /// {@template jl_cli}
 /// Dispatcher for the low-level `jl` CLI.

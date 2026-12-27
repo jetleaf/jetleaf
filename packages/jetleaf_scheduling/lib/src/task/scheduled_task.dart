@@ -17,7 +17,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../trigger/trigger.dart';
-import 'task_execution_context.dart';
+import './task_execution_context.dart';
 
 /// {@template scheduledTask}
 /// Represents a scheduled task that can be queried and canceled.

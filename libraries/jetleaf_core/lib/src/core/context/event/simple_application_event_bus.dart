@@ -2,8 +2,8 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../annotation_aware_order_comparator.dart';
-import 'application_event.dart';
-import 'event_listener.dart';
+import './application_event.dart';
+import './event_listener.dart';
 
 /// {@template SimpleApplicationEventBus}
 /// A straightforward implementation of [ApplicationEventBus] that manages application event listeners.

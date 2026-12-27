@@ -1,0 +1,11 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  exclude:
+    - lib/_jetleaf/**
+    - .jetleaf/**
+
+linter:
+  rules:
+    # The repository style requires SCREAMING_CAPS for static members.
+    constant_identifier_names: false

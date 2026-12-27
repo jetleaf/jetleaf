@@ -1,30 +1,30 @@
 import 'package:test/test.dart';
 
-import 'annotation_aware_order_comparator_test.dart' as annotation_aware_order_comparator_test;
-import 'scope/scope_metadata_resolver_test.dart' as scope_metadata_resolver_test;
-import 'scope/annotated_scope_metadata_resolver_test.dart' as annotated_scope_metadata_resolver_test;
-import 'message/delegating_message_source_test.dart' as delegating_message_source_test;
-import 'message/message_source_loader_test.dart' as message_source_loader_test;
-import 'message/abstract_message_source_test.dart' as abstract_message_source_test;
-import 'message/configurable_message_source_test.dart' as configurable_message_source_test;
-import 'context/base/pod_factory_customizer_test.dart' as pod_factory_customizer_test;
-import 'context/base/pod_registrar_test.dart' as pod_registrar_test;
-import 'context/base/application_module_test.dart' as application_module_test;
-import 'context/base/application_context_test.dart' as application_context_test;
-import 'context/base/keep_alive_test.dart' as keep_alive_test;
-import 'context/base/pod_spec_test.dart' as pod_spec_test;
-import 'context/exit/exit_code_event_test.dart' as exit_code_event_test;
-import 'context/exit/exit_code_generator_test.dart' as exit_code_generator_test;
-import 'context/type_filter/assignable_type_filter_test.dart' as assignable_type_filter_test;
-import 'context/type_filter/regex_pattern_type_filter_test.dart' as regex_pattern_type_filter_test;
-import 'context/type_filter/annotation_type_filter_test.dart' as annotation_type_filter_test;
-import 'context/processors/configuration_property_pod_processor_test.dart' as configuration_property_pod_processor_test;
-import 'context/lifecycle/lifecycle_test.dart' as lifecycle_test;
-import 'context/core/pod_post_processor_manager_test.dart' as pod_post_processor_manager_test;
-import 'intercept/intercept_test.dart' as intercept_test;
-import 'availability/availability_test.dart' as availability_test;
-import 'event/application_event_test.dart' as application_event_test;
-import 'diagnostics/exception_diagnosis_test.dart' as exception_diagnosis_test;
+import './annotation_aware_order_comparator_test.dart' as annotation_aware_order_comparator_test;
+import './scope/scope_metadata_resolver_test.dart' as scope_metadata_resolver_test;
+import './scope/annotated_scope_metadata_resolver_test.dart' as annotated_scope_metadata_resolver_test;
+import './message/delegating_message_source_test.dart' as delegating_message_source_test;
+import './message/message_source_loader_test.dart' as message_source_loader_test;
+import './message/abstract_message_source_test.dart' as abstract_message_source_test;
+import './message/configurable_message_source_test.dart' as configurable_message_source_test;
+import './context/base/pod_factory_customizer_test.dart' as pod_factory_customizer_test;
+import './context/base/pod_registrar_test.dart' as pod_registrar_test;
+import './context/base/application_module_test.dart' as application_module_test;
+import './context/base/application_context_test.dart' as application_context_test;
+import './context/base/keep_alive_test.dart' as keep_alive_test;
+import './context/base/pod_spec_test.dart' as pod_spec_test;
+import './context/exit/exit_code_event_test.dart' as exit_code_event_test;
+import './context/exit/exit_code_generator_test.dart' as exit_code_generator_test;
+import './context/type_filter/assignable_type_filter_test.dart' as assignable_type_filter_test;
+import './context/type_filter/regex_pattern_type_filter_test.dart' as regex_pattern_type_filter_test;
+import './context/type_filter/annotation_type_filter_test.dart' as annotation_type_filter_test;
+import './context/processors/configuration_property_pod_processor_test.dart' as configuration_property_pod_processor_test;
+import './context/lifecycle/lifecycle_test.dart' as lifecycle_test;
+import './context/core/pod_post_processor_manager_test.dart' as pod_post_processor_manager_test;
+import './intercept/intercept_test.dart' as intercept_test;
+import './availability/availability_test.dart' as availability_test;
+import './event/application_event_test.dart' as application_event_test;
+import './diagnostics/exception_diagnosis_test.dart' as exception_diagnosis_test;
 
 void main() {
   group('annotation_aware_order_comparator', () {

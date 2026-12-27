@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'pod_definition.dart';
+import './pod_definition.dart';
 
 /// {@template pod_definition_registry}
 /// Interface for registries that hold [PodDefinition] instances.

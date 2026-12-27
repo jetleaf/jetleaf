@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../http/http_message.dart';
 import '../http/http_status.dart';
-import 'request_spec.dart';
+import './request_spec.dart';
 
 /// {@template response_extractor}
 /// A functional interface for **asynchronously extracting and transforming**

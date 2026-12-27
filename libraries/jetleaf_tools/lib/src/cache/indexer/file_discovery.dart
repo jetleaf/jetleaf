@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 
 import '../../file_utility/file_utility.dart';
 import '../../scanner/runtime_scanner_configuration.dart';
-import 'discovered_files.dart';
+import './discovered_files.dart';
 
 /// {@template jetleaf_tools_file_discovery}
 /// Adapts Jetleaf's canonical runtime file discovery to the cache indexer.

@@ -2,7 +2,7 @@ library;
 
 import '../exceptions.dart';
 import '../io/input_stream/input_stream.dart';
-import 'url_connection.dart';
+import './url_connection.dart';
 
 /// {@template url}
 /// Represents a Uniform Resource Locator (URL) and provides methods to parse,

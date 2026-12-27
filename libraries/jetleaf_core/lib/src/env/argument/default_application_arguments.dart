@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../property_source/simple_command_line_property_source.dart';
-import 'application_arguments.dart';
+import './application_arguments.dart';
 
 /// {@template default_application_arguments}
 /// Default implementation of [ApplicationArguments] that wraps command-line arguments

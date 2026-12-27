@@ -1,11 +1,10 @@
-import 'package:jetleaf_tools/jetleaf_tools.dart';
 import 'package:test/test.dart';
 
-import 'support/extension_test_support.dart';
+import './support/extension_test_support.dart';
 
 void main() {
-  group('BuildExtensionHost version validation', () {
-    BuildExtensionHost hostWith(List<BuildExtension> extensions) =>
+  group('PluginExtensionHost version validation', () {
+    PluginExtensionHost hostWith(List<PluginExtension> extensions) =>
         DefaultBuildExtensionHost(
           DefaultBuildExtensionRegistry(extensions),
           const DefaultBuildExtensionOrderResolver(),
@@ -17,14 +16,14 @@ void main() {
         RecordingExtension(
           id: 'future',
           executions: executions,
-          range: const BuildApiVersionRange(minimum: 99, maximum: 100),
+          range: const PluginApiVersionRange(minimum: 99, maximum: 100),
         ),
       ]);
 
       await expectLater(
         host.run(createTestContext()),
         throwsA(
-          isA<BuildExtensionUnsupportedApiVersionException>().having(
+          isA<PluginUnsupportedApiVersionException>().having(
             (error) => error.message,
             'message',
             allOf(contains('future'), contains('99..100'), contains('1')),
@@ -40,7 +39,7 @@ void main() {
         RecordingExtension(
           id: 'current',
           executions: executions,
-          range: const BuildApiVersionRange(minimum: 1, maximum: 5),
+          range: const PluginApiVersionRange(minimum: 1, maximum: 5),
         ),
       ]);
 

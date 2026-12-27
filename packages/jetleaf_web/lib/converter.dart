@@ -25,12 +25,12 @@
 /// and specialized Jetson converters.
 library;
 
-export 'src/converter/abstract_http_message_converter.dart';
-export 'src/converter/common_http_message_converters.dart';
-export 'src/converter/http_message_converter_registry.dart';
-export 'src/converter/http_message_converters.dart';
-export 'src/converter/jetson_2_http_message_converter.dart';
-export 'src/converter/http_message_converter.dart';
-export 'src/converter/form_http_message_converter.dart';
-export 'src/converter/jetson_2_xml_http_message_converter.dart';
-export 'src/converter/jetson_2_yaml_http_message_converter.dart';
+export './src/converter/abstract_http_message_converter.dart';
+export './src/converter/common_http_message_converters.dart';
+export './src/converter/http_message_converter_registry.dart';
+export './src/converter/http_message_converters.dart';
+export './src/converter/jetson_2_http_message_converter.dart';
+export './src/converter/http_message_converter.dart';
+export './src/converter/form_http_message_converter.dart';
+export './src/converter/jetson_2_xml_http_message_converter.dart';
+export './src/converter/jetson_2_yaml_http_message_converter.dart';

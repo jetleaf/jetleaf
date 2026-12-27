@@ -1,7 +1,7 @@
 import 'dart:io' show Directory;
 
-import 'runtime_scanner_summary.dart';
-import 'runtime_scanner_configuration.dart';
+import './runtime_scanner_summary.dart';
+import './runtime_scanner_configuration.dart';
 
 /// {@template runtime_scanner}
 /// Defines the contract for a scanner that processes Dart source

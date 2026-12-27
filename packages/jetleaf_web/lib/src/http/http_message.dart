@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf_core/lang.dart';
-import 'http_headers.dart';
+import './http_headers.dart';
 
 /// {@template jetleaf_http_message}
 /// Represents the base abstraction for HTTP messages, containing

@@ -1,22 +1,22 @@
 import 'package:jetleaf_core/lang.dart';
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'migration_source.dart';
+import './migration_source.dart';
 import '../core/migration.dart';
 
-/// {@template jetleaf_list_migration_source}
+/// {@template jetleaf_data_migration_source_list_migration_source}
 /// A [MigrationSource] backed by an explicit list of migrations.
 ///
 /// It is the simplest source: it returns exactly the migrations it was given,
@@ -30,7 +30,7 @@ import '../core/migration.dart';
 /// on every call.
 /// {@endtemplate}
 final class ListMigrationSource implements MigrationSource {
-  /// {@template jetleaf_list_migration_source_class}
+  /// {@template jetleaf_data_migration_source_list_migration_source_class}
   /// Reflective [Class] handle for [ListMigrationSource].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -41,7 +41,7 @@ final class ListMigrationSource implements MigrationSource {
   /// {@endtemplate}
   static final Class<ListMigrationSource> CLASS = Class<ListMigrationSource>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_list_migration_source_migrations}
+  /// {@template jetleaf_data_migration_source_list_migration_source_migrations}
   /// The migrations supplied at construction, in order.
   ///
   /// They are wrapped with [List.unmodifiable], so neither this source nor a
@@ -50,7 +50,7 @@ final class ListMigrationSource implements MigrationSource {
   /// {@endtemplate}
   final List<Migration> _migrations;
 
-  /// {@template jetleaf_list_migration_source_constructor}
+  /// {@template jetleaf_data_migration_source_list_migration_source_constructor}
   /// Creates a list source over [migrations].
   ///
   /// ### Parameters

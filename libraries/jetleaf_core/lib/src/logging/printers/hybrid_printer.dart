@@ -2,8 +2,8 @@ import '../enums/log_level.dart';
 import '../models/log_record.dart';
 import '../core/log_printer.dart';
 import '../models/log_config.dart';
-import 'pretty_printer.dart';
-import 'simple_printer.dart';
+import './pretty_printer.dart';
+import './simple_printer.dart';
 
 /// {@template hybrid_printer}
 /// A hybrid log printer that delegates printing based on log level.

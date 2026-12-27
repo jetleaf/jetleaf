@@ -13,8 +13,8 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../server_http_request.dart';
-import 'multipart_file.dart';
-import 'part.dart';
+import './multipart_file.dart';
+import './part.dart';
 
 /// {@template multipart_server_http_request}
 /// Represents an HTTP request with multipart/form-data content, typically used for file uploads.

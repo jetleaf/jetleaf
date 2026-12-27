@@ -71,19 +71,19 @@
 /// ```
 library;
 
-export 'src/lang/collections/array_list.dart';
-export 'src/lang/collections/linked_list.dart';
+export './src/lang/collections/array_list.dart';
+export './src/lang/collections/linked_list.dart';
 
-export 'src/lang/collections/stack.dart';
-export 'src/lang/collections/queue.dart';
-export 'src/lang/collections/linked_queue.dart';
-export 'src/lang/collections/linked_stack.dart';
+export './src/lang/collections/stack.dart';
+export './src/lang/collections/queue.dart';
+export './src/lang/collections/linked_queue.dart';
+export './src/lang/collections/linked_stack.dart';
 
-export 'src/lang/collections/hash_map.dart';
-export 'src/lang/collections/hash_set.dart';
-export 'src/lang/collections/case_insensitive_map.dart';
+export './src/lang/collections/hash_map.dart';
+export './src/lang/collections/hash_set.dart';
+export './src/lang/collections/case_insensitive_map.dart';
 
-export 'src/lang/collections/adaptable.dart';
+export './src/lang/collections/adaptable.dart';
 
-export 'src/lang/collectors/collector.dart';
-export 'src/lang/collectors/collectors.dart';
+export './src/lang/collectors/collector.dart';
+export './src/lang/collectors/collectors.dart';

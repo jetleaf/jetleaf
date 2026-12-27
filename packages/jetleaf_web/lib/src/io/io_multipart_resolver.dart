@@ -26,9 +26,9 @@ import '../server/multipart/multipart_server_http_request.dart';
 import '../server/multipart/part.dart';
 import '../server/server_http_request.dart';
 import '../utils/encoding.dart';
-import 'io_multipart_request.dart';
-import 'io_request.dart';
-import 'multipart_parser.dart';
+import './io_multipart_request.dart';
+import './io_request.dart';
+import './multipart_parser.dart';
 
 /// {@template io_multipart_resolver}
 /// A concrete implementation of [MultipartResolver] for handling

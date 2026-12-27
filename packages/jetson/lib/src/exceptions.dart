@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'yaml/parser/yaml_scanner.dart';
+import './yaml/parser/yaml_scanner.dart';
 
 /// {@template json_parsing_exception}
 /// Thrown when a JSON input cannot be parsed or is syntactically invalid.

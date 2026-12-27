@@ -2,11 +2,11 @@ import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
-import 'cache_configuration.dart';
+import './cache_configuration.dart';
 import '../key_generator/composite_key_generator.dart';
 import '../key_generator/key_generator.dart';
 import '../key_generator/simple_key_generator.dart';
-import 'rate_limit_configuration.dart';
+import './rate_limit_configuration.dart';
 
 /// {@template jetleaf_resource_auto_configuration}
 /// Auto-configuration entry point for Jetleaf **resource and key generation infrastructure**.

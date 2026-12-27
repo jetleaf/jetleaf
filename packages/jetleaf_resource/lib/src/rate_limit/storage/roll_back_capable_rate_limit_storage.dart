@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
-import 'default_rate_limit_storage.dart';
+import './default_rate_limit_storage.dart';
 
 /// {@template jetleaf_rollback_capable_rate_limit_storage}
 /// An in-memory rate-limit storage variant that supports **best-effort rollback** of

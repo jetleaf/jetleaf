@@ -19,12 +19,12 @@ import 'dart:io' as io;
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/utils.dart';
 
-import 'cache_control.dart';
-import 'http_method.dart';
-import 'http_range.dart';
-import 'media_type.dart';
-import 'content_disposition.dart';
-import 'etag.dart';
+import './cache_control.dart';
+import './http_method.dart';
+import './http_range.dart';
+import './media_type.dart';
+import './content_disposition.dart';
+import './etag.dart';
 
 /// {@template jetleaf_http_headers}
 /// A comprehensive data structure representing HTTP request or response headers, 

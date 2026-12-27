@@ -24,7 +24,7 @@ import '../http/http_session.dart';
 import '../http/http_status.dart';
 import '../http/media_type.dart';
 import '../server/server_http_response.dart';
-import 'io_request.dart';
+import './io_request.dart';
 import '../exception/exceptions.dart';
 
 /// {@template io_response}

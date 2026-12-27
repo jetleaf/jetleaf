@@ -3,14 +3,14 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../aware.dart';
-import 'helpers.dart';
+import './helpers.dart';
 import '../lifecycle/lifecycle.dart';
 import '../../message/message_source.dart';
-import 'application_type.dart';
+import './application_type.dart';
 import '../event/event_listener.dart';
 import '../event/application_event.dart';
 import '../lifecycle/lifecycle_processor.dart';
-import 'pod_registrar.dart';
+import './pod_registrar.dart';
 
 /// {@template application_context}
 /// The central interface for a Jetleaf application context.

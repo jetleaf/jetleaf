@@ -23,7 +23,7 @@ import '../method_argument_resolver/method_argument_resolver.dart';
 import '../return_value_handler/return_value_handler.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'handler_adapter.dart';
+import './handler_adapter.dart';
 
 /// {@template abstract_url_handler_adapter}
 /// Abstract base implementation of [HandlerAdapter] for URL-based handler methods.

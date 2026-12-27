@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'router.dart';
+import './router.dart';
 
 /// {@template router_registry}
 /// A **central registry** for collecting and organizing [Router] instances

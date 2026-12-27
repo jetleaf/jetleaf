@@ -3,7 +3,7 @@ import 'package:jetleaf_core/logging.dart';
 
 import '../property_source/property_source.dart';
 import '../property_source/property_sources.dart';
-import 'abstract_property_resolver.dart';
+import './abstract_property_resolver.dart';
 
 /// {@template property_sources_property_resolver}
 /// A concrete implementation of [AbstractPropertyResolver] that retrieves

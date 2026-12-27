@@ -60,20 +60,20 @@
 /// © 2025 Hapnium & Jetleaf Contributors
 library;
 
-export 'src/key_generator/composite_key_generator.dart';
-export 'src/key_generator/simple_key_generator.dart';
-export 'src/key_generator/key_generator.dart';
+export './src/key_generator/composite_key_generator.dart';
+export './src/key_generator/simple_key_generator.dart';
+export './src/key_generator/key_generator.dart';
 
-export 'src/config/resource_auto_configuration.dart';
-export 'src/config/cache_configuration.dart';
-export 'src/config/rate_limit_configuration.dart';
+export './src/config/resource_auto_configuration.dart';
+export './src/config/cache_configuration.dart';
+export './src/config/rate_limit_configuration.dart';
 
-export 'src/base/conditions.dart';
-export 'src/base/exceptions.dart';
-export 'src/base/operation_context.dart';
-export 'src/base/when_matching.dart';
+export './src/base/conditions.dart';
+export './src/base/exceptions.dart';
+export './src/base/operation_context.dart';
+export './src/base/when_matching.dart';
 
-export 'src/util/resource_utils.dart';
+export './src/util/resource_utils.dart';
 
-export 'cache.dart';
-export 'rate_limit.dart';
+export './cache.dart';
+export './rate_limit.dart';

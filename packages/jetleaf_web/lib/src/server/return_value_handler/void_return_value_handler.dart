@@ -19,7 +19,7 @@ import '../../http/media_type.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
 import '../handler_method.dart';
-import 'return_value_handler.dart';
+import './return_value_handler.dart';
 
 /// {@template void_return_value_handler}
 /// Jetleaf’s [ReturnValueHandler] implementation for controller

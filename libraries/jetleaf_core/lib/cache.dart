@@ -4,8 +4,8 @@
 /// for the Jetleaf runtime and dependent packages.
 library;
 
-export 'src/lang/byte/binary_builder.dart';
-export 'src/lang/byte/binary_reader.dart';
-export 'src/lang/cache/jetleaf_paths.dart';
-export 'src/lang/cache/models.dart';
-export 'src/lang/cache/serializer/cacheable_serializer.dart';
+export './src/lang/byte/binary_builder.dart';
+export './src/lang/byte/binary_reader.dart';
+export './src/lang/cache/jetleaf_paths.dart';
+export './src/lang/cache/models.dart';
+export './src/lang/cache/serializer/cacheable_serializer.dart';

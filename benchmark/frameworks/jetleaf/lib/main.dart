@@ -1,9 +1,9 @@
 import 'package:jetleaf/jetleaf.dart';
 
-import 'benchmark_app.dart';
+import './benchmark_app.dart';
 
 // Generated AOT pod registrar. Produced by `dart run jetleaf_tools build`.
-import '_jetleaf/main.dart';
+import './_jetleaf/main.dart';
 
 /// Entry point used by the compiled benchmark binary.
 ///

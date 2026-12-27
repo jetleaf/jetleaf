@@ -1286,14 +1286,14 @@ void main() {
       test('returns ReturnValueHandler instance', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.viewNameReturnValueHandler(jtl, assetBuilder);
+        final handler = config.viewNameReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<ReturnValueHandler>());
       });
 
       test('returns ViewNameReturnValueHandler', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.viewNameReturnValueHandler(jtl, assetBuilder);
+        final handler = config.viewNameReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<ViewNameReturnValueHandler>());
       });
     });
@@ -1302,14 +1302,14 @@ void main() {
       test('returns ReturnValueHandler instance', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.pageViewReturnValueHandler(jtl, assetBuilder);
+        final handler = config.pageViewReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<ReturnValueHandler>());
       });
 
       test('returns PageViewReturnValueHandler', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.pageViewReturnValueHandler(jtl, assetBuilder);
+        final handler = config.pageViewReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<PageViewReturnValueHandler>());
       });
     });
@@ -1318,14 +1318,14 @@ void main() {
       test('returns ReturnValueHandler instance', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.redirectReturnValueHandler(jtl, assetBuilder);
+        final handler = config.redirectReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<ReturnValueHandler>());
       });
 
       test('returns RedirectReturnValueHandler', () {
         final jtl = JtlFactory();
         final assetBuilder = AssetBuilder();
-        final handler = config.redirectReturnValueHandler(jtl, assetBuilder);
+        final handler = config.redirectReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
         expect(handler, isA<RedirectReturnValueHandler>());
       });
     });
@@ -1788,9 +1788,9 @@ void main() {
       final assetBuilder = AssetBuilder();
 
       final manager = config.defaultReturnValueHandler(resolver);
-      final viewName = config.viewNameReturnValueHandler(jtl, assetBuilder);
-      final pageView = config.pageViewReturnValueHandler(jtl, assetBuilder);
-      final redirect = config.redirectReturnValueHandler(jtl, assetBuilder);
+      final viewName = config.viewNameReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
+      final pageView = config.pageViewReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
+      final redirect = config.redirectReturnValueHandler(jtl, JtlTemplate.create(), assetBuilder);
       final responseBody = config.responseBodyReturnValueHandler(converters);
       final json = config.jsonReturnValueHandler(converters);
       final voidHandler = config.voidReturnValueHandler();

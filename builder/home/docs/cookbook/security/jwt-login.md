@@ -127,4 +127,4 @@ Reload the user's current roles instead of trusting stale claims, and rotate the
 | Login endpoint is blocked | The API chain matches first | Give the auth chain a lower order |
 | Token works after logout | Stateless tokens cannot be revoked | Short lifetimes or a revocation list |
 
-For the provider model see [Authentication](../../security/authentication.md), and for token details see [JWT](../../security/jwt.md).
+For the provider model see [Authentication managers and providers](../../security/jetleaf-security/managers-and-providers.md), and for token details see [JWT and JOSE](../../security/concepts/jwt-and-jose.md).

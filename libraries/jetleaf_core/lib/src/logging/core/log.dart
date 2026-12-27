@@ -1,5 +1,5 @@
 import '../enums/log_level.dart';
-import 'log_factory.dart';
+import './log_factory.dart';
 
 /// {@template log}
 /// A convenient logging utility built on top of [LogFactory].

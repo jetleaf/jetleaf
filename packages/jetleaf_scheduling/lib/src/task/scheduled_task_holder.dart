@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'scheduled_task.dart';
+import './scheduled_task.dart';
 
 /// {@template ScheduledTaskHolder}
 /// Interface for components that hold and manage a collection of scheduled tasks.

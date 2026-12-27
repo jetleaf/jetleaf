@@ -1,23 +1,23 @@
 import 'package:jetleaf_core/lang.dart';
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'migration_strategy.dart';
+import './migration_strategy.dart';
 import '../engine/configurable_migration_engine.dart';
 import '../core/migration_models.dart';
 
-/// {@template jetleaf_default_migration_strategy}
+/// {@template jetleaf_data_migration_strategy_default_migration_strategy}
 /// The default [MigrationStrategy]: it dispatches to the mode configured in
 /// `jetleaf.data.migration.mode`.
 ///
@@ -37,7 +37,7 @@ import '../core/migration_models.dart';
 /// - [ConfigurableMigrationEngine]
 /// {@endtemplate}
 final class DefaultMigrationStrategy implements MigrationStrategy {
-  /// {@template jetleaf_default_migration_strategy_class}
+  /// {@template jetleaf_data_migration_strategy_default_migration_strategy_class}
   /// Reflective [Class] handle for [DefaultMigrationStrategy].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -46,12 +46,7 @@ final class DefaultMigrationStrategy implements MigrationStrategy {
   /// not registered its own `MigrationStrategy`.
   /// {@endtemplate}
   static final Class<DefaultMigrationStrategy> CLASS = Class<DefaultMigrationStrategy>(null, PackageNames.DATA);
-  /// {@template jetleaf_default_migration_strategy_constructor}
-  /// Creates the default strategy.
-  ///
-  /// It holds no state: the mode is read from the engine on every [run], so one
-  /// `const` instance can be shared across runs and applications.
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_migration_strategy_default_migration_strategy}
   const DefaultMigrationStrategy();
 
   @override

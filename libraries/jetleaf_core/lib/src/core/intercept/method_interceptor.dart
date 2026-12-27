@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'interceptable.dart';
-import 'method_invocation.dart';
+import './interceptable.dart';
+import './method_invocation.dart';
 
 /// {@template method_interceptor_dispatcher}
 /// Defines an advanced interception dispatcher that coordinates multiple method interceptors.

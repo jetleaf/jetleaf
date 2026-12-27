@@ -9,7 +9,8 @@ import '../utils/workspace.dart';
 import '../vm/control_client.dart';
 import '../vm/jetleaf_vm.dart';
 import '../cache/indexer/build_command.dart' as builder;
-import 'jl_command.dart';
+import '../plugin/output/extension_log_session.dart';
+import './jl_command.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template run_command}
@@ -109,7 +110,7 @@ Examples:
     }
 
     // Direct AOT Execution (Zero Daemon Required)
-    await builder.runBuild([], root: dir);
+    await builder.runBuild(_buildLoggingArgs(args), root: dir);
     final process = await Process.start(
       Platform.resolvedExecutable,
       ['run', entry, ...entryArgs],
@@ -274,7 +275,7 @@ Examples:
     }
 
     // Direct Native Test Execution (Zero Daemon Required)
-    await builder.runBuild(['--test'], root: dir);
+    await builder.runBuild(['--test', ..._buildLoggingArgs(args)], root: dir);
     final directPositional = _commandPositionals(args);
     final testArgs = _applicationArguments(args);
 
@@ -409,6 +410,14 @@ Examples:
     return null;
   }
 }
+
+/// Arguments that configure build logging and must reach `runBuild`.
+List<String> _buildLoggingArgs(List<String> args) => [
+      for (final arg in args)
+        if (arg == ExtensionLogOptions.flag ||
+            arg.startsWith('${ExtensionLogOptions.flag}='))
+          arg,
+    ];
 
 /// Returns positional command arguments before the `--` application delimiter.
 List<String> _commandPositionals(List<String> args) {

@@ -1,8 +1,8 @@
 import 'package:jetleaf/jetleaf.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
-import 'src/metric/metric_statistics.dart';
-import '_jetleaf/main.dart';
+import './src/metric/metric_statistics.dart';
+import './_jetleaf/main.dart';
 
 Future<void> main(List<String> args) async {
   final context = await JetleafApplication.run(

@@ -28,7 +28,7 @@ import '../base/retry_policy.dart';
 import '../base/retry_statistics.dart';
 import '../event/retry_event.dart';
 import '../impl/simple_retry_context.dart';
-import 'abstract_retry_factory.dart';
+import './abstract_retry_factory.dart';
 import '../exceptions.dart';
 
 /// {@template executable_retry_factory}

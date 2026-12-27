@@ -1,4 +1,4 @@
-import 'input_stream.dart';
+import './input_stream.dart';
 
 /// {@template input_stream_source}
 /// A simple interface for objects that provide an [InputStream].

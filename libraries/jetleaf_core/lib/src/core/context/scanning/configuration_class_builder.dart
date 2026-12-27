@@ -5,8 +5,8 @@ import 'package:jetleaf_core/pod.dart';
 import '../../annotations/configuration.dart';
 import '../../scope/annotated_scope_metadata_resolver.dart';
 import '../../scope/scope_metadata_resolver.dart';
-import 'annotated_pod_name_generator.dart';
-import 'configuration_class.dart';
+import './annotated_pod_name_generator.dart';
+import './configuration_class.dart';
 
 /// {@macro processingClasses}
 /// Set of classes currently being processed for cycle detection.

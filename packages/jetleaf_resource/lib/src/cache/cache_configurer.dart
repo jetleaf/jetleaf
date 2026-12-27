@@ -1,9 +1,9 @@
 import '../key_generator/key_generator.dart';
-import 'error_handler/cache_error_handler_registry.dart';
-import 'manager/cache_manager_registry.dart';
-import 'resolver/cache_resolver_registry.dart';
-import 'storage/cache_storage_registry.dart';
-import 'storage/configurable_cache_storage.dart';
+import './error_handler/cache_error_handler_registry.dart';
+import './manager/cache_manager_registry.dart';
+import './resolver/cache_resolver_registry.dart';
+import './storage/cache_storage_registry.dart';
+import './storage/configurable_cache_storage.dart';
 
 /// {@template jetleaf_cache_configurer}
 /// Contract for Jetleaf cache configuration contributors.

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'base.dart' as base;
-import 'equals_and_hash_code.dart';
+import './base.dart' as base;
+import './equals_and_hash_code.dart';
 
 /// {@template to_string_options}
 /// Configuration options for customizing `toString` output in Jetleaf objects.

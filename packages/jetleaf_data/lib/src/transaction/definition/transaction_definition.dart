@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -125,9 +125,11 @@ abstract interface class TransactionDefinition {
   /// no timeout.
   ///
   /// The timeout is measured from the moment the physical transaction starts.
-  /// Before committing, the manager checks whether it has elapsed and, if so,
-  /// rolls the transaction back and fails with a timeout exception. A value of
-  /// `0` (or less) disables the check.
+  /// The manager checks whether it has elapsed before a participant joins or
+  /// nests in the transaction, around statements run through the
+  /// transaction-bound client, and before committing; when it has, the
+  /// transaction is marked rollback-only and fails with a timeout exception.
+  /// A value of `0` (or less) disables the check.
   ///
   /// ### Returns
   /// The timeout in seconds. [DefaultTransactionDefinition] defaults to `30`.

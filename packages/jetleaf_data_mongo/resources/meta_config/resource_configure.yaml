@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_data_mongo/src/dialect/mongo/mongo_auto_configuration.dart.MongoAutoConfiguration

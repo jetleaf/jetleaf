@@ -1,5 +1,5 @@
-import 'memory_analytics.dart';
-import 'performance.dart';
+import './memory_analytics.dart';
+import './performance.dart';
 
 /// {@template configurable_performance}
 /// A **mutable implementation** of [Performance], intended for constructing,

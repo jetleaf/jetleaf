@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'placeholder/placeholder_resolver.dart';
-import 'placeholder/property_placeholder_helper.dart';
+import './placeholder/placeholder_resolver.dart';
+import './placeholder/property_placeholder_helper.dart';
 
 /// {@template system_property_utils}
 /// Utility class for resolving `#{...}`-style placeholders within strings

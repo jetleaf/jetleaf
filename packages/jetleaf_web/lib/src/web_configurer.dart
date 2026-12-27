@@ -12,19 +12,19 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'converter/http_message_converter_registry.dart';
-import 'cors/cors_configuration.dart';
-import 'path/path_pattern_parser.dart';
-import 'path/path_pattern_parser_registry.dart';
-import 'server/content_negotiation/content_negotiation_strategy.dart';
-import 'server/exception_resolver/exception_resolver.dart';
-import 'server/filter/filter.dart';
-import 'server/handler_adapter/handler_adapter.dart';
-import 'server/handler_interceptor/handler_interceptor.dart';
-import 'server/handler_mapping/handler_mapping.dart';
-import 'server/method_argument_resolver/method_argument_resolver.dart';
-import 'server/return_value_handler/return_value_handler.dart';
-import 'server/routing/router.dart';
+import './converter/http_message_converter_registry.dart';
+import './cors/cors_configuration.dart';
+import './path/path_pattern_parser.dart';
+import './path/path_pattern_parser_registry.dart';
+import './server/content_negotiation/content_negotiation_strategy.dart';
+import './server/exception_resolver/exception_resolver.dart';
+import './server/filter/filter.dart';
+import './server/handler_adapter/handler_adapter.dart';
+import './server/handler_interceptor/handler_interceptor.dart';
+import './server/handler_mapping/handler_mapping.dart';
+import './server/method_argument_resolver/method_argument_resolver.dart';
+import './server/return_value_handler/return_value_handler.dart';
+import './server/routing/router.dart';
 
 /// {@template web_configurer}
 /// Defines the configuration contract for Jetleaf’s web layer.

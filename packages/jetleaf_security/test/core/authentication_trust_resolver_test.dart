@@ -1,5 +1,17 @@
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/core.dart';
 import 'package:test/test.dart';
+
+class _RememberMeToken extends UsernamePasswordAuthenticationToken
+    implements RememberMeAuthentication {
+  _RememberMeToken() : super.authenticated(principal: 'remembered');
+}
+
+class _RememberMeSubclass extends _RememberMeToken {}
+
+class _SubAnonymousToken extends AnonymousAuthenticationToken {
+  _SubAnonymousToken() : super();
+}
 
 void main() {
   const resolver = AuthenticationTrustResolverImpl();
@@ -14,7 +26,7 @@ void main() {
     test('an anonymous token is not fully authenticated', () {
       final token = AnonymousAuthenticationToken();
 
-      expect(token.isAuthenticated, isTrue);
+      expect(token.isAuthenticated(), isTrue);
       expect(resolver.isAnonymous(token), isTrue);
       expect(resolver.isFullyAuthenticated(token), isFalse);
     });
@@ -32,9 +44,35 @@ void main() {
       final token = UsernamePasswordAuthenticationToken.authenticated(
         principal: 'alice',
       );
-      token.isAuthenticated = false;
+      token.updateAuthenticated(false);
 
       expect(resolver.isFullyAuthenticated(token), isFalse);
+    });
+
+    test('a subclass of an anonymous token is still anonymous', () {
+      expect(resolver.isAnonymous(_SubAnonymousToken()), isTrue);
+    });
+
+    test('the remember-me marker classifies subclasses', () {
+      expect(resolver.isRememberMe(_RememberMeToken()), isTrue);
+      expect(resolver.isRememberMe(_RememberMeSubclass()), isTrue);
+      expect(resolver.isFullyAuthenticated(_RememberMeSubclass()), isFalse);
+    });
+
+    test('a remember-me predicate classifies subclasses', () {
+      final matcherResolver = AuthenticationTrustResolverImpl(
+        rememberMeTokenMatchers: [(authentication) => authentication is _RememberMeToken],
+      );
+
+      expect(matcherResolver.isRememberMe(_RememberMeSubclass()), isTrue);
+    });
+
+    test('a registered exact type is still honored', () {
+      final typeResolver = AuthenticationTrustResolverImpl(
+        rememberMeTokenTypes: [_RememberMeToken],
+      );
+
+      expect(typeResolver.isRememberMe(_RememberMeToken()), isTrue);
     });
   });
 }

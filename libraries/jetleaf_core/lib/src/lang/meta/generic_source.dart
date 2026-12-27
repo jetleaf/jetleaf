@@ -1,4 +1,4 @@
-import 'class/class.dart';
+import './class/class.dart';
 
 /// {@template generic_source}
 /// A reflective abstraction for extracting **generic type information** from

@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'source_code.dart';
+import './source_code.dart';
 
 /// {@template template_cache}
 /// An **interface for caching rendered templates** to improve performance

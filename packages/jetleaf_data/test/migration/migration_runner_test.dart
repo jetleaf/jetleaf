@@ -2,8 +2,8 @@
 
 import 'package:test/test.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/mongo.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/migration.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 
 import '../support/ensure_registry.dart';
 import '../support/fake_database_client.dart';
@@ -70,7 +70,7 @@ void main() {
   group('SchemaGenerator', () {
     test('emits CREATE TABLE and CREATE INDEX for @Indexes', () {
       final dialect = const SqliteDialect();
-      final generator = SchemaGenerator(dialect);
+      final generator = DefaultSchemaGenerator(dialect);
       final product = EntityMetadataRegistry.instance.get<TestProduct>();
 
       final result = generator.generateFor(product);
@@ -120,7 +120,7 @@ void main() {
         return null;
       });
 
-      runner = DefaultMigrationRunner(client, const SqliteDialect());
+      runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
     });
 
     test('applies pending migrations in version order and records them', () async {
@@ -217,7 +217,7 @@ void main() {
 
         return null;
       });
-      runner = DefaultMigrationRunner(client, const SqliteDialect());
+      runner = DefaultMigrationRunner(client, const SqliteDialect(), platform: const SqlMigrationPlatform());
 
       await expectLater(
         () => runner.migrate([failing]),
@@ -232,20 +232,6 @@ void main() {
 
       expect(client.transactionRollbackCount, 1);
       expect(client.transactionCommitCount, 0);
-    });
-
-    test('mongo path records migrations through the document client', () async {
-      final mongoClient = FakeDatabaseClient();
-      final mongoRunner = DefaultMigrationRunner(mongoClient, const MongoDialect());
-
-      final result = await mongoRunner.migrate([createUsersTable(), addIndex()]);
-
-      expect(result.getApplied(), hasLength(2));
-      expect(mongoClient.collections['jetleaf_schema_migrations'], hasLength(2));
-      expect(
-        mongoClient.collections['jetleaf_schema_migrations']!.map((doc) => doc['version']),
-        containsAll(['1', '2']),
-      );
     });
   });
 }

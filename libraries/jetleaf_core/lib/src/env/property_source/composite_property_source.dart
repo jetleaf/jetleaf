@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'listable_property_source.dart';
-import 'property_source.dart';
+import './listable_property_source.dart';
+import './property_source.dart';
 
 /// {@template composite_property_source}
 /// A composite implementation of [ListablePropertySource] that aggregates multiple [PropertySource] instances.

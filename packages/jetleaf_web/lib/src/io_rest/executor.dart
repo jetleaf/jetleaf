@@ -19,8 +19,8 @@ import '../http/http_headers.dart';
 import '../http/http_method.dart';
 import '../rest/executor.dart';
 import '../rest/request.dart';
-import 'config.dart';
-import 'request.dart';
+import './config.dart';
+import './request.dart';
 
 /// {@template io_client}
 /// A low-level HTTP client implementation for the Jetleaf REST framework

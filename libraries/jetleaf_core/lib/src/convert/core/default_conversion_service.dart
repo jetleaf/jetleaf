@@ -1,9 +1,9 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'conversion_service.dart';
-import 'simple_conversion_service.dart';
-import 'converter_registry.dart';
-import 'converters.dart';
+import './conversion_service.dart';
+import './simple_conversion_service.dart';
+import './converter_registry.dart';
+import './converters.dart';
 import '../helpers/convertible_pair.dart';
 
 import '../types/time_converters.dart';

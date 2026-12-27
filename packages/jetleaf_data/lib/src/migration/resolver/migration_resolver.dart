@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 
-/// {@template jetleaf_migration_resolver}
+/// {@template jetleaf_data_migration_resolver_migration_resolver}
 /// Orders, filters and reconciles the available migrations for a run.
 ///
 /// Resolution is the step between discovery and execution: the engine has a
@@ -42,7 +42,7 @@ import '../configuration/migration_properties.dart';
 /// - [MigrationProperties] for the run configuration.
 /// {@endtemplate}
 abstract interface class MigrationResolver {
-  /// {@template jetleaf_migration_resolver_class_handle}
+  /// {@template jetleaf_data_migration_resolver_migration_resolver_class_handle}
   /// Reflective [Class] handle for [MigrationResolver].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -60,7 +60,7 @@ abstract interface class MigrationResolver {
   /// {@endtemplate}
   static final Class<MigrationResolver> CLASS = Class<MigrationResolver>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_resolver_resolve}
+  /// {@template jetleaf_data_migration_resolver_migration_resolver_resolve}
   /// Resolves [available] against [applied] using [properties].
   ///
   /// It is called once per run, after the history is loaded and before

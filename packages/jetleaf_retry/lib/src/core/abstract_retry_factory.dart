@@ -18,8 +18,8 @@ import 'package:jetleaf_core/logging.dart';
 import '../annotations/recover.dart';
 import '../annotations/retryable.dart';
 import '../base/retry_listener.dart';
-import 'retry_definition.dart';
-import 'retry_factory.dart';
+import './retry_definition.dart';
+import './retry_factory.dart';
 
 /// Provides the foundational implementation for Jetleaf’s [RetryFactory],
 /// responsible for constructing, caching, and resolving retry-related metadata

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'type_filter.dart';
+import './type_filter.dart';
 
 /// {@template assignable_type_filter}
 /// A [TypeFilter] that matches classes assignable to a specific target type.

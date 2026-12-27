@@ -3,10 +3,10 @@ import 'dart:io' as io;
 import 'package:meta/meta.dart';
 
 import '../utils/constant.dart';
-import 'properties.dart';
-import 'compilation_mode.dart';
-import 'system.dart';
-import 'system_properties.dart';
+import './properties.dart';
+import './compilation_mode.dart';
+import './system.dart';
+import './system_properties.dart';
 
 /// {@template system_detector}
 /// Strategy interface for detecting and creating SystemEnvironment instances.

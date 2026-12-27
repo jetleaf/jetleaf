@@ -1,4 +1,4 @@
-import 'trace_frame.dart';
+import './trace_frame.dart';
 
 /// {@template trace_mapping}
 /// A structured representation of a complete stack trace with analysis capabilities.

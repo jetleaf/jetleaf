@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'rate_limit_storage.dart';
+import './rate_limit_storage.dart';
 
 /// {@template rate_limit_storage_registry}
 /// Central registry for managing [RateLimitStorage] instances.

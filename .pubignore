@@ -14,6 +14,8 @@ packages/
 publishable.md
 RELEASE_TRACKER.md
 doc_guide.md
+code_guide.md
+AGENTS.md
 
 # Monorepo tooling and sample applications
 # Anchor this to the root: an unanchored `builder/` also excluded

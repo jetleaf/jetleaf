@@ -25,14 +25,14 @@
 /// implementation details or non-web modules.
 library;
 
-export 'src/web/error_page.dart';
-export 'src/web/error_pages.dart';
-export 'src/web/renderable.dart';
-export 'src/web/view_context.dart';
-export 'src/web/view.dart';
-export 'src/web/web_request.dart';
-export 'src/web/web.dart';
+export './src/web/error_page.dart';
+export './src/web/error_pages.dart';
+export './src/web/renderable.dart';
+export './src/web/view_context.dart';
+export './src/web/view.dart';
+export './src/web/web_request.dart';
+export './src/web/web.dart';
 
-export 'src/events.dart';
-export 'src/uri_builder.dart';
-export 'src/web_configurer.dart';
+export './src/events.dart';
+export './src/uri_builder.dart';
+export './src/web_configurer.dart';

@@ -12,7 +12,7 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'http_message_converter.dart';
+import './http_message_converter.dart';
 
 /// {@template http_message_converter_registry}
 /// A registry for managing and organizing [HttpMessageConverter] instances.

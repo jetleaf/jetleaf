@@ -53,7 +53,38 @@ final class _Parameter extends Source with EqualsAndHashCode implements Paramete
   Iterable<Annotation> getAllDirectAnnotations() sync* {
     checkAccess('getAllAnnotations', DomainPermission.READ_ANNOTATIONS);
 
-    for (final annotation in _declaration.getAnnotations()) {
+    final member = _member;
+    // Owner qualified names come from declaration links, not from a
+    // resolved declaring class: link pointer names are the exact keys
+    // generated registries register under.
+    final String? annotationsKey = switch (member) {
+      Method method => switch (method.getDeclaration().getParentClass()?.getPointerQualifiedName()) {
+          final owner? => MaterializedLibrary.parameterAnnotationKey(
+              owner,
+              'method',
+              method.getName(),
+              getIndex(),
+            ),
+          _ => null,
+        },
+      Constructor constructor => switch (constructor.getDeclaration().getParentClass()?.getPointerQualifiedName()) {
+          final owner? => MaterializedLibrary.parameterAnnotationKey(
+              owner,
+              'constructor',
+              constructor.getName(),
+              getIndex(),
+            ),
+          _ => null,
+        },
+      _ => null,
+    };
+    final annotations = annotationsKey == null
+        ? _declaration.getAnnotations()
+        : MaterializedLibrary.mergedElementAnnotations(
+            _declaration.getAnnotations(),
+            annotationsKey,
+          );
+    for (final annotation in annotations) {
       yield Annotation.declared(annotation, getProtectionDomain());
     }
   }

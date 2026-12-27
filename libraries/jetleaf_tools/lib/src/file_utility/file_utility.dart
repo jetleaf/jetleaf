@@ -5,7 +5,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:jetleaf_core/declaration.dart';
 import '../scanner/runtime_scanner_configuration.dart';
-import 'abstract_asset_support.dart';
+import './abstract_asset_support.dart';
 
 /// {@template file_utility}
 /// A utility class providing file-system and package-resolution helpers

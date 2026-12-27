@@ -2,8 +2,8 @@ import 'dart:async';
 
 import '../annotations.dart';
 import '../core/cache_operation_context.dart';
-import 'cache_operation.dart';
-import 'validate_and_get_cache.dart';
+import './cache_operation.dart';
+import './validate_and_get_cache.dart';
 
 /// {@template jetleaf_cache_evict_operation}
 /// Represents the execution logic for a `@CacheEvict` method within the Jetleaf

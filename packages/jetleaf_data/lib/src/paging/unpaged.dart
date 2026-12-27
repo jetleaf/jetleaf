@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pageable.dart';
-import 'sort.dart';
+import './pageable.dart';
+import './sort.dart';
 
 /// {@template unpaged}
 /// Represents an **unpaged pagination request**, i.e., a sentinel object
@@ -27,7 +27,7 @@ import 'sort.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final unpaged = Unpaged.sorted(Sort.asc("username"));
+/// final unpaged = Unpaged.sorted(Sort.by([SortOrder.asc("username")]));
 ///
 /// print(unpaged.isPaged()); // false
 /// print(unpaged.getSort()); // Sort([SortOrder(property=username, ...)])
@@ -40,21 +40,52 @@ import 'sort.dart';
 /// - Safe to use as a default when no pagination is required.
 /// {@endtemplate}
 final class Unpaged extends Pageable {
+  /// {@template paging_unpaged_unsorted}
   /// Singleton instance representing an unpaged, unsorted request.
+  ///
+  /// [sorted] returns it whenever the requested sort is not sorted, so most
+  /// unpaged requests share one instance.
+  /// {@endtemplate}
   static final Pageable UNSORTED = Unpaged(Sort.UNSORTED);
 
-  /// Returns an unpaged instance with the given [sort], or UNSORTED if the
-  /// sort is not defined.
+  /// {@template paging_unpaged_sorted}
+  /// Returns an unpaged instance with [sort], or [UNSORTED] if it is not
+  /// sorted.
   ///
+  /// ### Parameters
+  /// - [sort]: the ordering to carry.
+  ///
+  /// ### Returns
+  /// A new [Unpaged] when [sort] is sorted, otherwise the shared [UNSORTED].
+  ///
+  /// ### Example
   /// ```dart
-  /// final unpagedSorted = Unpaged.sorted(Sort.asc("id"));
+  /// final unpagedSorted = Unpaged.sorted(Sort.by([SortOrder.asc('id')]));
   /// ```
+  /// {@endtemplate}
   static Pageable sorted(Sort sort) => sort.isSorted() ? Unpaged(sort) : UNSORTED;
 
+  /// {@template paging_unpaged_sort_field}
   /// The sort configuration applied to this unpaged request.
+  ///
+  /// It is the only meaningful property of an unpaged request: the page
+  /// getters throw, but [getSort] returns this value. It defaults to
+  /// [Sort.UNSORTED] and participates in equality.
+  /// {@endtemplate}
   final Sort _sort;
 
+  /// {@template paging_unpaged_constructor}
+  /// Creates an unpaged request carrying [sort].
+  ///
+  /// ### Parameters
+  /// - [_sort]: the ordering to apply; never `null`.
+  ///
+  /// ### Notes
+  /// Prefer [sorted], which reuses the [UNSORTED] singleton for an unsorted
+  /// value.
+  ///
   /// {@macro unpaged}
+  /// {@endtemplate}
   Unpaged(this._sort);
 
   @override

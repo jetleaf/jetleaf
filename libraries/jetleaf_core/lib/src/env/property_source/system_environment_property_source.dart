@@ -1,4 +1,4 @@
-import 'map_property_source.dart';
+import './map_property_source.dart';
 
 /// {@template system_environment_property_source}
 /// A [MapPropertySource] that exposes system environment variables as a property source.

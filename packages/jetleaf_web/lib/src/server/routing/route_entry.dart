@@ -12,8 +12,8 @@
 // 
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'route.dart';
-import 'router_interface.dart';
+import './route.dart';
+import './router_interface.dart';
 
 /// {@template jetleaf_route_entry}
 /// Represents a single **registered route entry** within a [Router].

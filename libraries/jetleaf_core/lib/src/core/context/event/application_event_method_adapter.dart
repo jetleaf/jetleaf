@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
-import 'application_event.dart';
-import 'event_listener.dart';
+import './application_event.dart';
+import './event_listener.dart';
 
 /// {@template jetleaf_class_ApplicationEventAdapter}
 /// An **adapter class** in Jetleaf that bridges [ApplicationEvent]s with listener methods.

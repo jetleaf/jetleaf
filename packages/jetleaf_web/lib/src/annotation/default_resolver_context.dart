@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'request_parameter.dart';
+import './request_parameter.dart';
 import '../converter/http_message_converters.dart';
 import '../converter/http_message_converter.dart';
 import '../http/media_type.dart';

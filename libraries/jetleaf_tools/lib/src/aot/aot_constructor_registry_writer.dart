@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
-import 'aot_sub_registrar_writer.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// {@template aot_constructor_registry_writer}
 /// 🔨 **Ahead-Of-Time (AOT) Constructor Registry Code Generator**

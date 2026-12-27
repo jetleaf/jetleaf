@@ -1,0 +1,43 @@
+name: jetleaf_data_firebase_driver
+description: Firebase transport driver for JetLeaf Data - Firestore Admin SDK and REST transport.
+version: 1.0.0
+
+homepage: https://jetleaf.hapnium.com
+repository: https://github.com/jetleaf/jetleaf
+issue_tracker: https://github.com/jetleaf/jetleaf/issues
+documentation: https://jetleaf.hapnium.com/docs/data
+
+topics:
+  - data
+  - database
+  - firebase
+  - firestore
+  - driver
+
+keywords:
+  - jetleaf
+  - data
+  - firebase
+  - firestore
+  - driver
+
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  jetleaf_core: ^2.3.0
+  jetleaf_data: ^2.4.0
+  jetleaf_data_firebase: ^1.0.0
+  meta: ^1.18.0
+  firebase_admin_sdk: ^0.6.0
+  google_cloud_firestore: ^0.6.0
+  googleapis: ^19.0.0
+  googleapis_auth: ^2.3.3
+  http: ^1.6.0
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  test: ^1.29.0
+  lints: ^6.0.0

@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/logging.dart';
 
 import '../web/web.dart';
-import 'web_application_context.dart';
+import './web_application_context.dart';
 
 /// {@template server_context}
 /// Represents the **runtime environment** of a Jetleaf web server.

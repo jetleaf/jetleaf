@@ -1,4 +1,4 @@
-import '../expression_parser.dart';
+import './expression_parser.dart';
 
 /// {@template security_expression_handler}
 /// Public entry point for compiling and evaluating security expressions.
@@ -58,7 +58,7 @@ final class SecurityExpressionHandler {
   /// `true` when the expression grants access, `false` otherwise.
   ///
   /// ### Throws
-  /// [FormatException] when the expression is malformed or invalid.
+  /// `ParserException` when the expression is malformed or invalid.
   ///
   /// ### Example
   /// ```dart

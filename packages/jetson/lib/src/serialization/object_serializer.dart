@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/generator.dart';
-import 'serialization_context.dart';
-import 'object_serializable.dart';
+import './serialization_context.dart';
+import './object_serializable.dart';
 
 /// {@template jetleaf_object_serializer}
 /// A generic, extensible **object serializer** responsible for converting Dart

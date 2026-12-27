@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'output_stream.dart';
+import './output_stream.dart';
 import '../../exceptions.dart';
 
 /// {@template file_output_stream}

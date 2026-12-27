@@ -15,9 +15,9 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/object_mapper.dart';
-import 'generator/xml_generator.dart';
-import 'node/xml_node.dart';
-import 'parser/xml_parser.dart';
+import './generator/xml_generator.dart';
+import './node/xml_node.dart';
+import './parser/xml_parser.dart';
 
 /// {@template xml_object_mapper}
 /// Extends the [ObjectMapper] interface to provide specialized support for

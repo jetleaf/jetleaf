@@ -1,4 +1,4 @@
-import 'int_stream.dart';
+import './int_stream.dart';
 import '../double/double_stream.dart';
 import '../../../commons/optional.dart';
 import '../double/_double_stream.dart';

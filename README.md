@@ -23,12 +23,13 @@
   <a href="#-application-types">Application Types</a> •
   <a href="#-ahead-of-time-aot-compilation">AOT Tooling</a> •
   <a href="#-ecosystem-packages">Ecosystem</a> •
-  <a href="#-testing">Testing</a>
+  <a href="#-testing">Testing</a> •
+  <a href="#-resources">Resources</a>
 </p>
 
 ---
 
-**Jetleaf** is a modern, modular, enterprise-grade backend application framework for Dart. Inspired by modern application paradigms and Spring Boot, Jetleaf brings declarative Inversion of Control (IoC), constructor & property dependency injection, automatic component discovery, hierarchical environment profiles, cross-cutting interceptors, and application lifecycle hooks to server-side Dart.
+**Jetleaf** is a modern, modular, enterprise-grade backend application framework for Dart. Jetleaf brings declarative Inversion of Control (IoC), constructor & property dependency injection, automatic component discovery, hierarchical environment profiles, cross-cutting interceptors, and application lifecycle hooks to server-side Dart.
 
 Designed from the ground up for **pure Ahead-of-Time (AOT) compilation (`dart compile exe`)**, Jetleaf uses static AST scanning and zero-reflection registries — delivering enterprise developer productivity with blazing-fast native startup times and no runtime reflection overhead.
 
@@ -60,9 +61,9 @@ Add `jetleaf` and its core dependencies to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  jetleaf: ^2.1.2
-  jetleaf_core: ^2.1.0
-  jetleaf_tools: ^1.1.3
+  jetleaf: ^2.1.4
+  jetleaf_core: ^2.2.0
+  jetleaf_tools: ^1.3.0
 ```
 
 Fetch dependencies using `dart pub get`:
@@ -73,7 +74,22 @@ dart pub get
 
 ---
 
+## 🌐 Resources
+
+Everything around Jetleaf lives on [jetleaf.hapnium.com](https://jetleaf.hapnium.com):
+
+| Resource | Link | What it is for |
+|:---|:---|:---|
+| **Website** | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) | The home of Jetleaf: what it is, what ships in the ecosystem and where to go next. |
+| **Documentation** | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) | The full guides and API documentation: installation, configuration, IoC, web, data and deployment. |
+| **Project Builder** | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) | Scaffold a new Jetleaf project in the browser with the Project Builder, instead of wiring `pubspec.yaml` and the first files by hand. |
+| **Release Notes** | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) | What changed in each release, so you can see the current version and upgrade notes. |
+
+---
+
 ## 🚀 Quick Start
+
+The fastest way to get a project skeleton is the [Jetleaf Project Builder](https://create.jetleaf.hapnium.com). If you prefer to start from scratch, the complete application below is enough.
 
 Here is a complete, runnable Jetleaf application:
 
@@ -327,17 +343,21 @@ Jetleaf provides a modular suite of official extensions:
 
 | Package | Version | Description |
 |:---|:---:|:---|
-| [`jetleaf_core`](https://pub.dev/packages/jetleaf_core) | `^2.1.0` | Unified runtime engine: IoC, environments, properties, logging, and type conversions. |
-| [`jetleaf_tools`](https://pub.dev/packages/jetleaf_tools) | `^1.1.3` | Developer tooling CLI (`jl`), static AST scanner, resident compiler daemon, and AOT generator. |
-| [`jetleaf_data`](https://pub.dev/packages/jetleaf_data) | `^2.1.0` | Enterprise persistence layer: repositories, query derivation, PostgreSQL/MySQL/SQLite/MongoDB dialects, migrations, and auto-DDL. |
-| [`jetleaf_web`](https://pub.dev/packages/jetleaf_web) | `^2.1.0` | High-throughput HTTP server, REST controllers, route mapping, and middleware pipeline. |
+| [`jetleaf_core`](https://pub.dev/packages/jetleaf_core) | `^2.2.0` | Unified runtime engine: IoC, environments, properties, logging, and type conversions. |
+| [`jetleaf_tools`](https://pub.dev/packages/jetleaf_tools) | `^1.3.0` | Developer tooling CLI (`jl`), static AST scanner, resident compiler daemon, and AOT generator. |
+| [`jetleaf_data`](https://pub.dev/packages/jetleaf_data) | `^2.3.0` | Persistence contracts and engine-neutral runtime: entity mapping, repositories, query derivation, paging, unit of work, transactions and migrations. |
+| [`jetleaf_data_sql`](https://pub.dev/packages/jetleaf_data_sql) | `^1.0.0` | Relational layer: SQL rendering, PostgreSQL/MySQL/SQLite dialects, type mapping and SQL migrations. |
+| [`jetleaf_data_mongo`](https://pub.dev/packages/jetleaf_data_mongo) | `^1.0.0` | Document layer: MongoDB dialect, criteria, updates, aggregation, index specifications, template and document migrations. |
+| [`jetleaf_web`](https://pub.dev/packages/jetleaf_web) | `^2.1.2` | HTTP server, REST controllers, route mapping, and middleware pipeline. |
+| [`jetleaf_security`](https://pub.dev/packages/jetleaf_security) | `^1.0.2` | Authentication, authorization, JWT/OIDC, password encoding and method security. |
 | [`jetleaf_resource`](https://pub.dev/packages/jetleaf_resource) | `^2.1.0` | Multi-source resource loading (`file:`, `classpath:`, `asset:`), caching, and profile assets. |
 | [`jetleaf_scheduling`](https://pub.dev/packages/jetleaf_scheduling) | `^2.1.0` | Cron, fixed-rate, and delayed background task scheduling with `@Scheduled`. |
 | [`jetleaf_retry`](https://pub.dev/packages/jetleaf_retry) | `^2.1.0` | Declarative fault-tolerance with exponential backoff retries and `@Recover` methods. |
 | [`jetleaf_validation`](https://pub.dev/packages/jetleaf_validation) | `^2.1.0` | Pod and field validation framework (`@NotNull`, `@Size`, `@Email`, `@Pattern`). |
-| [`jetleaf_actuator`](https://pub.dev/packages/jetleaf_actuator) | `^1.1.0` | Health checks, metrics collectors, latency timers, and actuator endpoints. |
-| [`jetson`](https://pub.dev/packages/jetson) | `^2.1.0` | High-performance JSON serialization engine with no runtime reflection. |
+| [`jetleaf_actuator`](https://pub.dev/packages/jetleaf_actuator) | `^1.1.1` | Health checks, metrics collectors, latency timers, and actuator endpoints. |
+| [`jetson`](https://pub.dev/packages/jetson) | `^2.1.1` | High-performance JSON serialization engine with no runtime reflection. |
 | [`jtl`](https://pub.dev/packages/jtl) | `^2.1.0` | Jetleaf Template Language for server-side HTML rendering. |
+| `jetleaf_data_*_driver` | workspace | Database clients for PostgreSQL, MySQL, SQLite, MongoDB, Firebase and Supabase. Each driver pairs with its data package. |
 
 ---
 

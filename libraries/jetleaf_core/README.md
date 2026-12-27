@@ -2,379 +2,386 @@
 
 # jetleaf_core
 
-**The unified core runtime powering dependency injection, lifecycle management, environment configuration, logging, and type conversion for the Jetleaf framework.**
+**The runtime engine behind Jetleaf: dependency injection, application context, environment and properties, type conversion, logging and the Dart language layer.**
 
 [![pub package](https://img.shields.io/pub/v/jetleaf_core.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jetleaf_core)
-[![tests](https://img.shields.io/badge/tests-3600%2B%20passing-brightgreen.svg?logo=github)](https://github.com/jetleaf/jetleaf)
-[![pure AOT](https://img.shields.io/badge/AOT-100%25%20reflection--free-success.svg)](https://pub.dev/packages/jetleaf_core)
-[![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![platform](https://img.shields.io/badge/platform-dart%20%7C%20server%20%7C%20cli%20%7C%20web%20%7C%20flutter-lightgrey)](https://pub.dev/packages/jetleaf_core)
+[![Dart](https://img.shields.io/badge/dart-%5E3.9.0-blue.svg?logo=dart)](https://pub.dev/packages/jetleaf_core)
+[![license](https://img.shields.io/badge/license-BSD--2--Clause-blue.svg)](LICENSE)
 
 </div>
 
 <p align="left">
-  <a href="#-features">Features</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-quick-start">Quick Start</a> •
-  <a href="#-architectural-subsystems">Architecture & Subsystems</a> •
-  <a href="#-dependency-injection-pods">Dependency Injection</a> •
-  <a href="#-environment--properties">Environment & Config</a> •
-  <a href="#-type-conversion">Type Conversion</a> •
-  <a href="#-structured-logging">Logging</a> •
-  <a href="#-language-primitives--collections">Language Primitives</a> •
-  <a href="#-utilities">Utilities</a> •
-  <a href="#-aot-compilation">AOT Compilation</a> •
-  <a href="#-testing">Testing</a>
+  <a href="#features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#quick-start">Quick Start</a> •
+  <a href="#entry-points">Entry Points</a> •
+  <a href="#core-concepts">Core Concepts</a> •
+  <a href="#examples">Examples</a> •
+  <a href="#caveats-and-limitations">Caveats</a> •
+  <a href="#testing">Testing</a> •
+  <a href="#resources">Resources</a>
 </p>
 
 ---
 
-`jetleaf_core` is the enterprise-grade foundation of the Jetleaf application framework. It brings robust dependency injection, hierarchical configuration resolution, declarative metadata, event-driven decoupling, structured logging, and extensible type conversion to Dart — engineered from the ground up for **pure AOT compilation (`dart compile exe`)** with zero reflection runtime performance penalties.
+`jetleaf_core` is the foundation package of the Jetleaf framework. It provides the application context and pod (component) container, declarative dependency injection, hierarchical property resolution with profiles, a bidirectional type conversion service, a leveled logging pipeline, and a Dart language layer with reflection-free type metadata, specialized collections, functional streams and I/O.
 
 ```dart
-// Import the complete unified framework
 import 'package:jetleaf_core/jetleaf_core.dart';
-
-// Or import specific modular entry points
-import 'package:jetleaf_core/core.dart';
-import 'package:jetleaf_core/pod.dart';
-import 'package:jetleaf_core/env.dart';
-import 'package:jetleaf_core/logging.dart';
-import 'package:jetleaf_core/convert.dart';
-import 'package:jetleaf_core/utils.dart';
-import 'package:jetleaf_core/lang.dart';
 ```
 
----
-
-## ✨ Features
-
-* **Unified 7-in-1 Architecture** — Consolidates the complete Jetleaf runtime (core context, pods/IoC, environment, logging, conversion, utilities, and language extensions) into a single cohesive package.
-* **Declarative Inversion of Control (IoC)** — Full container lifecycle management (`GenericApplicationContext`, `AnnotationConfigApplicationContext`, `DefaultListablePodFactory`) supporting singleton and prototype scopes, eager/lazy initialization, constructor/property autowiring, and circular dependency resolution.
-* **Hierarchical Environment & Properties** — Type-safe configuration binding (`@ConfigurationProperties`), multi-profile support (`dev`, `prod`, `test`), and hierarchical property resolution across environment variables, CLI options, YAML/JSON/Properties files, and custom property sources.
-* **Pure AOT Native Compilation** — Completely reflection-free (`runtime reflection` free). Generates deterministic dispatch registries at build time that survive Dart's aggressive tree-shaker without reflection compromises.
-* **Decoupled Event Bus** — Synchronous and asynchronous application event dispatching (`ApplicationEvent`, `@EventListener`, `SimpleApplicationEventBus`) with ordering and payload validation.
-* **Extensible Type Conversion Service** — Robust conversion pipeline (`ConversionService`, `ConverterRegistry`) covering primitives, collections, custom objects, enums, dates, and localized strings with bidirectional adapters.
-* **Structured Leveled Logging** — Pluggable ANSI-formatted console logging with customizable log levels (`TRACE` through `FATAL`), formatters (`PrettyPrinter`, `FlatStructuredPrinter`, `FmtPrinter`), and filter pipelines.
-* **High-Performance Collections & Functional Streams** — Low-overhead linear data structures (`ArrayList`, `LinkedList`, `Stack`, `Queue`, `HashMap`, `CaseInsensitiveMap`) and functional streams (`GenericStream`, `IntStream`, `DoubleStream`, `Collector`).
-* **Cross-Cutting Method Interception** — Method interception hooks (`@Intercept`, `Interceptable`, `MethodInterceptor`) for declarative caching, audit trails, transactions, and metrics.
+The package targets Dart `^3.9.0` and is built to run under Ahead-of-Time compilation. It does not use `dart:mirrors`; type metadata and dispatch come from the framework's `Class<T>` model and generated registries.
 
 ---
 
-## 📦 Installation
+## Features
 
-Add `jetleaf_core` to your `pubspec.yaml`:
+- **Application context lifecycle** — `ApplicationContext`, `AbstractApplicationContext`, `GenericApplicationContext` and the concrete `AnnotationConfigApplicationContext`, with `setup()` and `close()` phases.
+- **Pod container and dependency injection** — `DefaultListablePodFactory` with singleton and prototype scopes, lazy and primary candidates, constructor/field/method injection, and `InitializingPod` / `DisposablePod` callbacks.
+- **Declarative annotations** — `@Component`, `@Service`, `@Repository`, `@Controller`, `@Configuration`, `@Pod`, `@Autowired`, `@Value`, `@Qualifier`, `@Primary`, `@Order`, `@Lazy`, `@Scope`, `@PostConstruct`, `@PreDestroy`, `@Profile`, `@Conditional` and related conditionals.
+- **Environment and properties** — `Environment`, `ApplicationEnvironment`, `MutablePropertySources`, map and system property sources, active profiles, and `${key:default}` placeholder resolution.
+- **Type conversion** — `DefaultConversionService` and `ConverterRegistry` with converters for primitives, collections, maps, time types, enums and objects, plus custom `Converter<S, T>` registration.
+- **Logging** — leveled `Logger`, global `console`, pluggable `LoggingListener` and printers (`SimplePrinter`, `PrettyPrinter`, `FmtPrinter`, `FlatPrinter`, and structured variants).
+- **Event bus** — `ApplicationEvent`, `ApplicationEventListener`, `SimpleApplicationEventBus` and the `@EventListener` method annotation.
+- **Method interception** — `Interceptable`, `MethodInterceptor` family (`AroundMethodInterceptor`, `MethodBeforeInterceptor`, `AfterReturningInterceptor`, `AfterThrowingInterceptor`, `AfterInvocationInterceptor`), `MethodInvocation.proceed()` and `@RunBefore` / `@RunAfter`.
+- **Language layer** — `Class<T>` metaprogramming, specialized collections (`ArrayList`, `LinkedList`, `Stack`, `Queue`, `HashMap`, `CaseInsensitiveMap`), functional streams (`GenericStream`, `IntStream`, `DoubleStream`), byte and character I/O, time types, `BigDecimal` / `BigInteger`, `Optional`, `Uuid`, `Locale`, `Currency`, threads and synchronization.
+- **Utilities** — parsers for YAML, JSON, XML, Properties, ENV and Dart, stack-trace parsing, `Assert` guards, `StringUtils` and placeholder helpers.
+
+---
+
+## Installation
+
+Add the package to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  jetleaf_core: ^2.1.0
-
-dev_dependencies:
-  jetleaf_tools: ^1.1.3
+  jetleaf_core: ^2.2.0
 ```
 
-Fetch dependencies:
+Fetch it:
 
 ```sh
 dart pub get
 ```
 
+To build Ahead-of-Time registries for an application, add the tooling as a dev dependency:
+
+```yaml
+dev_dependencies:
+  jetleaf_tools: ^1.3.0
+```
+
+`jetleaf_tools` requires Dart `^3.13.0`, while `jetleaf_core` itself supports `^3.9.0`. The package is a Dart library: it declares no executables and has no command-line interface.
+
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-Here is a complete, runnable example showcasing configuration classes, pods, dependency injection, and environment property resolution in under 40 lines of code:
+The example below builds a small container by hand. It wires a repository and a service through `DefaultListablePodFactory`, reads configuration from `ApplicationEnvironment`, converts a property, and releases everything at the end.
 
 ```dart
-import 'package:jetleaf_core/jetleaf_core.dart';
+import 'package:jetleaf_core/context.dart';
+import 'package:jetleaf_core/convert.dart';
+import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_core/logging.dart';
+import 'package:jetleaf_core/pod.dart';
+import 'package:jetleaf_core/property.dart';
 
-// 1. Define a domain service
-@Service()
+class UserRepository implements InitializingPod, DisposablePod {
+  final Map<String, String> _users = {};
+
+  @override
+  String getPackageName() => 'my_app';
+
+  @override
+  Future<void> onReady() async {
+    _users['usr_01'] = 'admin@jetleaf.dev';
+  }
+
+  void save(String id, String email) => _users[id] = email;
+  String? find(String id) => _users[id];
+
+  @override
+  Future<void> onDestroy() async => _users.clear();
+}
+
 class UserService {
-  final DatabaseClient _db;
-  
-  UserService(this._db);
+  final UserRepository repository;
+  UserService(this.repository);
 
-  Future<void> createUser(String name) async {
-    console.info('Creating user: $name via ${_db.url}');
-  }
-}
-
-// 2. Define a dependency pod
-class DatabaseClient {
-  final String url;
-  DatabaseClient(this.url);
-}
-
-// 3. Define an application configuration module
-@Configuration()
-class AppConfig {
-  @Pod()
-  DatabaseClient databaseClient(@Value('\${app.database.url:memory://default}') String url) {
-    return DatabaseClient(url);
-  }
+  String? emailOf(String id) => repository.find(id);
 }
 
 void main() async {
-  // 4. Initialize the application context
+  final env = ApplicationEnvironment();
+  env.getPropertySources().addLast(MapPropertySource('app', {
+    'app.timeout': '5s',
+    'app.maxUsers': 100,
+  }));
+
+  final conversions = DefaultConversionService();
+  final timeout = conversions.convert(env.getProperty('app.timeout', '1s'), Class<Duration>());
+  final maxUsers = env.getPropertyAs<int>('app.maxUsers', Class<int>(), 10);
+
+  final factory = DefaultListablePodFactory();
+  await factory.registerDefinition('userRepository', RootPodDefinition(
+    type: Class<UserRepository>(),
+    instanceSupplier: (f) => UserRepository(),
+  ));
+  await factory.registerDefinition('userService', RootPodDefinition(
+    type: Class<UserService>(),
+    instanceSupplier: (f) async {
+      final repository = await f.getPod<UserRepository>('userRepository');
+      return UserService(repository);
+    },
+  ));
+
+  await factory.preInstantiateSingletons();
+
+  final service = await factory.getPod<UserService>('userService');
+  service.repository.save('usr_02', 'developer@jetleaf.dev');
+
+  console.info('timeout=$timeout maxUsers=$maxUsers email=${service.emailOf('usr_02')}');
+
+  await factory.destroySingletons();
+}
+```
+
+`preInstantiateSingletons()` creates the singletons and calls `onReady()`, so `UserRepository` is seeded before the service reads it. `destroySingletons()` calls `onDestroy()`.
+
+---
+
+## Entry Points
+
+The umbrella import pulls in everything. Focused imports keep a file to one subsystem:
+
+| Import | Provides |
+|:---|:---|
+| `package:jetleaf_core/jetleaf_core.dart` | Everything below |
+| `package:jetleaf_core/core.dart` | Context base types, availability, conditions, diagnostics, scopes |
+| `package:jetleaf_core/context.dart` | Application contexts, `ApplicationEnvironment`, events, lifecycle processors, type filters, `@Configuration` processing |
+| `package:jetleaf_core/pod.dart` | Pod factory, definitions, scopes, singletons, lifecycle contracts |
+| `package:jetleaf_core/annotation.dart` | Declarative annotations |
+| `package:jetleaf_core/env.dart` | Environment, profiles, command-line arguments |
+| `package:jetleaf_core/property.dart` | Property sources, resolvers, configuration properties |
+| `package:jetleaf_core/convert.dart` | Conversion service, registry, built-in converters |
+| `package:jetleaf_core/logging.dart`, `printers.dart` | Logging API and printers |
+| `package:jetleaf_core/lang.dart`, `design.dart`, `collections.dart`, `io.dart` | Language layer: `Class<T>`, primitives, collections, streams, I/O |
+| `package:jetleaf_core/utils.dart` | Parsers, placeholders, stack traces, assertions, string utilities |
+| `package:jetleaf_core/intercept.dart`, `message.dart`, `format.dart`, `cache.dart`, `declaration.dart` | Interception, i18n messages, formatting, cache paths and binary I/O, declaration model |
+
+---
+
+## Core Concepts
+
+### Application context
+
+An `ApplicationContext` owns the pod factory, the environment and the event bus. `AbstractApplicationContext` implements the lifecycle: `setup()` prepares the factory, instantiates singletons and publishes the context events; `close()` destroys pods and releases resources. `GenericApplicationContext` is the base for contexts backed by one `DefaultListablePodFactory` and is abstract. Use `AnnotationConfigApplicationContext` when you register annotated classes.
+
+```dart
+final context = AnnotationConfigApplicationContext();
+await context.registerClass(classes: [Class<AppConfiguration>()]);
+await context.setup();
+// ...
+await context.close();
+```
+
+### Pods and dependency injection
+
+A pod is a managed object. You describe it with a `PodDefinition` (for example `RootPodDefinition`) or with annotations, and the factory creates, wires and disposes it. Pods are retrieved by name with `getPod<T>(name)` or by type with `get<T>(Class<T>())`. `getPodsOf<T>(Class<T>())` returns every candidate by type.
+
+- **Scopes** — singleton (one instance) and prototype (a new instance per request).
+- **Selection** — `@Qualifier` picks a named candidate; `@Primary` marks the default when several match; `@Order` sets ordering.
+- **Lifecycle** — implement `InitializingPod.onReady()` and `DisposablePod.onDestroy()`, or annotate methods with `@PostConstruct` and `@PreDestroy`.
+
+### Environment, profiles and property sources
+
+`Environment` reads properties from an ordered list of `PropertySource` objects and tracks active and default profiles. `MutablePropertySources` controls precedence with `addFirst`, `addLast`, `addBefore` and `addAfter`. `resolvePlaceholders` expands `${key}` and `${key:default}` against the same sources.
+
+```dart
+final env = ApplicationEnvironment();
+env.getPropertySources().addLast(MapPropertySource('app', {
+  'server.host': 'localhost',
+  'server.port': 8080,
+}));
+env.setActiveProfiles(['prod']);
+
+final port = env.getPropertyAs<int>('server.port', Class<int>(), 3000);
+final url = env.resolvePlaceholders(r'http://${server.host}:${server.port}');
+final isProd = env.matchesProfiles(['prod']);
+```
+
+### Type conversion
+
+`DefaultConversionService` converts between source and target types. It ships converters for strings, numbers, booleans, durations, dates, enums, collections, maps and objects. Register your own with `addConverter`, passing explicit source and target `Class` handles when the generic types are not enough.
+
+### Logging
+
+`Logger` writes leveled records through a `LoggingListener`, which formats them with a `LogPrinter`. `console` is a ready-made global `Logger`.
+
+### Language layer
+
+`Class<T>` describes a Dart type at runtime without mirrors. It carries the type name, package and generic information and is the handle the rest of the framework passes around. The same library provides the collections and stream types used by the framework.
+
+---
+
+## Examples
+
+### Declarative components
+
+```dart
+import 'package:jetleaf_core/annotation.dart';
+import 'package:jetleaf_core/context.dart';
+import 'package:jetleaf_core/lang.dart';
+
+@Configuration()
+class AppConfiguration {
+  @Pod()
+  Greeter greeter() => Greeter('Hello');
+}
+
+class Greeter {
+  final String prefix;
+  Greeter(this.prefix);
+  String greet(String name) => '$prefix, $name';
+}
+
+void main() async {
   final context = AnnotationConfigApplicationContext();
-  context.register(AppConfig);
-  context.register(UserService);
-  await context.refresh();
+  await context.registerClass(classes: [Class<AppConfiguration>()]);
+  await context.setup();
 
-  // 5. Retrieve and execute the managed pod
-  final userService = context.getPod<UserService>();
-  await userService.createUser('Alice');
+  final greeter = await context.getPod<Greeter>('greeter');
+  print(greeter.greet('Ada'));
 
-  // 6. Gracefully shut down
   await context.close();
 }
 ```
 
----
-
-## 🏛 Architectural Subsystems
-
-`jetleaf_core` is organized into 7 distinct, cohesive subsystems under `lib/src/`:
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                          jetleaf_core (2.1.0)                          │
-├──────────────┬──────────────┬──────────────┬──────────────┬────────────┤
-│  src/core/   │   src/pod/   │   src/env/   │ src/logging/ │src/convert/│
-│ Context,     │ IoC Container│ Environment, │ Structured   │ Type       │
-│ Events,      │ Factories,   │ Profiles,    │ Loggers,     │ Conversion │
-│ Lifecycle    │ Scopes       │ Properties   │ Printers     │ Pipeline   │
-├──────────────┴──────────────┴──────────────┴──────────────┴────────────┤
-│                src/lang/                │          src/utils/          │
-│ Metaprogramming, Collections, I/O       │ Placeholders, Parsers, Assert│
-└─────────────────────────────────────────┴──────────────────────────────┘
-```
-
----
-
-## 🫘 Dependency Injection (Pods)
-
-The IoC container in `jetleaf_core` is built around the concept of **Pods** — lightweight, managed components that participate in dependency injection, lifecycle callbacks, and scoping.
-
-### Registering Pods
-
-Pods can be declared using annotations or registered programmatically:
+### Events
 
 ```dart
-// Declarative stereotype annotations
-@Component()
-class EmailNotifier implements Notifier {}
+import 'package:jetleaf_core/context.dart';
 
-@Repository()
-class OrderRepository {}
+class OrderPlacedEvent extends ApplicationEvent {
+  final String orderId;
 
-// Programmatic pod registration
-final context = GenericApplicationContext();
-context.registerPod<OrderRepository>();
-context.registerPod<EmailNotifier>(name: 'primaryNotifier');
-```
-
-### Autowiring & Injection
-
-Constructor injection is the recommended pattern:
-
-```dart
-@Service()
-class OrderService {
-  final OrderRepository repository;
-  final Notifier notifier;
-
-  // Dependencies are automatically resolved by type and qualifier
-  OrderService(this.repository, @Qualifier('primaryNotifier') this.notifier);
-}
-```
-
-### Pod Lifecycles & Callbacks
-
-Components can hook into the container lifecycle via interfaces or annotations:
-
-```dart
-@Service()
-class CacheService implements InitializingPod, DisposablePod {
-  @override
-  Future<void> onReady() async {
-    console.info('Cache warmed up.');
-  }
+  OrderPlacedEvent(super.source, this.orderId);
 
   @override
-  Future<void> onDestroy() async {
-    console.info('Cache flushed to disk.');
+  String getPackageName() => 'my_app';
+}
+
+class OrderListener extends ApplicationEventListener<OrderPlacedEvent> {
+  @override
+  Future<void> onApplicationEvent(OrderPlacedEvent event) async {
+    print('order ${event.orderId} placed');
   }
 }
-```
 
----
-
-## 🌍 Environment & Properties
-
-The environment abstraction (`Environment`) provides unified access to runtime configuration, active profiles, and hierarchical property resolution.
-
-### Hierarchical Resolution Order
-
-Properties are resolved across multiple layered sources with deterministic precedence:
-
-1. **Command Line Arguments** (`--server.port=8080`)
-2. **System Environment Variables** (`SERVER_PORT=8080`)
-3. **Profile-Specific Configuration** (`application-prod.yaml`)
-4. **Default Configuration** (`application.yaml`)
-
-```dart
-final env = StandardEnvironment();
-env.setActiveProfiles(['prod']);
-
-// Placeholder resolution with default fallback syntax
-final port = env.resolvePlaceholders('\${server.port:8080}');
-final dbHost = env.getProperty<String>('database.host', defaultValue: 'localhost');
-```
-
-### Strongly-Typed Configuration Binding
-
-Bind structured configuration maps directly into immutable classes:
-
-```dart
-@ConfigurationProperties(prefix: 'server')
-class ServerConfig {
-  final int port;
-  final String host;
-  final Duration timeout;
-
-  const ServerConfig({
-    required this.port,
-    this.host = '0.0.0.0',
-    this.timeout = const Duration(seconds: 30),
-  });
+void main() async {
+  final bus = SimpleApplicationEventBus(null);
+  await bus.addApplicationListener(listener: OrderListener());
+  await bus.onEvent(OrderPlacedEvent('order-service', 'ORD-1'));
 }
 ```
 
----
+Extend `ApplicationEventListener` rather than implementing it: `supportsEventOf` has a default implementation that only inheritance provides.
 
-## 🔄 Type Conversion
-
-`jetleaf_core` includes a comprehensive type conversion service (`DefaultConversionService`) capable of converting between primitives, collections, complex objects, and dates:
+### Custom converter
 
 ```dart
 import 'package:jetleaf_core/convert.dart';
+import 'package:jetleaf_core/lang.dart';
 
-final conversionService = DefaultConversionService();
+class CsvToIntListConverter implements Converter<String, List<int>> {
+  @override
+  String getPackageName() => 'my_app';
 
-// Primitives and numbers
-final intVal = conversionService.convert<int>('42'); // 42
-final boolVal = conversionService.convert<bool>('true'); // true
+  @override
+  List<int> convert(String source) => source.split(',').map(int.parse).toList();
+}
 
-// Dates and durations
-final duration = conversionService.convert<Duration>('5s'); // Duration(seconds: 5)
-final dateTime = conversionService.convert<DateTime>('2026-11-08T07:00:00Z');
+void main() {
+  final service = DefaultConversionService();
+  service.addConverter(
+    CsvToIntListConverter(),
+    sourceType: Class<String>(),
+    targetType: Class<List<int>>(),
+  );
 
-// Custom Converter Registration
-conversionService.addConverter<String, GeoLocation>(
-  Converter.from((source) => GeoLocation.parse(source)),
-);
+  print(service.convert('1,2,3', Class<List<int>>())); // [1, 2, 3]
+}
 ```
 
----
-
-## 📝 Structured Logging
-
-The logging engine (`package:jetleaf_core/logging.dart`) provides structured, leveled, colorized output with zero external dependencies:
-
-```dart
-import 'package:jetleaf_core/logging.dart';
-
-// Quick global console logger
-console.info('Application started successfully.');
-console.warn('Cache hit ratio below 80%');
-console.error('Database connection timeout', error: err, stackTrace: st);
-
-// Custom scoped logger with formatted output
-final logger = Logger(
-  name: 'HTTP-Worker',
-  level: LogLevel.DEBUG,
-  printer: PrettyPrinter(),
-);
-
-logger.debug('Handled request in 12ms', tag: 'perf');
-```
-
----
-
-## 📚 Language Primitives & Collections
-
-`jetleaf_core` bundles low-overhead, deterministic data structures and streaming pipelines:
-
-| Structure | Access / Peek | Mutation | Memory Alignment |
-| :--- | :--- | :--- | :--- |
-| `ArrayList<T>` | $\mathcal{O}(1)$ | Amortized $\mathcal{O}(1)$ | Contiguous flat memory buffer |
-| `LinkedList<T>` | $\mathcal{O}(n)$ | $\mathcal{O}(1)$ | Doubly linked node chain |
-| `Stack<T>` / `LinkedStack<T>` | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ | LIFO ring / node sequence |
-| `Queue<T>` / `LinkedQueue<T>` | $\mathcal{O}(1)$ | $\mathcal{O}(1)$ | FIFO ring buffer |
-| `CaseInsensitiveMap<V>` | $\mathcal{O}(1)$ avg | $\mathcal{O}(1)$ avg | Normalized header/key lookup |
-
-### Functional Streams
+### Collections and streams
 
 ```dart
 import 'package:jetleaf_core/lang.dart';
 
-final totalOrderAmount = GenericStream.of(orders)
-    .filter((order) => order.isPaid)
-    .mapToDouble((order) => order.total)
-    .sum();
+void main() {
+  final headers = CaseInsensitiveMap<String>();
+  headers['Content-Type'] = 'application/json';
+  print(headers['content-type']); // application/json
+
+  final list = ArrayList<int>.from([10, 20, 30]);
+  print(list.fold<int>(0, (sum, value) => sum + value)); // 60
+
+  final evens = (StreamBuilder<int>()..addAll([1, 2, 3, 4, 5, 6]))
+      .build()
+      .filter((n) => n.isEven)
+      .map((n) => n * 10)
+      .toList();
+  print(evens); // [20, 40, 60]
+}
 ```
 
 ---
 
-## 🧩 Utilities
+## Caveats and Limitations
 
-- **`PropertyPlaceholderHelper`**: Fast, recursive `${placeholder:default}` resolution.
-- **Parsers**: Native parsers for YAML, JSON, XML, `.env`, and `.properties`.
-- **`Assert`**: Framework assertion preconditions (`Assert.notNull`, `Assert.hasText`, `Assert.state`).
-- **`StackTraceParser`**: Clean stack trace parsing, frame mapping, and sanitization.
-
----
-
-## ⚙️ AOT Compilation
-
-`jetleaf_core` is architected for Dart's ahead-of-time (AOT) compiler:
-1. Zero usage of `runtime reflection`.
-2. Static dispatch registries generated via `jetleaf_tools`.
-3. Fully compatible with `dart compile exe` producing standalone, native OS binaries without external VM dependencies.
-
-```sh
-# Compile to a standalone binary
-dart compile exe bin/main.dart -o build/server.exe
-
-# Execute native binary
-./build/server.exe
-```
+- **Annotated pods need generated dispatch.** When a pod definition has no `instanceSupplier`, the container instantiates it through constructor and method dispatch tables. Those tables are generated by `jetleaf_tools`. In development, the runtime helper can build and bind them; in a compiled build, call the generated registrar (`registerGeneratedArtifacts`) before creating the context. Supplying an explicit `instanceSupplier` (as in the quick start) avoids this requirement.
+- **Log level filtering is inverted relative to severity.** A record passes when the configured level's numeric value is greater than or equal to the record's (`value >= level.value`). With the default `LogLevel.INFO`, `TRACE`, `DEBUG` and `INFO` print while `WARN`, `ERROR` and `FATAL` are suppressed. Set the level to the highest severity you want to display; `LogLevel.OFF` enables everything. Check this before relying on a level to hide noise.
+- **Some inline documentation in the source predates the API.** The current names are `setup()` (not `refresh()`), `registerClass(classes: ...)` (not `register(...)`) and `getPod<T>(name)` (not `get<T>()`). `GenericApplicationContext` is abstract; instantiate `AnnotationConfigApplicationContext` or a subclass.
+- **Configuration binding uses `@ConfigurationProperty(prefix: ...)`.** There is no `@ConfigurationProperties` annotation.
+- **`ArrayList` has a `from` constructor, not `of`.** Use `ArrayList<int>.from([...])`.
+- **Pod lookup by type needs a class handle.** `get<T>(Class<T>())` resolves one candidate; `getPodsOf<T>(Class<T>())` returns a map of all candidates.
+- **`CaseInsensitiveMap` preserves the original key casing.** Lookups ignore case, but iteration returns the keys as first written.
+- **Platform scope.** The package imports `dart:io`, so it targets the Dart VM (servers, command-line tools and desktop) and does not run in the browser. HTTP and web-server behavior lives in separate packages.
 
 ---
 
-## 🧪 Testing
+## Testing
 
-The repository includes ~3,300 automated tests exercising the container, factories, converters, logging formats, environment resolution, and collections:
+Run the package test suite:
 
 ```sh
-# Run the test suite
 dart test
+```
 
-# Run individual directories (faster, more reliable on large machines)
-dart test test/convert
-dart test test/pod
-dart test test/core
+`test/all_tests.dart` aggregates the convert, core, env, lang, logging, pod and utils suites:
 
-# Invoke test AOT registry explicitly when tests reach for reflection
-# (if you write your own @JetleafTest entries that call `ensureTestAotRegistered()`)
-import 'package:jetleaf_core/_jetleaf/test/registry.g.dart' show registerTestGeneratedArtifacts;
-Future<void> ensureTestAotRegistered() => registerTestGeneratedArtifacts();
+```sh
+dart test test/all_tests.dart
 ```
 
 ---
 
-## 📄 License
+## Resources
 
-Licensed under the Apache License, Version 2.0. See the [LICENSE](LICENSE) file for details.
+| Resource | Link |
+|:---|:---|
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| Core docs | [jetleaf.hapnium.com/docs/core](https://jetleaf.hapnium.com/docs/core) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
+| Package | [pub.dev/packages/jetleaf_core](https://pub.dev/packages/jetleaf_core) |
+
+---
+
+## License
+
+BSD 2-Clause License. See [LICENSE](LICENSE) for the full text.
+
+Copyright © 2025 Jetleaf.

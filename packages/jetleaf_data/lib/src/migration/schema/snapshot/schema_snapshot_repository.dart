@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'schema_snapshot.dart';
+import './schema_snapshot.dart';
 
 /// {@template jetleaf_schema_snapshot_repository}
 /// Persists the last known [SchemaSnapshot] used for entity-driven migration
@@ -29,7 +29,7 @@ import 'schema_snapshot.dart';
 ///
 /// Implementations decide where the snapshot lives: a JSON file, memory or a
 /// remote store. The built-in ones are [InMemorySchemaSnapshotRepository] and
-/// [FileSchemaSnapshotRepository].
+/// `FileSchemaSnapshotRepository`.
 ///
 /// ### Contract and invariants
 /// - [load] returns `null` when nothing has been stored yet; callers treat that

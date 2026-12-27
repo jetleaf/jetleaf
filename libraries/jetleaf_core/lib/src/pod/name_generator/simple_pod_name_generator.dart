@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../definition/pod_definition.dart';
 import '../definition/pod_definition_registry.dart';
-import 'pod_name_generator.dart';
+import './pod_name_generator.dart';
 
 /// {@template default_pod_name_generator}
 /// Default implementation of the [PodNameGenerator] interface.

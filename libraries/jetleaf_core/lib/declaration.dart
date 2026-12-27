@@ -4,4 +4,4 @@
 /// constructors, fields, annotations, parameters, assets, and packages.
 library;
 
-export 'src/lang/declaration/declaration.dart';
+export './src/lang/declaration/declaration.dart';

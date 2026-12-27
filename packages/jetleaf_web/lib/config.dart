@@ -27,15 +27,15 @@
 /// wiring common components automatically.
 library;
 
-export 'src/config/web_auto_configuration.dart';
-export 'src/config/csrf_auto_configuration.dart';
-export 'src/config/exception_resolver_auto_configuration.dart';
-export 'src/config/handler_adapter_auto_configuration.dart';
-export 'src/config/http_message_auto_configuration.dart';
-export 'src/config/jetson_auto_configuration.dart';
-export 'src/config/jtl_auto_configuration.dart';
-export 'src/config/method_argument_auto_configuration.dart';
-export 'src/config/return_value_auto_configuration.dart';
-export 'src/config/web_server_auto_configuration.dart';
-export 'src/config/content_negotiation_auto_configuration.dart';
-export 'src/config/cors_auto_configuration.dart';
+export './src/config/web_auto_configuration.dart';
+export './src/config/csrf_auto_configuration.dart';
+export './src/config/exception_resolver_auto_configuration.dart';
+export './src/config/handler_adapter_auto_configuration.dart';
+export './src/config/http_message_auto_configuration.dart';
+export './src/config/jetson_auto_configuration.dart';
+export './src/config/jtl_auto_configuration.dart';
+export './src/config/method_argument_auto_configuration.dart';
+export './src/config/return_value_auto_configuration.dart';
+export './src/config/web_server_auto_configuration.dart';
+export './src/config/content_negotiation_auto_configuration.dart';
+export './src/config/cors_auto_configuration.dart';

@@ -20,8 +20,8 @@ import '../scope/_scope.dart';
 import '../scope/scope.dart';
 import '../startup/application_startup.dart';
 import '../startup/startup.dart';
-import 'abstract_pod_provider_factory.dart';
-import 'pod_factory.dart';
+import './abstract_pod_provider_factory.dart';
+import './pod_factory.dart';
 
 /// {@template abstract_pod_factory}
 /// Abstract base implementation of [PodFactory] that provides core functionality

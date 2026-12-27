@@ -1,6 +1,6 @@
 import '../annotation/reflectable_annotations.dart';
 import '../exceptions.dart';
-import 'base_stream/generic/generic_stream.dart';
+import './base_stream/generic/generic_stream.dart';
 
 /// {@template stream_builder}
 /// A mutable builder for a [GenericStream].

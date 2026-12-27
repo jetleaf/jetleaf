@@ -21,7 +21,7 @@ import '../path/path_pattern_parser_manager.dart';
 import '../path/path_pattern.dart';
 import '../server/server_http_request.dart';
 import '../utils/web_utils.dart';
-import 'cors_configuration.dart';
+import './cors_configuration.dart';
 
 /// {@template default_cors_configuration_manager}
 /// Default implementation of [CorsConfigurationManager] responsible for

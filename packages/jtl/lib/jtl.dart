@@ -66,26 +66,26 @@
 library;
 
 /// Core source code management and representation
-export 'src/_source_code.dart';
-export 'src/source_code.dart';
+export './src/_source_code.dart';
+export './src/source_code.dart';
 
 /// Template definitions, parsing, and rendering
-export 'src/_template.dart';
-export 'src/template.dart';
+export './src/_template.dart';
+export './src/template.dart';
 
 /// Filter registry for template filters
-export 'src/filter_registry.dart';
+export './src/filter_registry.dart';
 
 /// Template caching
-export 'src/template_cache.dart';
+export './src/template_cache.dart';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'src/_template.dart';
-import 'src/filter_registry.dart';
-import 'src/source_code.dart';
-import 'src/template.dart';
-import 'src/template_cache.dart';
+import './src/_template.dart';
+import './src/filter_registry.dart';
+import './src/source_code.dart';
+import './src/template.dart';
+import './src/template_cache.dart';
 
 /// {@template jtl}
 /// The **core Jetleaf template engine interface**, providing access to

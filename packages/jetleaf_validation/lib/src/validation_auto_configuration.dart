@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/annotation.dart';
 
-import 'validation_factory.dart';
+import './validation_factory.dart';
 
 /// {@template jetleaf_validation_auto_configuration}
 /// Jetleaf **auto-configuration entry point** for the validation subsystem.

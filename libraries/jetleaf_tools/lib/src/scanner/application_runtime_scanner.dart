@@ -5,10 +5,10 @@ import '../cache/indexer/declaration_builder.dart';
 import '../cache/indexer/file_discovery.dart';
 import '../file_utility/file_utility.dart';
 import 'package:jetleaf_core/lang.dart';
-import 'default_runtime_scanner_summary.dart';
-import 'runtime_scanner.dart';
-import 'runtime_scanner_configuration.dart';
-import 'runtime_scanner_summary.dart';
+import './default_runtime_scanner_summary.dart';
+import './runtime_scanner.dart';
+import './runtime_scanner_configuration.dart';
+import './runtime_scanner_summary.dart';
 
 /// {@template application_runtime_scanner}
 /// A pure Dart AOT runtime scanner responsible for analyzing application code

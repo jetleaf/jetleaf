@@ -78,15 +78,15 @@
 /// ```
 library;
 
-export 'src/env/argument/application_arguments.dart';
-export 'src/env/argument/default_application_arguments.dart';
+export './src/env/argument/application_arguments.dart';
+export './src/env/argument/default_application_arguments.dart';
 
-export 'src/env/core/environment.dart';
-export 'src/env/core/abstract_environment.dart';
-export 'src/env/core/configuration_property_source.dart';
-export 'src/env/core/global_environment.dart';
-export 'src/env/core/env.dart';
+export './src/env/core/environment.dart';
+export './src/env/core/abstract_environment.dart';
+export './src/env/core/configuration_property_source.dart';
+export './src/env/core/global_environment.dart';
+export './src/env/core/env.dart';
 
-export 'src/env/profiles/profiles.dart';
+export './src/env/profiles/profiles.dart';
 
-export 'src/env/exceptions.dart';
+export './src/env/exceptions.dart';

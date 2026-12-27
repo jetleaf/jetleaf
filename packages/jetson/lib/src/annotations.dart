@@ -15,7 +15,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
-import 'serialization/object_serializable.dart';
+import './serialization/object_serializable.dart';
 
 /// {@template json_converter}
 /// Annotation used to associate a custom JSON converter with a class field or property.

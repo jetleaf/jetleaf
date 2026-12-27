@@ -1,11 +1,10 @@
-import 'package:jetleaf_tools/jetleaf_tools.dart';
 import 'package:test/test.dart';
 
-import 'support/extension_test_support.dart';
+import './support/extension_test_support.dart';
 
 void main() {
   group('DefaultBuildExtensionHost failure policy', () {
-    BuildExtensionHost hostWith(List<BuildExtension> extensions) =>
+    PluginExtensionHost hostWith(List<PluginExtension> extensions) =>
         DefaultBuildExtensionHost(
           DefaultBuildExtensionRegistry(extensions),
           const DefaultBuildExtensionOrderResolver(),
@@ -41,7 +40,7 @@ void main() {
 
       await expectLater(
         host.run(createTestContext()),
-        throwsA(isA<BuildExtensionExecutionException>()),
+        throwsA(isA<PluginExecutionException>()),
       );
       expect(executions, ['a']);
     });
@@ -57,6 +56,27 @@ void main() {
 
       expect(outcome.runs.map((run) => run.extensionId), ['a', 'b']);
       expect(outcome.runs.every((run) => run.isSuccess), isTrue);
+    });
+
+    test('reports run start and end for each extension', () async {
+      final executions = <String>[];
+      final started = <String>[];
+      final finished = <String>[];
+      final host = DefaultBuildExtensionHost(
+        DefaultBuildExtensionRegistry([
+          RecordingExtension(id: 'a', executions: executions),
+          RecordingExtension(id: 'b', executions: executions),
+        ]),
+        const DefaultBuildExtensionOrderResolver(),
+        onRunStart: (extension, phase) =>
+            started.add('${extension.obtainId()}:${phase.name}'),
+        onRunEnd: (run) => finished.add(run.extensionId),
+      );
+
+      await host.run(createTestContext());
+
+      expect(started, ['a:generation', 'b:generation']);
+      expect(finished, ['a', 'b']);
     });
   });
 }

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'cache.dart';
+import './cache.dart';
 
 /// {@template jetleaf_cache_value}
 /// Represents a single cache entry's stored value and its associated metadata.

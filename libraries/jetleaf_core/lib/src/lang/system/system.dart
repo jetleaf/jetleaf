@@ -1,10 +1,10 @@
 import 'dart:io' as io;
 
-import 'core_print.dart' as dev;
-import 'compilation_mode.dart';
-import 'properties.dart';
-import 'system_detector.dart';
-import 'system_properties.dart';
+import './core_print.dart' as dev;
+import './compilation_mode.dart';
+import './properties.dart';
+import './system_detector.dart';
+import './system_properties.dart';
 
 /// {@template system}
 /// Internal system facade for the Jetleaf framework.

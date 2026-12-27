@@ -15,10 +15,8 @@
 import 'dart:io';
 
 import '../../aot/aot_proxy_writer.dart';
-import '../../aot/aot_data_proxy_writer.dart';
-import '../../repository/validator/analysis_context_repository_source_validator.dart';
-import 'declaration_builder.dart';
-import 'file_discovery.dart';
+import './declaration_builder.dart';
+import './file_discovery.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template jetleaf_tools_proxy_emission_result}
@@ -108,16 +106,8 @@ Future<ProxyEmissionResult> emitProxiesForProject({
     components: components,
   );
 
-  final dataWritten = await AotDataProxyWriter(
-    validator: const AnalysisContextRepositorySourceValidator(),
-  ).emitProjectDataProxies(
-    projectRoot: root,
-    packageName: packageName,
-    log: verbose ? print : (_) {},
-  );
-
   return ProxyEmissionResult(
-    written: written + dataWritten,
+    written: written,
     packageName: packageName,
   );
 }

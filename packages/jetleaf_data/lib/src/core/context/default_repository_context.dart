@@ -1,15 +1,15 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
-// 
+//
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import 'package:jetleaf_core/core.dart';
@@ -33,9 +33,8 @@ import '../../mapping/type_converter_registry.dart';
 import '../../repository/executor/default_repository_executor.dart';
 import '../../repository/executor/repository_executor.dart';
 import '../../repository/factory_support/repository_factory_support.dart';
-import 'repository_context.dart';
-import 'repository_context_dependencies.dart';
-import 'repository_context_participant.dart';
+import './repository_context.dart';
+import './repository_context_participant.dart';
 import '../definition/repository_type_resolver.dart';
 
 /// {@template jetleaf_default_repository_context}
@@ -64,14 +63,15 @@ import '../definition/repository_type_resolver.dart';
 ///
 /// ### See Also
 /// - [AbstractRepositoryContext]
-/// - [RepositoryContextDependencies]
+/// - [resolvePod]
 /// - [RepositoryContextParticipant]
 /// {@endtemplate}
-final class DefaultRepositoryContext extends AbstractRepositoryContext implements ApplicationContextAware, InitializingPod, DisposablePod, RefreshablePod {
+final class DefaultRepositoryContext extends AbstractRepositoryContext
+    implements InitializingPod, DisposablePod, RefreshablePod {
   /// {@template jl_ctx_default_repository_context_class}
   /// Reflective [Class] handle for [DefaultRepositoryContext].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor, used as a key with the
+  /// [Class] is Jetleaf's runtime type descriptor, used as a key with the
   /// application context and pod registry. The handle identifies the concrete
   /// context implementation and is scoped to [PackageNames.DATA].
   ///
@@ -94,19 +94,6 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// Reading it before injection throws a [LateInitializationError].
   /// {@endtemplate}
   late ApplicationEventBus _eventBus;
-
-  /// {@template jl_ctx_default_repository_context_application_context}
-  /// The application context injected by [setApplicationContext].
-  ///
-  /// Every collaborator of this context - the executor, the type resolver
-  /// registry, data configurers and participants - is resolved through it,
-  /// usually wrapped in [_dependencies]. `late` because it is set after
-  /// construction.
-  ///
-  /// ### Notes
-  /// Reading it before injection throws a [LateInitializationError].
-  /// {@endtemplate}
-  late ApplicationContext _applicationContext;
 
   /// {@template jl_ctx_default_repository_context_executor}
   /// The executor returned by [getExecutor], or `null` until one is resolved.
@@ -146,23 +133,6 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// {@endtemplate}
   DefaultRepositoryContext();
 
-  /// {@template jl_ctx_default_repository_context_dependencies}
-  /// Wraps [_applicationContext] in the resolver helper used by this class.
-  ///
-  /// A new [RepositoryContextDependencies] is created on every access; it is a
-  /// thin stateless wrapper, so nothing is cached or shared.
-  ///
-  /// ### Returns
-  /// A resolver bound to the injected application context.
-  ///
-  /// ### Notes
-  /// Throws [LateInitializationError] if [_applicationContext] was not set.
-  ///
-  /// ### See Also
-  /// - [RepositoryContextDependencies]
-  /// {@endtemplate}
-  RepositoryContextDependencies get _dependencies => RepositoryContextDependencies(_applicationContext);
-
   @override
   String getPackageName() => PackageNames.DATA;
 
@@ -198,7 +168,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
 
   @override
   Future<void> onHotReload(HotReloadDelta delta, ApplicationContext context) async {
-    final metadataRegistry = await _dependencies.resolve<EntityMetadataRegistry>(
+    final metadataRegistry = await resolvePod<EntityMetadataRegistry>(
       EntityMetadataRegistry.CLASS,
       DefaultEntityMetadataRegistry.getSharedInstance,
     );
@@ -240,6 +210,10 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// delays later participants. The method serves the ready, hot-reload and
   /// destroy phases, receiving a different callback each time.
   ///
+  /// Participants are resolved with `allowEagerInit: true`: their pod
+  /// definitions are registered after the repository context, so they are not
+  /// instantiated yet when this lifecycle callback runs.
+  ///
   /// ### Parameters
   /// - [invoke]: the phase-specific callback to run for each participant.
   ///
@@ -248,9 +222,12 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// participant propagate and stop the remaining ones.
   /// {@endtemplate}
   Future<void> _runParticipants(Future<void> Function(RepositoryContextParticipant participant) invoke) async {
-    final participants = await _dependencies.podsOf<RepositoryContextParticipant>(RepositoryContextParticipant.CLASS);
-    final ordered = participants.values.toList()
-      ..sort((left, right) => left.getOrder().compareTo(right.getOrder()));
+    final participants = await podsOf<RepositoryContextParticipant>(
+      RepositoryContextParticipant.CLASS,
+      allowEagerInit: true,
+    );
+    final ordered = participants.values.toList();
+    OrderComparator.sortList(ordered);
 
     for (final participant in ordered) {
       await invoke(participant);
@@ -270,7 +247,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// - [_discoverAndBuildDefinition]
   /// {@endtemplate}
   Future<void> _configureTypeResolverRegistry() async {
-    final registry = await _dependencies.resolve<RepositoryTypeResolverRegistry>(
+    final registry = await resolvePod<RepositoryTypeResolverRegistry>(
       RepositoryTypeResolverRegistry.CLASS,
       DefaultRepositoryTypeResolverRegistry.standard,
     );
@@ -292,13 +269,14 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// executor overrides any factory configuration.
   /// {@endtemplate}
   Future<void> _resolveExecutor() async {
-    if (await _applicationContext.containsType(RepositoryExecutor.CLASS)) {
-      _executor = await _applicationContext.get(RepositoryExecutor.CLASS);
+    final executor = await resolveNullablePod<RepositoryExecutor>(RepositoryExecutor.CLASS);
+    if (executor != null) {
+      _executor = executor;
       return;
     }
 
-    if (await _applicationContext.containsType(RepositoryFactorySupport.CLASS)) {
-      final factory = await _applicationContext.get(RepositoryFactorySupport.CLASS);
+    final factory = await resolveNullablePod<RepositoryFactorySupport>(RepositoryFactorySupport.CLASS);
+    if (factory != null) {
       _executor = DefaultRepositoryExecutor(factory);
       return;
     }
@@ -325,28 +303,27 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// registry instances, so later configurers see earlier registrations.
   /// {@endtemplate}
   Future<void> _applyDataConfigurers() async {
-    if (!await _applicationContext.containsType(DataConfigurer.CLASS)) {
+    if (!await getApplicationContext().containsType(DataConfigurer.CLASS)) {
       return;
     }
 
-    final dependencies = _dependencies;
-    final dialectRegistry = await dependencies.resolve<DialectRegistry>(
+    final dialectRegistry = await resolvePod<DialectRegistry>(
       DialectRegistry.CLASS,
       DefaultDialectRegistry.getSharedInstance,
     );
     final configurableDialectRegistry = dialectRegistry is ConfigurableDialectRegistry
         ? dialectRegistry
         : DefaultDialectRegistry.getSharedInstance();
-    final converterRegistry = await dependencies.resolve<TypeConverterRegistry>(
+    final converterRegistry = await resolvePod<TypeConverterRegistry>(
       TypeConverterRegistry.CLASS,
       DefaultTypeConverterRegistry.getSharedInstance,
     );
-    final metadataRegistry = await dependencies.resolve<EntityMetadataRegistry>(
+    final metadataRegistry = await resolvePod<EntityMetadataRegistry>(
       EntityMetadataRegistry.CLASS,
       DefaultEntityMetadataRegistry.getSharedInstance,
     );
 
-    final configurers = await dependencies.podsOf<DataConfigurer>(DataConfigurer.CLASS);
+    final configurers = await podsOf<DataConfigurer>(DataConfigurer.CLASS, allowEagerInit: true);
     for (final configurer in configurers.values) {
       configurer.configureDialects(configurableDialectRegistry);
       configurer.configureTypeConverters(converterRegistry);
@@ -376,26 +353,27 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// - [RepositoryFactorySupport]
   /// {@endtemplate}
   Future<RepositoryFactorySupport?> _tryCreateRepositoryFactory() async {
-    final dependencies = _dependencies;
-
     ConnectionPool? pool;
     DatabaseClient? client;
-    pool = await dependencies.resolveNullable<ConnectionPool>(ConnectionPool.CLASS);
+    pool = await resolveNullablePod<ConnectionPool>(ConnectionPool.CLASS);
     if (pool == null) {
-      client = await dependencies.resolveNullable<DatabaseClient>(DatabaseClient.CLASS);
+      client = await resolveNullablePod<DatabaseClient>(DatabaseClient.CLASS);
     }
     if (pool == null && client == null) {
       return null;
     }
 
-    final dialect = await dependencies.resolveNullable<DatabaseDialect>(DatabaseDialect.CLASS);
-    final auditorAware = await dependencies.resolveNullable<AuditorAware>(AuditorAware.CLASS);
+    final dialect = await resolveNullablePod<DatabaseDialect>(DatabaseDialect.CLASS);
+    final auditorAware = await resolveNullablePod<AuditorAware>(AuditorAware.CLASS);
+    final context = getApplicationContext();
+    final eventBus = context is ConfigurableApplicationContext ? context.getApplicationEventBus() : null;
 
     return RepositoryFactorySupport(
       client: client,
       pool: pool,
       dialect: dialect,
       auditorAware: auditorAware,
+      eventBus: eventBus,
     );
   }
 
@@ -420,9 +398,10 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
   /// changed or the reload is structural.
   /// {@endtemplate}
   Future<void> _discoverAndBuildDefinition() async {
-    final names = _applicationContext.getDefinitionNames();
+    final context = getApplicationContext();
+    final names = context.getDefinitionNames();
     for (final name in names) {
-      final definition = _applicationContext.getDefinition(name);
+      final definition = context.getDefinition(name);
       final cls = definition.type;
 
       if (!cls.hasDirectAnnotation<Repository>()) {
@@ -435,7 +414,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
 
       final Object target;
       try {
-        target = await _applicationContext.getPod(name);
+        target = await context.getPod(name);
       } on Object catch (error) {
         throw DataAccessException('Could not initialize repository pod "$name"', error);
       }
@@ -448,7 +427,7 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
         addDefinition(buildDefinition(method, target));
 
         if (_logger.getIsTraceEnabled()) {
-          _logger.trace("Added RepositoryDefinition for ${method.getName()} in ${cls.getQualifiedName()}");
+          _logger.trace("Added RepositoryMethodDefinition for ${method.getName()} in ${cls.getQualifiedName()}");
         }
       }
     }
@@ -481,11 +460,6 @@ final class DefaultRepositoryContext extends AbstractRepositoryContext implement
     if (qualified.startsWith('package:jetleaf_core/')) return false;
 
     return true;
-  }
-
-  @override
-  void setApplicationContext(ApplicationContext applicationContext) {
-    _applicationContext = applicationContext;
   }
 
   @override

@@ -24,10 +24,10 @@ import '../env/standard_web_environment.dart';
 import '../exception/exceptions.dart';
 import '../exception/server_exceptions.dart';
 import '../web/web.dart';
-import 'aware.dart';
-import 'server_context.dart';
-import 'web_application_context.dart';
-import 'web_aware_processor.dart';
+import './aware.dart';
+import './server_context.dart';
+import './web_application_context.dart';
+import './web_aware_processor.dart';
 
 /// {@template server_web_application_context}
 /// A specialized [AnnotationConfigApplicationContext] implementation that

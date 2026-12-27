@@ -1,3 +1,17 @@
+## [2.1.1] - 2026-12-23
+
+### Fixed
+
+- **Empty retryable-exception list**: `SimpleRetryPolicy` now treats an empty inclusion list as "every exception is retryable" instead of retrying nothing.
+
+### Documentation
+
+- **README rewrite**: the retry documentation was rewritten and condensed.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0` (compatible with `2.3.0`).
+
 ## [2.1.0]
 
 ### Fixed

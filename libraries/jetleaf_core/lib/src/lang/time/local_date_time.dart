@@ -1,7 +1,7 @@
 import '../exceptions.dart';
 import '../extensions/primitives/int.dart';
-import 'local_date.dart';
-import 'local_time.dart';
+import './local_date.dart';
+import './local_time.dart';
 
 /// {@template local_date_time}
 /// A date-time object without a timezone, composed of a [LocalDate] and [LocalTime].

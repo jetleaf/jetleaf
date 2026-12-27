@@ -1,0 +1,2 @@
+jetleaf.enableautoconfiguration:
+  -  package:jetleaf_web_security/src/config/web_security_auto_configuration.dart.WebSecurityAutoConfiguration

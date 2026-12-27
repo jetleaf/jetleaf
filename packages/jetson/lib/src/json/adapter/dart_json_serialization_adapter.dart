@@ -25,7 +25,7 @@ import '../generator/json_generator.dart';
 import '../json_factory.dart';
 import '../json_token.dart';
 import '../parser/json_parser.dart';
-import 'json_adapter.dart';
+import './json_adapter.dart';
 
 /// {@template dart_json_serialization_adapter}
 /// Provides a **generic serialization and deserialization adapter** for Dart classes

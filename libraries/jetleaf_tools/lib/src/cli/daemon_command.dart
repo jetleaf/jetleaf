@@ -1,5 +1,5 @@
 import '../cache/indexer/daemon.dart';
-import 'jl_command.dart';
+import './jl_command.dart';
 
 /// {@template daemon_command}
 /// Runs the Jetleaf builder daemon over stdin/stdout JSON protocol.

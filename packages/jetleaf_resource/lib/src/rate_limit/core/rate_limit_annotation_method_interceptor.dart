@@ -11,7 +11,7 @@ import '../rate_limit_result.dart';
 import '../resolver/rate_limit_resolver.dart';
 import '../storage/rate_limit_storage.dart';
 import '../storage/roll_back_capable_rate_limit_storage.dart';
-import 'default_rate_limit_operation_context.dart';
+import './default_rate_limit_operation_context.dart';
 
 /// {@template jetleaf_rate_limit_annotation_method_interceptor}
 /// A composite [ConditionalMethodInterceptor] that transparently applies

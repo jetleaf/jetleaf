@@ -19,7 +19,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../../utils/web_utils.dart';
-import 'filter.dart';
+import './filter.dart';
 
 /// {@template filter_manager}
 /// Central registry and lifecycle manager for all [Filter] components

@@ -1,4 +1,4 @@
-import 'rate_limit_event.dart';
+import './rate_limit_event.dart';
 
 /// {@template rate_limit_reset_event}
 /// Event published when a rate limit window has been **reset** for a particular entity.

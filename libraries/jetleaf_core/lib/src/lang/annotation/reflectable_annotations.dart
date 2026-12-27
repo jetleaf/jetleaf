@@ -301,7 +301,7 @@ class Author extends ReflectableAnnotation {
 
 /// {@template jetleaf_entry}
 /// A reflectable annotation that marks a top-level `void main()` as a
-/// JetLeaf application entry.
+/// Jetleaf application entry.
 ///
 /// `jl dev` discovers every `main()` annotated with [JetleafEntry] and
 /// boots a VM for it. Production runtime semantics apply: the VM
@@ -356,7 +356,7 @@ final class JetleafEntry extends ReflectableAnnotation with EqualsAndHashCode {
 
 /// {@template jetleaf_test}
 /// A reflectable annotation that marks a top-level `void main()` as a
-/// JetLeaf test entry.
+/// Jetleaf test entry.
 ///
 /// `jl dev` discovers every `main()` annotated with [JetleafTest] and
 /// boots a VM for it. Test runtime semantics apply: the VM populates the

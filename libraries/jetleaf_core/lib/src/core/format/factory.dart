@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'core.dart';
+import './core.dart';
 
 /// {@template annotation_formatter_factory}
 /// A contextual SPI (Service Provider Interface) factory responsible for dynamically generating 

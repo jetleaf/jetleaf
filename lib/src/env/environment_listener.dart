@@ -2,9 +2,9 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 
 import '../context/bootstrap_context.dart';
-import 'abstract_environment_support.dart';
-import 'environment_parser.dart';
-import 'models.dart';
+import './abstract_environment_support.dart';
+import './environment_parser.dart';
+import './models.dart';
 
 /// {@template environment_listener}
 /// A listener that prepares and configures the application environment.

@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'memory_reading.dart';
+import './memory_reading.dart';
 
 /// {@template memory_analytics}
 /// Represents a computed analytical view over a collection of

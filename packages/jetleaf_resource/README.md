@@ -1,641 +1,227 @@
-# 💾 Jetleaf Resource — Caching & Rate Limiting
+<div align="center">
 
-[![pub package](https://img.shields.io/badge/version-2.1.0-blue)](https://pub.dev/packages/jetleaf_resource)
-[![License](https://img.shields.io/badge/license-Jetleaf-green)](#license)
-[![Dart SDK](https://img.shields.io/badge/sdk-%3E%3D3.9.0-blue)](https://dart.dev)
+# jetleaf_resource
 
-Unified resource management utilities for caching, rate limiting, and key generation in Jetleaf applications with declarative conditions and automatic pod integration.
+**Caching and rate limiting for Jetleaf applications.**
 
-## 📋 Overview
+[![pub package](https://img.shields.io/pub/v/jetleaf_resource.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jetleaf_resource)
+[![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue.svg?logo=dart)](https://dart.dev)
+[![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-`jetleaf_resource` provides resource management features:
+</div>
 
-- **Caching** — In-memory cache with TTL and automatic expiration
-- **Rate Limiting** — Request throttling with multiple strategies
-- **Key Generators** — Customizable cache key generation
-- **Conditions** — Declarative cache/rate-limit conditions
-- **Pod Integration** — Automatic resource registration as pods
-- **Performance** — Improved response times and reduced load
+---
 
-## 🚀 Quick Start
+`jetleaf_resource` provides the cache and rate-limit subsystems of Jetleaf: in-memory cache storage with TTL and eviction policies, declarative `@Cacheable` / `@CachePut` / `@CacheEvict` and `@RateLimit` annotations, key generators, metrics, events, and the manager/resolver registries that wire them into the application context.
 
-### Installation
+## Features
+
+- **Cache storage** — `DefaultCacheStorage` and `DefaultCache` entries with TTL, access counts, and lazy expiration checks.
+- **Manager and resolver layers** — `CacheManager` / `SimpleCacheManager`, `CacheResolver` / `SimpleCacheResolver`, and their registries.
+- **Eviction policies** — `LruEvictionPolicy`, `LfuEvictionPolicy`, and `FifoEvictionPolicy`.
+- **Declarative caching** — `@Cacheable`, `@CachePut`, and `@CacheEvict` with cache names, TTL, conditions, key generator, manager, and resolver selection.
+- **Key generation** — `SimpleKeyGenerator` and `CompositeKeyGenerator`, extensible through `KeyGeneratorRegistry`.
+- **Rate limiting** — `RateLimitManager` / `SimpleRateLimitManager`, storage and resolver registries, token windows, and `@RateLimit`.
+- **Metrics and events** — `CacheMetrics`, `RateLimitMetrics`, and cache/rate-limit lifecycle events.
+- **Error handling** — pluggable `CacheErrorHandler` with logging and throwing implementations.
+- **Configuration hooks** — `CacheConfigurer` and `RateLimitConfigurer` for programmatic registration, plus `ResourceAutoConfiguration`.
+
+## Installation
 
 ```yaml
 dependencies:
   jetleaf_resource: ^2.1.0
 ```
 
-### Basic Caching
+```sh
+dart pub get
+```
 
 ```dart
 import 'package:jetleaf_resource/jetleaf_resource.dart';
+```
 
-class UserService {
-  final Map<String, User> _cache = {};
+The unified barrel re-exports both subsystems. Import `package:jetleaf_resource/cache.dart` or `package:jetleaf_resource/rate_limit.dart` to scope the surface.
 
-  Future<User> getUser(String id) async {
-    // Check cache first
-    if (_cache.containsKey(id)) {
-      print('Cache hit for user $id');
-      return _cache[id]!;
-    }
+## Quick Start
 
-    // Fetch from database
-    print('Fetching user $id from database');
-    final user = await _fetchFromDatabase(id);
-    
-    // Store in cache
-    _cache[id] = user;
-    return user;
-  }
-
-  Future<User> _fetchFromDatabase(String id) async {
-    // Simulate database call
-    await Future.delayed(Duration(milliseconds: 100));
-    return User(id: id, name: 'User $id');
-  }
-}
-
-class User {
-  final String id;
-  final String name;
-  User({required this.id, required this.name});
-}
+```dart
+import 'package:jetleaf_resource/jetleaf_resource.dart';
 
 void main() async {
-  final service = UserService();
-  
-  // First call: fetches from database
-  var user = await service.getUser('123');
-  print('User: ${user.name}');
-  
-  // Second call: from cache
-  user = await service.getUser('123');
-  print('User: ${user.name}');
+  final storage = DefaultCacheStorage.named('users');
+
+  await storage.put('user:42', {'name': 'Ada'}, const Duration(minutes: 5));
+
+  final cached = await storage.getAs<Map<String, Object?>>('user:42');
+  print(cached); // {name: Ada}
+
+  final metrics = storage.getMetrics();
+  print('hits=${metrics.getTotalNumberOfHits()} misses=${metrics.getTotalNumberOfMisses()}');
+
+  await storage.evict('user:42');
+  print(await storage.get('user:42')); // null
 }
 ```
 
-### Basic Rate Limiting
+## Core Concepts
+
+### Cache layers
+
+| Layer | Types | Responsibility |
+|:---|:---|:---|
+| Storage | `CacheStorage`, `DefaultCacheStorage`, `ConfigurableCacheStorage` | Holds entries keyed by object; `get`, `getAs<T>`, `put`, `putIfAbsent`, `evict`, `evictIfPresent`, `clear`, `invalidate` |
+| Entry | `Cache`, `DefaultCache`, `CacheResource` | One value with TTL, creation time, last-access time, access count, and `isExpired()` |
+| Manager | `CacheManager`, `SimpleCacheManager`, `CacheManagerRegistry` | Finds or creates named caches |
+| Resolver | `CacheResolver`, `SimpleCacheResolver` | Decides which storage serves an annotated operation |
+| Key generator | `KeyGenerator`, `SimpleKeyGenerator`, `CompositeKeyGenerator` | Builds the key for a method invocation |
+| Metrics / events | `CacheMetrics`, `CacheHitEvent`, `CacheMissEvent`, `CachePutEvent`, `CacheEvictEvent` | Observation and monitoring |
+
+### Rate-limit layers
+
+`RateLimitStorage` tracks counters per identifier and window (`tryConsume`, `recordRequest`, `getRequestCount`, `getRemainingRequests`, `getResetTime`, `reset`). `RateLimitManager` resolves named storages. `RateLimitEntry` (`SimpleRateLimitEntry`) is a single window with an incrementing count, reset time, and retry-after calculation. `RateLimitResult` reports `allowed`, `currentCount`, `remainingCount`, `limit`, `window`, `resetTime`, and `retryAfter`.
+
+### Declarative interception
+
+`@Cacheable`, `@CachePut`, `@CacheEvict`, and `@RateLimit` are method annotations. The corresponding `CacheAnnotationMethodInterceptor` and `RateLimitAnnotationMethodInterceptor` registered by the auto-configuration execute them. Optional attributes name a custom key generator, cache manager, cache resolver, rate-limit manager, or rate-limit resolver that must exist as a pod.
+
+## Examples
+
+### Declarative caching
 
 ```dart
+import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-class ApiLimiter {
-  int _requestCount = 0;
-  DateTime _windowStart = DateTime.now();
-  final int _maxRequests = 10;
-  final Duration _windowDuration = Duration(minutes: 1);
-
-  bool canMakeRequest() {
-    final now = DateTime.now();
-    
-    // Reset window if expired
-    if (now.difference(_windowStart) > _windowDuration) {
-      _requestCount = 0;
-      _windowStart = now;
-    }
-
-    if (_requestCount < _maxRequests) {
-      _requestCount++;
-      return true;
-    }
-
-    return false;
-  }
-}
-
-void main() {
-  final limiter = ApiLimiter();
-
-  for (int i = 0; i < 15; i++) {
-    if (limiter.canMakeRequest()) {
-      print('Request $i allowed');
-    } else {
-      print('Request $i blocked (rate limit exceeded)');
-    }
-  }
-}
-```
-
-## 📚 Key Features
-
-### 1. Cache Management
-
-**Flexible in-memory caching**:
-
-```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-class CacheExample {
-  final Map<String, CacheEntry> _cache = {};
-
-  void set<T>(String key, T value, {Duration? ttl}) {
-    _cache[key] = CacheEntry(
-      value: value,
-      expiresAt: ttl != null ? DateTime.now().add(ttl) : null,
-    );
-  }
-
-  T? get<T>(String key) {
-    final entry = _cache[key];
-    
-    // Check if expired
-    if (entry != null && entry.expiresAt != null) {
-      if (DateTime.now().isAfter(entry.expiresAt!)) {
-        _cache.remove(key);
-        return null;
-      }
-    }
-
-    return entry?.value as T?;
-  }
-
-  void invalidate(String key) {
-    _cache.remove(key);
-  }
-
-  void clear() {
-    _cache.clear();
-  }
-
-  int get size => _cache.length;
-}
-
-class CacheEntry {
-  final Object? value;
-  final DateTime? expiresAt;
-  
-  CacheEntry({required this.value, this.expiresAt});
-}
-
-void main() {
-  final cache = CacheExample();
-
-  // Set with 1 minute TTL
-  cache.set('user:123', {'name': 'John'}, ttl: Duration(minutes: 1));
-  
-  // Get value
-  var value = cache.get('user:123');
-  print('Cached: $value');
-
-  // Invalidate specific key
-  cache.invalidate('user:123');
-  value = cache.get('user:123');
-  print('After invalidate: $value');
-}
-```
-
-### 2. Cache Key Generation
-
-**Customizable key generation strategies**:
-
-```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-abstract class KeyGenerator {
-  String generate(String prefix, List<dynamic> params);
-}
-
-class SimpleKeyGenerator implements KeyGenerator {
-  @override
-  String generate(String prefix, List<dynamic> params) {
-    return '$prefix:${params.join(':')}';
-  }
-}
-
-class CompositeKeyGenerator implements KeyGenerator {
-  final String Function(dynamic value) converter;
-  
-  CompositeKeyGenerator({required this.converter});
-
-  @override
-  String generate(String prefix, List<dynamic> params) {
-    final converted = params.map(converter).join(':');
-    return '$prefix:$converted';
-  }
-}
-
-void main() {
-  final simpleGen = SimpleKeyGenerator();
-  
-  // Generate cache keys
-  var key1 = simpleGen.generate('user', [123, 'profile']);
-  print('Key: $key1');  // user:123:profile
-
-  // Composite with custom converter
-  final compositeGen = CompositeKeyGenerator(
-    converter: (value) => value is User ? value.id : value.toString(),
-  );
-
-  final user = User(id: '456', name: 'Alice');
-  var key2 = compositeGen.generate('user', [user, 'details']);
-  print('Key: $key2');  // user:456:details
-}
-
-class User {
-  final String id;
-  final String name;
-  User({required this.id, required this.name});
-}
-```
-
-### 3. Rate Limiting Strategies
-
-**Multiple rate limiting approaches**:
-
-```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-// Fixed window counter
-class FixedWindowLimiter {
-  final int maxRequests;
-  final Duration window;
-  DateTime _windowStart = DateTime.now();
-  int _count = 0;
-
-  FixedWindowLimiter({required this.maxRequests, required this.window});
-
-  bool allowRequest() {
-    final now = DateTime.now();
-    
-    if (now.difference(_windowStart) > window) {
-      _windowStart = now;
-      _count = 0;
-    }
-
-    if (_count < maxRequests) {
-      _count++;
-      return true;
-    }
-    return false;
-  }
-}
-
-// Token bucket algorithm
-class TokenBucketLimiter {
-  final double tokensPerSecond;
-  double _tokens;
-  DateTime _lastRefill;
-
-  TokenBucketLimiter({required this.tokensPerSecond})
-    : _tokens = tokensPerSecond,
-      _lastRefill = DateTime.now();
-
-  bool allowRequest({int tokensNeeded = 1}) {
-    _refillTokens();
-    
-    if (_tokens >= tokensNeeded) {
-      _tokens -= tokensNeeded;
-      return true;
-    }
-    return false;
-  }
-
-  void _refillTokens() {
-    final now = DateTime.now();
-    final elapsed = now.difference(_lastRefill).inMilliseconds / 1000.0;
-    _tokens = (_tokens + elapsed * tokensPerSecond).clamp(0, tokensPerSecond);
-    _lastRefill = now;
-  }
-}
-
-void main() {
-  // Fixed window: max 10 requests per minute
-  final fwLimiter = FixedWindowLimiter(
-    maxRequests: 10,
-    window: Duration(minutes: 1),
-  );
-
-  // Token bucket: 5 requests per second
-  final tbLimiter = TokenBucketLimiter(tokensPerSecond: 5);
-
-  print('Fixed window test:');
-  for (int i = 0; i < 12; i++) {
-    print('Request $i: ${fwLimiter.allowRequest()}');
-  }
-
-  print('\nToken bucket test:');
-  for (int i = 0; i < 7; i++) {
-    print('Request $i: ${tbLimiter.allowRequest()}');
-  }
-}
-```
-
-### 4. Conditional Caching
-
-**Cache only under specific conditions**:
-
-```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-class ConditionalCache<T> {
-  final Map<String, CacheEntry<T>> _cache = {};
-  final bool Function(T value)? condition;
-
-  ConditionalCache({this.condition});
-
-  void set(String key, T value) {
-    // Only cache if condition passes
-    if (condition == null || condition!(value)) {
-      _cache[key] = CacheEntry(
-        value: value,
-        createdAt: DateTime.now(),
-      );
-    }
-  }
-
-  T? get(String key) => _cache[key]?.value;
-
-  void clear() => _cache.clear();
-}
-
-class CacheEntry<T> {
-  final T value;
-  final DateTime createdAt;
-  
-  CacheEntry({required this.value, required this.createdAt});
-}
-
-class User {
-  final String id;
-  final String name;
-  final bool isActive;
-
-  User({
-    required this.id,
-    required this.name,
-    required this.isActive,
-  });
-}
-
-void main() {
-  // Only cache active users
-  final userCache = ConditionalCache<User>(
-    condition: (user) => user.isActive,
-  );
-
-  final activeUser = User(id: '1', name: 'Alice', isActive: true);
-  final inactiveUser = User(id: '2', name: 'Bob', isActive: false);
-
-  userCache.set('user:1', activeUser);
-  userCache.set('user:2', inactiveUser);
-
-  print('Active user cached: ${userCache.get('user:1') != null}');      // true
-  print('Inactive user cached: ${userCache.get('user:2') != null}');    // false
-}
-```
-
-### 5. Pod Integration
-
-**Automatic resource registration as pods**:
-
-```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-import 'package:jetleaf_core/pod.dart';
 
 @Service()
-class CachedUserService {
-  final Map<String, User> _cache = {};
+class UserService {
+  @Cacheable({'users'}, ttl: Duration(minutes: 10))
+  Future<User?> findById(String id) => repository.findById(id);
 
-  Future<User> getUser(String id) async {
-    if (_cache.containsKey(id)) {
-      return _cache[id]!;
-    }
+  @CachePut({'users'}, ttl: Duration(minutes: 10))
+  Future<User> update(User user) => repository.save(user);
 
-    final user = await _fetchUser(id);
-    _cache[id] = user;
-    return user;
-  }
-
-  void invalidateUser(String id) {
-    _cache.remove(id);
-  }
-
-  Future<User> _fetchUser(String id) async {
-    // Database call
-    await Future.delayed(Duration(milliseconds: 50));
-    return User(id: id, name: 'User $id');
-  }
-}
-
-class User {
-  final String id;
-  final String name;
-  User({required this.id, required this.name});
-}
-
-// Auto-configured in pod
-void main() async {
-  final factory = DefaultListablePodFactory();
-
-  factory.registerDefinition(
-    PodDefinition(
-      name: 'userService',
-      create: () => CachedUserService(),
-      scope: Scope.singleton,
-    ),
-  );
-
-  final service = factory.getPod<CachedUserService>('userService');
-  final user = await service.getUser('123');
-  print('User: ${user.name}');
+  @CacheEvict({'users'}, allEntries: true)
+  Future<void> clearUsers() async => repository.deleteAll();
 }
 ```
-
-## 🎯 Common Patterns
-
-### Pattern 1: Service with Cache Layer
 
 ```dart
-import 'package:jetleaf_resource/jetleaf_resource.dart';
-
-class UserRepository {
-  Future<User> getUserById(String id) async {
-    // Simulate database query
-    await Future.delayed(Duration(milliseconds: 200));
-    return User(id: id, name: 'User $id');
-  }
-}
-
-class CachedUserService {
-  final UserRepository _repository;
-  final Map<String, CacheEntry> _cache = {};
-  static const _cacheTTL = Duration(minutes: 5);
-
-  CachedUserService(this._repository);
-
-  Future<User> getUser(String id) async {
-    final cached = _checkCache(id);
-    if (cached != null) {
-      print('Cache HIT for $id');
-      return cached;
-    }
-
-    print('Cache MISS for $id, fetching from DB');
-    final user = await _repository.getUserById(id);
-    _cache[id] = CacheEntry(user, _cacheTTL);
-    return user;
-  }
-
-  User? _checkCache(String id) {
-    final entry = _cache[id];
-    if (entry != null && !entry.isExpired) {
-      return entry.value as User;
-    }
-    _cache.remove(id);
-    return null;
-  }
-}
-
-class CacheEntry {
-  final Object? value;
-  final DateTime expiresAt;
-
-  CacheEntry(this.value, Duration ttl)
-    : expiresAt = DateTime.now().add(ttl);
-
-  bool get isExpired => DateTime.now().isAfter(expiresAt);
-}
-
-class User {
-  final String id;
-  final String name;
-  User({required this.id, required this.name});
-}
-
-void main() async {
-  final repo = UserRepository();
-  final service = CachedUserService(repo);
-
-  // First call: 200ms from database
-  var start = DateTime.now();
-  var user = await service.getUser('1');
-  print('First call took: ${DateTime.now().difference(start).inMilliseconds}ms');
-
-  // Second call: instant from cache
-  start = DateTime.now();
-  user = await service.getUser('1');
-  print('Second call took: ${DateTime.now().difference(start).inMilliseconds}ms');
-}
+@CacheEvict({'users'})
+Future<void> deleteUser(String id) => repository.delete(id);
 ```
 
-### Pattern 2: API Rate Limiting
+`@CacheEvict(allEntries: true)` clears the whole cache; `beforeInvocation: true` evicts before the method runs instead of after.
+
+### Rate limiting a method
 
 ```dart
+@RateLimit({'mainStorage'}, limit: 100, window: Duration(minutes: 1))
+Future<Quote> requestQuote(String symbol) => quoteClient.fetch(symbol);
+```
+
+```dart
+@RateLimit(
+  {'mainStorage'},
+  limit: 5,
+  window: Duration(seconds: 30),
+  condition: WhenEnv('APP_MODE', value: 'production', match: WhenMatching.EQUALS),
+)
+Future<void> sendNotification(String user, String message) async { ... }
+```
+
+`storageNames` must match registered `RateLimitStorage` pods. `condition` and `unless` accept `ResourceCondition` values (`WhenAlways` and `WhenNever` are the defaults). Built-in conditions include `WhenEnv`, `WhenAll`, `WhenAny`, `WhenNot`, and `WhenNone`; `WhenMatching` selects how `WhenEnv` compares a value (`EQUALS`, `NOT_EQUALS`, `EQUALS_IGNORE_CASE`, `NOT_EQUALS_IGNORE_CASE`, `EXISTS`, `NOT_EXISTS`, `REGEX`).
+
+### Programmatic cache with metrics
+
+```dart
+final cache = DefaultCacheStorage.named('sessions');
+
+await cache.put('session:abc', session, const Duration(minutes: 30));
+
+final entry = await cache.get('session:abc');
+if (entry == null || entry.isExpired()) {
+  await cache.evict('session:abc');
+} else {
+  final session = await cache.getAs<Session>('session:abc');
+  print(session);
+}
+
+print(cache.getMetrics().getHitRate());
+```
+
+### Inspecting a rate-limit entry
+
+```dart
+final entry = SimpleRateLimitEntry(
+  'client_ip:192.168.1.100',
+  const Duration(minutes: 1),
+  ZoneId.UTC,
+);
+
+entry.increment();
+entry.increment();
+print(entry.getCount());       // 2
+print(entry.getWindowKey());   // client_ip:192.168.1.100
+print(entry.isExpired());      // false
+print(entry.getRetryAfter());  // reset time of the window
+```
+
+## Configuration Hooks
+
+Implement `CacheConfigurer` or `RateLimitConfigurer` to register components:
+
+```dart
+import 'package:jetleaf_core/annotation.dart';
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 
-class ApiRateLimiter {
-  final int maxRequests;
-  final Duration timeWindow;
-  final Map<String, List<DateTime>> _requests = {};
-
-  ApiRateLimiter({
-    required this.maxRequests,
-    required this.timeWindow,
-  });
-
-  bool isAllowed(String clientId) {
-    final now = DateTime.now();
-    final windowStart = now.subtract(timeWindow);
-
-    // Get or create request list for client
-    final requests = _requests[clientId] ?? [];
-    
-    // Remove old requests outside window
-    requests.removeWhere((time) => time.isBefore(windowStart));
-
-    // Check limit
-    if (requests.length < maxRequests) {
-      requests.add(now);
-      _requests[clientId] = requests;
-      return true;
-    }
-
-    return false;
-  }
-
-  int getRemainingRequests(String clientId) {
-    final requests = _requests[clientId] ?? [];
-    return maxRequests - requests.length;
+@Configuration()
+class CacheSettings extends CacheConfigurer {
+  @override
+  void configureCacheStorage(CacheStorageRegistry registry) {
+    registry.addStorage(DefaultCacheStorage.named('users'));
   }
 }
 
-void main() {
-  final limiter = ApiRateLimiter(
-    maxRequests: 5,
-    timeWindow: Duration(minutes: 1),
-  );
-
-  const clientId = 'client-123';
-
-  for (int i = 0; i < 7; i++) {
-    final allowed = limiter.isAllowed(clientId);
-    final remaining = limiter.getRemainingRequests(clientId);
-    print('Request $i: ${allowed ? 'ALLOWED' : 'BLOCKED'} (remaining: $remaining)');
+@Configuration()
+class RateLimitSettings extends RateLimitConfigurer {
+  @override
+  void configureRateLimitStorage(RateLimitStorageRegistry registry) {
+    registry.addStorage(DefaultRateLimitStorage.named('mainStorage'));
   }
 }
 ```
 
-## ⚠️ Common Issues
+Environment properties under `jetleaf.cache.*` and `jetleaf.rate-limit.*` toggle metrics and events; for example `jetleaf.rate-limit.enable.metrics` and `jetleaf.rate-limit.enable.events` default to `false`.
 
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| Cache grows unbounded | No TTL or eviction | Set TTL and implement LRU eviction |
-| Rate limit too strict | Window too small | Increase maxRequests or timeWindow |
-| Cache misses | Wrong key generation | Verify key format consistency |
-| Memory leak | Expired entries not removed | Implement cleanup/invalidation |
-| False positives | Clock skew | Use consistent time source |
+## Caveats and Limitations
 
-## 📋 Best Practices
+- **Storage is in-memory by default.** `DefaultCacheStorage` and `DefaultRateLimitStorage` keep state in the current process. There is no built-in persistence or distributed backend; implement `CacheStorage` or `RateLimitStorage` for shared state.
+- **Expiration is checked on access.** `Cache.isExpired()` compares the TTL with the current time when called; nothing asynchronously purges entries unless an eviction policy or storage cleanup runs.
+- **Unbounded maps grow.** Set TTLs and eviction policies, or evict explicitly, when keys are unbounded.
+- **Annotations are intercepted, not inlined.** A direct call that bypasses the interceptor (for example a self-call inside the same object) is not cached or limited. Route the call through the pod.
+- **Named references must resolve.** A `keyGenerator`, `cacheManager`, `cacheResolver`, `rateLimitManager`, or `rateLimitResolver` named in an annotation must be registered as a pod, or resolution fails.
+- **Default rate-limit storage needs a context.** `DefaultRateLimitStorage` stays inactive until its application context is set; use it inside a Jetleaf context or use `SimpleRateLimitEntry` for standalone window arithmetic.
+- **The default storage has no distributed atomicity.** In-memory counters are only consistent inside one process.
 
-### ✅ DO
+## Testing
 
-- Set appropriate TTL for cache entries
-- Implement cache invalidation on data updates
-- Use meaningful cache key prefixes
-- Monitor cache hit ratios
-- Implement exponential backoff with rate limiting
-- Use specific rate limits per client/endpoint
-- Clear cache on errors
-- Log cache operations
-- Test cache behavior under load
-- Implement cache warming for hot data
+```sh
+dart test
+```
 
-### ❌ DON'T
+The suite covers annotations, base types, cache events, eviction, metrics, storage, error handlers, key generation, and rate limiting.
 
-- Cache sensitive data (passwords, tokens)
-- Use unbounded caches without limits
-- Ignore cache invalidation
-- Cache all requests indiscriminately
-- Set TTL too long (stale data)
-- Set TTL too short (cache thrashing)
-- Cache without considering memory impact
-- Use weak keys that don't properly differentiate
-- Forget to handle cache misses gracefully
-- Over-cache frequently changing data
+## Resources
 
-## 📦 Dependencies
+| Resource | Link |
+|:---|:---|
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| Resource documentation | [jetleaf.hapnium.com/docs/resource](https://jetleaf.hapnium.com/docs/resource) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
 
-- **`jetleaf_core`** — Core framework
-- **`meta`** — Annotations
+## License
 
-## 🔗 Related Packages
-
-- **`jetleaf_web`** — HTTP caching headers
-- **`jetleaf_core`** — Application lifecycle
-
-## 📄 License
-
-This package is part of the Jetleaf Framework. See LICENSE in the root directory.
-
-## 📞 Support
-
-For issues, questions, or contributions, visit:
-- [GitHub Issues](https://github.com/jetleaf/jetleaf_resource/issues)
-- [Documentation](https://jetleaf.hapnium.com/docs/resource)
-- [Community Forum](https://forum.jetleaf.hapnium.com)
-
----
-
-**Created with ❤️ by [Hapnium](https://hapnium.com)**
+This package is part of the Jetleaf framework and is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.

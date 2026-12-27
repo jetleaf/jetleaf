@@ -5,7 +5,7 @@ import 'package:meta/meta.dart';
 
 import '../jetleaf_application.dart';
 import '../jetleaf_version.dart';
-import 'abstract_environment_profile_support.dart';
+import './abstract_environment_profile_support.dart';
 
 /// Adds support for populating version-related properties into the application
 /// environment during startup.

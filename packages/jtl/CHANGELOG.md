@@ -6,6 +6,17 @@ This project follows a simple, human-readable changelog format inspired by
 
 ---
 
+## [2.1.1] - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the template-language guide was rewritten and condensed.
+- Corrected the reflection note on `_template.dart`.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0` (compatible with `2.3.0`).
+
 ## [2.1.0]
 
 ### Added

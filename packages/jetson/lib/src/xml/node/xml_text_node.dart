@@ -14,7 +14,7 @@
 
 // ignore_for_file: prefer_final_fields
 
-import 'xml_node.dart';
+import './xml_node.dart';
 
 /// Implementation of [XmlNode] representing text content.
 final class XmlTextNode implements XmlNode<String> {

@@ -1,4 +1,4 @@
-import 'environment.dart';
+import './environment.dart';
 
 /// {@template pubspec}
 /// Represents the `pubspec.yaml` metadata of a Dart/Jetleaf project.

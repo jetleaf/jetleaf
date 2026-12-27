@@ -9,8 +9,8 @@ import '../storage/default_rate_limit_storage.dart';
 import '../../config/rate_limit_configuration.dart';
 import '../storage/rate_limit_storage.dart';
 import '../storage/rate_limit_storage_registry.dart';
-import 'rate_limit_manager.dart';
-import 'rate_limit_manager_registry.dart';
+import './rate_limit_manager.dart';
+import './rate_limit_manager_registry.dart';
 
 /// {@template simple_rate_limit_manager}
 /// A composite [RateLimitManager] implementation that manages discovery,

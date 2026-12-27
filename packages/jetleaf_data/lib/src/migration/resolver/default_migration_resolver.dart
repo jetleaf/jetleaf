@@ -1,25 +1,25 @@
 import 'package:jetleaf_core/lang.dart';
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
 //
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
-import 'migration_resolver.dart';
+import './migration_resolver.dart';
 import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../configuration/migration_properties.dart';
 import '../core/migration_version.dart';
 
-/// {@template jetleaf_default_migration_resolver}
+/// {@template jetleaf_data_migration_resolver_default_migration_resolver}
 /// Default [MigrationResolver]: applies baseline suppression, target,
 /// cherry-pick and deterministic ordering to the discovered migrations.
 ///
@@ -58,7 +58,7 @@ import '../core/migration_version.dart';
 /// - [MigrationProperties] for the configuration it honors.
 /// {@endtemplate}
 final class DefaultMigrationResolver implements MigrationResolver {
-  /// {@template jetleaf_default_migration_resolver_class_handle}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_class_handle}
   /// Reflective [Class] handle for [DefaultMigrationResolver].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the
@@ -76,7 +76,7 @@ final class DefaultMigrationResolver implements MigrationResolver {
   /// {@endtemplate}
   static final Class<DefaultMigrationResolver> CLASS = Class<DefaultMigrationResolver>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_default_migration_resolver_constructor}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_constructor}
   /// Creates a stateless resolver.
   ///
   /// It holds no configuration: every option is read from the
@@ -134,7 +134,7 @@ final class DefaultMigrationResolver implements MigrationResolver {
     return resolved;
   }
 
-  /// {@template jetleaf_default_migration_resolver_baseline_version}
+  /// {@template jetleaf_data_migration_resolver_default_migration_resolver_baseline_version}
   /// Finds the version recorded by a baseline row, if any.
   ///
   /// The baseline is the history row written by the `baseline` mode (or an

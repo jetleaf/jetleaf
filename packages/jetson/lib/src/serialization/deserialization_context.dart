@@ -16,8 +16,8 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../base/object_mapper.dart';
 import '../base/parser.dart';
-import 'base_serializer.dart';
-import 'object_deserializer.dart';
+import './base_serializer.dart';
+import './object_deserializer.dart';
 
 /// {@template jetleaf_deserialization_context}
 /// A stateful, format-agnostic **deserialization context** that coordinates

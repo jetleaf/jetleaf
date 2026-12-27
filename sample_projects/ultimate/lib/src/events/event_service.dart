@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 
 import 'package:jetleaf/jetleaf.dart';
-import 'custom_event.dart';
+import './custom_event.dart';
 
 @Component('eventService')
 class EventService {

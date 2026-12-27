@@ -167,14 +167,14 @@ final class RuntimeManifest {
 
   /// Parses and validates a manifest from JSON.
   ///
-  /// Throws a [FormatException] when `schemaVersion` is missing or does not
+  /// Throws an [InvalidFormatException] when `schemaVersion` is missing or does not
   /// match [CURRENT_SCHEMA_VERSION]. Optional flags default to `false`, and
   /// missing list entries default to empty lists, so older documents of the
   /// same schema remain readable. Required identity fields
   /// ([fingerprint], [generatedAt]) must be present.
   factory RuntimeManifest.fromJson(Map<String, dynamic> json) {
     if (json['schemaVersion'] != CURRENT_SCHEMA_VERSION) {
-      throw const FormatException('Unsupported Jetleaf runtime manifest schema.');
+      throw InvalidFormatException('Unsupported Jetleaf runtime manifest schema.');
     }
 
     return RuntimeManifest(

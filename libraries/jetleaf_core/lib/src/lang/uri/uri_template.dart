@@ -1,5 +1,5 @@
 import '../exceptions.dart';
-import 'helpers.dart';
+import './helpers.dart';
 
 /// {@template uri_template}
 /// A utility class for defining and working with URI templates that include

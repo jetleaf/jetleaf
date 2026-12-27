@@ -1,4 +1,4 @@
-import 'package.dart';
+import './package.dart';
 
 /// {@template package_group}
 /// Represents a group of packages under a common [group] name.

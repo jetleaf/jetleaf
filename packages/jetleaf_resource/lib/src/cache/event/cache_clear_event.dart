@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_clear_event}
 /// Event published when one or more entries in a cache are cleared.

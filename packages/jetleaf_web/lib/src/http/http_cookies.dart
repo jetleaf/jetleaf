@@ -16,7 +16,7 @@ import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'http_cookie.dart';
+import './http_cookie.dart';
 
 /// {@template jetleaf_http_cookies}
 /// A mutable collection of [HttpCookie] and [ResponseCookie] objects,

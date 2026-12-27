@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'converters.dart';
+import './converters.dart';
 
 /// {@template converter_registry}
 /// A registry of converters and converter factories used to perform type

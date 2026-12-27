@@ -137,10 +137,10 @@
 /// ```
 library;
 
-export 'lang.dart';
-export 'convert.dart';
-export 'logging.dart';
-export 'utils.dart';
-export 'env.dart';
-export 'pod.dart';
-export 'core.dart';
+export './lang.dart';
+export './convert.dart';
+export './logging.dart';
+export './utils.dart';
+export './env.dart';
+export './pod.dart';
+export './core.dart';

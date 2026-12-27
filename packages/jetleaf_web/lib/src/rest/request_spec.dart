@@ -14,7 +14,7 @@
 
 import '../http/http_body.dart';
 import '../http/http_headers.dart';
-import 'response.dart';
+import './response.dart';
 
 /// {@template request_spec}
 /// Defines the contract for building and executing configurable HTTP requests

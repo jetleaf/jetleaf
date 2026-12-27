@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ abstract interface class RepositoryContextAware {
   /// {@template jetleaf_configuration_repository_context_aware_class}
   /// Reflective [Class] handle for [RepositoryContextAware].
   ///
-  /// A [Class] is JetLeaf's runtime type descriptor: it carries the represented
+  /// A [Class] is Jetleaf's runtime type descriptor: it carries the represented
   /// type, an optional instance and the package that owns the type. The pod and
   /// reflection registries index types by these handles, so the dependency
   /// injection container can find every pod that implements
@@ -143,7 +143,7 @@ final class RepositoryAwareProcessor extends PodInitializationProcessor implemen
   /// {@template jetleaf_configuration_repository_aware_processor_class}
   /// Reflective [Class] handle for [RepositoryAwareProcessor].
   ///
-  /// A [Class] is JetLeaf's mirror-free type descriptor. The pod registry uses
+  /// A [Class] is Jetleaf's mirror-free type descriptor. The pod registry uses
   /// this handle to identify and order the processor by type without importing
   /// it directly. The descriptor has no instance and belongs to
   /// [PackageNames.DATA].
@@ -290,7 +290,7 @@ final class RepositoryApplicationModule implements ApplicationModule {
   /// {@template jetleaf_configuration_repository_application_module_class}
   /// Reflective [Class] handle for [RepositoryApplicationModule].
   ///
-  /// A [Class] is JetLeaf's runtime type descriptor. The application context
+  /// A [Class] is Jetleaf's runtime type descriptor. The application context
   /// uses it to discover this module as an [ApplicationModule] without a direct
   /// import. It has no instance and is tagged with [PackageNames.DATA].
   ///

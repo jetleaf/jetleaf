@@ -80,40 +80,46 @@
 /// ```
 ///
 /// {@category Build & Tooling}
+///
+/// ### Plugin implementations
+///
+/// Extensions and plugin code contributed by a package live under
+/// `lib/_plugin/` (see `PluginConventions` in `jetleaf_plugin`). The host,
+/// loader, registry and ordering machinery in this package stay under
+/// `lib/src/extension/` and are internal.
 library;
 
 export 'package:jetleaf_core/cache.dart' show JetleafPaths;
 
-export 'cache.dart';
-export 'extension.dart';
+export './cache.dart';
 
-export 'src/cli/jl_cli.dart';
+export './src/cli/jl_cli.dart';
 
-export 'src/builder/runtime_builder.dart';
-export 'src/builder/runtime_manifest.dart';
-export 'src/builder/package_discovery.dart';
-export 'src/builder/reachability.dart';
-export 'src/builder/build_arg.dart';
+export './src/builder/runtime_builder.dart';
+export './src/builder/runtime_manifest.dart';
+export './src/builder/package_discovery.dart';
+export './src/builder/reachability.dart';
+export './src/builder/build_arg.dart';
 
-export 'src/file_utility/abstract_file_utility.dart';
-export 'src/file_utility/file_utility.dart';
-export 'src/file_utility/located_files.dart';
+export './src/file_utility/abstract_file_utility.dart';
+export './src/file_utility/file_utility.dart';
+export './src/file_utility/located_files.dart';
 
-export 'src/runner/registrar.dart';
-export 'src/runner/run_scan.dart';
-export 'src/runner/test_scan.dart';
+export './src/runner/registrar.dart';
+export './src/runner/run_scan.dart';
+export './src/runner/test_scan.dart';
 
-export 'src/generator/library_generator.dart';
-export 'src/generator/default_library_generator.dart';
+export './src/generator/library_generator.dart';
+export './src/generator/default_library_generator.dart';
 
-export 'src/scanner/application_runtime_scanner.dart';
-export 'src/scanner/default_runtime_scanner_summary.dart';
-export 'src/scanner/mock_runtime_scanner.dart';
-export 'src/scanner/runtime_scanner.dart';
-export 'src/scanner/runtime_scanner_configuration.dart';
-export 'src/scanner/runtime_scanner_summary.dart';
+export './src/scanner/application_runtime_scanner.dart';
+export './src/scanner/default_runtime_scanner_summary.dart';
+export './src/scanner/mock_runtime_scanner.dart';
+export './src/scanner/runtime_scanner.dart';
+export './src/scanner/runtime_scanner_configuration.dart';
+export './src/scanner/runtime_scanner_summary.dart';
 
-export 'src/utils/dart_type_resolver.dart';
-export 'src/utils/utils.dart' hide StringX;
-export 'src/utils/must_avoid.dart';
-export 'src/utils/jetleaf_json.dart';
+export './src/utils/dart_type_resolver.dart';
+export './src/utils/utils.dart' hide StringX;
+export './src/utils/must_avoid.dart';
+export './src/utils/jetleaf_json.dart';

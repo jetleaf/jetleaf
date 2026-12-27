@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_web/src/http/media_type.dart';
 
 import '../http/http_message.dart';
-import 'abstract_http_message_converter.dart';
+import './abstract_http_message_converter.dart';
 
 /// {@template string_http_message_converter}
 /// Jetleaf’s built-in [AbstractHttpMessageConverter] implementation

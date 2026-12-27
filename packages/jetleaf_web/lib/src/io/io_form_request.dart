@@ -16,7 +16,7 @@ import 'dart:typed_data';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'io_request.dart';
+import './io_request.dart';
 import 'package:jetleaf_core/io.dart';
 
 /// {@template io_form_request}

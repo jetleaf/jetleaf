@@ -27,9 +27,9 @@ import '../handler_mapping/handler_mapping.dart';
 import '../multipart/multipart_resolver.dart';
 import '../server_http_request.dart';
 import '../server_http_response.dart';
-import 'abstract_server_dispatcher.dart';
-import 'server_dispatcher.dart';
-import 'server_dispatcher_error_listener.dart';
+import './abstract_server_dispatcher.dart';
+import './server_dispatcher.dart';
+import './server_dispatcher_error_listener.dart';
 
 /// {@template global_server_dispatcher}
 /// A central dispatcher for handling HTTP requests within a web application.

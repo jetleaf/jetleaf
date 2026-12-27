@@ -1,4 +1,4 @@
-import 'method_interceptor.dart';
+import './method_interceptor.dart';
 
 /// {@template MethodInterceptorRegistry}
 /// Central registry for managing method-level interceptors and their dispatching.

@@ -6,8 +6,8 @@ import '../condition/condition_evaluator.dart';
 import '../../scope/annotated_scope_metadata_resolver.dart';
 import '../../scope/scope_metadata_resolver.dart';
 import '../type_filters/type_filter.dart';
-import 'annotated_pod_definition_reader.dart';
-import 'annotated_pod_name_generator.dart';
+import './annotated_pod_definition_reader.dart';
+import './annotated_pod_name_generator.dart';
 
 /// {@template classpath_pod_definition_scanner}
 /// Scans the classpath for pod definitions based on configured filters and conditions.

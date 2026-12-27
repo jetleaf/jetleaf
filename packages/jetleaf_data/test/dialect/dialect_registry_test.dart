@@ -3,22 +3,25 @@
 import 'package:test/test.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_data/jetleaf_data.dart';
-import 'package:jetleaf_data/sqlite.dart';
+import 'package:jetleaf_data_sql/sqlite.dart';
 
 import '../support/ensure_registry.dart';
 
 void main() {
   setUpAll(ensureAotRegistered);
 
-  test('built-in dialects are registered', () {
-    final registry = DialectRegistry.getSharedInstance();
+  test('SQL contributor registers the relational dialects', () {
+    // jetleaf_data is engine-free; the SQL engines come from
+    // jetleaf_data_sql's contributor. MongoDB coverage lives in
+    // jetleaf_data_mongo.
+    final registry = DefaultDialectRegistry.defaults(
+      contributors: const [SqlDialectContributor()],
+    );
     expect(registry.supports('postgresql'), isTrue);
     expect(registry.supports('postgres'), isTrue);
     expect(registry.supports('mysql'), isTrue);
     expect(registry.supports('mariadb'), isTrue);
     expect(registry.supports('sqlite'), isTrue);
-    expect(registry.supports('mongodb'), isTrue);
-    expect(registry.supports('mongo'), isTrue);
   });
 
   test('unknown dialect throws with the available list', () {
@@ -35,12 +38,13 @@ void main() {
   });
 
   test('forUrl resolves known engines', () {
-    final registry = DialectRegistry.getSharedInstance();
+    final registry = DefaultDialectRegistry.defaults(
+      contributors: const [SqlDialectContributor()],
+    );
     expect(registry.forUrl('jdbc:postgresql://localhost:5432/app').getName(), 'postgresql');
     expect(registry.forUrl('mysql://root@localhost/app').getName(), 'mysql');
     expect(registry.forUrl('file:app.db').getName(), 'sqlite');
     expect(registry.forUrl(':memory:').getName(), 'sqlite');
-    expect(registry.forUrl('mongodb://localhost:27017/app').getName(), 'mongodb');
   });
 
   test('forUrl throws for unknown engines', () {

@@ -1,7 +1,7 @@
-import 'base_stream/generic/generic_stream.dart';
-import 'base_stream/int/int_stream.dart';
-import 'base_stream/double/double_stream.dart';
-import 'stream_builder.dart';
+import './base_stream/generic/generic_stream.dart';
+import './base_stream/int/int_stream.dart';
+import './base_stream/double/double_stream.dart';
+import './stream_builder.dart';
 
 /// {@template stream_support}
 /// Low-level utility methods for creating and manipulating streams.

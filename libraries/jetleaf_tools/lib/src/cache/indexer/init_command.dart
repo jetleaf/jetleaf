@@ -2,26 +2,53 @@ import 'dart:io';
 
 import 'package:jetleaf_core/lang.dart';
 
+/// {@template jetleaf_tools_init_command_run_init}
 /// Init command: creates the Jetleaf configuration file for a project.
 ///
-/// [args] are the raw CLI arguments after the executable name, typically
-/// `['init', ...]`. The command name itself is dropped, so the first
-/// non-flag argument is the target directory; when absent, the current
-/// directory is used.
+/// This is the entry point the CLI dispatches to when the user runs the `init`
+/// subcommand. It decides which directories are Dart projects, writes a
+/// `Jetleaf` configuration file into each one that lacks it, and reports
+/// progress on standard output. It never overwrites an existing configuration:
+/// a project that already has one is reported and skipped, so running `init`
+/// repeatedly is safe.
 ///
-/// Supported flags:
-/// - `--recursive` / `-r`: scan [targetDir] for every Dart project and
-///   initialize each one instead of only the target itself.
+/// ### Parameters
+/// - [args]: the raw CLI arguments after the executable name, typically
+///   `['init', ...]`. The command name is always the first element and is
+///   dropped before positional arguments are read, so the first remaining
+///   non-flag argument is the target directory. When no target is given the
+///   current working directory is used.
 ///
-/// Without `--recursive`, a directory that already contains a
-/// `pubspec.yaml` is initialized directly, and an existing `Jetleaf`
-/// configuration is reported and left untouched. With `--recursive`, the
-/// directory tree is scanned for `pubspec.yaml` files (skipping
-/// `.dart_tool`, `build` and `node_modules`), and each project is
-/// initialized or skipped independently.
+/// ### Flags
+/// - `--recursive`: scan the target for every Dart project and initialize each
+///   one instead of stopping at the target itself.
 ///
-/// Prints progress to stdout, writes errors to stderr, and exits with code
-/// `1` when the target directory does not exist.
+/// Only arguments beginning with `--` are collected as flags, so the `-r`
+/// shorthand is not recognized: it is treated as a positional argument and can
+/// even become the target directory. Use `--recursive`.
+///
+/// ### Behavior
+/// - When the target directory does not exist, an error is written to stderr
+///   and the process exits with code `1` via [exit].
+/// - Without `--recursive`, a target that contains a `pubspec.yaml` is
+///   initialized directly: an existing `Jetleaf` file yields
+///   `Already initialized`, otherwise the file is written.
+/// - When the target has no `pubspec.yaml` (or `--recursive` was passed), the
+///   tree is scanned with [_findProjects] and each project is initialized or
+///   skipped independently, followed by a summary count.
+/// - Progress goes to stdout; the only error path is the missing directory.
+///
+/// ### Example
+/// ```dart
+/// runInit(['init']);              // initialize the current directory
+/// runInit(['init', '--recursive']); // initialize every project below it
+/// runInit(['init', 'path/to/app']); // initialize a specific project
+/// ```
+///
+/// ### See Also
+/// - [_findProjects]
+/// - [_writeConfig]
+/// {@endtemplate}
 void runInit(List<String> args) {
   final flags = args.where((a) => a.startsWith('--')).toList();
   final positional = args.where((a) => !a.startsWith('--')).skip(1).toList();
@@ -79,12 +106,34 @@ void runInit(List<String> args) {
   print('\nDone: $initialized initialized, $skipped skipped.');
 }
 
+/// {@template jetleaf_tools_init_command_find_projects}
 /// Recursively finds Dart project roots under [root].
 ///
-/// A project is any directory containing a `pubspec.yaml`. Directories whose
-/// relative path starts with, or contains, `.dart_tool`, `build` or
-/// `node_modules` are ignored so generated and vendored trees are never
-/// initialized. Results are sorted by path for deterministic output.
+/// A Dart project is identified by the presence of a `pubspec.yaml` file, so
+/// the parent directory of every such file is a candidate root. The scan is
+/// driven by the filesystem rather than by a naming convention, which lets
+/// `init --recursive` work on monorepos and nested examples alike.
+///
+/// ### Parameters
+/// - [root]: the directory to walk recursively.
+///
+/// ### Returns
+/// The list of project directories, sorted by path so output and processing
+/// order are deterministic across runs. Empty when no `pubspec.yaml` exists.
+///
+/// ### Behavior
+/// Generated and vendored trees are pruned by inspecting each candidate's path
+/// relative to [root]: entries whose relative path starts with, or contains,
+/// `.dart_tool`, `build` or `node_modules` are skipped. Both the leading form
+/// (`build/...`) and the nested form (`.../build/...`) are checked, so a
+/// `pubspec.yaml` buried inside those directories never causes initialization.
+///
+/// The walk itself is not pruned before descending; excluded files are filtered
+/// as they are encountered.
+///
+/// ### See Also
+/// - [runInit]
+/// {@endtemplate}
 List<Directory> _findProjects(Directory root) {
   final projects = <Directory>[];
 
@@ -107,19 +156,44 @@ List<Directory> _findProjects(Directory root) {
   return projects;
 }
 
-/// Writes the `Jetleaf` configuration file for [project].
+/// {@template jetleaf_tools_init_command_write_config}
+/// Writes the `Jetleaf` configuration file at the root of [project].
 ///
-/// The project's `pubspec.yaml` is parsed conservatively:
-/// - the first `name:` line provides the configuration name, falling back to
-///   [Constant.UNKNOWN_PACKAGE_NAME];
-/// - entries under `dependencies:` and `dev_dependencies:` whose value line
-///   mentions `jetleaf` are collected as framework packages, falling back to
-///   `['jetleaf']` when none are found.
+/// The file is a small YAML document, produced through [_toYaml], that records
+/// the package name, the enabled extensions and the Jetleaf framework packages
+/// the project depends on. It is what the builder and the devtool read at
+/// startup to know what to index and watch.
 ///
-/// The emitted configuration enables the builder (with auto-indexing and
-/// watches over `lib/`, `bin/` and `test/`) and the devtool, and records the
-/// framework packages. The file is named `Jetleaf` and written at the project
-/// root.
+/// ### Parameters
+/// - [project]: the project root. Its `pubspec.yaml` is read when present and
+///   `Jetleaf` is written into the same directory, overwriting any existing
+///   file (callers check for existence first when overwriting must be avoided).
+///
+/// ### pubspec parsing
+/// The `pubspec.yaml` text is scanned line by line and parsed conservatively:
+/// - the first `name:` line supplies the configuration name; when there is no
+///   pubspec or no name line, [Constant.UNKNOWN_PACKAGE_NAME] (`unknown`) is
+///   used;
+/// - while inside a `dependencies:` or `dev_dependencies:` block, a line that
+///   is indented by exactly two spaces, contains a `:`, and mentions
+///   `jetleaf` contributes its key as a framework package. Commented keys and
+///   duplicates are ignored, and a change of indentation or a new top-level key
+///   ends the block;
+/// - when no framework package is found, the list falls back to `['jetleaf']`.
+///
+/// ### Emitted configuration
+/// - `version: 1` and `name`;
+/// - an `extensions.builder` block with `enabled`, `autoIndex`,
+///   `indexOnStartup`, `watchPaths` (`lib/`, `bin/`, `test/`) and
+///   `excludePaths` (`.dart_tool/`, `build/`, `.jetleaf/`);
+/// - an `extensions.devtool` block with `enabled`, `daemonPort: 9876`,
+///   `autoHotReload` and `showTerminal`;
+/// - a `framework.packages` list.
+///
+/// ### See Also
+/// - [runInit]
+/// - [_toYaml]
+/// {@endtemplate}
 void _writeConfig(Directory project) {
   final pubspecFile = File('${project.path}/${Constant.PUBSPEC_YAML_FILE_NAME}');
   var packageName = Constant.UNKNOWN_PACKAGE_NAME;
@@ -194,12 +268,33 @@ void _writeConfig(Directory project) {
   File('${project.path}/Jetleaf').writeAsStringSync(yamlContent);
 }
 
-/// Serializes [map] to a small YAML subset.
+/// {@template jetleaf_tools_init_command_to_yaml}
+/// Serializes [map] to the small YAML subset used by the `Jetleaf` file.
 ///
-/// Nested maps become indented blocks, lists become `- item` lines, strings
-/// are double-quoted, and other scalars are written with `toString`. [indent]
-/// is the current nesting depth (two spaces per level) and is used
-/// recursively; callers normally omit it.
+/// A full YAML emitter is unnecessary here because the configuration is a
+/// fixed, trusted structure of maps, lists, strings and scalars. This routine
+/// covers exactly those shapes and keeps the output stable and readable.
+///
+/// ### Parameters
+/// - [map]: the value tree to serialize. Nested values may themselves be maps,
+///   lists, strings or scalars.
+/// - [indent]: the current nesting depth, two spaces per level. It is applied
+///   recursively and callers normally omit it (default `0`).
+///
+/// ### Returns
+/// The YAML text. Nested maps are emitted as an indented block under their
+/// key, lists as `- item` lines, strings are wrapped in double quotes, and any
+/// other value is written with `toString`.
+///
+/// ### Notes
+/// This is not a general YAML serializer: it does not escape quotes inside
+/// strings and treats only `Map<String, dynamic>` values as nested maps (a map
+/// with a different static type falls through to the scalar branch). It is
+/// intended only for the configuration produced by [_writeConfig].
+///
+/// ### See Also
+/// - [_writeConfig]
+/// {@endtemplate}
 String _toYaml(Map<String, dynamic> map, {int indent = 0}) {
   final buf = StringBuffer();
   final pad = '  ' * indent;
@@ -226,10 +321,31 @@ String _toYaml(Map<String, dynamic> map, {int indent = 0}) {
   return buf.toString();
 }
 
+/// {@template jetleaf_tools_init_command_relative_path}
 /// Returns [target]'s path relative to [base] for display.
 ///
-/// Strips the [base] prefix and any leading separator. When [target] is not
-/// inside [base], its absolute path is returned unchanged.
+/// Progress lines during a recursive init are easier to read when they show
+/// `packages/foo` instead of the full absolute path, so this helper trims the
+/// shared prefix before printing.
+///
+/// ### Parameters
+/// - [base]: the root the path is measured against.
+/// - [target]: the directory to describe.
+///
+/// ### Returns
+/// The portion of [target]'s path after [base], with a single leading
+/// separator removed. When [target] is not inside [base], its path is returned
+/// unchanged (it may be absolute).
+///
+/// ### Notes
+/// The check is a plain string prefix test, not a path-component comparison: a
+/// sibling such as `/root/app2` would be treated as inside `/root/app`. It is
+/// sufficient for the paths produced by [_findProjects], which always descend
+/// from the base.
+///
+/// ### See Also
+/// - [runInit]
+/// {@endtemplate}
 String _relativePath(Directory base, Directory target) {
   final basePath = base.path;
   if (target.path.startsWith(basePath)) {

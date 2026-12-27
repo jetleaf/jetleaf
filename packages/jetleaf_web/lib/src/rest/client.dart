@@ -15,8 +15,8 @@
 import '../http/http_headers.dart';
 import '../http/http_method.dart';
 import '../uri_builder.dart';
-import 'request_spec.dart';
-import 'interceptor.dart';
+import './request_spec.dart';
+import './interceptor.dart';
 
 /// {@template rest_builder}
 /// Defines the **builder interface** for constructing and configuring

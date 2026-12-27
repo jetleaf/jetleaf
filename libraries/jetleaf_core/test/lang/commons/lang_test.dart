@@ -60,10 +60,10 @@ import '../stream/generic_stream_test.dart' as generic_stream_test;
 import '../stream/stream_test.dart' as stream_test;
 import '../stream/stream_builder_test.dart' as stream_builder_test;
 
-import 'string_builder_test.dart' as string_builder_test;
-import 'optional_test.dart' as optional_test;
-import 'instance_test.dart' as instance_test;
-import 'regex_utils_test.dart' as regex_utils_test;
+import './string_builder_test.dart' as string_builder_test;
+import './optional_test.dart' as optional_test;
+import './instance_test.dart' as instance_test;
+import './regex_utils_test.dart' as regex_utils_test;
 import '../meta/test_data.dart' show ensureTestAotRegisteredSync;
 
 void main() {

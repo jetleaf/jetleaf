@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_miss_event}
 /// Event published when a cache lookup fails to find a value.

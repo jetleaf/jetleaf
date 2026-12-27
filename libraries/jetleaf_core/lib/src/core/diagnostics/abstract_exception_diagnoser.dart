@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'exception_diagnoser.dart';
+import './exception_diagnoser.dart';
 
 /// {@template abstract_exception_diagnoser}
 /// Base class for creating typed exception diagnosers that target a

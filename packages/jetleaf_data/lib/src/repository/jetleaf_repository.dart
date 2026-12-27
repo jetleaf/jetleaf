@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -17,8 +17,9 @@ import 'package:jetleaf_core/lang.dart';
 import '../paging/page.dart';
 import '../paging/pageable.dart';
 import '../paging/sort.dart';
-import 'crud_repository.dart';
-import 'paging_and_sort_repository.dart';
+import '../query/example/example.dart';
+import './crud_repository.dart';
+import './paging_and_sort_repository.dart';
 
 /// {@template jetleaf_jetleaf_repository}
 /// The complete repository contract: list-returning CRUD, paging and sorting,
@@ -73,11 +74,16 @@ import 'paging_and_sort_repository.dart';
 /// {@endtemplate}
 @Generic(JetleafRepository)
 abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implements ListPagingAndSortRepository<T, ID> {
+  /// {@template jetleaf_jetleaf_repository_class}
   /// Reflective handle for the `JetleafRepository` contract.
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  ///
+  /// ### See Also
+  /// - [JetleafRepository]
+  /// {@endtemplate}
   static final Class<JetleafRepository> CLASS = Class<JetleafRepository>(null, PackageNames.DATA);
 
   @override
@@ -86,6 +92,48 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   @override
   Future<Page<T>> findPage(Pageable pageable) async => await getExecutor()?.findPage(pageable, this) ?? Page.empty();
 
+  /// {@template jetleaf_jetleaf_repository_find_all_by_example}
+  /// Finds every entity matching [example].
+  ///
+  /// The example carries a probe entity and an [ExampleMatcher] controlling
+  /// which properties participate and how strings are compared. Only
+  /// properties that are non-null on the probe (and not excluded by the
+  /// matcher) become predicates; the others are ignored. It returns an empty
+  /// list when no executor is attached.
+  ///
+  /// ### Parameters
+  /// - [example]: the probe and matcher.
+  ///
+  /// ### Returns
+  /// The matching entities, in the executor's result order.
+  ///
+  /// ### See Also
+  /// - [Example] and [ExampleMatcher] for building the probe.
+  /// {@endtemplate}
+  Future<List<T>> findAllByExample(Example<T> example) async =>
+      List<T>.from(await getExecutor()?.findByExample(example, this) ?? const []);
+
+  /// {@template jetleaf_jetleaf_repository_fetch_collections}
+  /// Hydrates the requested to-many relationships on [entities].
+  ///
+  /// Plain reads leave lazy collections empty. This runs the follow-up batched
+  /// queries for each path (`tags`, `lines`, `customer.orders`, ...) and fills
+  /// the collections in place. Without paths it hydrates the entity's eager
+  /// collections.
+  ///
+  /// ### Parameters
+  /// - [entities]: the already-loaded owners.
+  /// - [paths]: dotted relationship paths to load; empty means eager
+  ///   collections only.
+  ///
+  /// ### Behavior
+  /// Entities are passed to the executor as a fixed-length list. Without an
+  /// attached executor the call does nothing, so collections stay unhydrated.
+  /// {@endtemplate}
+  Future<void> fetchCollections(Iterable<T> entities, {List<String> paths = const []}) async =>
+      await getExecutor()?.fetchCollections(entities.toList(growable: false), paths, this);
+
+  /// {@template jetleaf_jetleaf_repository_flush}
   /// Writes any pending changes to the underlying store.
   ///
   /// A repository executor may buffer writes: statements prepared while an
@@ -108,8 +156,10 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   ///
   /// ### See Also
   /// - [saveAndFlush] and [saveAllAndFlush], which save and then flush.
+  /// {@endtemplate}
   Future<void> flush() async => await getExecutor()?.flush<T, ID>(this);
 
+  /// {@template jetleaf_jetleaf_repository_save_and_flush}
   /// Saves [entity] and flushes the store before returning.
   ///
   /// ### Parameters
@@ -134,8 +184,10 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   /// ```dart
   /// final saved = await users.saveAndFlush(user);
   /// ```
+  /// {@endtemplate}
   Future<S> saveAndFlush<S extends T>(S entity) async => await getExecutor()?.saveAndFlush<T, ID, S>(entity, this) ?? entity;
 
+  /// {@template jetleaf_jetleaf_repository_save_all_and_flush}
   /// Saves every entity in [entities] and flushes once at the end.
   ///
   /// ### Parameters
@@ -152,6 +204,7 @@ abstract class JetleafRepository<T, ID> extends ListCrudRepository<T, ID> implem
   /// Without an attached executor the result is also an empty list, even when
   /// [entities] is not empty, so do not treat the result as an echo of the
   /// input in that case.
+  /// {@endtemplate}
   Future<List<S>> saveAllAndFlush<S extends T>(Iterable<S> entities) async => await getExecutor()?.saveAllAndFlush<T, ID, S>(entities, this) ?? const [];
 
   /// {@template jl_delete_all_in_batch}

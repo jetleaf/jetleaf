@@ -86,11 +86,11 @@
 /// {@category Jetleaf}
 library;
 
-export 'main.dart';
-export 'lang.dart';
-export 'env.dart';
-export 'core.dart';
-export 'pod.dart';
-export 'convert.dart';
-export 'logging.dart';
-export 'utils.dart';
+export './main.dart';
+export './lang.dart';
+export './env.dart';
+export './core.dart';
+export './pod.dart';
+export './convert.dart';
+export './logging.dart';
+export './utils.dart';

@@ -1,27 +1,31 @@
-# 📊 Jetleaf Actuator
+<div align="center">
 
-[![pub package](https://img.shields.io/badge/pub-v1.1.0-blue.svg)](https://pub.dev/packages/jetleaf_actuator)
-[![Dart](https://img.shields.io/badge/dart-%5E3.9.0-0175C2.svg?logo=dart)](https://dart.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+# jetleaf_actuator
 
-**Jetleaf Actuator** is the production-grade Actuator, telemetry, and diagnostics subsystem for the [Jetleaf Framework](https://jetleaf.hapnium.com). It provides lightweight, reflection-free, and AOT-safe runtime monitoring, process telemetry, memory analytics, and execution performance tracking.
+**Runtime monitoring, process telemetry, and performance tracking for Jetleaf applications.**
 
----
+[![pub package](https://img.shields.io/pub/v/jetleaf_actuator.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jetleaf_actuator)
+[![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue.svg?logo=dart)](https://dart.dev)
+[![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-## 🚀 Key Features
-
-- **⚡ Zero Reflection & AOT Safe:** Built entirely for native ahead-of-time compilation with strict typing and no `runtime reflection`.
-- **💻 Host & Process Diagnostics:** Inspect operating system details, CPU cores, hostnames, and resident memory (RSS) in real time.
-- **📈 Memory Trend Analytics:** Sample chronological memory readings and compute statistical summaries (min, max, average, and current memory consumption).
-- **⏱️ Performance & Method Interception:** Non-intrusive method-level and pod-level execution profiling with the `@Monitor` annotation.
-- **📦 Structured Diagnostic Reports:** Compile complete application snapshots into immutable, serialized `MonitoringReport` objects suitable for HTTP Actuator endpoints and observability dashboards.
-- **🧩 Jetson Integration:** Seamless serialization of runtime health metrics into standardized JSON payloads.
+</div>
 
 ---
 
-## 📦 Installation
+`jetleaf_actuator` collects runtime diagnostics for a Jetleaf application: host and process information, a history of memory readings, statistical memory analytics, per-method and per-instance performance timings, and an assembled `MonitoringReport` that serializes to JSON with `jetson`.
 
-Add `jetleaf_actuator` to your `pubspec.yaml`:
+## Features
+
+- **Process and host information** — operating system, version, hostname, processor count, Dart version, and RSS memory through `ProcessInformation` / `DefaultProcessInformation`.
+- **Memory readings** — timestamped snapshots with uptime through `MemoryReading` / `DefaultMemoryReading`.
+- **Memory analytics** — min, max, average, and current memory over a time window through `MemoryAnalytics` / `DefaultMemoryAnalytics`.
+- **Monitoring reports** — an immutable snapshot combining process information, start time, analytics, memory history, and uptime (`MonitoringReport`, `DefaultMonitoringReport`), with `toJson()` for serialization.
+- **Performance tracking** — `MethodPerformanceTracker` and `InstancePerformanceTracker` record execution time and outcomes.
+- **Declarative monitoring** — `@Monitor` on a class or method, with an optional metric name.
+- **Monitoring service** — `DefaultMonitoringService` samples memory on an interval, exposes a stream and history, resolves named performances, and builds reports.
+- **JSON output** — the report and metrics serialize through `jetson`.
+
+## Installation
 
 ```yaml
 dependencies:
@@ -29,34 +33,37 @@ dependencies:
   jetleaf_actuator: ^1.1.1
 ```
 
----
+```sh
+dart pub get
+```
 
-## 💡 Quick Start
+```dart
+import 'package:jetleaf_actuator/jetleaf_actuator.dart';
+```
 
-### 1. Generating a Diagnostic Snapshot
+## Quick Start
 
 ```dart
 import 'dart:io';
+
 import 'package:jetleaf_actuator/jetleaf_actuator.dart';
 import 'package:jetson/jetson.dart';
 
 void main() {
-  final startTime = DateTime.now().subtract(Duration(hours: 1));
+  final startTime = DateTime.now().subtract(const Duration(minutes: 15));
   final uptime = DateTime.now().difference(startTime);
 
-  // 1. Capture process characteristics
   final processInfo = DefaultProcessInformation(
     ProcessInfo.currentRss,
     0,
     ProcessInfo.maxRss,
   );
 
-  // 2. Historical memory readings
-  final readings = [
+  final readings = <MemoryReading>[
     DefaultMemoryReading(
-      timestamp: startTime.add(Duration(minutes: 30)),
-      memoryMB: 38.5,
-      uptime: Duration(minutes: 30),
+      timestamp: startTime.add(const Duration(minutes: 5)),
+      memoryMB: 32.4,
+      uptime: const Duration(minutes: 5),
     ),
     DefaultMemoryReading(
       timestamp: DateTime.now(),
@@ -65,17 +72,15 @@ void main() {
     ),
   ];
 
-  // 3. Compute memory analytics
   final analytics = DefaultMemoryAnalytics(
-    timeWindow: Duration(hours: 1),
-    minMemoryMB: 38.5,
-    maxMemoryMB: 52.0,
-    avgMemoryMB: 45.2,
+    timeWindow: const Duration(minutes: 15),
+    minMemoryMB: 32.4,
+    maxMemoryMB: 48.6,
+    avgMemoryMB: 40.5,
     currentMemoryMB: ProcessInfo.currentRss / (1024 * 1024),
     readings: readings,
   );
 
-  // 4. Assemble the diagnostic report
   final report = DefaultMonitoringReport(
     processInfo,
     startTime,
@@ -84,47 +89,109 @@ void main() {
     uptime,
   );
 
-  // 5. Serialize to JSON with Jetson
-  final jsonPayload = ObjectMapper().writeValueAsString(report.toJson());
-  print(jsonPayload);
+  final json = ObjectMapper().writeValueAsString(report.toJson());
+  print(json);
 }
 ```
 
----
+## Core Concepts
 
-### 2. Method Execution Tracking
+| Concept | Interface / implementation | What it represents |
+|:---|:---|:---|
+| Process information | `ProcessInformation`, `DefaultProcessInformation` | Host name, OS and version, CPU count, Dart version, current and max RSS |
+| Memory reading | `MemoryReading`, `DefaultMemoryReading` | One memory value in MB with timestamp and uptime |
+| Memory analytics | `MemoryAnalytics`, `DefaultMemoryAnalytics` | Aggregate statistics over a window plus the readings used |
+| Monitoring report | `MonitoringReport`, `DefaultMonitoringReport` | Full snapshot: process info, start time, analytics, history, uptime |
+| Performance | `Performance`, `ConfigurablePerformance` | A named metric with run period and outcome |
+| Trackers | `MethodPerformanceTracker`, `InstancePerformanceTracker` | Record timings for a method or a whole instance |
+| Monitoring service | `MonitoringService`, `DefaultMonitoringService` | Samples memory, stores history, and builds reports |
 
-Use `@Monitor` to track method invocation durations, memory spikes, and failures:
+`DefaultMonitoringService` is a Jetleaf `ApplicationModule` registered as the pod `jetleaf.monitor.monitoringService`. It responds to `StartupEvent`, reads environment configuration, and stores performance entries in a `PerformanceResource`.
+
+## Examples
+
+### Monitor a method
 
 ```dart
-import 'package:jetleaf_actuator/jetleaf_actuator.dart';
-
 class PaymentProcessor {
-  @Monitor(name: 'processPayment')
+  @Monitor('processPayment')
   Future<void> processPayment(String transactionId) async {
-    // Monitored method execution
+    // Timed by the monitoring infrastructure.
   }
 }
 ```
 
----
+`@Monitor` takes an optional positional name (`const Monitor([this.name])`). Without it, the framework derives `<ClassName>.<methodName>`.
 
-## 🔍 Core Abstractions
+### Use the monitoring service
 
-| Concept | Description |
-|---|---|
-| `ProcessInformation` | Host details, OS version, CPU counts, Dart VM version, and RSS memory values. |
-| `MemoryReading` | Immutable snapshot of memory consumption at a specific timestamp and uptime. |
-| `MemoryAnalytics` | Statistical aggregation over a collection of memory readings within a time window. |
-| `MonitoringReport` | Holistic diagnostic payload capturing system state, uptime, and memory history. |
-| `MonitoringService` | Background service managing scheduled health polling and metric collection. |
+```dart
+final service = DefaultMonitoringService();
 
----
+final stream = service.getMemoryReadingStream();
+final subscription = stream.listen((reading) {
+  print('${reading.getMemoryInMegaByte()} MB at ${reading.getCreatedAt()}');
+});
 
-## 🤝 Contributing
+final analytics = service.getMemoryAnalytics(const Duration(minutes: 15));
+final history = service.getMemoryHistory();
+final report = service.getReport();
 
-Contributions are welcome! Please open an issue or submit a pull request on the [Jetleaf GitHub repository](https://github.com/jetleaf/jetleaf).
+await subscription.cancel();
+```
 
-## 📄 License
+### Inspect recorded performances
 
-Licensed under the MIT License. See [LICENSE](LICENSE) for details.
+```dart
+final performance = service.getPerformance('PaymentProcessor.processPayment');
+if (performance != null) {
+  print('${performance.getName()}: ${performance.getRunPeriod()}');
+}
+
+for (final p in service.getPerformances()) {
+  print('${p.getName()} → ${p.getRunPeriod()}');
+}
+```
+
+## Configuration
+
+`DefaultMonitoringService` reads these environment properties:
+
+| Property | Purpose |
+|:---|:---|
+| `jetleaf.monitor.interval` | Memory-sampling interval in milliseconds |
+| `jetleaf.monitor.interval.analytics` | Analytics window in milliseconds |
+| `jetleaf.monitor.init.window.analysis.start` | Start (minutes) of the initial-window baseline analysis |
+| `jetleaf.monitor.init.window.analysis.end` | End (minutes) of the initial-window baseline analysis |
+
+Pod lookup: `context.getPod('jetleaf.monitor.monitoringService')`.
+
+## Caveats and Limitations
+
+- **No HTTP endpoints are included.** This package depends on `jetleaf_core` and `jetson`, not `jetleaf_web`. It produces `MonitoringReport` data; exposing it as an actuator endpoint is the web layer's job.
+- **Memory values are process-wide RSS.** They come from `dart:io` `ProcessInfo` and do not separate isolates or object generations.
+- **Analytics reflect supplied readings.** `DefaultMemoryAnalytics` aggregates the readings you pass to it; it does not sample by itself.
+- **The service needs a running application context.** `DefaultMonitoringService` receives its environment and startup time from the context lifecycle; constructing it standalone does not populate configuration.
+- **`@Monitor` needs the monitoring infrastructure.** It is declarative metadata; timings appear only when the performance trackers process the annotated target.
+
+## Testing
+
+```sh
+dart test
+```
+
+The suite covers annotations, the default monitoring service, memory analytics and readings, monitoring reports, performance resources and trackers, and process information.
+
+## Resources
+
+| Resource | Link |
+|:---|:---|
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| Actuator documentation | [jetleaf.hapnium.com/docs/actuator](https://jetleaf.hapnium.com/docs/actuator) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
+
+## License
+
+This package is part of the Jetleaf framework and is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.

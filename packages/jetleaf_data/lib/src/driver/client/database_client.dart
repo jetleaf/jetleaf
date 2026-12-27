@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,7 +15,9 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../annotation/transactional.dart';
-import 'query_result.dart';
+import '../execution/row_cursor.dart';
+import '../execution/statement_options.dart';
+import './query_result.dart';
 
 /// {@template jetleaf_sql_capable_client}
 /// Capability contract for clients that execute SQL statements.
@@ -269,9 +271,9 @@ abstract interface class DocumentCapableClient {
 /// A transaction groups statements so they commit or roll back as one unit.
 /// This interface covers the connection-level primitives a transaction manager
 /// needs: begin, commit and rollback, read-only hints, isolation levels and
-/// savepoints. The feature probes ([supportsIsolationLevels],
-/// [supportsSavepoints]) let a manager check support before calling the
-/// corresponding method instead of relying on exceptions.
+/// savepoints. The feature probes ([hasTransactionSupport],
+/// [supportsIsolationLevels], [supportsSavepoints]) let a manager check support
+/// before calling the corresponding method instead of relying on exceptions.
 ///
 /// Implementations are not required to be thread-safe; a connection is used by
 /// one transaction at a time.
@@ -289,6 +291,28 @@ abstract interface class DocumentCapableClient {
 /// - [DatabaseClient]
 /// {@endtemplate}
 abstract interface class TransactionCapableClient {
+  /// {@template jetleaf_transaction_capable_client_has_transaction_support}
+  /// Reports whether this client can actually run a transaction.
+  ///
+  /// The probe lets a caller decide whether to start a transaction at all
+  /// instead of calling [beginTransaction] and handling the failure. A client
+  /// that only stubs the transaction methods returns `false`, while a driver
+  /// with real begin/commit/rollback, an in-memory test double or a pool lease
+  /// over such a client returns `true`.
+  ///
+  /// It is a pure capability probe and performs no I/O. A `true` answer does
+  /// not promise that every optional feature is available: check
+  /// [supportsIsolationLevels] and [supportsSavepoints] separately.
+  ///
+  /// ### Returns
+  /// `true` when [beginTransaction] is meaningful for this client.
+  ///
+  /// ### See Also
+  /// - [beginTransaction]
+  /// - [rollbackTransaction]
+  /// {@endtemplate}
+  bool hasTransactionSupport();
+
   /// {@template jetleaf_transaction_capable_client_begin_transaction}
   /// Begins a database transaction on this connection.
   ///
@@ -323,8 +347,9 @@ abstract interface class TransactionCapableClient {
   /// an unfinished transaction.
   ///
   /// ### Throws
-  /// The driver's exception when the rollback fails; pooled code typically
-  /// swallows it and still resets the lease.
+  /// The driver's exception when the rollback fails. Pooled cleanup reports
+  /// the failure through its logger and still returns the lease, so a broken
+  /// rollback never strands a connection.
   /// {@endtemplate}
   Future<void> rollbackTransaction();
 
@@ -457,7 +482,7 @@ abstract interface class CloseableClient {
 }
 
 /// {@template jetleaf_database_client}
-/// Low-level driver client abstraction bridging JetLeaf Data with concrete
+/// Low-level driver client abstraction bridging Jetleaf Data with concrete
 /// relational SQL or NoSQL/document database drivers.
 ///
 /// It composes the capability contracts [SqlCapableClient],
@@ -502,7 +527,7 @@ abstract class DatabaseClient implements SqlCapableClient, DocumentCapableClient
   /// {@template jetleaf_database_client_class}
   /// Reflective [Class] handle for [DatabaseClient].
   ///
-  /// [Class] is JetLeaf's runtime type descriptor, carrying the package name
+  /// [Class] is Jetleaf's runtime type descriptor, carrying the package name
   /// [PackageNames.DATA] so the container and reflection utilities can locate
   /// the declaration. It is static metadata and is not used to execute
   /// statements.
@@ -540,6 +565,233 @@ abstract class DatabaseClient implements SqlCapableClient, DocumentCapableClient
   @override
   bool supportsDocuments() => false;
 
+  /// {@template jetleaf_database_client_supports_streaming}
+  /// Reports whether this client can stream a result set row by row.
+  ///
+  /// The default is `false`: [openCursor] then materializes the whole result
+  /// with [query] and wraps it in a [MaterializedRowCursor]. Drivers backed by
+  /// a native cursor override this to return `true` and override [openCursor]
+  /// with a live implementation.
+  ///
+  /// The probe performs no I/O.
+  ///
+  /// ### Returns
+  /// `true` when [openCursor] can avoid materializing the result.
+  ///
+  /// ### See Also
+  /// - [openCursor]
+  /// - [RowCursor]
+  /// {@endtemplate}
+  bool supportsStreaming() => false;
+
+  /// {@template jetleaf_database_client_open_cursor}
+  /// Opens a cursor over the rows produced by [sql].
+  ///
+  /// The default implementation runs [query] and returns a
+  /// [MaterializedRowCursor] over the fetched [QueryResult], so every client
+  /// can offer the cursor API without extra work. Streaming drivers override
+  /// it to return a cursor backed by an open result set.
+  ///
+  /// When [requireStreaming] is `true` the call insists on a live cursor: if
+  /// [supportsStreaming] is `false` it throws [UnsupportedOperationException]
+  /// instead of silently materializing. With the default `false`, the result
+  /// is always materialized when streaming is unavailable.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [requireStreaming]: whether materialization is acceptable. Defaults to
+  ///   `false`.
+  ///
+  /// ### Returns
+  /// A [QueryCursor] over the statement's rows.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when [requireStreaming] is `true` and
+  /// [supportsStreaming] is `false`; otherwise the driver's exception from
+  /// [query].
+  ///
+  /// ### See Also
+  /// - [RowCursor]
+  /// - [QueryResult]
+  /// {@endtemplate}
+  Future<QueryCursor> openCursor(
+    String sql, {
+    List<Object?> parameters = const [],
+    bool requireStreaming = false,
+  }) async {
+    if (requireStreaming && !supportsStreaming()) {
+      throw UnsupportedOperationException('$runtimeType does not support streaming result sets');
+    }
+    final result = await query(sql, parameters: parameters);
+    return MaterializedRowCursor(result);
+  }
+
+  /// {@template jetleaf_database_client_supports_document_streaming}
+  /// Reports whether this client can stream documents from a document store.
+  ///
+  /// The default is `false`: [openDocumentCursor] then reads the matching
+  /// documents with [findDocuments] and wraps them in a cursor, so callers can
+  /// use the same cursor contract but the whole list is materialized first.
+  /// A driver with a native document cursor overrides this to return `true`
+  /// and overrides [openDocumentCursor] with a live implementation.
+  ///
+  /// The probe performs no I/O.
+  ///
+  /// ### Returns
+  /// `true` when [openDocumentCursor] can avoid materializing the documents.
+  ///
+  /// ### See Also
+  /// - [openDocumentCursor]
+  /// - [findDocuments]
+  /// {@endtemplate}
+  bool supportsDocumentStreaming() => false;
+
+  /// {@template jetleaf_database_client_open_document_cursor}
+  /// Opens a cursor over the documents matching [filter] in [collection].
+  ///
+  /// This is the document counterpart of [openCursor]: repositories can stream
+  /// query results through [QueryCursor] without knowing whether the store is
+  /// relational or document-based. The default implementation calls
+  /// [findDocuments] with the same [sort], [limit] and [skip] and wraps the
+  /// returned list in [QueryCursor.fromRows], so it is correct for every
+  /// document client but materializes the matching documents. Override it,
+  /// together with [supportsDocumentStreaming], when the driver exposes a live
+  /// document cursor.
+  ///
+  /// ### Parameters
+  /// - [collection]: the logical collection or table name.
+  /// - [filter]: match criteria; an empty map matches all documents.
+  /// - [sort]: optional ordering document.
+  /// - [limit]: optional maximum number of documents.
+  /// - [skip]: optional number of matching documents to discard first.
+  ///
+  /// ### Returns
+  /// A [QueryCursor] over the matching documents.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when [supportsDocuments] is `false`, or
+  /// the driver's storage exception when the read fails.
+  ///
+  /// ### See Also
+  /// - [QueryCursor]
+  /// - [supportsDocumentStreaming]
+  /// {@endtemplate}
+  Future<QueryCursor> openDocumentCursor(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+  }) async {
+    final documents = await findDocuments(
+      collection,
+      filter,
+      sort: sort,
+      limit: limit,
+      skip: skip,
+    );
+    return QueryCursor.fromRows(documents);
+  }
+
+  /// {@template jetleaf_database_client_find_documents_with_options}
+  /// Finds documents with per-statement [StatementOptions].
+  ///
+  /// It is the document counterpart of [queryWithOptions]. The default
+  /// implementation forwards to [findDocuments] when [options] carries no
+  /// hints. When hints are present it throws [UnsupportedOperationException]
+  /// instead of dropping them: a hint the caller asked for must either be
+  /// applied or reported, never ignored. Drivers that can map hints onto
+  /// native find options (for example MongoDB `hint`, `comment` and
+  /// `maxTimeMS`) override this method together with [supportsDocuments].
+  ///
+  /// ### Parameters
+  /// - [collection]: the logical collection or table name.
+  /// - [filter]: match criteria; an empty map matches all documents.
+  /// - [sort]: optional ordering document.
+  /// - [limit]: optional maximum number of documents.
+  /// - [skip]: optional number of matching documents to discard first.
+  /// - [options]: execution tuning and hints. Defaults to
+  ///   [StatementOptions.defaults].
+  ///
+  /// ### Returns
+  /// The matching documents.
+  ///
+  /// ### Throws
+  /// [UnsupportedOperationException] when [options] has hints this client
+  /// cannot apply; otherwise the driver's storage exception.
+  ///
+  /// ### See Also
+  /// - [findDocuments]
+  /// - [StatementOptions]
+  /// {@endtemplate}
+  Future<List<Map<String, Object?>>> findDocumentsWithOptions(
+    String collection,
+    Map<String, Object?> filter, {
+    Map<String, Object?>? sort,
+    int? limit,
+    int? skip,
+    StatementOptions options = StatementOptions.defaults,
+  }) {
+    if (options.hasHints()) {
+      throw UnsupportedOperationException(
+        '$runtimeType cannot apply document query hints '
+        '(${options.getHints().keys.join(', ')}): override findDocumentsWithOptions.',
+      );
+    }
+    return findDocuments(collection, filter, sort: sort, limit: limit, skip: skip);
+  }
+
+  /// {@template jetleaf_database_client_query_with_options}
+  /// Runs a query with per-statement [StatementOptions].
+  ///
+  /// The default implementation ignores the options and delegates to
+  /// [query], so existing drivers keep working; drivers that honour fetch
+  /// size, timeouts or row caps override it.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [options]: execution tuning. Defaults to [StatementOptions.defaults].
+  ///
+  /// ### Returns
+  /// The materialized [QueryResult].
+  ///
+  /// ### See Also
+  /// - [executeWithOptions]
+  /// - [StatementOptions]
+  /// {@endtemplate}
+  Future<QueryResult> queryWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => query(sql, parameters: parameters);
+
+  /// {@template jetleaf_database_client_execute_with_options}
+  /// Runs a mutation with per-statement [StatementOptions].
+  ///
+  /// The default implementation ignores the options and delegates to
+  /// [execute], so existing drivers keep working; drivers that honour
+  /// timeouts or fetch size override it.
+  ///
+  /// ### Parameters
+  /// - [sql]: the statement text.
+  /// - [parameters]: positional bind values. Defaults to an empty list.
+  /// - [options]: execution tuning. Defaults to [StatementOptions.defaults].
+  ///
+  /// ### Returns
+  /// The affected-row count.
+  ///
+  /// ### See Also
+  /// - [queryWithOptions]
+  /// - [StatementOptions]
+  /// {@endtemplate}
+  Future<int> executeWithOptions(
+    String sql, {
+    List<Object?> parameters = const [],
+    StatementOptions options = StatementOptions.defaults,
+  }) => execute(sql, parameters: parameters);
+
   /// {@template jetleaf_database_client_is_valid}
   /// Checks whether this client connection is healthy and usable.
   ///
@@ -575,6 +827,26 @@ abstract class DatabaseClient implements SqlCapableClient, DocumentCapableClient
 
   @override
   Future<int?> lastInsertId() => getLastInsertId();
+
+  /// {@template jetleaf_database_client_has_transaction_support}
+  /// Reports whether this client can actually run a transaction.
+  ///
+  /// The default is `false`, matching the no-op transaction methods below: a
+  /// client that has not overridden [beginTransaction] has nothing to begin, so
+  /// callers should not start one. Drivers, in-memory test doubles and
+  /// decorators that forward to a transactional client override it.
+  ///
+  /// The probe performs no I/O.
+  ///
+  /// ### Returns
+  /// `false` unless a subclass implements real transaction control.
+  ///
+  /// ### See Also
+  /// - [beginTransaction]
+  /// - [TransactionCapableClient.hasTransactionSupport]
+  /// {@endtemplate}
+  @override
+  bool hasTransactionSupport() => false;
 
   @override
   Future<void> beginTransaction() async {}
@@ -620,8 +892,12 @@ abstract class DatabaseClient implements SqlCapableClient, DocumentCapableClient
   ///
   /// The default clears the read-only flag with `setReadOnly(false)`. Drivers
   /// that track isolation levels or other session settings should override it
-  /// so a lease does not leak state into the next borrower. `PooledConnection`
-  /// calls it during `close` and ignores any error.
+  /// so a lease does not leak state into the next borrower.
+  ///
+  /// `PooledConnection` calls it during `close` only when the lease actually
+  /// changed session state (a read-only hint or an isolation level). A failure
+  /// is logged and the lease is returned anyway, so a driver that rejects an
+  /// unsupported hint cannot make `close` fail.
   /// {@endtemplate}
   Future<void> resetTransactionState() async {
     await setReadOnly(false);

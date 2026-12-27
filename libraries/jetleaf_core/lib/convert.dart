@@ -89,23 +89,23 @@
 /// ```
 library;
 
-export 'src/convert/types/service_converter.dart';
-export 'src/convert/types/collection_converters.dart';
-export 'src/convert/types/dart_converters.dart';
-export 'src/convert/types/jl_converters.dart';
-export 'src/convert/types/map_converters.dart';
-export 'src/convert/types/object_converters.dart';
-export 'src/convert/types/time_converters.dart';
+export './src/convert/types/service_converter.dart';
+export './src/convert/types/collection_converters.dart';
+export './src/convert/types/dart_converters.dart';
+export './src/convert/types/jl_converters.dart';
+export './src/convert/types/map_converters.dart';
+export './src/convert/types/object_converters.dart';
+export './src/convert/types/time_converters.dart';
 
-export 'src/convert/core/converters.dart';
-export 'src/convert/core/conversion_service.dart';
-export 'src/convert/core/converter_registry.dart';
-export 'src/convert/core/default_conversion_service.dart';
-export 'src/convert/core/simple_conversion_service.dart';
-export 'src/convert/core/converting_comparator.dart';
+export './src/convert/core/converters.dart';
+export './src/convert/core/conversion_service.dart';
+export './src/convert/core/converter_registry.dart';
+export './src/convert/core/default_conversion_service.dart';
+export './src/convert/core/simple_conversion_service.dart';
+export './src/convert/core/converting_comparator.dart';
 
-export 'src/convert/helpers/conversion_utils.dart';
-export 'src/convert/helpers/convertible_pair.dart';
-export 'src/convert/helpers/conversion_adapter_utils.dart';
+export './src/convert/helpers/conversion_utils.dart';
+export './src/convert/helpers/convertible_pair.dart';
+export './src/convert/helpers/conversion_adapter_utils.dart';
 
-export 'src/convert/exceptions.dart';
+export './src/convert/exceptions.dart';

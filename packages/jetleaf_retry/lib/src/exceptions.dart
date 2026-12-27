@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'base/retry_context.dart';
+import './base/retry_context.dart';
 
 /// {@template retry_exhausted_exception}
 /// Exception thrown when all retry attempts for a [Retryable] operation

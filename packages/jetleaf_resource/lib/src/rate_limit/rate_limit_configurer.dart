@@ -1,7 +1,7 @@
-import 'manager/rate_limit_manager_registry.dart';
-import 'resolver/rate_limit_resolver_registry.dart';
-import 'storage/configurable_rate_limit_storage.dart';
-import 'storage/rate_limit_storage_registry.dart';
+import './manager/rate_limit_manager_registry.dart';
+import './resolver/rate_limit_resolver_registry.dart';
+import './storage/configurable_rate_limit_storage.dart';
+import './storage/rate_limit_storage_registry.dart';
 
 /// {@template rate_limit_configurer}
 /// Defines the programmatic configuration entry point for the rate-limiting subsystem.

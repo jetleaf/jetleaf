@@ -1,5 +1,19 @@
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/annotation.dart';
+import 'package:jetleaf_security/authentication.dart';
+import 'package:jetleaf_security/authorization.dart';
+import 'package:jetleaf_security/core.dart';
 import 'package:test/test.dart';
+
+/// Grants the `read` permission and records the requested target.
+final class ReadPermissionEvaluator implements PermissionEvaluator {
+  final List<Object?> targets = [];
+
+  @override
+  bool hasPermission(Object? authentication, Object? target, String permission) {
+    targets.add(target);
+    return permission == 'read';
+  }
+}
 
 void main() {
   group('MethodSecurityInterceptor & RoleHierarchy', () {
@@ -92,6 +106,76 @@ void main() {
       }, SecurityContext(modAuth));
 
       expect(res, equals(200));
+    });
+
+    test('hasPermission uses the configured PermissionEvaluator', () async {
+      final userAuth = UsernamePasswordAuthenticationToken.authenticated(
+        principal: 'alice',
+        authorities: {SimpleGrantedAuthority('ROLE_USER')},
+      );
+      final evaluator = ReadPermissionEvaluator();
+      final facade = MethodSecurityInterceptor(permissionEvaluator: evaluator);
+
+      final result = await SecurityContextHolder.runWithContext(() {
+        return facade.intercept<String>(
+          annotations: const [PreAuthorize("hasPermission('document', 'read')")],
+          invocation: () async => 'body',
+        );
+      }, SecurityContext(userAuth));
+
+      expect(result, 'body');
+      expect(evaluator.targets, ['document']);
+    });
+
+    test('pre-filter drops rejected arguments before later checks', () async {
+      final userAuth = UsernamePasswordAuthenticationToken.authenticated(
+        principal: 'alice',
+        authorities: {SimpleGrantedAuthority('ROLE_USER')},
+      );
+
+      final arguments = await SecurityContextHolder.runWithContext(() {
+        return Future.value(interceptor.checkPreAuthorization(
+          const [PreFilter("filterObject == 'keep'")],
+          arguments: const {
+            'ids': ['keep', 'drop'],
+          },
+        ));
+      }, SecurityContext(userAuth));
+
+      expect(arguments['ids'], ['keep']);
+    });
+
+    test('post-filter rewrites the returned collection', () async {
+      final userAuth = UsernamePasswordAuthenticationToken.authenticated(
+        principal: 'alice',
+        authorities: {SimpleGrantedAuthority('ROLE_USER')},
+      );
+
+      final result = await SecurityContextHolder.runWithContext(() {
+        return interceptor.intercept<List<Object?>>(
+          annotations: const [PostFilter("filterObject == 'keep'")],
+          invocation: () async => ['keep', 'drop'],
+        );
+      }, SecurityContext(userAuth));
+
+      expect(result, ['keep']);
+    });
+
+    test('authorize-return-object rejects a disallowed result', () async {
+      final userAuth = UsernamePasswordAuthenticationToken.authenticated(
+        principal: 'alice',
+        authorities: {SimpleGrantedAuthority('ROLE_USER')},
+      );
+
+      expect(
+        () => SecurityContextHolder.runWithContext(() {
+          return interceptor.intercept<String>(
+            annotations: const [AuthorizeReturnObject('returnObject == "allowed"')],
+            invocation: () async => 'denied',
+          );
+        }, SecurityContext(userAuth)),
+        throwsA(isA<AccessDeniedException>()),
+      );
     });
   });
 }

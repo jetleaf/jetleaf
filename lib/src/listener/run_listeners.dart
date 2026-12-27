@@ -7,7 +7,7 @@ import 'package:jetleaf_core/logging.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../context/bootstrap_context.dart';
-import 'run_listener.dart';
+import './run_listener.dart';
 
 /// {@template jetleaf_application_run_listeners}
 /// Coordinates the execution of multiple [ApplicationRunListener] instances

@@ -1,5 +1,5 @@
-import 'local_date_time.dart';
-import 'zone_id.dart';
+import './local_date_time.dart';
+import './zone_id.dart';
 
 /// Internal class to hold timezone offset data.
 class TimezoneOffsetData {

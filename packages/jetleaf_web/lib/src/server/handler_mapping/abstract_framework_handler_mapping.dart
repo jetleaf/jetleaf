@@ -23,7 +23,7 @@ import '../handler_method.dart';
 import '../routing/route.dart';
 import '../routing/router.dart';
 import '../routing/router_spec.dart';
-import 'abstract_annotated_handler_mapping.dart';
+import './abstract_annotated_handler_mapping.dart';
 
 /// {@template abstract_framework_handler_mapping}
 /// A specialized [AbstractAnnotatedHandlerMapping] that registers

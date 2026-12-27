@@ -1,5 +1,5 @@
 import '../int/int_stream.dart';
-import 'double_stream.dart';
+import './double_stream.dart';
 import '../../../commons/optional.dart';
 import '../int/_int_stream.dart';
 

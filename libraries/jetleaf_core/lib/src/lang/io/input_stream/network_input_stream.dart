@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../exceptions.dart';
-import 'input_stream.dart';
+import './input_stream.dart';
 
 /// {@template network_input_stream}
 /// An [InputStream] implementation that reads bytes from a Dart [Stream<List<int>>].

@@ -2,7 +2,7 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../annotations.dart';
-import 'method_performance_tracker.dart';
+import './method_performance_tracker.dart';
 
 /// Tracks the performance of Jetleaf pod instances during their lifecycle.
 ///
@@ -34,6 +34,9 @@ abstract class InstancePerformanceTracker extends MethodPerformanceTracker imple
   /// Each pod instance being monitored has a corresponding stopwatch
   /// to measure instantiation and destruction durations.
   final Map<String, Stopwatch> _timers = HashMap();
+
+  @override
+  Future<bool> isApplicable(Class podClass, PodDefinition definition) async => true;
 
   @override
   Future<Object?> processBeforeInstantiation(Class podClass, String name) async {

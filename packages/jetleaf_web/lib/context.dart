@@ -25,9 +25,9 @@
 /// application environment and shared state in a structured manner.
 library;
 
-export 'src/context/aware.dart';
-export 'src/context/default_server_context.dart';
-export 'src/context/server_context.dart';
-export 'src/context/server_web_application_context.dart';
-export 'src/context/web_application_context.dart';
-export 'src/context/web_aware_processor.dart';
+export './src/context/aware.dart';
+export './src/context/default_server_context.dart';
+export './src/context/server_context.dart';
+export './src/context/server_web_application_context.dart';
+export './src/context/web_application_context.dart';
+export './src/context/web_aware_processor.dart';

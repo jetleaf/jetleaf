@@ -19,7 +19,7 @@ import '../context/yaml_serialization_context.dart';
 import '../generator/yaml_generator.dart';
 import '../parser/yaml_parser.dart';
 import '../yaml_token.dart';
-import 'yaml_adapter.dart';
+import './yaml_adapter.dart';
 
 final class ListYamlSerializationAdapter extends YamlSerializationAdapter<List> {
   const ListYamlSerializationAdapter();

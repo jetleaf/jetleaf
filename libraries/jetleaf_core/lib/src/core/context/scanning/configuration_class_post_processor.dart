@@ -18,12 +18,12 @@ import '../type_filters/annotation_type_filter.dart';
 import '../type_filters/assignable_type_filter.dart';
 import '../type_filters/regex_pattern_type_filter.dart';
 import '../type_filters/type_filter.dart';
-import 'annotated_pod_definition_reader.dart';
-import 'annotated_pod_name_generator.dart';
-import 'class_path_pod_definition_scanner.dart';
-import 'component_scan_annotation_parser.dart';
-import 'configuration_class.dart';
-import 'configuration_class_builder.dart';
+import './annotated_pod_definition_reader.dart';
+import './annotated_pod_name_generator.dart';
+import './class_path_pod_definition_scanner.dart';
+import './component_scan_annotation_parser.dart';
+import './configuration_class.dart';
+import './configuration_class_builder.dart';
 
 /// {@template configuration_class_post_processor}
 /// Central post-processor responsible for assembling and registering

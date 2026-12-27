@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta_meta.dart';
 
-import 'base.dart';
-import 'constraint_validators.dart';
+import './base.dart';
+import './constraint_validators.dart';
 
 /// {@template jetleaf_when_validating}
 /// Base class for all **Jetleaf validation annotations** that participate in

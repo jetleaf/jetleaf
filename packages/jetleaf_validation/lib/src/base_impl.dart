@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'annotations.dart';
-import 'base.dart';
+import './annotations.dart';
+import './base.dart';
 
 /// {@template detailed_constraint_violation}
 /// A rich, immutable representation of a single validation failure within

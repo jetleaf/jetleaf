@@ -1,5 +1,5 @@
-import 'interface.dart';
-import '_bundler.dart';
+import './interface.dart';
+import './_bundler.dart';
 import '../../../exceptions.dart';
 
 /// {@template jet_asset_bundler}

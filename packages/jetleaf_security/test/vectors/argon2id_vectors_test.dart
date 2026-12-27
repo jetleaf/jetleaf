@@ -1,4 +1,4 @@
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/crypto.dart';
 import 'package:test/test.dart';
 
 /// Known-answer vectors from the Argon2 reference implementation, as published

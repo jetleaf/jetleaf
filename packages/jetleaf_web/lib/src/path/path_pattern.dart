@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'path_segment.dart';
+import './path_segment.dart';
 
 /// {@template path_pattern}
 /// Represents a compiled path pattern in Jetleaf that can be efficiently

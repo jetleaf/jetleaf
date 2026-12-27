@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../base.dart';
-import 'byte_array_input_stream.dart';
+import './byte_array_input_stream.dart';
 
 /// {@template string_input_stream}
 /// A character-based input stream backed by an encoded [String].

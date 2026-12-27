@@ -4,7 +4,7 @@ import 'package:meta/meta.dart';
 
 import '../assert.dart';
 import '../exceptions.dart';
-import 'placeholder_resolver.dart';
+import './placeholder_resolver.dart';
 
 /// {@template placeholder_parser}
 /// A utility class for parsing and resolving placeholders within a string.

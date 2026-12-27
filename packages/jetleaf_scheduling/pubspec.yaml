@@ -1,6 +1,6 @@
 name: jetleaf_scheduling
 description: Task scheduling and timed execution module for the Jetleaf framework.
-version: 2.1.0
+version: 2.1.1
 
 homepage: https://jetleaf.hapnium.com
 repository: https://github.com/jetleaf/jetleaf

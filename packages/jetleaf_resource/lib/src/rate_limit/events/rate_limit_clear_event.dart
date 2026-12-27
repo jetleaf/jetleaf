@@ -1,4 +1,4 @@
-import 'rate_limit_event.dart';
+import './rate_limit_event.dart';
 
 /// {@template rate_limit_clear_event}
 /// Event published when all request counters for a given rate limit bucket

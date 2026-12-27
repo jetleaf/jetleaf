@@ -1,8 +1,8 @@
 import 'package:jetleaf_core/convert.dart';
 import 'package:jetleaf_core/lang.dart';
 
-import 'core.dart';
-import 'factory.dart';
+import './core.dart';
+import './factory.dart';
 
 /// {@template formatter_registry}
 /// A specialized structural registry configuration management subsystem extending [ConverterRegistry]

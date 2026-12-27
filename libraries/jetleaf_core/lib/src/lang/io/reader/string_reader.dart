@@ -1,5 +1,5 @@
 import '../../exceptions.dart';
-import 'reader.dart';
+import './reader.dart';
 
 /// {@template string_reader}
 /// A [Reader] implementation that reads characters from a [String] buffer.

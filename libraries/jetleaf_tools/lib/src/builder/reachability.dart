@@ -6,8 +6,9 @@ import 'package:path/path.dart' as p;
 
 import '../cache/indexer/discovered_files.dart';
 import '../utils/jetleaf_json.dart';
-import 'package_discovery.dart';
+import './package_discovery.dart';
 import 'package:jetleaf_core/lang.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// {@template jetleaf_tools_reachability_result}
 /// Result of conservative build-time library reachability analysis.
@@ -27,7 +28,7 @@ import 'package:jetleaf_core/lang.dart';
 /// whose source cannot be parsed are still marked reachable before parsing,
 /// so a parse failure never causes deletion.
 /// {@endtemplate}
-final class ReachabilityResult {
+final class ReachabilityResult implements PluginReachability {
   /// {@template jetleaf_tools_reachability_result_reachable_paths}
   /// The closure of the import graph walk: every file that was reached.
   ///
@@ -47,6 +48,7 @@ final class ReachabilityResult {
   /// - [prunedPaths] - the complement of this set over the indexed files.
   /// - [roots] - the files the walk started from.
   /// {@endtemplate}
+  @override
   final Set<String> reachablePaths;
 
   /// {@template jetleaf_tools_reachability_result_roots}
@@ -67,6 +69,7 @@ final class ReachabilityResult {
   /// ### See Also
   /// - [ReachabilityResult.reachablePaths] - everything these roots reach.
   /// {@endtemplate}
+  @override
   final List<String> roots;
 
   /// {@template jetleaf_tools_reachability_result_unresolved_imports}
@@ -84,6 +87,7 @@ final class ReachabilityResult {
   /// ### See Also
   /// - [ReachabilityAnalyzer.analyze] - the walk that produces it.
   /// {@endtemplate}
+  @override
   final List<String> unresolvedImports;
 
   /// {@template jetleaf_tools_reachability_result_pruned_paths}
@@ -107,6 +111,7 @@ final class ReachabilityResult {
   /// - [ReachabilityResult.reachablePaths]
   /// - [ReachabilityResult.toJson] - renders this list as `pruned`.
   /// {@endtemplate}
+  @override
   final List<String> prunedPaths;
 
   /// {@template jetleaf_tools_reachability_result_constructor}
@@ -458,9 +463,9 @@ final class ReachabilityAnalyzer extends ReachablePackageResolver {
   /// has populated [files].
   /// {@endtemplate}
   Future<ReachabilityResult> analyze({required bool includeTests}) async {
-    // Generated data repository implementations are part of the declaration
-    // set even though they live under `_jetleaf`; without them the import
-    // graph would prune every generated repository as unreachable.
+    // Generated proxy implementations are part of the declaration set even
+    // though they live under `_jetleaf`; without them the import graph would
+    // prune every generated repository and interception proxy as unreachable.
     final all = <File>{
       ...files.getAnalyzableDartFiles(),
       ...files.getGeneratedDataProxyFiles(),

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../base.dart';
-import 'writer.dart';
+import './writer.dart';
 import '../../exceptions.dart';
 
 /// {@template file_writer}

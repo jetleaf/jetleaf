@@ -21,7 +21,7 @@ import 'package:meta/meta.dart';
 import '../exception/exceptions.dart';
 import '../http/http_headers.dart';
 import '../http/http_message.dart';
-import 'http_message_converter.dart';
+import './http_message_converter.dart';
 import '../http/media_type.dart';
 
 /// {@template abstract_http_message_converter}

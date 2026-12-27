@@ -14,7 +14,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'json_node.dart';
+import './json_node.dart';
 
 /// {@template jetleaf_json_null_node}
 /// Represents a **JSON null node** (`null`) in the Dart JSON model.

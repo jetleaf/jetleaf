@@ -25,8 +25,8 @@ import '../../http/http_status.dart';
 import '../../http/media_type.dart';
 import '../../utils/web_utils.dart';
 import '../handler_method.dart';
-import 'abstract_web_view_annotated_handler_mapping.dart';
-import 'handler_mapping.dart';
+import './abstract_web_view_annotated_handler_mapping.dart';
+import './handler_mapping.dart';
 
 /// {@template abstract_annotated_handler_mapping}
 /// A specialized [HandlerMapping] implementation that discovers and registers

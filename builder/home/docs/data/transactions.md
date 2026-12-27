@@ -1,6 +1,6 @@
 ---
 title: Transactions
-description: Declare transactional boundaries with @Transactional, choose propagation and isolation, use savepoints, synchronize callbacks, and manage transactions programmatically with PlatformTransactionManager or TransactionTemplate.
+description: "Declare boundaries with @Transactional, choose propagation and isolation, and manage transactions programmatically."
 ---
 
 # Transactions
@@ -161,7 +161,7 @@ Jetleaf refuses to pretend: the outer `commit` rolls back and throws `Unexpected
 
 ## The manager hierarchy
 
-```
+```text
 PlatformTransactionManager                 (contract)
   └─ AbstractPlatformTransactionManager     (propagation, suspension, completion,
                                             timeout, global rollback, synchronization)
@@ -300,6 +300,47 @@ class TransactionConfig {
 }
 ```
 
+## A complete application
+
+The short snippets above show one API at a time; this section wires them into a Jetleaf application.
+
+The `TransferService` above is a pod; this runner starts the container and
+calls it.
+
+```dart title="bin/main.dart"
+import 'package:jetleaf/jetleaf.dart';
+
+import 'package:my_app/data_config.dart';
+import 'package:my_app/transfer_service.dart';
+
+@JetleafApplicationStarter()
+class TransferApplication implements CommandLineRunner {
+  TransferApplication(this._transfers);
+
+  final TransferService _transfers;
+
+  @override
+  int getOrder() => 0;
+
+  @override
+  Future<void> run(List<String> args) async {
+    await _transfers.transfer('acct-1', 'acct-2', 500);
+  }
+}
+
+Future<void> main(List<String> args) async {
+  final context = await JetleafApplication.run(
+    TransferApplication,
+    [...args, '--jetleaf.application.type=none'],
+  );
+  await context?.close();
+}
+```
+
+With a `ConnectionFactory` pod, auto-configuration supplies the
+`PlatformTransactionManager`; the `DataConfig` from [Data overview](./overview.md)
+provides the pool. Register an explicit manager pod when you want a custom one.
+
 ## Common pitfalls
 
 - A self-call (`this.method()`) bypasses the proxy and the transaction.
@@ -319,3 +360,7 @@ class TransactionConfig {
 | `UnexpectedRollbackException` | Commit attempted on a rollback-only transaction. |
 | `TransactionTimedOutException` | The timeout elapsed before commit. |
 | `TransactionSystemException` | No manager bound, `never` with an active transaction, isolation unsupported, or commit/rollback failure. |
+
+For the persistence context that can share this boundary, see
+[Persistence and unit of work](./persistence.md). For the exceptions, see
+[Data exceptions](./errors.md).

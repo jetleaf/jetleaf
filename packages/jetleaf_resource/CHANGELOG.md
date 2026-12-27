@@ -1,3 +1,13 @@
+## [2.1.1] - 2026-12-23
+
+### Documentation
+
+- **README rewrite**: the caching and rate-limiting guide was rewritten and condensed.
+
+### Changed
+
+- **Dependency alignment**: `jetleaf_core ^2.1.0` (compatible with `2.3.0`).
+
 ## [2.1.0]
 
 ### Added

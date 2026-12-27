@@ -13,7 +13,7 @@
 // 🔧 Powered by Hapnium — the Dart backend engine 🍃
 
 import '../http/http_method.dart';
-import 'request.dart';
+import './request.dart';
 
 /// {@template rest_client}
 /// Defines the **primary abstraction for executing HTTP requests**

@@ -4,8 +4,8 @@ import 'package:jetleaf_core/env.dart';
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'abstract_environment_logging_support.dart';
-import 'models.dart';
+import './abstract_environment_logging_support.dart';
+import './models.dart';
 
 /// Provides the foundational mechanics for loading, normalizing, merging,
 /// ordering, and installing configuration sources into a Jetleaf

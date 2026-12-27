@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../core/migration_models.dart';
 
-/// {@template jetleaf_migration_ignore_pattern}
+/// {@template jetleaf_data_migration_helpers_migration_ignore_pattern}
 /// One `ignore-migration-patterns` entry, for example `*:future`,
 /// `versioned:missing`, or `1.*:missing`.
 ///
@@ -54,38 +54,53 @@ import '../core/migration_models.dart';
 /// ### See Also
 /// - [MigrationType] for the type names matched on the left side.
 /// - [MigrationState] for the states matched on the right side.
+/// - [MigrationIgnorePattern.parseAll] for parsing configuration entries.
 /// {@endtemplate}
 final class MigrationIgnorePattern with EqualsAndHashCode {
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_class}
   /// Reflective [Class] handle for [MigrationIgnorePattern].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()` comparisons
   /// and lookups work without mirrors. It is registered under
   /// [PackageNames.DATA].
+  /// {@endtemplate}
   static final Class<MigrationIgnorePattern> CLASS = Class<MigrationIgnorePattern>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_type_or_version}
   /// The left side of the pattern: a migration type name or a version glob.
   ///
   /// It is lowercased by [MigrationIgnorePattern.parse], so it compares directly
   /// with [MigrationType.name]; a `*` makes it match any type or version.
+  /// {@endtemplate}
   final String _typeOrVersion;
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_state}
   /// The right side of the pattern: a state name such as `missing` or `future`.
   ///
   /// It is lowercased by [MigrationIgnorePattern.parse], so it compares directly
   /// with the lowercased state reported by validation; a `*` matches any state.
+  /// {@endtemplate}
   final String _state;
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_constructor}
   /// Creates a pattern from its two sides.
   ///
   /// ### Parameters
-  /// - [typeOrVersion]: the type name or version glob; `*` matches any.
-  /// - [state]: the state name; `*` matches any.
+  /// - [_typeOrVersion]: the type name or version glob; `*` matches any.
+  /// - [_state]: the state name; `*` matches any.
   ///
-  /// The values are stored as given. Prefer [MigrationIgnorePattern.parse] for
-  /// text read from configuration, since it trims, lowercases and defaults an
-  /// omitted side.
+  /// The values are stored as given, without trimming or lowercasing. Prefer
+  /// [MigrationIgnorePattern.parse] for text read from configuration, since it
+  /// trims, lowercases and defaults an omitted side.
+  ///
+  /// ### Example
+  /// ```dart
+  /// const pattern = MigrationIgnorePattern('*', 'future');
+  /// ```
+  /// {@endtemplate}
   const MigrationIgnorePattern(this._typeOrVersion, this._state);
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_parse}
   /// Parses one configuration entry of the form `left:right`.
   ///
   /// Everything before the first `:` is the left side and everything after it
@@ -94,11 +109,21 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// also becomes `*`, so stray input never produces a pattern that matches
   /// nothing.
   ///
+  /// The factory is the text entry point, while the const constructor keeps
+  /// its arguments verbatim. [MigrationIgnorePattern.parseAll] calls it for
+  /// every comma-separated part.
+  ///
   /// ### Parameters
   /// - [raw]: the entry text, for example `'*:future'`.
   ///
   /// ### Returns
-  /// A normalized [MigrationIgnorePattern].
+  /// A normalized [MigrationIgnorePattern], fully lowercased with two non-empty
+  /// sides.
+  ///
+  /// ### Contract and invariants
+  /// - The first `:` is the separator; later ones stay in the right side.
+  /// - An empty left or right side becomes `*`.
+  /// - The result is fully lowercased, so [matches] compares case-insensitively.
   ///
   /// ### Example
   /// ```dart
@@ -106,6 +131,11 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// MigrationIgnorePattern.parse('1.*');       // left '1.*', state '*'
   /// MigrationIgnorePattern.parse(':missing');  // left '*', state 'missing'
   /// ```
+  ///
+  /// ### See Also
+  /// - [MigrationIgnorePattern.parseAll] for lists of entries.
+  /// - [matches] for how the parsed sides are used.
+  /// {@endtemplate}
   factory MigrationIgnorePattern.parse(String raw) {
     final separator = raw.indexOf(':');
     final left = (separator >= 0 ? raw.substring(0, separator) : raw).trim().toLowerCase();
@@ -113,6 +143,7 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
     return MigrationIgnorePattern(left.isEmpty ? '*' : left, right.isEmpty ? '*' : right);
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_parse_all}
   /// Parses raw configuration entries, flattening comma-separated ones.
   ///
   /// Each element of [raw] may hold several entries separated by commas, so
@@ -126,6 +157,13 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   ///
   /// ### Returns
   /// The parsed patterns; empty when nothing usable is supplied.
+  ///
+  /// ### Example
+  /// ```dart
+  /// final patterns = MigrationIgnorePattern.parseAll(['*:future, *:missing']);
+  /// print(patterns.length); // 2
+  /// ```
+  /// {@endtemplate}
   static List<MigrationIgnorePattern> parseAll(Iterable<String> raw) {
     final patterns = <MigrationIgnorePattern>[];
     for (final entry in raw) {
@@ -137,6 +175,7 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
     return patterns;
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_matches}
   /// Returns `true` when this pattern suppresses a finding for [type],
   /// [version] and [state].
   ///
@@ -160,12 +199,14 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   /// const pattern = MigrationIgnorePattern('*', 'future');
   /// pattern.matches(MigrationType.versioned, '3', 'future'); // true
   /// ```
+  /// {@endtemplate}
   bool matches(MigrationType type, String version, String state) {
     final typeMatches = _typeOrVersion == '*' || _typeOrVersion == type.name || _globMatches(version, _typeOrVersion);
     final stateMatches = _state == '*' || _state == state.toLowerCase();
     return typeMatches && stateMatches;
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_ignore_pattern_glob_matches}
   /// Matches [value] against [pattern], treating `*` as a wildcard.
   ///
   /// A pattern without `*` is compared literally. Otherwise every `*` becomes
@@ -180,6 +221,7 @@ final class MigrationIgnorePattern with EqualsAndHashCode {
   ///
   /// ### Returns
   /// `true` when the whole value matches the glob.
+  /// {@endtemplate}
   bool _globMatches(String value, String pattern) {
     if (!pattern.contains('*')) return value == pattern;
     final regex = '^${pattern.split('*').map(RegExp.escape).join('.*')}\$';

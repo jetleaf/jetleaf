@@ -2,8 +2,8 @@ import 'dart:collection';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'memory_analytics.dart';
-import 'memory_reading.dart';
+import './memory_analytics.dart';
+import './memory_reading.dart';
 
 /// {@template default_memory_analytics}
 /// A concrete implementation of [AbstractMemoryAnalytics] that provides

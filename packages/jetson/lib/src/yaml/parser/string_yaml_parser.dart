@@ -17,10 +17,10 @@ import 'dart:collection';
 
 import '../../exceptions.dart';
 import '../yaml_token.dart';
-import 'block_scalar_chomping.dart';
-import 'yaml_parser.dart';
-import 'yaml_scanner.dart';
-import 'yaml_style.dart';
+import './block_scalar_chomping.dart';
+import './yaml_parser.dart';
+import './yaml_scanner.dart';
+import './yaml_style.dart';
 
 /// {@template string_yaml_parser}
 /// A production-ready, streaming **YAML 1.2 parser** that converts a YAML

@@ -15,7 +15,7 @@
 import 'dart:async';
 
 import '../../exceptions.dart';
-import 'xml_generator.dart';
+import './xml_generator.dart';
 
 /// {@template string_xml_generator}
 /// Internal [XmlGenerator] implementation that writes XML into a [StringBuffer].

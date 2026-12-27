@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -15,14 +15,14 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../../../repository.dart';
-import 'repository_definition.dart';
+import './repository_method_definition.dart';
 
 /// {@template jetleaf_repository_type_resolution}
 /// The outcome of classifying one repository method.
 ///
 /// A [RepositoryTypeResolver] returns this value when it recognizes a method,
 /// and [RepositoryTypeResolverRegistry] passes it on to
-/// [DataRepositoryDefinition]. It pairs the resolved [RepositoryType] with the
+/// [DataRepositoryMethodDefinition]. It pairs the resolved [RepositoryType] with the
 /// flag that says whether the method came from a framework repository
 /// contract, so both pieces of metadata travel together.
 ///
@@ -32,7 +32,7 @@ import 'repository_definition.dart';
 /// ### See Also
 /// - [RepositoryTypeResolver]
 /// - [RepositoryTypeResolverRegistry]
-/// - [DataRepositoryDefinition]
+/// - [DataRepositoryMethodDefinition]
 /// {@endtemplate}
 final class RepositoryTypeResolution with EqualsAndHashCode {
   /// {@template jetleaf_data_repository_type_resolution_class_handle}
@@ -87,7 +87,7 @@ final class RepositoryTypeResolution with EqualsAndHashCode {
   /// Returns the resolved [RepositoryType].
   ///
   /// Consumers use it to decide how to dispatch the repository method, and
-  /// [DataRepositoryDefinition] stores it as the definition's classification.
+  /// [DataRepositoryMethodDefinition] stores it as the definition's classification.
   ///
   /// ### Returns
   /// The type passed to the constructor. It is never `null`.
@@ -288,7 +288,32 @@ final class DefaultRepositoryTypeResolverRegistry implements RepositoryTypeResol
   /// ```
   /// {@endtemplate}
   DefaultRepositoryTypeResolverRegistry(Iterable<RepositoryTypeResolver> resolvers)
-      : _resolvers = [...resolvers]..sort((left, right) => left.getOrder().compareTo(right.getOrder()));
+      : _resolvers = _ordered(resolvers);
+
+  /// {@template jetleaf_data_default_repository_type_resolver_registry_ordered}
+  /// Copies [resolvers] and sorts them by ascending order.
+  ///
+  /// The registry never mutates the iterable it was given. It funnels every
+  /// construction path through this helper so the same ordering rule -
+  /// [OrderComparator] ascending - applies everywhere. Sorting is not stable,
+  /// so resolvers with equal order may swap places; give resolvers distinct
+  /// orders when their precedence matters.
+  ///
+  /// ### Parameters
+  /// - [resolvers]: the resolvers to copy and order.
+  ///
+  /// ### Returns
+  /// A new mutable list, lowest order first.
+  ///
+  /// ### See Also
+  /// - [DefaultRepositoryTypeResolverRegistry.getResolvers]
+  /// - [DefaultRepositoryTypeResolverRegistry.resolve]
+  /// {@endtemplate}
+  static List<RepositoryTypeResolver> _ordered(Iterable<RepositoryTypeResolver> resolvers) {
+    final list = [...resolvers];
+    OrderComparator.sortList(list);
+    return list;
+  }
 
   /// {@template jetleaf_data_default_repository_type_resolver_registry_standard}
   /// Builds the standard resolver set for the built-in repository contracts.
@@ -363,17 +388,7 @@ final class DefaultRepositoryTypeResolverRegistry implements RepositoryTypeResol
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class ListCrudRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_list_crud_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = ListCrudRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_list_crud_repository_type_resolver_type}
   const ListCrudRepositoryTypeResolver();
 
   @override
@@ -404,17 +419,7 @@ final class ListCrudRepositoryTypeResolver implements RepositoryTypeResolver {
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class CrudRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_crud_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = CrudRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_crud_repository_type_resolver_type}
   const CrudRepositoryTypeResolver();
 
   @override
@@ -445,17 +450,7 @@ final class CrudRepositoryTypeResolver implements RepositoryTypeResolver {
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class ListPagingAndSortRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_list_paging_and_sort_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = ListPagingAndSortRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_list_paging_and_sort_repository_type_resolver_type}
   const ListPagingAndSortRepositoryTypeResolver();
 
   @override
@@ -486,17 +481,7 @@ final class ListPagingAndSortRepositoryTypeResolver implements RepositoryTypeRes
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class PagingAndSortRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_paging_and_sort_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = PagingAndSortRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_paging_and_sort_repository_type_resolver_type}
   const PagingAndSortRepositoryTypeResolver();
 
   @override
@@ -528,17 +513,7 @@ final class PagingAndSortRepositoryTypeResolver implements RepositoryTypeResolve
 /// - [DefaultRepositoryTypeResolverRegistry.standard]
 /// {@endtemplate}
 final class BaseRepositoryTypeResolver implements RepositoryTypeResolver {
-  /// {@template jetleaf_data_base_repository_type_resolver_constructor}
-  /// Creates the resolver.
-  ///
-  /// The resolver is stateless, so a single `const` instance is enough; the
-  /// standard registry creates one of each built-in resolver.
-  ///
-  /// ### Example
-  /// ```dart
-  /// const resolver = BaseRepositoryTypeResolver();
-  /// ```
-  /// {@endtemplate}
+  /// {@macro jetleaf_data_base_repository_type_resolver_type}
   const BaseRepositoryTypeResolver();
 
   @override

@@ -7,6 +7,7 @@ import '../../utils/method_utils.dart';
 import '../annotation/annotation.dart';
 import '../class/class.dart';
 import '../core.dart';
+import '../materialized_library.dart';
 import '../parameter/parameter.dart';
 import '../protection_domain/protection_domain.dart';
 

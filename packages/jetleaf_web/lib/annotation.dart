@@ -25,8 +25,8 @@
 /// handling, parameter binding, and component resolution.
 library;
 
-export 'src/annotation/core.dart';
-export 'src/annotation/default_resolver_context.dart';
-export 'src/annotation/request_mapping.dart';
-export 'src/annotation/request_parameter.dart';
-export 'src/annotation/resolvers.dart';
+export './src/annotation/core.dart';
+export './src/annotation/default_resolver_context.dart';
+export './src/annotation/request_mapping.dart';
+export './src/annotation/request_parameter.dart';
+export './src/annotation/resolvers.dart';

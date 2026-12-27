@@ -10,42 +10,55 @@ import 'dart:typed_data';
 
 import 'package:jetleaf_core/lang.dart';
 
-/// Resolves a **public Dart platform type** using a library URI and class name.
+/// {@template jetleaf_tools_dart_type_resolver_resolve_public_dart_type}
+/// Resolves a public Dart platform type from a library URI and class name.
 ///
 /// This utility is part of Jetleaf's reflective and generative runtime
-/// type-resolution system. Many parts of the AOT pipeline must convert
-/// metadata-level type descriptors (for example, `"dart:core" + "List"`)
-/// into **actual Dart Type objects** that can be used for hint generation,
-/// runtime execution, or serialization.
+/// type-resolution system. The AOT pipeline often holds metadata-level type
+/// descriptors (for example `"dart:core"` plus `"List"`) and must turn them
+/// back into real Dart [Type] objects for hint generation, runtime execution
+/// or serialization.
 ///
-/// ## Behavior Overview
+/// ### Parameters
+/// - [uri]: the library URI, either in colon form (`dart:core`) or the dotted
+///   form used by some metadata (`dart.core`). Matching is by prefix, so a URI
+///   with extra path segments still routes to its library.
+/// - [className]: the type name to resolve within that library.
 ///
-/// - Private class names (`_Something`) are automatically ignored and return
-///   `null`.
-/// - Only a *curated subset* of SDK types is supported — specifically those
-///   exposed by the libraries Jetleaf requires for runtime reflection.
-/// - Each supported SDK library (`dart:core`, `dart:async`, etc.) is delegated
-///   to an internal resolver function.
-/// - Unknown libraries or unknown type names return `null` rather than throwing.
+/// ### Returns
+/// A matching Dart [Type] when recognized, otherwise `null`.
 ///
-/// ## Example
+/// ### Behavior
+/// - Private class names (starting with `_`) are rejected immediately with
+///   `null`, regardless of library.
+/// - Only a curated subset of SDK types is supported, limited to what Jetleaf
+///   needs for runtime reflection; each supported library is delegated to one
+///   of the `_resolve...PublicType` helpers.
+/// - When [uri] matches a known library the helper's result is returned
+///   directly, even if it is `null`; the `void` and `dynamic` fallbacks below
+///   are therefore only reached for libraries that match nothing.
+/// - Unknown libraries or unknown type names return `null` rather than
+///   throwing.
+///
+/// ### Notes
+/// The final fallbacks map the keywords `void` and `dynamic` to the [Void] and
+/// [Dynamic] marker classes, so they resolve even without a `dart:core` URI.
+/// This function is not intended for general-purpose type lookup.
+///
+/// ### Example
 /// ```dart
-/// resolvePublicDartType('dart:core', 'List'); // → List
+/// resolvePublicDartType('dart:core', 'List');  // → List
 /// resolvePublicDartType('dart:async', 'Stream'); // → Stream
 /// resolvePublicDartType('dart:core', '_Hidden'); // → null
-/// resolvePublicDartType('dart:fake', 'Foo'); // → null
+/// resolvePublicDartType('dart:fake', 'Foo');     // → null
 /// ```
 ///
-/// ## Usage Context
-/// This function is primarily used during:
-/// - RuntimeHint descriptor loading
-/// - Type reconstruction during reflection snapshots
-/// - AOT-reflection alignment with manually provided metadata
-///
-/// It is *not* intended for general-purpose type lookup.
-///
-/// Returns:
-/// - A matching Dart `Type` if recognized, otherwise `null`.
+/// ### See Also
+/// - [_resolveCorePublicType]
+/// - [_resolveAsyncPublicType]
+/// - [_resolveCollectionPublicType]
+/// - [_resolveFfiPublicType]
+/// {@endtemplate}
 Type? resolvePublicDartType(String uri, String className) {
 
   // Skip all private classes
@@ -82,11 +95,25 @@ Type? resolvePublicDartType(String uri, String className) {
   return null;
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_core_public_type}
 /// Resolves a subset of public types from `dart:core`.
 ///
-/// Supports only the types used within Jetleaf’s runtime analysis layer.
+/// Only the types used within Jetleaf's runtime analysis layer are supported:
+/// the collection interfaces (`List`, `Set`, `Map`, `MapEntry`, `Iterable`,
+/// `Iterator`), weak-reference and finalizer helpers, `Sink`, `Expando`,
+/// `Comparable`, and `Pointer` (mapped to `dart:ffi`'s pointer).
 ///
-/// Returns `null` if the type name is not recognized.
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:core` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+///
+/// ### Notes
+/// `Pointer` is listed here even though it belongs to `dart:ffi`, because some
+/// descriptors label it as a core type.
+/// {@endtemplate}
 Type? _resolveCorePublicType(String typeName) {
   switch (typeName) {
     case 'List': return List;
@@ -105,10 +132,22 @@ Type? _resolveCorePublicType(String typeName) {
   }
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_async_public_type}
 /// Resolves a subset of public types from `dart:async`.
 ///
-/// Includes common asynchronous primitives such as `Future`, `Stream`,
-/// controllers, transformers, and related foundational classes.
+/// Covers the asynchronous primitives Jetleaf reflects over: `Future`,
+/// `Stream`, `FutureOr`, sinks (`EventSink`, `StreamSink`), consumers and
+/// iterators, controllers (`StreamController`, `MultiStreamController`,
+/// `SynchronousStreamController`), transformers, `Completer`, `StreamView` and
+/// `ParallelWaitError`.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:async` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveAsyncPublicType(String typeName) {
   switch (typeName) {
     case 'Future': return Future;
@@ -131,10 +170,24 @@ Type? _resolveAsyncPublicType(String typeName) {
   }
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_collection_public_type}
 /// Resolves public types from `dart:collection`.
 ///
-/// Covers many collection variants including views, trees, queues, and
-/// unmodifiable wrappers.
+/// Covers the collection variants the reflection layer may encounter: views
+/// (`MapView`, `UnmodifiableMapView`, `UnmodifiableSetView`,
+/// `UnmodifiableListView`), hash and linked structures (`HashMap`, `HashSet`,
+/// `LinkedHashMap`, `LinkedHashSet`), tree structures (`SplayTreeMap`,
+/// `SplayTreeSet`), queues (`Queue`, `ListQueue`, `DoubleLinkedQueue`), linked
+/// lists, base classes (`MapBase`, `SetBase`, `ListBase`,
+/// `UnmodifiableMapBase`) and `HasNextIterator`.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:collection` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveCollectionPublicType(String typeName) {
   switch (typeName) {
     case 'MapView': return MapView;
@@ -161,9 +214,20 @@ Type? _resolveCollectionPublicType(String typeName) {
   }
 }
 
-/// Resolves numeric geometry types from `dart:math`.
+/// {@template jetleaf_tools_dart_type_resolver_resolve_math_public_type}
+/// Resolves geometry types from `dart:math`.
 ///
-/// Includes 2D shapes and coordinate classes like [Point] and [Rectangle].
+/// Supports the 2D coordinate and shape classes [Point], [Rectangle] and
+/// [MutableRectangle]. Other `dart:math` types (random, trigonometric helpers,
+/// intervals) are not reflected and return `null`.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:math` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveMathPublicType(String typeName) {
   switch (typeName) {
     case 'Rectangle': return Rectangle;
@@ -173,9 +237,21 @@ Type? _resolveMathPublicType(String typeName) {
   }
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_convert_public_type}
 /// Resolves conversion-related types from `dart:convert`.
 ///
-/// Supports foundational codec and conversion types.
+/// Supports the foundational codec types `Codec`, `Converter` and
+/// `ChunkedConversionSink`, which are the ones Jetleaf needs when it reflects
+/// over serialization pipelines. Concrete codecs such as `JsonCodec` are not
+/// listed and return `null`.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:convert` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveConvertPublicType(String typeName) {
   switch (typeName) {
     case 'Codec': return Codec;
@@ -186,9 +262,21 @@ Type? _resolveConvertPublicType(String typeName) {
 }
 
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_io_public_type}
 /// Resolves a subset of public types from `dart:io`.
 ///
-/// Only includes types required internally by Jetleaf.
+/// Only `ConnectionTask` is currently supported, the one `dart:io` type
+/// required internally by Jetleaf. Every other I/O type (`File`, `Directory`,
+/// `Socket`, ...) returns `null`; filesystem access in the tooling uses the
+/// classes directly rather than through this resolver.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:io` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveIoPublicType(String typeName) {
   switch (typeName) {
     case 'ConnectionTask': return ConnectionTask;
@@ -196,10 +284,25 @@ Type? _resolveIoPublicType(String typeName) {
   }
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_ffi_public_type}
 /// Resolves FFI interop types from `dart:ffi`.
 ///
-/// This includes pointer types, native function descriptors, varargs support,
-/// and wrapper classes required for low-level native integration.
+/// Covers the low-level native integration surface Jetleaf may reference:
+/// `Pointer`, `NativeFunction`, `Array`, `NativeCallable`, `VarArgs` and
+/// `Native`. All are taken from the `ffi` import prefix, so they match the
+/// types used elsewhere in this file.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:ffi` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+///
+/// ### Notes
+/// `Pointer` is also handled by [_resolveCorePublicType]; the two entries are
+/// deliberate because descriptors disagree about which library owns it.
+/// {@endtemplate}
 Type? _resolveFfiPublicType(String typeName) {
   switch (typeName) {
     case 'Pointer': return ffi.Pointer;
@@ -212,10 +315,20 @@ Type? _resolveFfiPublicType(String typeName) {
   }
 }
 
+/// {@template jetleaf_tools_dart_type_resolver_resolve_typed_data_public_type}
 /// Resolves typed-data types from `dart:typed_data`.
 ///
-/// This layer is intentionally shallow and only includes the types Jetleaf
-/// may need to deserialize or reflect.
+/// This layer is intentionally shallow: only `TypedDataList` is supported, the
+/// one typed-data type Jetleaf may need to deserialize or reflect. Concrete
+/// views such as `Uint8List` return `null`.
+///
+/// ### Parameters
+/// - [typeName]: the class name from a `dart:typed_data` descriptor.
+///
+/// ### Returns
+/// The corresponding [Type], or `null` when [typeName] is not in the curated
+/// set.
+/// {@endtemplate}
 Type? _resolveTypedDataPublicType(String typeName) {
   switch (typeName) {
     case 'TypedDataList': return TypedDataList;

@@ -67,9 +67,9 @@
 /// ```
 library;
 
-export 'src/core/intercept/abstract_method_dispatcher.dart';
-export 'src/core/intercept/default_method_interceptor.dart';
-export 'src/core/intercept/interceptable.dart';
-export 'src/core/intercept/method_invocation.dart';
-export 'src/core/intercept/method_interceptor.dart';
-export 'src/core/intercept/intercept_registry.dart';
+export './src/core/intercept/abstract_method_dispatcher.dart';
+export './src/core/intercept/default_method_interceptor.dart';
+export './src/core/intercept/interceptable.dart';
+export './src/core/intercept/method_invocation.dart';
+export './src/core/intercept/method_interceptor.dart';
+export './src/core/intercept/intercept_registry.dart';

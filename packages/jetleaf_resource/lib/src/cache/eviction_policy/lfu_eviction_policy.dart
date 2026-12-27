@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../storage/cache.dart';
-import 'cache_eviction_policy.dart';
+import './cache_eviction_policy.dart';
 
 /// {@template lfu_eviction_policy}
 /// A **Least-Frequently-Used (LFU) cache eviction policy** for managing

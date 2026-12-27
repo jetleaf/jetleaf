@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -17,7 +17,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../engine/configurable_migration_engine.dart';
 import '../core/migration_models.dart';
 
-/// {@template jetleaf_migration_strategy}
+/// {@template jetleaf_data_migration_strategy_migration_strategy}
 /// Strategy hook that decides what happens when the migration initializer runs.
 ///
 /// The initializer builds the engine and hands it to [run]; the returned
@@ -45,7 +45,7 @@ import '../core/migration_models.dart';
 /// - [MigrationResult]
 /// {@endtemplate}
 abstract interface class MigrationStrategy {
-  /// {@template jetleaf_migration_strategy_class}
+  /// {@template jetleaf_data_migration_strategy_migration_strategy_class}
   /// Reflective [Class] handle for [MigrationStrategy].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor: it carries the runtime
@@ -55,7 +55,7 @@ abstract interface class MigrationStrategy {
   /// {@endtemplate}
   static final Class<MigrationStrategy> CLASS = Class<MigrationStrategy>(null, PackageNames.DATA);
 
-  /// {@template jetleaf_migration_strategy_run}
+  /// {@template jetleaf_data_migration_strategy_migration_strategy_run}
   /// Runs [engine] according to the strategy.
   ///
   /// This is the single entry point the migration initializer calls. The

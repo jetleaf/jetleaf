@@ -19,7 +19,7 @@ import '../context/xml_serialization_context.dart';
 import '../generator/xml_generator.dart';
 import '../parser/xml_parser.dart';
 import '../xml_token.dart';
-import 'xml_adapter.dart';
+import './xml_adapter.dart';
 
 final class MapXmlSerializationAdapter extends XmlSerializationAdapter<Map> {
   const MapXmlSerializationAdapter();

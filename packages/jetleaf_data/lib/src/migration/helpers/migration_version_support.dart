@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ import '../core/migration.dart';
 import '../core/migration_models.dart';
 import '../core/migration_version.dart';
 
-/// {@template jetleaf_migration_version_support}
+/// {@template jetleaf_data_migration_helpers_migration_version_support}
 /// Version arithmetic shared by the migration engine and validator.
 ///
 /// The history table stores versions as text, while migrations expose them as
@@ -50,24 +50,28 @@ import '../core/migration_version.dart';
 /// - [Migration]
 /// {@endtemplate}
 final class MigrationVersionSupport with EqualsAndHashCode {
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_class}
   /// Reflective [Class] handle for [MigrationVersionSupport].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
-  static final Class<MigrationVersionSupport> CLASS =
-      Class<MigrationVersionSupport>(null, PackageNames.DATA);
+  ///
+  /// It is registered under [PackageNames.DATA].
+  /// {@endtemplate}
+  static final Class<MigrationVersionSupport> CLASS = Class<MigrationVersionSupport>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_constructor}
   /// Creates a stateless version helper.
   ///
   /// The type holds no state, so the constructor is `const` and every instance
   /// behaves identically. Engine and validator constructors accept one as a
   /// collaborator and default to a shared instance, so a caller can pass an
   /// explicit helper when constructing them.
-  ///
-  /// {@macro jetleaf_migration_version_support}
+  /// {@endtemplate}
   const MigrationVersionSupport();
 
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_baseline_of}
   /// Returns the version recorded by the baseline row in [applied], if any.
   ///
   /// A baseline row marks a database as already migrated up to a version, so
@@ -86,6 +90,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
   /// ### Behavior
   /// The scan stops at the first baseline row; it does not pick the numerically
   /// largest one. Any later baseline rows are ignored.
+  /// {@endtemplate}
   MigrationVersion? baselineOf(List<AppliedMigration> applied) {
     for (final row in applied) {
       if (row.getType() == MigrationType.baseline) {
@@ -95,6 +100,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
     return null;
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_max_applied}
   /// Returns the highest versioned version recorded in [applied].
   ///
   /// It answers "how far has the schema advanced" and is used to reject
@@ -111,6 +117,10 @@ final class MigrationVersionSupport with EqualsAndHashCode {
   /// ### Behavior
   /// Repeatables and baselines are skipped because they carry no forward
   /// version, and rows whose version text does not parse are ignored.
+  ///
+  /// ### See Also
+  /// - [maxAvailable]
+  /// {@endtemplate}
   MigrationVersion? maxApplied(List<AppliedMigration> applied) {
     MigrationVersion? max;
     for (final row in applied) {
@@ -124,6 +134,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
     return max;
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_max_available}
   /// Returns the highest versioned version among the supplied [available]
   /// migrations.
   ///
@@ -142,6 +153,10 @@ final class MigrationVersionSupport with EqualsAndHashCode {
   /// Unlike [maxApplied], it reads the version object directly instead of
   /// parsing text and does not special-case baselines; only
   /// [Migration.isRepeatable] is skipped.
+  ///
+  /// ### See Also
+  /// - [maxApplied]
+  /// {@endtemplate}
   MigrationVersion? maxAvailable(List<Migration> available) {
     MigrationVersion? max;
     for (final migration in available) {
@@ -152,6 +167,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
     return max;
   }
 
+  /// {@template jetleaf_data_migration_helpers_migration_version_support_next}
   /// Allocates the next version for a generated migration.
   ///
   /// It finds the highest version across [migrations], then increments the last
@@ -175,6 +191,7 @@ final class MigrationVersionSupport with EqualsAndHashCode {
   /// const support = MigrationVersionSupport();
   /// support.next(const <Migration>[]); // MigrationVersion.parse('1')
   /// ```
+  /// {@endtemplate}
   MigrationVersion next(List<Migration> migrations) {
     MigrationVersion? max;
     for (final migration in migrations) {

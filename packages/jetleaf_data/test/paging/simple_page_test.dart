@@ -18,5 +18,26 @@ void main() {
 
       expect(page.convert((value) => '$value'), ['1', '2', '3']);
     });
+
+    test('an empty page is empty and has no total pages', () {
+      final page = SimplePage<int>([], PageRequest(0, 10), 0);
+
+      expect(page.isEmpty(), isTrue);
+      expect(page.getTotalPages(), 0);
+    });
+
+    test('total pages rounds up the dataset-wide total', () {
+      final page = SimplePage<int>([1, 2, 3], PageRequest(0, 2), 5);
+
+      expect(page.getTotalPages(), 3);
+    });
+
+    test('SimpleSlice keeps hasNext without a total count', () {
+      final slice = SimpleSlice<int>([1, 2, 3], PageRequest(0, 3), hasNext: true);
+
+      expect(slice.hasNext(), isTrue);
+      expect(slice.getNumberOfElements(), 3);
+      expect(slice.map((value) => '$value').hasNext(), isTrue);
+    });
   });
 }

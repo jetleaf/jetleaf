@@ -3,7 +3,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../jetleaf_application.dart';
 import '../jetleaf_version.dart';
-import 'banner.dart';
+import './banner.dart';
 
 /// {@template jetleaf_banner}
 /// A [Banner] implementation that displays a simple text-based banner

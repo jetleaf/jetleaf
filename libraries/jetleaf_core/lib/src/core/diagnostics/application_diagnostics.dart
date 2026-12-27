@@ -5,8 +5,8 @@ import 'package:jetleaf_core/pod.dart';
 import 'package:meta/meta.dart';
 
 import '../context/base/application_context.dart';
-import 'exception_diagnoser.dart';
-import 'exception_reporter.dart';
+import './exception_diagnoser.dart';
+import './exception_reporter.dart';
 
 /// {@template application_diagnostics}
 /// High-level diagnostics orchestrator combining both:

@@ -137,7 +137,7 @@ void main() {
 
   group('argument normalization', () {
     test('positional arguments map to declared order', () {
-      final method = Class<_FakeRepository>().getMethod('findByEmailAndAge')!;
+      final method = Class<FakeRepository>().getMethod('findByEmailAndAge')!;
       final ordered = ParameterBinder.normalizeArguments(
         ['a@example.com', 36],
         const {},
@@ -149,7 +149,7 @@ void main() {
     });
 
     test('named arguments map by declared name', () {
-      final method = Class<_FakeRepository>().getMethod('findByEmailAndAgeNamed')!;
+      final method = Class<FakeRepository>().getMethod('findByEmailAndAgeNamed')!;
       final ordered = ParameterBinder.normalizeArguments(
         const [],
         {#age: 36, #email: 'a@example.com'},
@@ -161,7 +161,7 @@ void main() {
     });
 
     test('mixed positional and named bind correctly', () {
-      final method = Class<_FakeRepository>().getMethod('findByEmailAndAgeMixed')!;
+      final method = Class<FakeRepository>().getMethod('findByEmailAndAgeMixed')!;
       final ordered = ParameterBinder.normalizeArguments(
         ['a@example.com'],
         {#age: 36},
@@ -174,7 +174,7 @@ void main() {
   });
 }
 
-abstract class _FakeRepository {
+abstract class FakeRepository {
   Future<List<dynamic>> findByEmailAndAge(String email, int age);
 
   Future<List<dynamic>> findByEmailAndAgeNamed({

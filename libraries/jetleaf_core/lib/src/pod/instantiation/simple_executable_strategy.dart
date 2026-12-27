@@ -8,8 +8,8 @@ import '../core/pod_factory.dart';
 import '../definition/pod_definition.dart';
 import '../exceptions.dart';
 import '../helpers/object.dart';
-import 'argument_value_holder.dart';
-import 'executable_strategy.dart';
+import './argument_value_holder.dart';
+import './executable_strategy.dart';
 
 /// {@template simple_executable_strategy}
 /// A minimal yet powerful implementation of [ExecutableStrategy] used

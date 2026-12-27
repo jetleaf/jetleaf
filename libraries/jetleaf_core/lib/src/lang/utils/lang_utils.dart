@@ -48,7 +48,11 @@ abstract final class LangUtils {
   /// - [link]: Optional [LinkDeclaration] if the object originates from a link-time declaration.  
   ///
   /// ### Returns
-  /// A fully resolved [Class<Object>] representing the object's type in Jetleaf.
+  /// A fully resolved [Class<T>] representing the object's type in Jetleaf.
+  /// The reified type argument [T] is preserved from the caller, so a handle
+  /// obtained for a value keeps the value's static type instead of degrading
+  /// to `Class<Object>`. [Class.isInstance] can then use Dart's own `is` check
+  /// against [T], which also recognises subclasses.
   ///
   /// ### Example
   /// ```dart
@@ -56,14 +60,10 @@ abstract final class LangUtils {
   /// final clazz = LangUtils.obtainClass(list);
   /// print(clazz.getName()); // → "List<int>"
   /// ```
-  static Class<Object> obtainClass(Object object, {ProtectionDomain? pd, String? package, LinkDeclaration? link}) {
-    final Object self = object;
-
-    try {
-      return Class.declared(Runtime.obtainClassDeclaration(self), pd ?? ProtectionDomain.current());
-    } on ClassNotFoundException catch (_) {
-      return Class.declared(Runtime.obtainClassDeclaration(self), pd ?? ProtectionDomain.current());
-    }
+  static Class<T> obtainClass<T>(T object, {ProtectionDomain? pd, String? package, LinkDeclaration? link}) {
+    final domain = pd ?? ProtectionDomain.current();
+    final Object self = object as Object;
+    return Class<T>.declared(Runtime.obtainClassDeclaration(self, package), domain);
   }
 
   /// Resolves a [Class] instance from a [LinkDeclaration].
@@ -156,11 +156,11 @@ abstract final class LangUtils {
       }
 
       try {
-        return obtainClass(declaration.getType(), pd: pd, link: declaration);
+        return obtainClass<Object>(declaration.getType(), pd: pd, link: declaration);
       } on ClassNotFoundException catch (_) {}
 
       try {
-        return obtainClass(declaration.getPointerType(), pd: pd, link: declaration);
+        return obtainClass<Object>(declaration.getPointerType(), pd: pd, link: declaration);
       } on ClassNotFoundException catch (_) {}
 
       try {

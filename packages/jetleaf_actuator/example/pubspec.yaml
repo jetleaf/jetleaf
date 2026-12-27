@@ -11,6 +11,8 @@ dependencies:
   jetson: ^2.0.1
 
 dependency_overrides:
+  jetleaf_plugin:
+    path: ../../../libraries/jetleaf_plugin
   jetleaf_core:
     path: ../../../libraries/jetleaf_core
   jetleaf_tools:

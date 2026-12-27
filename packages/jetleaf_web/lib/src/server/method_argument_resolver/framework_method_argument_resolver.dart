@@ -22,7 +22,7 @@ import '../../web/web_request.dart';
 import '../../web/view.dart';
 import '../../web/view_context.dart';
 import '../handler_method.dart';
-import 'method_argument_resolver.dart';
+import './method_argument_resolver.dart';
 
 /// {@template jetleaf_framework_method_argument_resolver}
 /// Core Jetleaf argument resolver that provides built-in support for

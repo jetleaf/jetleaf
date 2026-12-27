@@ -1,7 +1,7 @@
 import 'package:stack_trace/stack_trace.dart';
 
-import 'trace_frame.dart';
-import 'trace_mapping.dart';
+import './trace_frame.dart';
+import './trace_mapping.dart';
 
 /// {@template stack_trace_parser}
 /// A comprehensive stack trace parsing utility for Jetleaf applications.

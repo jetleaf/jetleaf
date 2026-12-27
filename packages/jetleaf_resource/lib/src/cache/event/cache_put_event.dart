@@ -1,4 +1,4 @@
-import 'cache_event.dart';
+import './cache_event.dart';
 
 /// {@template cache_put_event}
 /// Event published when a value is stored in a cache.

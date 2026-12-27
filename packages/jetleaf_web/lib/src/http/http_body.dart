@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'http_headers.dart';
-import 'http_status.dart';
+import './http_headers.dart';
+import './http_status.dart';
 
 /// {@template jetleaf_http_entity}
 /// Represents an **HTTP entity**, consisting of optional headers and an optional body.

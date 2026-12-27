@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -16,9 +16,9 @@ import 'dart:collection';
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'pageable.dart';
-import 'slice.dart';
-import 'sort.dart';
+import './pageable.dart';
+import './slice.dart';
+import './sort.dart';
 
 /// {@template sliced_chunk}
 /// Concrete implementation of [Slice<T>] backed by a [Pageable] and a stream of elements.
@@ -32,7 +32,7 @@ import 'sort.dart';
 ///
 /// ### Usage Example
 /// ```dart
-/// final pageRequest = PageRequest.of(0, 10, SortDirection.asc, ['name']);
+/// final pageRequest = PageRequest.of(0, 10, SortDirection.ASC, ['name']);
 /// final chunk = SlicedChunk(usersStream, pageRequest);
 ///
 /// print(chunk.getNumber());           // 0
@@ -45,13 +45,28 @@ import 'sort.dart';
 /// {@endtemplate}
 @Generic(SlicedChunk)
 abstract class SlicedChunk<T> extends Slice<T> {
+  /// {@template paging_sliced_chunk_pageable_field}
   /// The underlying pageable object containing page number, size, and sort.
+  ///
+  /// It is the single source of this chunk's metadata: position, size, sort and
+  /// navigation are all derived from it, and it is the only component of the
+  /// chunk's equality state.
+  /// {@endtemplate}
   final Pageable _pageable;
 
-  /// {@macro sliced_chunk}
+  /// {@template paging_sliced_chunk_constructor}
+  /// Creates a slice over [source] with the metadata from [_pageable].
   ///
-  /// [source] is the stream of elements representing the chunk content.
-  /// [_pageable] provides pagination metadata and sorting.
+  /// ### Parameters
+  /// - [source]: the stream of elements representing the chunk content.
+  /// - [_pageable]: provides pagination metadata and sorting.
+  ///
+  /// ### Notes
+  /// The stream is materialized lazily by the accessing methods, so the same
+  /// chunk should not wrap a single-subscription stream that is read twice.
+  ///
+  /// {@macro sliced_chunk}
+  /// {@endtemplate}
   SlicedChunk(super.source, this._pageable);
 
   @override
@@ -90,52 +105,93 @@ abstract class SlicedChunk<T> extends Slice<T> {
   @override
   Pageable previousPageable() => hasPrevious() ? _pageable.getPreviousOrFirst() : Pageable.unpaged();
 
-  /// Returns `true` if this page contains no elements.
+  /// {@template paging_sliced_chunk_is_empty}
+  /// Returns `true` if this chunk contains no elements.
   ///
-  /// This is a convenience method equivalent to checking:
-  /// ```dart
-  /// page.getSize() == 0
-  /// ```
+  /// It checks [getNumberOfElements], the actual content length, not
+  /// [getSize], which is the requested page size for a paged request. An
+  /// empty page of size 10 is therefore empty.
   ///
-  /// Example:
+  /// ### Returns
+  /// `true` when there is no content.
+  ///
+  /// ### Example
   /// ```dart
   /// if (page.isEmpty()) {
   ///   print('No items on this page');
   /// }
   /// ```
-  bool isEmpty() => getSize() == 0;
+  /// {@endtemplate}
+  bool isEmpty() => getNumberOfElements() == 0;
 
+  /// {@template paging_sliced_chunk_is_not_empty}
   /// Returns `true` if this page contains one or more elements.
   ///
-  /// This is the inverse of [isEmpty].  
-  /// Equivalent to checking:
-  /// ```dart
-  /// page.getSize() > 0
-  /// ```
+  /// This is the inverse of [isEmpty].
   ///
-  /// Example:
+  /// ### Returns
+  /// `true` when the size is greater than zero.
+  ///
+  /// ### Example
   /// ```dart
   /// if (page.isNotEmpty()) {
   ///   print('There are items on this page');
   /// }
   /// ```
+  /// {@endtemplate}
   bool isNotEmpty() => !isEmpty();
 
-  /// Converts each element in this chunk using the provided [converter] function.
-  ///
-  /// Returns a new `List<U>` containing the transformed elements.
+  /// {@template paging_sliced_chunk_convert}
+  /// Converts each element in this chunk using [converter].
   ///
   /// This is the primitive that [Slice] mapping builds on; it materializes the
   /// chunk once and maps the resulting list. It must not call `map`, because
   /// `SimplePage.map` is itself implemented in terms of `convert`.
   ///
+  /// ### Parameters
+  /// - [converter]: turns an element of type [T] into one of type [U].
+  ///
+  /// ### Returns
+  /// A fixed-length `List<U>` of the transformed elements.
+  ///
   /// ### Example
   /// ```dart
   /// final ids = chunk.convert((user) => user.id);
   /// ```
-  List<U> convert<U>(U Function(T item) converter) =>
-      toList().map(converter).toList(growable: false);
+  /// {@endtemplate}
+  List<U> convert<U>(U Function(T item) converter) => toList().map(converter).toList(growable: false);
 
   @override
   List<Object?> equalizedProperties() => [_pageable];
+}
+
+/// {@template paging_simple_slice}
+/// Minimal [SlicedChunk] for callers that know their content and whether more
+/// data exists, without a dataset-wide count.
+///
+/// A full page needs a dataset-wide total to compute its total page count; a
+/// slice only needs to know whether another page exists, which [Slice.hasNext]
+/// reports. Repository query methods returning a slice use this when they fetch
+/// one extra row to detect that next page.
+///
+/// ### See Also
+/// - [SlicedChunk]
+/// - [Slice]
+/// {@endtemplate}
+final class SimpleSlice<T> extends SlicedChunk<T> {
+  /// {@template paging_simple_slice_has_next}
+  /// Whether a following slice exists.
+  /// {@endtemplate}
+  final bool _hasNext;
+
+  /// {@macro paging_simple_slice}
+  SimpleSlice(super.source, super._pageable, {required bool hasNext})
+      : _hasNext = hasNext;
+
+  @override
+  bool hasNext() => _hasNext;
+
+  @override
+  Slice<U> map<U>(U Function(T item) mapper) =>
+      SimpleSlice<U>(convert(mapper), getPageable(), hasNext: _hasNext);
 }

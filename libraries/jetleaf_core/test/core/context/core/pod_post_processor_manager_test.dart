@@ -38,6 +38,11 @@ class MockPodProcessor implements PodProcessor {
   }
 }
 
+/// A plain "main application" type: it is not a [PodFactoryPostProcessor],
+/// [PriorityOrdered] or [Ordered]. Private so its scanned declaration has an
+/// erased (`Object`) type, like an application class resolved at runtime.
+class _MockApplication {}
+
 @JetleafTest()
 void main() {
   ensureTestAotRegisteredSync();
@@ -80,6 +85,52 @@ void main() {
       
       expect(priorityProcessor.called, isTrue);
       expect(regularProcessor.called, isTrue);
+    });
+
+    test('does not treat the main application class as a post processor', () async {
+      // Regression: `Class<PriorityOrdered>(null, package)` can resolve to a
+      // declaration whose type was erased to `Object`. Matching that handle
+      // against the main application class used to fall back to the `Object`
+      // type reifier, which claims every value. `getPod<PodFactoryPostProcessor>
+      // (name)` then cast the application to a processor and threw a TypeError
+      // during context setup.
+      // An erased declaration: the class type could not be reified, so the
+      // declaration only reports `Object`.
+      final erasedDeclaration = StandardClassDeclaration(
+        name: '_ErasedApplication',
+        type: Object,
+        isPublic: true,
+        isAbstract: false,
+        isSynthetic: true,
+        library: StandardLibraryDeclaration(
+          uri: 'package:synthetic/_ErasedApplication.dart',
+          name: '_ErasedApplication',
+          isPublic: true,
+          isSynthetic: true,
+          parentPackage: const MaterialPackage(
+            name: 'synthetic',
+            version: '0.0.0',
+            isRootPackage: false,
+            filePath: null,
+            rootUri: null,
+            dependencies: [],
+            devDependencies: [],
+            jetleafDependencies: [],
+          ),
+        ),
+      );
+
+      final erasedPriority = Class<PriorityOrdered>.declared(
+        erasedDeclaration,
+        ProtectionDomain.current(),
+      );
+      final erasedProcessor = Class<PodFactoryPostProcessor>.declared(
+        erasedDeclaration,
+        ProtectionDomain.current(),
+      );
+
+      expect(erasedPriority.isInstance(_MockApplication()), isFalse);
+      expect(erasedProcessor.isInstance(_MockApplication()), isFalse);
     });
   });
 

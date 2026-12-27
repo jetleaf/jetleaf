@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -19,7 +19,7 @@ import '../client/pooled_connection.dart';
 /// {@template jetleaf_connection_factory}
 /// Contract for acquiring [PooledConnection] instances on demand.
 ///
-/// It is the narrowest seam between JetLeaf Data and a physical database:
+/// It is the narrowest seam between Jetleaf Data and a physical database:
 /// callers ask for a connection, use it, close it, and eventually close the
 /// factory. `ConnectionPool` is a richer factory that adds sizing,
 /// introspection and validation, so code written against this interface works

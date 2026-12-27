@@ -140,12 +140,20 @@ Future<void> deleteInBatch(Iterable<T> entities) => deleteAllInBatch(entities);
 - Define jargon on first use.
 - Do not compare Jetleaf with Spring, JPA or other frameworks in Jetleaf docs.
   Describe Jetleaf on its own terms.
+- Use Jetleaf's vocabulary: `Pod`, `pod`, `Pods`, `pods` (and `POD`/`PODS` for
+  constants). Never write `bean` in any casing, including in examples or when
+  describing the security expression syntax - it uses `@pod` references.
 
 ## 8. Member kinds
 
 - **Enums**: document the type and every value. Say what the value means and how
   it is classified.
 - **Fields**: say what is stored, when it is null, its default, and who reads it.
+- **Constructors**: never leave one undocumented. When its doc adds nothing
+  beyond the type, reference the type's template with
+  `{@macro <type_template>}`. Give it its own `{@template ...}` block only when
+  it has a distinct contract (different parameters, defaults or behaviour), and
+  let aliases reference that template with `{@macro}`.
 - **Factories**: parameters, return value and which state you get.
 - **Getters**: what they expose and how it differs from the nearest alternative
   (`getClient` vs `getEffectiveClient`).

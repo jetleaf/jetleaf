@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'rate_limit_entry.dart';
+import './rate_limit_entry.dart';
 
 /// {@template rate_limit_entry_impl}
 /// Internal implementation of [RateLimitEntry] representing a single

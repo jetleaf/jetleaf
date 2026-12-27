@@ -1,6 +1,6 @@
 import 'package:jetleaf_core/lang.dart';
 
-import 'type_filter.dart';
+import './type_filter.dart';
 
 /// {@template regex_pattern_type_filter}
 /// A [TypeFilter] that matches classes based on regular expression patterns against class names.

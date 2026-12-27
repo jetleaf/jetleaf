@@ -19,7 +19,7 @@ import '../context/xml_deserialization_context.dart';
 import '../context/xml_serialization_context.dart';
 import '../generator/xml_generator.dart';
 import '../parser/xml_parser.dart';
-import 'xml_adapter.dart';
+import './xml_adapter.dart';
 
 final class DartXmlSerializationAdapter extends XmlSerializationAdapter<Object> {
   final Class _class;

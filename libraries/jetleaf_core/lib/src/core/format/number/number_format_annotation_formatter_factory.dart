@@ -4,7 +4,7 @@ import 'package:jetleaf_core/pod.dart';
 import '../annotations/number_format.dart';
 import '../core.dart';
 import '../factory.dart';
-import 'formatter.dart';
+import './formatter.dart';
 
 /// {@template number_format_annotation_formatter_factory}
 /// An administrative factory registry responsible for converting [NumberFormat] declarative metadata 

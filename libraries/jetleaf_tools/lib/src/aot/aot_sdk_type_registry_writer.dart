@@ -5,7 +5,7 @@ import 'package:analyzer/dart/ast/ast.dart' as ast;
 import 'package:path/path.dart' as p;
 
 import 'package:jetleaf_core/lang.dart';
-import 'aot_sub_registrar_writer.dart';
+import 'package:jetleaf_plugin/jetleaf_plugin.dart';
 
 /// A public Dart SDK throwable type discovered from the installed SDK sources.
 ///

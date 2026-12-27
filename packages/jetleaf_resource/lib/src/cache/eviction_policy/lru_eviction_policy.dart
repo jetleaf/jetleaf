@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:jetleaf_core/lang.dart';
 
 import '../storage/cache.dart';
-import 'cache_eviction_policy.dart';
+import './cache_eviction_policy.dart';
 
 /// {@template lru_eviction_policy}
 /// A **Least-Recently-Used (LRU) cache eviction policy** that removes the cache

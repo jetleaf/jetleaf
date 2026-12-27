@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -21,6 +21,9 @@ import '../../exception/result_exception.dart';
 import '../../paging/page.dart';
 import '../../paging/pageable.dart';
 import '../../paging/sort.dart';
+import '../../query/example/example.dart';
+import '../../query/example/example_predicate_builder.dart';
+import '../../query/query_criteria.dart';
 
 /// {@template jetleaf_default_repository_executor}
 /// Default production implementation of [RepositoryExecutor], backed by
@@ -74,13 +77,16 @@ import '../../paging/sort.dart';
 ///   engine.
 /// {@endtemplate}
 class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCode {
+  /// {@template jetleaf_default_repository_executor_class}
   /// Reflective class descriptor for [DefaultRepositoryExecutor].
   ///
   /// A [Class] is Jetleaf's mirror-free type descriptor. The handle identifies
   /// the type in the materialized runtime registry so `Class<T>()`
   /// comparisons and lookups work without mirrors.
+  /// {@endtemplate}
   static final Class<DefaultRepositoryExecutor> CLASS = Class<DefaultRepositoryExecutor>(null, PackageNames.DATA);
 
+  /// {@template jetleaf_default_repository_executor_factory}
   /// The factory that supplies entity metadata, simple repositories, the
   /// database client and the dialect for every operation.
   ///
@@ -95,23 +101,23 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   ///
   /// It is also part of the executor's equality: two executors are equal when
   /// they wrap the same factory.
+  /// {@endtemplate}
   final RepositoryFactorySupport _factory;
 
-  /// Creates an executor backed by [factory].
-  ///
-  /// ### Parameters
-  /// - [factory]: supplies entity metadata, simple repositories, the client and
-  ///   the dialect for every operation.
+  /// {@macro jetleaf_default_repository_executor}
   const DefaultRepositoryExecutor(this._factory);
 
+  /// {@template jetleaf_default_repository_executor_get_factory}
   /// Returns the backing [RepositoryFactorySupport].
   ///
   /// Use it to reach the configured [DatabaseClient], [DatabaseDialect],
   /// [EntityMetadataRegistry] or [TypeConverterRegistry] from code that already
   /// holds the executor, for example a custom [RepositoryExecutor] subclass or
   /// a test.
+  /// {@endtemplate}
   RepositoryFactorySupport getFactory() => _factory;
 
+  /// {@template jetleaf_default_repository_executor_repo_for}
   /// Returns the [SimpleJetleafRepository] that performs operations for
   /// [repository].
   ///
@@ -123,6 +129,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// - Otherwise it reads the entity type from the repository and calls
   ///   `createForType`, casting the result. Use this when only the runtime
   ///   repository knows its entity type.
+  /// {@endtemplate}
   SimpleJetleafRepository<T, ID> _repoFor<T, ID>(Repository<T, ID> repository) {
     if (T != dynamic && T != Object) {
       return _factory.createSimple<T, ID>();
@@ -131,18 +138,6 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return _factory.createForType(entityType) as SimpleJetleafRepository<T, ID>;
   }
 
-  /// Executes a single-value query and enforces the result cardinality.
-  ///
-  /// The active invocation is read from [ZoneRepositoryInvocationHolder] and
-  /// dispatched to the derived/declared query engine. When the engine yields
-  /// an `Iterable`, the first element is the single result.
-  ///
-  /// A `null` result is returned for nullable types, `dynamic`, `void`,
-  /// `Never` and `Null`. For every other type it throws
-  /// [EmptyResultDataAccessException]: the declared return type requires a
-  /// value, and silently returning `null` would surface later as a cast error
-  /// in generated or hand-written code. Returning more than one row is already
-  /// rejected by the query engine.
   @override
   Future<T?> execute<T>([Repository<dynamic, dynamic>? repository]) async {
     final invocation = ZoneRepositoryInvocationHolder.getCurrent();
@@ -151,7 +146,8 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     }
 
     final result = await _dispatchInvocation(invocation, repository);
-    final value = result is Iterable ? (result.isEmpty ? null : result.first) : result;
+    final resolved = result is Stream ? await result.toList() : result;
+    final value = resolved is Iterable ? (resolved.isEmpty ? null : resolved.first) : resolved;
     if (value == null && _requiresValue<T>()) {
       throw EmptyResultDataAccessException(
         'Query ${invocation.getMethod().getName()} returned no result, but '
@@ -161,10 +157,12 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     return value as T?;
   }
 
+  /// {@template jetleaf_default_repository_executor_requires_value}
   /// Whether a `null` result for [T] is an error rather than a valid value.
   ///
   /// Nullable types, `dynamic`, `void`, `Never` and `Null` can legitimately
   /// receive `null`; every other type represents a required value.
+  /// {@endtemplate}
   bool _requiresValue<T>() {
     final name = T.toString();
     if (name == 'dynamic' || name == 'void' || name == 'Never' || name == 'Null') {
@@ -184,12 +182,79 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     if (result == null) {
       return const [];
     }
+    // A streaming query method is intercepted as a lazy Stream by the proxy,
+    // while the generated method that called queryIterable expects an
+    // Iterable. Drain the stream here so its elements keep their type instead
+    // of being cast as a whole to T.
+    if (result is Stream) {
+      final rows = await result.toList();
+      return rows.cast<T>();
+    }
     if (result is Iterable) {
       return result.cast<T>();
     }
     return <T>[result as T];
   }
 
+  @override
+  Stream<T> executeStream<T>([Repository<dynamic, dynamic>? repository]) {
+    // The invocation is bound only while the intercepted method runs, so it
+    // must be captured eagerly. The returned stream is still lazy: it uses the
+    // captured invocation when listened to, and resolving the ambient client
+    // happens inside the stream body.
+    final invocation = ZoneRepositoryInvocationHolder.getCurrent();
+    if (invocation == null) {
+      return const Stream.empty();
+    }
+
+    return _streamInvocation<T>(invocation, repository);
+  }
+
+  /// {@template jetleaf_default_repository_executor_stream_invocation}
+  /// Streams the result of an already captured [invocation].
+  ///
+  /// The dispatch is lazy for stream-shaped methods: it returns the stream
+  /// produced by the proxy without draining it, so rows are read only when the
+  /// caller listens and stop when the subscription is cancelled. A stream is
+  /// forwarded element by element with its type checked against `T`, an
+  /// iterable is yielded in order, and any other value becomes a one-element
+  /// stream.
+  ///
+  /// ### Parameters
+  /// - [invocation]: the intercepted call, captured while its zone binding was
+  ///   active.
+  /// - [repository]: the repository the call belongs to, when known.
+  ///
+  /// ### Returns
+  /// A single-subscription stream of `T`.
+  /// {@endtemplate}
+  Stream<T> _streamInvocation<T>(
+    MethodInvocation<dynamic> invocation,
+    Repository<dynamic, dynamic>? repository,
+  ) async* {
+    final result = await _dispatchInvocation(invocation, repository);
+    if (result == null) {
+      return;
+    }
+
+    if (result is Stream) {
+      await for (final element in result) {
+        yield element as T;
+      }
+      return;
+    }
+
+    if (result is Iterable) {
+      for (final element in result) {
+        yield element as T;
+      }
+      return;
+    }
+
+    yield result as T;
+  }
+
+  /// {@template jetleaf_default_repository_executor_dispatch_invocation}
   /// Builds a proxy for [invocation] and runs the derived or declared query.
   ///
   /// ### Parameters
@@ -217,6 +282,7 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
   /// Whatever the proxy returns: an entity, a list, a count, `null`, and so
   /// on. Exceptions from query derivation, conversion or the database
   /// propagate to the caller.
+  /// {@endtemplate}
   Future<dynamic> _dispatchInvocation(MethodInvocation<dynamic> invocation, Repository<dynamic, dynamic>? repository) async {
     final target = repository ?? invocation.getTarget();
     final method = invocation.getMethod();
@@ -265,6 +331,35 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     Repository<T, ID> repository, [
     Object? value,
   ]) => _repoFor(repository).findByProperty(property, ignoreCase, value);
+
+  @override
+  Future<Iterable<T>> findByExample<T, ID>(
+    Example<T> example,
+    Repository<T, ID> repository,
+  ) async {
+    final entityType = repository.getType();
+    final metadata = _factory.getMetadataRegistry().getForType(entityType);
+    final simple = _factory.createForType(entityType);
+    final predicate = const ExamplePredicateBuilder().build(example, metadata);
+    final rows = await simple.executeCriteria(predicate.toQueryCriteria(metadata));
+    return rows.cast<T>();
+  }
+
+  @override
+  Future<void> fetchCollections<T, ID>(
+    List<T> owners,
+    List<String> paths,
+    Repository<T, ID> repository,
+  ) async {
+    if (owners.isEmpty) return;
+    final entityType = repository.getType();
+    final metadata = _factory.getMetadataRegistry().getForType(entityType);
+    final simple = _factory.createForType(entityType);
+    await simple.fetchCollectionsForCriteria(
+      QueryCriteria.select(metadata: metadata, fetchPaths: paths),
+      owners,
+    );
+  }
 
   @override
   Future<bool> existsById<T, ID>(ID id, Repository<T, ID> repository) => _repoFor(repository).existsById(id);
@@ -346,6 +441,45 @@ class DefaultRepositoryExecutor extends RepositoryExecutor with EqualsAndHashCod
     Pageable pageable,
     Repository<T, ID> repository,
   ) => _repoFor(repository).findPage(pageable);
+
+  @override
+  Stream<T> streamAll<T, ID>(
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) => _repoFor(repository).streamAllRows();
+
+  @override
+  Stream<T> streamAllSorted<T, ID>(
+    Sort sort,
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) => _repoFor(repository).streamAllSortedRows(sort);
+
+  @override
+  Stream<T> streamAllById<T, ID>(
+    Iterable<ID> ids,
+    Repository<T, ID> repository, {
+    int batchSize = RepositoryExecutor.DEFAULT_STREAM_BATCH_SIZE,
+  }) async* {
+    if (batchSize <= 0) {
+      throw IllegalArgumentException('batchSize must be greater than zero, got $batchSize');
+    }
+
+    // Chunk the identifiers so one statement stays below the driver's
+    // bound-parameter limit; each chunk streams through its own cursor.
+    final chunk = <ID>[];
+    for (final id in ids) {
+      chunk.add(id);
+      if (chunk.length < batchSize) {
+        continue;
+      }
+      yield* _repoFor(repository).streamByIds(chunk);
+      chunk.clear();
+    }
+    if (chunk.isNotEmpty) {
+      yield* _repoFor(repository).streamByIds(chunk);
+    }
+  }
 
   @override
   List<Object?> equalizedProperties() => [_factory, runtimeType];

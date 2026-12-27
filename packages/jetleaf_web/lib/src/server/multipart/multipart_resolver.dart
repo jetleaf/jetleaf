@@ -15,7 +15,7 @@
 import 'dart:io';
 
 import '../server_http_request.dart';
-import 'multipart_server_http_request.dart';
+import './multipart_server_http_request.dart';
 
 /// {@template multipart_resolver}
 /// Defines a strategy for handling **multipart HTTP requests**, commonly used

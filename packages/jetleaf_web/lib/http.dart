@@ -25,16 +25,16 @@
 /// and are independent of any specific transport or runtime.
 library;
 
-export 'src/http/cache_control.dart';
-export 'src/http/content_disposition.dart';
-export 'src/http/etag.dart';
-export 'src/http/http_body.dart';
-export 'src/http/http_cookie.dart';
-export 'src/http/http_cookies.dart';
-export 'src/http/http_headers.dart';
-export 'src/http/http_message.dart';
-export 'src/http/http_method.dart';
-export 'src/http/http_range.dart';
-export 'src/http/http_session.dart';
-export 'src/http/http_status.dart';
-export 'src/http/media_type.dart';
+export './src/http/cache_control.dart';
+export './src/http/content_disposition.dart';
+export './src/http/etag.dart';
+export './src/http/http_body.dart';
+export './src/http/http_cookie.dart';
+export './src/http/http_cookies.dart';
+export './src/http/http_headers.dart';
+export './src/http/http_message.dart';
+export './src/http/http_method.dart';
+export './src/http/http_range.dart';
+export './src/http/http_session.dart';
+export './src/http/http_status.dart';
+export './src/http/media_type.dart';

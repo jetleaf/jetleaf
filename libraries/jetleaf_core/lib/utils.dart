@@ -81,24 +81,24 @@
 /// ```
 library;
 
-export 'src/utils/placeholder/placeholder_parser.dart';
-export 'src/utils/placeholder/placeholder_resolver.dart';
-export 'src/utils/placeholder/property_placeholder_helper.dart';
+export './src/utils/placeholder/placeholder_parser.dart';
+export './src/utils/placeholder/placeholder_resolver.dart';
+export './src/utils/placeholder/property_placeholder_helper.dart';
 
-export 'src/utils/parsers/json_parser.dart';
-export 'src/utils/parsers/xml_parser.dart';
-export 'src/utils/parsers/properties_parser.dart';
-export 'src/utils/parsers/yaml_parser.dart';
-export 'src/utils/parsers/dart_parser.dart';
-export 'src/utils/parsers/env_parser.dart';
-export 'src/utils/parsers/parser.dart';
+export './src/utils/parsers/json_parser.dart';
+export './src/utils/parsers/xml_parser.dart';
+export './src/utils/parsers/properties_parser.dart';
+export './src/utils/parsers/yaml_parser.dart';
+export './src/utils/parsers/dart_parser.dart';
+export './src/utils/parsers/env_parser.dart';
+export './src/utils/parsers/parser.dart';
 
-export 'src/utils/stack_trace/stack_trace_parser.dart';
-export 'src/utils/stack_trace/trace_frame.dart';
-export 'src/utils/stack_trace/trace_mapping.dart';
+export './src/utils/stack_trace/stack_trace_parser.dart';
+export './src/utils/stack_trace/trace_frame.dart';
+export './src/utils/stack_trace/trace_mapping.dart';
 
-export 'src/utils/exceptions.dart';
-export 'src/utils/assert.dart';
-export 'src/utils/package_utils.dart';
-export 'src/utils/string_utils.dart';
-export 'src/utils/system_property_utils.dart';
+export './src/utils/exceptions.dart';
+export './src/utils/assert.dart';
+export './src/utils/package_utils.dart';
+export './src/utils/string_utils.dart';
+export './src/utils/system_property_utils.dart';

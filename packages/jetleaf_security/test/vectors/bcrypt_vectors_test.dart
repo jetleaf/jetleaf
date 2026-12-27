@@ -1,4 +1,4 @@
-import 'package:jetleaf_security/jetleaf_security.dart';
+import 'package:jetleaf_security/crypto.dart';
 import 'package:test/test.dart';
 
 /// Published Favre OpenBSD BCrypt test vectors. These are independent of the

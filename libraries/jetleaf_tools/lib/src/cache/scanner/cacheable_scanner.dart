@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../file_utility/file_utility.dart';
-import 'cache_models.dart';
+import './cache_models.dart';
 import 'package:jetleaf_core/lang.dart';
 
 part '_cacheable_scanner.dart';
@@ -109,7 +109,7 @@ abstract interface class CacheableScanner {
   ///
   /// Implementations write the binary component cache, the fingerprint file
   /// and every JSON side index, then return a summary containing
-  /// [components]. Intermediate scanners throw [UnsupportedError].
+  /// [components]. Intermediate scanners throw [UnsupportedOperationException].
   Future<CacheSummary> writeWithComponents({
     required List<ClassDeclaration> components,
     required String fingerprint,

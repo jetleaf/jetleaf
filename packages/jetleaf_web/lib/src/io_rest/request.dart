@@ -22,7 +22,7 @@ import '../http/http_headers.dart';
 import '../http/http_method.dart';
 import '../rest/request.dart';
 import '../rest/response.dart';
-import 'response.dart';
+import './response.dart';
 
 /// {@template io_rest_client_request}
 /// A low-level HTTP request implementation used internally by [IoClient]

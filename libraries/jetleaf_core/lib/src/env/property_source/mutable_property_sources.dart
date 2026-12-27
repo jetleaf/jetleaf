@@ -1,9 +1,9 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../property_source_ordering/property_source_ordering_rule.dart';
-import 'map_property_source.dart';
-import 'property_source.dart';
-import 'property_sources.dart';
+import './map_property_source.dart';
+import './property_source.dart';
+import './property_sources.dart';
 
 /// {@template mutable_property_sources}
 /// A mutable container for managing an ordered list of [PropertySource] objects.

@@ -9,8 +9,8 @@ import '../cache_configurer.dart';
 import '../storage/default_cache_storage.dart';
 import '../storage/cache_storage.dart';
 import '../storage/cache_storage_registry.dart';
-import 'cache_manager.dart';
-import 'cache_manager_registry.dart';
+import './cache_manager.dart';
+import './cache_manager_registry.dart';
 
 /// {@template jetleaf_composite_cache_manager}
 /// A composite registry and coordinator for multiple [CacheManager] implementations within Jetleaf.

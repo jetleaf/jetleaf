@@ -22,7 +22,7 @@ import '../lifecycle/application_annotated_lifecycle_processor.dart';
 import '../lifecycle/lifecycle_processor.dart';
 import '../base/pod_factory_customizer.dart';
 import '../processors/default_aware_processor.dart';
-import 'pod_post_processor_manager.dart';
+import './pod_post_processor_manager.dart';
 
 /// {@template abstract_application_context}
 /// The base implementation of a configurable **Jetleaf Application Context**.
@@ -1320,7 +1320,20 @@ abstract class AbstractApplicationContext implements ConfigurableApplicationCont
   /// {@endtemplate}
   @protected
   @mustCallSuper
-  Future<void> invokePodFactoryPostProcessors(ConfigurableListablePodFactory podFactory) async => PodPostProcessorManager(podFactory).invokePodFactoryPostProcessor(getPodFactoryPostProcessors());
+  Future<void> invokePodFactoryPostProcessors(ConfigurableListablePodFactory podFactory) async {
+    final manager = PodPostProcessorManager(podFactory);
+    // Pod-fetched processors receive the entry application class through
+    // the aware processor added in preparePodFactory; deliver it explicitly
+    // as well so processors supplied directly (whose instantiation bypasses
+    // aware processing) see it before postProcessFactory runs. The main
+    // application class may legitimately be unset in bare contexts.
+    try {
+      manager.entryApplicationClass = getMainApplicationClass();
+    } on IllegalStateException catch (_) {
+      manager.entryApplicationClass = null;
+    }
+    await manager.invokePodFactoryPostProcessor(getPodFactoryPostProcessors());
+  }
 
   /// {@template register_pod_aware_processors}
   /// Registers all *PodAware* processors into the given

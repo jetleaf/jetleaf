@@ -4,7 +4,7 @@ import 'package:jetleaf_core/pod.dart';
 
 import '../../annotations/conditional.dart';
 import '../../annotations/others.dart';
-import 'condition.dart';
+import './condition.dart';
 
 /// {@template on_property_condition}
 /// A [Condition] implementation that evaluates whether a component or pod

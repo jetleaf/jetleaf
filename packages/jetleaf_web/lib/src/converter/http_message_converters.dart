@@ -19,10 +19,10 @@ import 'package:jetleaf_core/lang.dart';
 import 'package:jetleaf_core/pod.dart';
 
 import '../utils/web_utils.dart';
-import 'http_message_converter.dart';
+import './http_message_converter.dart';
 import '../http/media_type.dart';
-import 'http_message_converter_registry.dart';
-import 'jetson_2_http_message_converter.dart';
+import './http_message_converter_registry.dart';
+import './jetson_2_http_message_converter.dart';
 
 /// {@template composite_http_message_converter}
 /// A composite registry and container for managing [HttpMessageConverter] pods.

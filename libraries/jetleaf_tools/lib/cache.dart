@@ -80,11 +80,11 @@ export 'package:jetleaf_core/cache.dart'
         JetleafPaths;
 
 // Manager (public API + diff)
-export 'src/cache/manager/cacheable_manager.dart';
+export './src/cache/manager/cacheable_manager.dart';
 
 // Scanner hierarchy (shared contract, write path, read path)
-export 'src/cache/scanner/cacheable_scanner.dart';
-export 'src/cache/writer/cacheable_writer.dart';
-export 'src/cache/reader/cacheable_reader.dart';
-export 'src/cache/scanner/cache_models.dart';
-export 'src/cache/indexer/discovered_files.dart';
+export './src/cache/scanner/cacheable_scanner.dart';
+export './src/cache/writer/cacheable_writer.dart';
+export './src/cache/reader/cacheable_reader.dart';
+export './src/cache/scanner/cache_models.dart';
+export './src/cache/indexer/discovered_files.dart';

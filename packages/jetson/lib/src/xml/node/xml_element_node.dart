@@ -16,7 +16,7 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import 'xml_node.dart';
+import './xml_node.dart';
 
 /// Implementation of [XmlNode] representing an XML element.
 final class XmlElementNode implements XmlNode<Map<String, dynamic>> {

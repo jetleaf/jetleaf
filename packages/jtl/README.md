@@ -1,271 +1,231 @@
-# 🧩 Jetleaf TemplateEngine
+<div align="center">
 
-Jetleaf’s powerful and lightweight HTML templating engine — built exclusively for the Jetleaf backend framework.  
-It uses **JTL** (Jetleaf Template Language), a Mustache-style syntax for writing dynamic HTML with variables, loops, conditionals, and partial includes.
+# jtl
 
-> JTL is designed for seamless server-side rendering in Dart using pure HTML templates with logic annotations.
+**The Jetleaf Template Language: server-side HTML and text rendering.**
 
----
+[![pub package](https://img.shields.io/pub/v/jtl.svg?logo=dart&logoColor=white&color=0b2ab5)](https://pub.dev/packages/jtl)
+[![Dart SDK](https://img.shields.io/badge/sdk-%5E3.9.0-blue.svg?logo=dart)](https://dart.dev)
+[![license](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-## 💡 What is JTL?
-
-**JTL (Jetleaf Template Language)** is a markup syntax built into Jetleaf.  
-It combines expressive logic (e.g., loops, conditionals, includes) with readable HTML, making it ideal for building dynamic views.
-
-JTL templates are typically `.html` files processed at runtime.  
-They support rich rendering features without mixing Dart code into HTML.
+</div>
 
 ---
 
-# JTL Template Engine - Production-Ready Refactor
+`jtl` renders templates written in the Jetleaf Template Language: `{{variable}}` interpolation with HTML escaping, `{{#if}}` conditionals, `{{#each}}` loops, `{{> partial}}` includes, and pipe filters such as `{{name | uppercase}}`. A `JtlFactory` assembles the renderer, variable resolver, expression evaluator, filter registry, asset builder, and template cache.
 
-A powerful, modular, and well-architected template engine for the Jetleaf framework. Built with separation of concerns, clean abstractions, and production-ready robustness.
+## Features
 
-## Architecture Overview
+- **Variable interpolation** — `{{name}}`, nested paths like `{{user.address.city}}`, and map or object property lookup.
+- **Conditionals** — `{{#if expression}}...{{/if}}` with comparisons and logical operators.
+- **Loops** — `{{#each items}}...{{/each}}` with `{{this}}`, `{{@index}}`, `{{@first}}`, and `{{@last}}`.
+- **Includes** — `{{>header}}` resolved through an `AssetBuilder`.
+- **Filters** — `{{name | uppercase | trim}}`; built-ins include `uppercase`, `lowercase`, `trim`, `capitalize`, `length`, `default`, and `htmlescape`, and custom filters are registered by name.
+- **HTML escaping** — variable output is escaped by default (`&`, `<`, `>`, `"`, `'`).
+- **Caching** — `InMemoryTemplateCache` stores rendered output by template location, with single-entry removal, full invalidation, and hot-reload eviction.
+- **Composable engine** — `JtlFactory` accepts custom caches, asset builders, filter registries, expression evaluators, variable resolvers, and renderers.
+- **Structured output** — rendering returns a `SourceCode` with `getRenderedContent()` and `getRawContent()`.
 
-The refactored JTL template engine follows a **layered architecture** with clear separation of concerns:
+## Installation
 
-```
-┌─────────────────────────────────────┐
-│     Template Engine Factory         │
-│  (High-level API & Orchestration)   │
-└──────────────────┬──────────────────┘
-                   │
-    ┌──────────────┼──────────────┐
-    │              │              │
-┌───▼────┐  ┌─────▼──────┐  ┌────▼────────┐
-│Template │  │  Renderer  │  │    Cache    │
-│Context  │  │            │  │             │
-└────┬────┘  └─────┬──────┘  └─────────────┘
-     │             │
-     └──────┬──────┘
-            │
-    ┌───────▼────────┐
-    │ Code Structure │
-    │   & Elements   │
-    └────────────────┘
+```yaml
+dependencies:
+  jtl: ^2.1.0
 ```
 
-### Core Components
-
-#### 1. **Template Context** (`template_context.dart`)
-Manages template variables, variable resolution, and expression evaluation.
-
-- **TemplateVariableResolver**: Resolves variable names to values
-- **TemplateExpressionEvaluator**: Evaluates conditional expressions
-- **TemplateContext**: Central context providing all dynamic data
-
-#### 2. **Code Structure** (`code_structure.dart`, `code_element.dart`)
-Represents the parsed structure of templates for introspection and analysis.
-
-- **CodeElement**: Base abstraction for code fragments
-- **CodeStructure**: Hierarchical representation of template structure
-- **Statement Types**: ConditionalStatement, ForEachStatement, IncludeStatement
-
-#### 3. **Template Renderer** (`template_renderer.dart`)
-Processes templates with context data to produce rendered output.
-
-- **TemplateRenderer**: Core rendering interface
-- **DefaultTemplateRenderer**: Full-featured implementation
-- Handles parsing, variable resolution, expression evaluation, and filtering
-
-#### 4. **Filter Registry** (`filter_registry.dart`)
-Manages reusable filters for value transformation.
-
-- Built-in filters: uppercase, lowercase, capitalize, etc.
-- Custom filter registration
-- Filter chaining support
-
-#### 5. **Template Engine Factory** (`template_engine_factory.dart`)
-High-level API for creating configured engine instances.
-
-- Singleton pattern for consistency
-- Global filter management
-- Template creation and rendering helpers
-
-#### 6. **Template Cache** (`template_cache.dart`)
-Implements performance optimization through caching.
-
-- Optional caching with configurable behavior
-- Cache management (clear, size tracking)
-- Cache key generation
-
-## ✨ Features
-
-### Variable Interpolation
-```handlebars
-{{variableName}}
-{{user.email}}
-{{user.profile.name}}
+```sh
+dart pub get
 ```
-
-- 🧠 **Logic-aware templates** using `{{}}` syntax
-- 🔁 **Loops** (`{{#each items}} ... {{/each}}`)
-- ❓ **Conditionals** (`{{#if condition}} ... {{/if}}`)
-- 📦 **Includes** (`{{> partial}}`)
-- 🧬 **Nested Properties** (e.g., `{{user.address.city}}`)
-- ⚡ **Runtime caching** for speed
-- 🛡️ **Safe auto-escaping** (XSS prevention)
-
----
-
-## 🔤 JTL Syntax Reference
-
-| Feature       | Syntax Example                                        |
-|---------------|-------------------------------------------------------|
-| Variable      | `{{user.name}}`                                       |
-| If block      | `{{#if isAdmin}}Welcome Admin{{/if}}`                 |
-| Each block    | `{{#each users}}<li>{{this}}</li>{{/each}}`          |
-| Include       | `{{> header}}`                                        |
-
----
-
-## 🚀 Getting Started
-
-### 1. Add a JTL HTML Template
-
-Create `resources/html/user-profile.html`:
-
-```html
-<h1>Hello, {{user.name}}</h1>
-<p>Email: {{user.email}}</p>
-
-{{#if isAdmin}}
-  <div class="admin-box">You have admin privileges</div>
-{{/if}}
-
-<ul>
-  {{#each user.tags}}
-    <li>{{this}}</li>
-  {{/each}}
-</ul>
-
-{{> footer}}
-```
-
----
-
-### 2. Render it with Dart
 
 ```dart
-import 'package:jetleaf/jtl.dart';
+import 'package:jtl/jtl.dart';
+```
 
-void main() async {
-  final engine = JtlTemplateEngine(baseDirectory: 'resources/html');
+## Quick Start
 
-  final output = await engine.render('user-profile', {
-    'user': {
-      'name': 'Alice',
-      'email': 'alice@example.com',
-      'tags': ['admin', 'active']
+```dart
+import 'package:jetleaf_core/lang.dart';
+import 'package:jtl/jtl.dart';
+
+void main() {
+  final jtl = JtlFactory();
+
+  const html = '''
+<h1>Welcome, {{user.name}}!</h1>
+<p>Email: {{user.email}}</p>
+<p>Escaped: {{unsafeHtml}}</p>
+''';
+
+  final template = JtlTemplate(
+    'views/welcome.html',
+    {
+      'user': {'name': 'Alice', 'email': 'alice@jetleaf.dev'},
+      'unsafeHtml': '<script>alert("XSS")</script>',
     },
-    'isAdmin': true
-  });
+  );
 
-  print(output);
+  final rendered = jtl.render(template, AssetResource(html));
+  print(rendered.getRenderedContent());
 }
 ```
 
----
+`AssetResource` and `JtlTemplate` come from `jetleaf_core` and `jtl` respectively.
 
-## 🧠 Advanced JTL Features
+## Core Concepts
 
-### 🔄 Nested Variables
+### Template
 
-```html
-<p>{{user.profile.contact.phone}}</p>
-```
-
-### 🔁 Loop Helpers
-
-Inside a `{{#each}}` block:
-
-| Helper       | Description           |
-| ------------ | --------------------- |
-| `{{this}}`   | Current item          |
-| `{{@index}}` | Index of item         |
-| `{{@first}}` | True if first in loop |
-| `{{@last}}`  | True if last in loop  |
-
----
-
-### 📦 Template Includes
-
-JTL supports modular templates via `{{> partial}}`:
-
-```html
-{{> header}}   <!-- Loads header.html -->
-{{> footer}}   <!-- Loads footer.html -->
-```
-
-Includes are resolved relative to your base directory.
-
----
-
-## 🧼 HTML Escaping
-
-By default, all variables are escaped to prevent XSS:
-
-| Character | Escaped As |
-| --------- | ---------- |
-| `&`       | `&amp;`    |
-| `<`       | `&lt;`     |
-| `>`       | `&gt;`     |
-| `"`       | `&quot;`   |
-| `'`       | `&#x27;`   |
-
-> Support for unescaped HTML (`{{{ rawHtml }}}`) is planned.
-
----
-
-## ⚙️ How It Works (JTL Lifecycle)
-
-1. Loads the template from `baseDirectory`
-2. Resolves `{{> includes}}`
-3. Evaluates:
-
-   * `{{#if}}`, `{{#each}}`
-   * `{{@index}}`, `{{this}}`, etc.
-   * Variable interpolation like `{{user.name}}`
-4. Merges final HTML output
-
----
-
-## 🚀 Caching
-
-Templates are compiled and cached at runtime.
-
-* To disable caching:
+A `Template` is a location plus attributes:
 
 ```dart
-TemplateEngine(baseDirectory: 'resources/html', enableCaching: false);
+abstract interface class Template {
+  String getLocation();
+  Map<String, Object?> getAttributes();
+}
 ```
 
-* To manually clear:
+`JtlTemplate(location, attributes)` is the built-in implementation. The location is also the cache key.
+
+### Engine
+
+`Jtl` is the engine interface. `JtlFactory` implements `ConfigurableJtl` and exposes:
 
 ```dart
-engine.clearCache();
+SourceCode render(Template template, [Asset? built]);
+TemplateCache getCache();
+TemplateRenderer getRenderer();
+TemplateVariableResolver getVariableResolver();
+TemplateExpressionEvaluator getExpressionEvaluator();
+AssetBuilder getAssetBuilder();
+TemplateFilterRegistry getFilterRegistry();
 ```
 
----
+Setters on `JtlFactory` replace each component: `setTemplateCache`, `setAssetBuilder`, `setFilterRegistry`, `setExpressionEvaluator`, `setVariableResolver`, `setTemplateRenderer`.
 
-## 📁 Recommended Structure
+### Rendering pipeline
 
 ```
-project_root/
-├── resources/
-│   └── html/
-│       ├── user-profile.html
-│       ├── header.html
-│       ├── footer.html
-│       └── error/
-│           ├── 404.html
-│           ├── 500.html
-│           └── home.html
+Template (location + attributes)
+  → JtlFactory.render
+  → cache lookup by location
+  → variable resolver receives attributes
+  → DefaultTemplateRenderer
+       includes {{> ...}}
+       conditionals {{#if ...}}
+       loops {{#each ...}}
+       filters {{value | filter}}
+       variables (HTML-escaped)
+  → SourceCode stored in the cache
 ```
 
----
+### Filters
 
-## 📄 License
+`TemplateFilterRegistry.registerFilter(name, filter)` adds a filter; `getFilter(name)` returns it. A filter is `Object? Function(Object?)`.
 
-MIT License © Jetleaf Framework Authors
+```dart
+final filters = jtl.getFilterRegistry();
+filters.registerFilter('shout', (value) => '${value.toString().toUpperCase()}!!!');
+print(filters.getFilter('shout')?.call('hello')); // HELLO!!!
+```
+
+## Examples
+
+### Conditionals and loops
+
+```dart
+const html = '''
+{{#if isAdmin}}
+  <div>Admin access</div>
+{{/if}}
+<ul>
+  {{#each users}}
+    <li>{{@index}}: {{this.name}}</li>
+  {{/each}}
+</ul>
+''';
+
+final template = JtlTemplate('views/list.html', {
+  'isAdmin': true,
+  'users': [
+    {'name': 'Alice'},
+    {'name': 'Bob'},
+  ],
+});
+
+print(JtlFactory().render(template, AssetResource(html)).getRenderedContent());
+```
+
+Expressions support comparisons and logical operators, for example `{{#if age >= 18}}` and `{{#if a && b}}`.
+
+### Custom filters
+
+```dart
+final jtl = JtlFactory();
+jtl.getFilterRegistry().registerFilter('money', (value) {
+  final amount = (value as num).toStringAsFixed(2);
+  return '\$$amount';
+});
+
+final template = JtlTemplate('views/price.html', {'price': 42.5});
+print(jtl.render(template, AssetResource('Price: {{price | money}}')).getRenderedContent());
+```
+
+### Includes
+
+```dart
+const page = '<div>{{>header}}</div>';
+
+final jtl = JtlFactory();
+final template = JtlTemplate('views/page.html', {'user': 'Alice'});
+
+print(jtl.render(template, AssetResource(page)).getRenderedContent());
+```
+
+The engine resolves `header` through the configured `AssetBuilder`; the default is `DefaultAssetBuilder`, which resolves paths in the Jetleaf asset system (falling back to file and package loading). Supply your own `AssetBuilder` when partials live elsewhere.
+
+### Manage the cache
+
+```dart
+final jtl = JtlFactory();
+
+jtl.render(JtlTemplate('views/home.html', {'title': 'Home'}), AssetResource('<h1>{{title}}</h1>'));
+
+jtl.getCache().remove('views/home.html');
+jtl.getCache().invalidateCache();
+
+// Hot reload: evict the templates whose assets changed.
+if (jtl.getCache() case InMemoryTemplateCache cache) {
+  cache.evictMatchingAssets(['views/home.html']);
+}
+```
+
+## Caveats and Limitations
+
+- **The cache keys on template location only.** `JtlFactory.render` returns the cached `SourceCode` for a location before consulting the new attributes. Re-rendering the same location with different data returns the first output. Use a distinct location per data set, remove the entry, or supply a non-caching `TemplateCache`.
+- **No raw-output syntax.** `{{value}}` is always HTML-escaped. The `htmlescape` filter marks a value as already escaped, but there is no `{{{value}}}` triple-brace form.
+- **Includes need a resolving asset builder.** A prebuilt `Asset` covers the main template only; partials are looked up by name.
+- **The parser is expression-oriented, not a full language.** `#if` supports the documented comparisons and logical operators; arbitrary function calls are not part of the grammar.
+- **Blocks are resolved by regular expression passes.** Deeply nested blocks of the same kind are not a supported guarantee; keep templates shallow or split them into partials.
+- **Rendering is synchronous.** `render` returns a `SourceCode` directly; asynchronous data loading must happen before the call.
+
+## Testing
+
+```sh
+dart test
+```
+
+The suite covers the expression evaluator, filter registry, factory, source code, template cache, renderer, and variable resolver.
+
+## Resources
+
+| Resource | Link |
+|:---|:---|
+| Website | [jetleaf.hapnium.com](https://jetleaf.hapnium.com) |
+| Documentation | [jetleaf.hapnium.com/docs](https://jetleaf.hapnium.com/docs) |
+| JTL documentation | [jetleaf.hapnium.com/docs/jtl](https://jetleaf.hapnium.com/docs/jtl) |
+| Project Builder | [create.jetleaf.hapnium.com](https://create.jetleaf.hapnium.com) |
+| Release notes | [jetleaf.hapnium.com/release](https://jetleaf.hapnium.com/release) |
+
+## License
+
+This package is part of the Jetleaf framework and is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.

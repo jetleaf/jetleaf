@@ -1,7 +1,7 @@
 import 'package:jetleaf_core/lang.dart';
 import 'package:meta/meta.dart';
 
-import 'jetleaf_property.dart';
+import './jetleaf_property.dart';
 
 /// A base class for defining structured and strongly typed configuration classes
 /// in the Jetleaf framework.

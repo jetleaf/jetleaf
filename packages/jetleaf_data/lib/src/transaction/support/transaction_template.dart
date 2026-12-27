@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ final class TransactionTemplate with EqualsAndHashCode {
   /// {@template jetleaf_transaction_template_class_handle}
   /// Reflective [Class] handle for [TransactionTemplate].
   ///
-  /// A [Class] descriptor is JetLeaf's runtime type token, pairing the type
+  /// A [Class] descriptor is Jetleaf's runtime type token, pairing the type
   /// with its package ([PackageNames.DATA]). The framework uses it for
   /// reflection and identity instead of raw Dart [Type] values.
   /// {@endtemplate}
@@ -174,7 +174,16 @@ final class TransactionTemplate with EqualsAndHashCode {
       await _transactionManager.commit(status);
       return result;
     } on Object {
-      await _transactionManager.rollback(status);
+      // A failed commit already rolls the transaction back and marks the
+      // status completed (for example when it timed out). Rolling it back
+      // again would throw "already completed" and hide the real failure.
+      if (!status.isCompleted()) {
+        try {
+          await _transactionManager.rollback(status);
+        } on Object {
+          // Keep the original failure; the rollback error is secondary.
+        }
+      }
       rethrow;
     }
   }

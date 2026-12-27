@@ -18,7 +18,7 @@ import '../../jetson_utils.dart';
 import '../context/yaml_deserialization_context.dart';
 import '../context/yaml_serialization_context.dart';
 import '../generator/yaml_generator.dart';
-import 'yaml_adapter.dart';
+import './yaml_adapter.dart';
 import '../parser/yaml_parser.dart';
 import '../yaml_token.dart';
 

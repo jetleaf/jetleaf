@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:jetleaf/jetleaf.dart';
-import 'src/services/command_processor.dart';
-import 'src/lifecycle/cli_lifecycle.dart';
-import 'src/runners/app_runner.dart';
-import 'src/runners/batch_runner.dart';
-import 'src/exit/cli_exit_code_generator.dart';
-import '_jetleaf/main.dart';
+import './src/services/command_processor.dart';
+import './src/lifecycle/cli_lifecycle.dart';
+import './src/runners/app_runner.dart';
+import './src/runners/batch_runner.dart';
+import './src/exit/cli_exit_code_generator.dart';
+import './_jetleaf/main.dart';
 
 @JetleafApplicationStarter()
 class CliApp {

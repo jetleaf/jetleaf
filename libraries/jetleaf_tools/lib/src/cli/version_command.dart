@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'jl_command.dart';
+import './jl_command.dart';
 import 'package:jetleaf_core/lang.dart';
 
 /// {@template version_command}

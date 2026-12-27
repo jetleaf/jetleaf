@@ -115,6 +115,11 @@ final class SimpleRetryPolicy implements RetryPolicy {
       return false;
     }
 
+    // An empty inclusion list means every exception is retryable
+    if (_retryableExceptions.isEmpty) {
+      return true;
+    }
+
     // If retryable exceptions are specified, check if exception matches
     return _retryableExceptions.any((type) => exceptionClass.isAssignableTo(type));
   }

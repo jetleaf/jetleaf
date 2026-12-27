@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -14,8 +14,8 @@
 
 import 'package:jetleaf_core/lang.dart';
 
-import '../../../dialect/base/sql_dialect.dart';
 import '../../../mapping/entity_metadata.dart';
+import '../../../dialect/base/database_dialect.dart';
 import '../diff/schema_diff.dart';
 
 /// {@template jetleaf_migration_script_writer}
@@ -42,7 +42,7 @@ import '../diff/schema_diff.dart';
 /// ### See Also
 /// - [SchemaDiff]
 /// - [SchemaChange]
-/// - [SqlDialect]
+/// - `SqlDialect`
 /// {@endtemplate}
 abstract interface class MigrationScriptWriter {
   /// {@template jetleaf_migration_script_writer_class}
@@ -75,6 +75,6 @@ abstract interface class MigrationScriptWriter {
   List<String> write(
     SchemaDiff diff, {
     required Map<String, EntityMetadata<dynamic>> entities,
-    required SqlDialect dialect,
+    required DatabaseDialect dialect,
   });
 }

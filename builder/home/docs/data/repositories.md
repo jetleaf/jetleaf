@@ -1,6 +1,6 @@
 ---
 title: Repositories
-description: Define repositories as declarative contracts or hand-written classes, use derived and declared queries, projections, fragments, paging, streaming and constructor dependencies.
+description: "Define repository contracts or hand-written classes, and use derived queries, projections, paging and streaming."
 ---
 
 # Repositories
@@ -159,7 +159,7 @@ The declared return type decides how the executor shapes the result.
 | `Future<int>` | Count, delete count or modifying-query affected rows. |
 | `Future<bool>` | Existence probe. |
 | `Future<void>` | Runs the statement and returns nothing. |
-| `Stream<User>` | A client-side stream over the materialized query result. |
+| `Stream<User>` | A cursor-backed stream that closes on completion, failure or cancellation. |
 
 ```dart title="lib/user_repository.dart"
 Future<User?> findByEmail(String email);   // nullable
@@ -171,8 +171,11 @@ Future<Slice<User>> findByAgeGreaterThan(int age, Pageable pageable);
 Stream<User> findByNameIsNotNull();
 ```
 
-Streaming is a view over a completed query: no cursor or connection stays open
-after the query returns.
+Streaming is cursor-backed: the executor opens a `QueryCursor` through
+`DatabaseClient.openCursor`, maps rows as they arrive, and closes the cursor when
+the stream completes, fails or is cancelled. A driver without a native cursor
+still works, but it materializes the result set before the cursor walks it.
+To-many collection hydration is skipped while streaming.
 
 ## Derived queries
 
@@ -421,6 +424,8 @@ for production.
 
 ## A complete example
 
+The short snippets above show one API at a time; this section wires them into a Jetleaf application.
+
 ```dart title="lib/user.dart"
 @Entity()
 @Table(name: 'users')
@@ -470,12 +475,95 @@ class UserService {
 @Configuration()
 class DataConfig {
   @Pod()
-  DatabaseClient databaseClient() => SqliteDatabaseClient.open('app.db');
+  DatabaseClient databaseClient() => SqliteDatabaseClient.open(
+    SqliteConnectionConfig.file('app.db'),
+  );
 
   @Pod()
   DatabaseDialect databaseDialect() => const SqliteDialect();
 }
 ```
+
+The client comes from `jetleaf_data_sqlite_driver`; the dialect from
+`jetleaf_data_sql/sqlite.dart`. See [Drivers](./drivers/index.md) for the
+driver-specific setup.
+
+```dart title="bin/main.dart"
+import 'package:jetleaf/jetleaf.dart';
+
+import 'package:my_app/data_config.dart';
+import 'package:my_app/user_service.dart';
+
+@JetleafApplicationStarter()
+class UserApplication implements CommandLineRunner {
+  UserApplication(this._users);
+
+  final UserService _users;
+
+  @override
+  int getOrder() => 0;
+
+  @override
+  Future<void> run(List<String> args) async {
+    final active = await _users.activeUsers();
+    print('active users: ${active.length}');
+  }
+}
+
+Future<void> main(List<String> args) async {
+  final context = await JetleafApplication.run(
+    UserApplication,
+    [...args, '--jetleaf.application.type=none'],
+  );
+  await context?.close();
+}
+```
+
+## Paging and sorting reference
+
+| Type | Key members |
+| --- | --- |
+| `Sort` | `Sort.by([...])`, `Sort.UNSORTED`, `ascending()`, `descending()`, `and(other)`, `reverse()`, `getFor(property)` |
+| `SortOrder` | `SortOrder.asc(property)`, `SortOrder.desc(property)`, `getProperty()`, `getDirection()`, `withIgnoreCase()`, `reverse()` |
+| `SortDirection` | `ASC`, `DESC`, `fromString(value)` |
+| `Pageable` | `getPageNumber()`, `getPageSize()`, `getOffset()`, `getSort()`, `getNext()`, `getPreviousOrFirst()`, `getFirst()`, `withPage(n)`, `toLimit()`, `toScrollPosition()` |
+| `PageRequest` | `PageRequest(pageNumber, pageSize, [Sort])`, `PageRequest.of(n, size, direction, properties)`, `PageRequest.ofSize(size)` |
+| `Unpaged` | `Unpaged.UNSORTED`, `Unpaged.sorted(sort)`, `Pageable.unpaged()` |
+| `Page<T>` | Everything on `Slice`, plus `getTotalPages()`, `getTotalElements()`, `Page.empty()` |
+| `Slice<T>` | `getContent()`, `getNumber()`, `getSize()`, `getNumberOfElements()`, `hasNext()`, `hasPrevious()`, `isFirst()`, `isLast()`, `nextPageable()`, `previousPageable()` |
+| `Limit` | `Limit.of(max)`, `Limit.unlimited()`, `max()`, `isLimited()` |
+| `ScrollPosition` | `KeysetScrollPosition` (`forward`/`backward` maps) and `OffsetScrollPosition` (an integer offset) |
+
+`Pageable.unpaged()` has no page number, size or offset: calling those throws
+`IllegalStateException`. Always check `isPaged()` first.
+
+A `Pageable` or `Sort` argument on a derived method is consumed as request
+metadata rather than bound as a value. Sort precedence is `Pageable.sort`, then
+an explicit `Sort` argument, then `OrderBy` in the method name.
+
+## Repository markers
+
+| Annotation or type | Purpose |
+| --- | --- |
+| `@NoRepositoryPod()` | Registers no pod for the repository, for contracts implemented elsewhere. |
+| `@RepositoryDefinition(domainType, idType)` | Declares the entity and id types without a generic supertype. Both arguments are positional. |
+| `Persistable<T>` | An entity that reports `isNew()` and `getId()`, so save does not rely on a null id. |
+| `Streamable<T>` | A lazy collection wrapper with `filter`, `stream`, `toList` and `toSet`. |
+| `Window<T>` | A batch of results with position and `hasNext`. |
+
+`@Repository` itself comes from `jetleaf_core`.
+
+## Where the runtime lives
+
+| Concern | Page |
+| --- | --- |
+| Method-name grammar | [Queries](./queries.md) |
+| Entity mapping | [Entities](./entities.md) |
+| Transaction boundary | [Transactions](./transactions.md) |
+| Identity map and flush | [Persistence and unit of work](./persistence.md) |
+| Result caching | [Caching](./caching.md) |
+| Stream-shaped contracts | [Reactive repositories](./reactive-repositories.md) |
+| Projection and fragment details | [Projections and fragments](./projections-and-fragments.md) |
 
 ## Build requirements
 

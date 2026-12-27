@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 
 import 'package:jetleaf/jetleaf.dart';
-import 'order_workflow_service.dart';
+import './order_workflow_service.dart';
 
 abstract class AuditTrailService {
   void logEvent(String entityId, String event);

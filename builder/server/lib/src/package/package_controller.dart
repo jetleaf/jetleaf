@@ -2,9 +2,9 @@ import 'package:jetleaf/core.dart' hide Package;
 import 'package:jetleaf_resource/jetleaf_resource.dart';
 import 'package:jetleaf_web/jetleaf_web.dart';
 
-import 'models/package.dart';
-import 'models/package_group.dart';
-import 'services/package_service.dart';
+import './models/package.dart';
+import './models/package_group.dart';
+import './services/package_service.dart';
 
 /// {@template jetleaf_package_controller}
 /// A REST controller exposing **package metadata endpoints** via HTTP.

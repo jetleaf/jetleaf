@@ -15,8 +15,8 @@
 import 'package:jetleaf_core/lang.dart';
 
 import '../base/parser.dart';
-import 'deserialization_context.dart';
-import 'object_serializable.dart';
+import './deserialization_context.dart';
+import './object_serializable.dart';
 
 /// {@template jetleaf_object_deserializer}
 /// A generic, pluggable **object deserializer** responsible for converting

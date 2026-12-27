@@ -16,7 +16,7 @@ import 'package:jetleaf_core/lang.dart';
 
 import '../server/server_http_request.dart';
 import '../server/server_http_response.dart';
-import 'csrf_token.dart';
+import './csrf_token.dart';
 
 /// {@template csrf_token_repository}
 /// Strategy interface for persisting and retrieving [CsrfToken] instances

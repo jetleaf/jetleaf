@@ -86,11 +86,11 @@
 /// ```
 library;
 
-export 'src/core/annotations/lifecycle.dart';
-export 'src/core/annotations/autowired.dart';
-export 'src/core/annotations/configuration.dart' hide CommonConfiguration;
-export 'src/core/annotations/conditional.dart';
-export 'src/core/annotations/others.dart';
-export 'src/core/annotations/pod.dart';
-export 'src/core/annotations/stereotype.dart';
-export 'src/core/annotations/intercept.dart';
+export './src/core/annotations/lifecycle.dart';
+export './src/core/annotations/autowired.dart';
+export './src/core/annotations/configuration.dart' hide CommonConfiguration;
+export './src/core/annotations/conditional.dart';
+export './src/core/annotations/others.dart';
+export './src/core/annotations/pod.dart';
+export './src/core/annotations/stereotype.dart';
+export './src/core/annotations/intercept.dart';

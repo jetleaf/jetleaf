@@ -25,6 +25,6 @@
 /// error handling throughout the framework.
 library;
 
-export 'src/exception/exceptions.dart';
-export 'src/exception/server_exceptions.dart';
-export 'src/exception/path_exception.dart';
+export './src/exception/exceptions.dart';
+export './src/exception/server_exceptions.dart';
+export './src/exception/path_exception.dart';

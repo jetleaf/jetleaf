@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// 🍃 JetLeaf Framework - https://jetleaf.hapnium.com
+// 🍃 Jetleaf Framework - https://jetleaf.hapnium.com
 //
-// Copyright © 2025 Hapnium & JetLeaf Contributors. All rights reserved.
+// Copyright © 2025 Hapnium & Jetleaf Contributors. All rights reserved.
 //
-// This source file is part of the JetLeaf Framework and is protected
+// This source file is part of the Jetleaf Framework and is protected
 // under copyright law. You may not copy, modify, or distribute this file
-// except in compliance with the JetLeaf license.
+// except in compliance with the Jetleaf license.
 //
 // For licensing terms, see the LICENSE file in the root of this project.
 // ---------------------------------------------------------------------------
@@ -20,7 +20,7 @@ import '../../mapping/entity_metadata_registry.dart';
 import '../../mapping/type_converter_registry.dart';
 
 /// {@template jetleaf_data_configurer}
-/// Abstract extension point for customizing the JetLeaf Data subsystem at
+/// Abstract extension point for customizing the Jetleaf Data subsystem at
 /// application startup.
 ///
 /// Applications or driver plugins implement or extend [DataConfigurer] and
@@ -50,7 +50,7 @@ abstract class DataConfigurer {
   /// {@template jetleaf_data_configurer_class}
   /// Reflective [Class] handle for [DataConfigurer].
   ///
-  /// A [Class] is JetLeaf's runtime type descriptor. The application context
+  /// A [Class] is Jetleaf's runtime type descriptor. The application context
   /// and the generated AOT registry use this handle to find every registered
   /// configurer and call its hooks without importing the concrete subclass. It
   /// has no instance and belongs to [PackageNames.DATA].
@@ -83,7 +83,7 @@ abstract class DataConfigurer {
   /// {@template jetleaf_data_configurer_configure_dialects}
   /// Hook for registering or overriding database dialects in [registry].
   ///
-  /// The JetLeaf Data subsystem calls it during startup, before repositories
+  /// The Jetleaf Data subsystem calls it during startup, before repositories
   /// resolve their dialect, so a configurer can add a driver's
   /// [DatabaseDialect] or replace a built-in one. The default implementation
   /// does nothing.

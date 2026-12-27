@@ -1,12 +1,12 @@
 import 'package:test/test.dart';
 
-import 'jetson_test.dart' as jetson_test;
-import 'string_json_generator_test.dart' as string_json_generator_test;
-import 'string_json_parser_test.dart' as string_json_parser_test;
-import 'json_validator_test.dart' as json_validator_test;
-import 'naming_strategies_test.dart' as naming_strategies_test;
-import 'json_nodes_test.dart' as json_nodes_test;
-import 'exceptions_test.dart' as exceptions_test;
+import './jetson_test.dart' as jetson_test;
+import './string_json_generator_test.dart' as string_json_generator_test;
+import './string_json_parser_test.dart' as string_json_parser_test;
+import './json_validator_test.dart' as json_validator_test;
+import './naming_strategies_test.dart' as naming_strategies_test;
+import './json_nodes_test.dart' as json_nodes_test;
+import './exceptions_test.dart' as exceptions_test;
 
 void main() {
   group('jetson', () {

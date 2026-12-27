@@ -12,6 +12,7 @@ import '../class/class_type.dart';
 import '../annotation/annotation.dart';
 import '../class/class.dart';
 import '../core.dart';
+import '../materialized_library.dart';
 import '../generic_source.dart';
 import '../parameter/parameter.dart';
 import '../protection_domain/protection_domain.dart';

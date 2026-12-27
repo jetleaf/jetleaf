@@ -17,7 +17,6 @@ void ensureTestAotRegisteredSync() {
   registerTestGeneratedArtifacts();
 }
 
-
 // For basic class tests
 class TestUser {
   final String name;

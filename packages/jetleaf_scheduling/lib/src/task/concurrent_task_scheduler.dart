@@ -19,10 +19,10 @@ import 'package:jetleaf_core/logging.dart';
 
 import '../exceptions.dart';
 import '../trigger/trigger_builder.dart';
-import 'scheduled_task.dart';
-import 'simple_scheduled_task.dart';
+import './scheduled_task.dart';
+import './simple_scheduled_task.dart';
 import '../trigger/trigger.dart';
-import 'task_scheduler.dart';
+import './task_scheduler.dart';
 
 /// {@template concurrentTaskScheduler}
 /// A [TaskScheduler] implementation that supports concurrent task execution

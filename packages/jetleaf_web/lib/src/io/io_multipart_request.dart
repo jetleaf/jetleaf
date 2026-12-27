@@ -19,7 +19,7 @@ import 'package:jetleaf_core/lang.dart';
 import '../server/multipart/multipart_file.dart';
 import '../server/multipart/multipart_server_http_request.dart';
 import '../server/multipart/part.dart';
-import 'io_request.dart';
+import './io_request.dart';
 
 /// {@template io_multipart_request}
 /// Represents a multipart HTTP request, providing access to uploaded files

@@ -4,7 +4,7 @@ import "package:meta/meta.dart";
 
 import '../core/pod_factory.dart';
 import '../expression/pod_expression.dart';
-import 'string_value_resolver.dart';
+import './string_value_resolver.dart';
 
 /// {@template embedded_value_resolver}
 /// An advanced structural string interpolation engine that orchestrates dynamic value extraction,
